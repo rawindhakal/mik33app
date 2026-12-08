@@ -312,7 +312,9 @@ function buildRoyalePayload(g) {
     endsAt: g.endsAt,
     serverNow: now,
     remainingMs: Math.max(0, (g.endsAt || now) - now),
+    betDurationMs: RB_BET_MS,
     revealDurationMs: RB_REVEAL_MS,
+    phaseDurationMs: g.state === 'betting' ? RB_BET_MS : RB_REVEAL_MS,
     pool: totalPool,
     bettorsSummary,
     history: hist,
@@ -413,7 +415,9 @@ function startRoyaleBattle(roomId, user, onClear) {
       state: g.state,
       remainingMs: Math.max(0, (g.endsAt || now) - now),
       serverNow: now,
+      betDurationMs: RB_BET_MS,
       revealDurationMs: RB_REVEAL_MS,
+      phaseDurationMs: g.state === 'betting' ? RB_BET_MS : RB_REVEAL_MS,
     });
   }, 1000);
   if (roomCount(roomId) > 0) {

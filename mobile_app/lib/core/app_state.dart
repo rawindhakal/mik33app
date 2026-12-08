@@ -118,6 +118,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Map<String, dynamic> _stampGame(Map raw) {
+    final map = Map<String, dynamic>.from(raw);
+    map['_receivedAt'] = DateTime.now().millisecondsSinceEpoch;
+    return map;
+  }
+
   void _rejoinOpenRoomsSilently() {
     if (_socket == null || !_socket!.connected || openChats.isEmpty) return;
     final ids = openChats.keys.toList();
@@ -128,7 +134,7 @@ class AppState extends ChangeNotifier {
         for (final entry in games.entries) {
           final rid = int.tryParse(entry.key.toString());
           if (rid != null && openChats.containsKey(rid) && entry.value is Map) {
-            openChats[rid]!.gameState = Map<String, dynamic>.from(entry.value as Map);
+            openChats[rid]!.gameState = _stampGame(entry.value as Map);
           }
         }
       }
@@ -405,7 +411,7 @@ class AppState extends ChangeNotifier {
       live: (ack['count'] is num) ? (ack['count'] as num).toInt() : room.live,
     ));
     if (ack['game'] is Map) {
-      session.gameState = Map<String, dynamic>.from(ack['game'] as Map);
+      session.gameState = _stampGame(ack['game'] as Map);
     }
     if (!room.isDm && ack['roomInfo'] is Map) {
       session.roomInfo = Map<String, dynamic>.from(ack['roomInfo'] as Map);
@@ -758,7 +764,7 @@ class AppState extends ChangeNotifier {
         final sess = openChats[(data['roomId'] as num).toInt()];
         if (sess != null) {
           sess.gameState =
-              data['game'] is Map ? Map<String, dynamic>.from(data['game'] as Map) : null;
+              data['game'] is Map ? _stampGame(data['game'] as Map) : null;
           if (sess.gameState == null) sess.teenPattiHand = null;
           notifyListeners();
         }
@@ -780,12 +786,23 @@ class AppState extends ChangeNotifier {
           return;
         }
         if (data['remainingMs'] is num) {
-          sess.gameState = {
-            ...cur,
-            'remainingMs': data['remainingMs'],
-            'serverNow': data['serverNow'],
-          };
-          notifyListeners();
+          final now = DateTime.now().millisecondsSinceEpoch;
+          final incomingRem = (data['remainingMs'] as num).toInt();
+          final curRec = (cur['_receivedAt'] is num) ? (cur['_receivedAt'] as num).toInt() : now;
+          final curRem = (cur['remainingMs'] is num) ? (cur['remainingMs'] as num).toInt() : incomingRem;
+          final projectedEndsAt = curRec + curRem;
+          final incomingEndsAt = now + incomingRem;
+          // Only re-anchor & rebuild if local clock drifted > 750ms (prevents 1s jitter & rebuild thrash)
+          if ((incomingEndsAt - projectedEndsAt).abs() > 750) {
+            sess.gameState = {
+              ...cur,
+              'remainingMs': incomingRem,
+              'serverNow': data['serverNow'],
+              if (data['phaseDurationMs'] != null) 'phaseDurationMs': data['phaseDurationMs'],
+              '_receivedAt': now,
+            };
+            notifyListeners();
+          }
         }
       }
     });

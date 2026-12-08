@@ -1,6 +1,6 @@
 {
   "name": "mik33-chat",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-beta.3",
   "description": "Mik33 — a PWA chat platform with leveling, roles, moderation, and a merchant marketplace.",
   "type": "module",
   "main": "server.js",

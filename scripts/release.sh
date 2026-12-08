@@ -169,10 +169,16 @@ sshpass -p "$REMOTE_PASS" rsync -az --delete \
   "${ROOT_DIR}/" "${REMOTE_HOST}:${REMOTE_DIR}/"
 
 sshpass -p "$REMOTE_PASS" ssh -o StrictHostKeyChecking=no "$REMOTE_HOST" "mkdir -p ${REMOTE_DIR}/public/downloads"
-sshpass -p "$REMOTE_PASS" rsync -a --partial --inplace --progress \
-  -e "ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=6" \
-  "public/downloads/${APK_NAME}" \
-  "${REMOTE_HOST}:${REMOTE_DIR}/public/downloads/${APK_NAME}"
+for attempt in 1 2 3; do
+  if sshpass -p "$REMOTE_PASS" rsync -a --partial --inplace --progress \
+    -e "ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=6" \
+    "public/downloads/${APK_NAME}" \
+    "${REMOTE_HOST}:${REMOTE_DIR}/public/downloads/${APK_NAME}"; then
+    break
+  fi
+  echo "⚠️ APK rsync interrupted (attempt ${attempt}/3) — resuming..."
+  sleep 2
+done
 
 sshpass -p "$REMOTE_PASS" ssh -o StrictHostKeyChecking=no "$REMOTE_HOST" \
   "cp -f ${REMOTE_DIR}/public/downloads/${APK_NAME} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mik33 --update-env && sleep 2 && pm2 logs mik33 --err --lines 5 --nostream"

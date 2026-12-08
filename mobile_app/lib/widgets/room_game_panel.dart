@@ -403,6 +403,9 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   DateTime _lastTapAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _ticker;
   int _localEndsAt = 0;
+  int _totalSecs = 30;
+  String _phaseKey = '';
+  int _lastReceivedAt = 0;
 
   // Slow card reveal animation state
   String? _revealKey;
@@ -433,15 +436,45 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   };
 
   void _syncClock(Map<String, dynamic> g) {
+    final type = (g['type'] ?? '').toString();
+    final state = (g['state'] ?? '').toString();
+    final round = g['round'] ?? 0;
+    final nextPhaseKey = '$type:$round:$state';
+    final phaseChanged = nextPhaseKey != _phaseKey;
+    final receivedAt = (g['_receivedAt'] is num) ? (g['_receivedAt'] as num).toInt() : 0;
+
+    if (g['phaseDurationMs'] is num && (g['phaseDurationMs'] as num) > 0) {
+      _totalSecs = ((g['phaseDurationMs'] as num).toInt() / 1000).round().clamp(1, 3600);
+    } else if (type == 'royalebattle') {
+      _totalSecs = state == 'reveal'
+          ? (((g['revealDurationMs'] is num ? (g['revealDurationMs'] as num).toInt() : 9000) / 1000).round().clamp(1, 60))
+          : 30;
+    } else if (phaseChanged && g['remainingMs'] is num) {
+      _totalSecs = ((g['remainingMs'] as num).toInt() / 1000).ceil().clamp(5, 3600);
+    }
+
+    // Never reset _localEndsAt on parent ChatScreen rebuilds (chat messages / typing) when game payload didn't change!
+    if (!phaseChanged && receivedAt > 0 && receivedAt == _lastReceivedAt && _localEndsAt > 0) {
+      return;
+    }
+
     final rem = g['remainingMs'];
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final baseNow = receivedAt > 0 ? receivedAt : DateTime.now().millisecondsSinceEpoch;
     if (rem is num) {
-      _localEndsAt = now + rem.toInt().clamp(0, 3600000);
+      final targetEndsAt = baseNow + rem.toInt().clamp(0, 3600000);
+      if (phaseChanged || _localEndsAt <= 0 || (targetEndsAt - _localEndsAt).abs() > 750) {
+        _localEndsAt = targetEndsAt;
+      }
     } else if (g['endsAt'] is num) {
-      _localEndsAt = (g['endsAt'] as num).toInt();
-    } else {
+      if (phaseChanged || _localEndsAt <= 0) {
+        _localEndsAt = (g['endsAt'] as num).toInt();
+      }
+    } else if (phaseChanged) {
       _localEndsAt = 0;
     }
+
+    _phaseKey = nextPhaseKey;
+    if (receivedAt > 0) _lastReceivedAt = receivedAt;
   }
 
   void _syncReveal(Map<String, dynamic> g, {bool isInit = false}) {
@@ -652,7 +685,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
           _gameHeader(
             pal: pal,
             secs: secs,
-            totalSecs: 30,
+            totalSecs: _totalSecs,
             title: 'Royale Battle',
             pill: isBetting
                 ? 'Bets open'

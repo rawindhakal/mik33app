@@ -142,7 +142,9 @@ export function createGamePanelController(view, sendCmd) {
     tpHand: null,
     game: null,
     localEndsAt: 0,
+    phaseKey: '',
     totalSecs: 30,
+    lastSyncReqAt: 0,
     tickTimer: null,
     pointerActive: false,
     pendingRender: false,
@@ -183,7 +185,9 @@ export function createGamePanelController(view, sendCmd) {
   function updateCountdown() {
     const g = uiState.game;
     if (!g || !uiState.localEndsAt) return;
-    const secs = secsRemaining();
+    const now = Date.now();
+    const diffMs = uiState.localEndsAt - now;
+    const secs = Math.max(0, Math.ceil(diffMs / 1000));
     $$('[data-gtimer]', view.root).forEach((el) => { el.textContent = secs > 0 ? String(secs) : '•'; });
     const pct = Math.max(0, Math.min(1, secs / Math.max(1, uiState.totalSecs)));
     const circ = 2 * Math.PI * 12.6;
@@ -192,6 +196,11 @@ export function createGamePanelController(view, sendCmd) {
       arc.setAttribute('stroke-dashoffset', offset.toFixed(1));
       arc.setAttribute('stroke', secs > 0 && secs <= 5 ? '#ef4444' : '#f45b69');
     });
+    // Auto-recover if browser tab was throttled past phase end without receiving next round
+    if (diffMs < -1800 && State.socket?.connected && now - uiState.lastSyncReqAt > 3000) {
+      uiState.lastSyncReqAt = now;
+      State.socket.emit('room:game:sync', { roomId: view.room.id });
+    }
   }
 
   function ensureTicker(on) {
@@ -212,8 +221,15 @@ export function createGamePanelController(view, sendCmd) {
       }
       return;
     }
+    if (typeof tick.phaseDurationMs === 'number' && tick.phaseDurationMs > 0) {
+      uiState.totalSecs = Math.max(1, Math.round(tick.phaseDurationMs / 1000));
+    }
     if (typeof tick.remainingMs === 'number') {
-      uiState.localEndsAt = Date.now() + Math.max(0, tick.remainingMs);
+      const targetEndsAt = Date.now() + Math.max(0, tick.remainingMs);
+      // Only re-anchor if clock drifted > 750ms so network jitter never bounces 15 -> 16 -> 15
+      if (!uiState.localEndsAt || Math.abs(targetEndsAt - uiState.localEndsAt) > 750) {
+        uiState.localEndsAt = targetEndsAt;
+      }
       updateCountdown();
     }
   }
@@ -245,18 +261,27 @@ export function createGamePanelController(view, sendCmd) {
       return;
     }
     const prevType = uiState.game?.type;
-    const prevState = uiState.game?.state;
-    const prevRound = uiState.game?.round;
+    const nextPhaseKey = `${game.type || ''}:${game.round || 0}:${game.state || ''}`;
+    const phaseChanged = nextPhaseKey !== uiState.phaseKey;
     uiState.game = game;
-    // Use server-computed remainingMs so local clock skew NEVER causes early round transitions!
+    uiState.phaseKey = nextPhaseKey;
+    // Use server-computed remainingMs + exact phaseDurationMs (never bounce backward on mid-round bet updates!)
+    if (typeof game.phaseDurationMs === 'number' && game.phaseDurationMs > 0) {
+      uiState.totalSecs = Math.max(1, Math.round(game.phaseDurationMs / 1000));
+    } else if (game.type === 'royalebattle') {
+      uiState.totalSecs = game.state === 'reveal'
+        ? Math.max(1, Math.round((game.revealDurationMs || 9000) / 1000))
+        : 30;
+    } else if (phaseChanged && typeof game.remainingMs === 'number') {
+      uiState.totalSecs = Math.max(5, Math.ceil(game.remainingMs / 1000));
+    }
     if (typeof game.remainingMs === 'number') {
-      uiState.localEndsAt = Date.now() + Math.max(0, game.remainingMs);
-      if (prevType !== game.type || prevState !== game.state || prevRound !== game.round) {
-        uiState.totalSecs = Math.max(5, Math.ceil(game.remainingMs / 1000));
+      const targetEndsAt = Date.now() + Math.max(0, game.remainingMs);
+      if (phaseChanged || !uiState.localEndsAt || Math.abs(targetEndsAt - uiState.localEndsAt) > 750) {
+        uiState.localEndsAt = targetEndsAt;
       }
     } else if (game.endsAt) {
-      uiState.localEndsAt = game.endsAt;
-      uiState.totalSecs = 30;
+      if (phaseChanged || !uiState.localEndsAt) uiState.localEndsAt = game.endsAt;
     } else {
       uiState.localEndsAt = 0;
     }
@@ -319,7 +344,7 @@ export function createGamePanelController(view, sendCmd) {
         const pool = g.pool ?? g.pot ?? 0;
         mini.classList.remove('hidden');
         mini.innerHTML = `
-          ${countdownRing(secs, 30)}
+          ${countdownRing(secs, uiState.totalSecs)}
           <span class="mx-mini-title">${esc(g.label)} · ${esc(g.state === 'betting' ? 'Bets open' : g.state)}</span>
           <span class="spacer"></span>
           ${pool ? `<span class="mx-mini-pool">🪙 Pool ${fmtK(pool)}</span>` : ''}
@@ -405,7 +430,7 @@ export function createGamePanelController(view, sendCmd) {
     host.innerHTML = `
       <div class="mx-game-shell">
         <div class="mx-game-capsule">
-          ${countdownRing(secs, 30)}
+          ${countdownRing(secs, uiState.totalSecs)}
           <span class="mx-g-title">Royale Battle</span>
           <span class="mx-g-pill ${isBetting || !revealComplete ? 'open' : 'win'}" data-rb-pill>${isBetting ? 'Bets open' : revealComplete ? `${esc(rev?.winSide?.toUpperCase())} wins` : 'Revealing…'}</span>
           <span class="mx-g-meta">${totalPool ? `pool ${fmtK(totalPool)}` : ''}</span>
