@@ -96,6 +96,10 @@ friendsRouter.post('/request', authRequired, writeLimiter, (req, res) => {
   if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(target)) {
     return res.status(404).json({ error: 'User not found' });
   }
+  const blocked = db.prepare(
+    'SELECT 1 FROM user_blocks WHERE (user_id = ? AND blocked_user_id = ?) OR (user_id = ? AND blocked_user_id = ?)'
+  ).get(req.user.id, target, target, req.user.id);
+  if (blocked) return res.status(403).json({ error: 'Cannot send friend request (user is blocked)' });
   // Already friends or pending in either direction?
   const existing = db
     .prepare(
@@ -119,6 +123,7 @@ friendsRouter.post('/request', authRequired, writeLimiter, (req, res) => {
 
   pushAlert(target, 'friend_request', {
     reqId: Number(info.lastInsertRowid),
+    requestId: Number(info.lastInsertRowid),
     fromId: req.user.id,
     fromName: req.user.username,
     message: `@${req.user.username} sent you a friend request`,
@@ -136,6 +141,24 @@ friendsRouter.post('/accept', authRequired, (req, res) => {
   db.prepare("UPDATE friendships SET status = 'accepted' WHERE id = ?").run(reqId);
   notifyAccept(req.user, fr.requester_id);
   res.json({ ok: true });
+});
+
+// Unified Accept / Decline endpoint for Web & Mobile Friend Requests & Notifications.
+friendsRouter.post('/request/:reqId/respond', authRequired, (req, res) => {
+  const reqId = Number(req.params.reqId);
+  const accept = req.body?.accept !== false;
+  const fr = db
+    .prepare("SELECT * FROM friendships WHERE id = ? AND addressee_id = ? AND status = 'pending'")
+    .get(reqId, req.user.id);
+  if (!fr) return res.status(404).json({ error: 'Request not found' });
+  if (accept) {
+    db.prepare("UPDATE friendships SET status = 'accepted' WHERE id = ?").run(reqId);
+    notifyAccept(req.user, fr.requester_id);
+  } else {
+    db.prepare('DELETE FROM friendships WHERE id = ?').run(reqId);
+    io?.to(`user:${fr.requester_id}`).emit('friend:update');
+  }
+  res.json({ ok: true, accepted: accept });
 });
 
 // Decline a request or remove an existing friend.
@@ -161,9 +184,9 @@ friendsRouter.get('/alerts', authRequired, (req, res) => {
   const enriched = alerts.map((a) => {
     if (a.type === 'friend_request') {
       const fromId = Number(a.body?.fromId || 0);
-      const reqId = Number(a.body?.reqId || pendingByFromId.get(fromId) || 0);
+      const reqId = Number(a.body?.reqId || a.body?.requestId || pendingByFromId.get(fromId) || 0);
       const pending = reqId > 0 && pendingByReqId.has(reqId);
-      return { ...a, body: { ...a.body, reqId: reqId || undefined, pending } };
+      return { ...a, body: { ...a.body, reqId: reqId || undefined, requestId: reqId || undefined, pending } };
     }
     return a;
   });

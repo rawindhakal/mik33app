@@ -2,16 +2,26 @@ import { api, auth } from './api.js';
 import { $, $$, el, esc, avatarHtml, toast } from './ui.js';
 import { initTheme } from './theme.js';
 import { Tabs } from './tabs.js';
+import { initDrawerShell, renderDrawer } from './drawer.js';
 import { renderHub } from './views/hub.js';
 import { renderHome } from './views/home.js';
 import { renderRooms } from './views/rooms.js';
+import { renderChats } from './views/chats.js';
 import { renderBuzz } from './views/buzz.js';
 import { renderMarket } from './views/market.js';
 import { renderLeaderboard } from './views/leaderboard.js';
 import { renderProfile, promptCompleteProfile } from './views/profile.js';
 import { renderFunZone } from './views/funzone.js';
-import { renderNotifications } from './views/notifications.js';
+import { renderNotifications, renderNotifSettings } from './views/notifications.js';
 import { renderNearby } from './views/nearby.js';
+import { renderPeoples } from './views/peoples.js';
+import { renderContests } from './views/contests.js';
+import { renderAnnouncements } from './views/announcements.js';
+import { renderSettings } from './views/settings.js';
+import { renderHelp } from './views/help.js';
+import { renderAbout } from './views/about.js';
+import { renderAvatarMakerScreen } from './views/avatar-screen.js';
+import { renderMerchant } from './views/merchant.js';
 import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms } from './views/chat.js';
 import { viewUser } from './views/usermodal.js';
 
@@ -113,24 +123,37 @@ async function onAuthed(user) {
     hub: renderHub,
     home: renderHome,
     rooms: renderRooms,
+    chats: renderChats,
     buzz: renderBuzz,
     funzone: renderFunZone,
     notifications: renderNotifications,
+    notif_settings: renderNotifSettings,
     market: renderMarket,
     nearby: renderNearby,
     leaderboard: renderLeaderboard,
     profile: renderProfile,
+    peoples: renderPeoples,
+    contests: renderContests,
+    announcements: renderAnnouncements,
+    settings: renderSettings,
+    help: renderHelp,
+    about: renderAbout,
+    avatar_maker: renderAvatarMakerScreen,
+    merchant: renderMerchant,
     room: (elm, tab) => mountRoomView(elm, tab.room),
   };
   Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
 
-  // Pinned modern mig33 tabs: Home, Chatrooms, Buzz, and My Friends.
+  // Pinned 4 primary pill tabs: Home, Friends, Chatrooms, Chats (Screenshots 3-10)
   Tabs.open({ id: 'hub', type: 'hub', title: 'Home', icon: '🏠', pinned: true });
+  Tabs.open({ id: 'home', type: 'home', title: 'Friends', icon: '👥', pinned: true });
   Tabs.open({ id: 'rooms', type: 'rooms', title: 'Chatrooms', icon: '💬', pinned: true });
-  Tabs.open({ id: 'buzz', type: 'buzz', title: 'Buzz', icon: '⚡', pinned: true });
-  Tabs.open({ id: 'home', type: 'home', title: 'My Friends', icon: '👥', pinned: true });
+  Tabs.open({ id: 'chats', type: 'chats', title: 'Chats', icon: '🗨️', pinned: true });
+  Tabs.activate('rooms', { fromBack: true });
+  Tabs.activate('hub', { fromBack: true });
 
-  wireRail();
+  wireShellNav();
+  initDrawerShell();
   renderRailUser();
   api.get('/store/catalog').then((c) => { State.ownedEmotePacks = c.owned?.emotePacks || []; }).catch(() => {});
   await loadAlerts();
@@ -139,23 +162,36 @@ async function onAuthed(user) {
   if (!State.me.profileComplete) promptCompleteProfile();
 }
 
-// --- Icon rail (orange mig33 dock) ------------------------------------------
-function wireRail() {
-  $$('[data-open]', $('#rail')).forEach((b) => (b.onclick = () => openTab(b.dataset.open)));
-  $('#rail-user').onclick = () => openTab('profile');
+// --- Top Curved Shell Nav & Floating 4-Tab Pill Bar -------------------------
+function wireShellNav() {
+  $$('[data-primary]').forEach((b) => (b.onclick = () => openTab(b.dataset.primary)));
+  const bell = $('#shell-bell-btn');
+  if (bell) bell.onclick = () => openTab('notifications');
+  const brand = $('#shell-brand-btn');
+  if (brand) brand.onclick = () => openTab('hub');
 }
 
 const TAB_META = {
   hub: ['hub', '🏠', 'Home', true],
-  home: ['home', '👥', 'My Friends', true],
+  home: ['home', '👥', 'Friends', true],
   rooms: ['rooms', '💬', 'Chatrooms', true],
-  buzz: ['buzz', '⚡', 'Buzz', true],
-  funzone: ['funzone', '🎮', 'Games', false],
-  notifications: ['notifications', '❗', 'migAlerts', false],
+  chats: ['chats', '🗨️', 'Chats', true],
+  buzz: ['buzz', '⚡', 'Buzz', false],
+  funzone: ['funzone', '🎮', 'Fun Zone', false],
+  notifications: ['notifications', '🔔', 'Notifications', false],
+  notif_settings: ['notif_settings', '⚙️', 'Notification Settings', false],
   market: ['market', '🛒', 'Store', false],
   nearby: ['nearby', '🌍', 'migWorld', false],
-  leaderboard: ['leaderboard', '🏆', 'Leaders', false],
-  profile: ['profile', '😀', 'My Profile', false],
+  leaderboard: ['leaderboard', '🏆', 'Leaderboards', false],
+  profile: ['profile', '👤', 'My Profile', false],
+  peoples: ['peoples', '👥', 'Peoples', false],
+  contests: ['contests', '🏅', 'Contests', false],
+  announcements: ['announcements', '📢', 'Announcements', false],
+  settings: ['settings', '⚙️', 'Settings', false],
+  help: ['help', '❓', 'Help & Support', false],
+  about: ['about', 'ℹ️', 'About', false],
+  avatar_maker: ['avatar_maker', '🎨', 'Avatar Maker', false],
+  merchant: ['merchant', '🏪', 'Become a Merchant', false],
 };
 
 export function openTab(type) {
@@ -165,8 +201,7 @@ export function openTab(type) {
 }
 
 export function renderRailUser() {
-  const u = State.me;
-  $('#rail-user').innerHTML = `<span class="rail-ava">${avatarHtml(u.avatar, u.username, 'sm', u.activeFrame)}</span><span class="st-dot ${u.status}"></span>`;
+  if ($('#nav-drawer')?.classList.contains('open')) renderDrawer();
 }
 
 function logout() { auth.token = null; State.socket?.disconnect(); location.reload(); }

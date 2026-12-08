@@ -242,6 +242,31 @@ export function mountRoomView(root, room) {
   const input = $('[data-input]', root);
   $('[data-send]', root).onclick = () => send(room.id);
   wireMentionPicker(view, input);
+
+  // Swipe left / right to switch between open chatrooms seamlessly on mobile & touchpads
+  {
+    let sx = 0; let sy = 0; let tracking = false;
+    root.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (e.target.closest('input, textarea, .rb-bets, .v2-hscroll, .tabbar')) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+    root.addEventListener('touchend', (e) => {
+      if (!tracking || !e.changedTouches.length) return;
+      tracking = false;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+        const switched = Tabs.switchAdjacentRoom(dx < 0 ? 1 : -1);
+        if (switched) {
+          const activeTab = Tabs.list.find((t) => t.id === Tabs.active);
+          if (activeTab) toast(`Switched to ${activeTab.title}`, 'ok');
+        }
+      }
+    }, { passive: true });
+  }
   input.onkeydown = (e) => {
     if (handleMentionKeydown(view, input, e)) return;
     if (e.key === 'Enter') { e.preventDefault(); send(room.id); }

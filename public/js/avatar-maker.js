@@ -22,7 +22,7 @@ export const DEFAULT_CHIBI = {
   scene: 'cyan_sky',
 };
 
-const SKINS = {
+export const SKINS = {
   pale:    { fill: '#fde7d9', shade: '#efc7b0', name: 'Pale' },
   fair:    { fill: '#f7cfa9', shade: '#e2ae80', name: 'Fair' },
   tan:     { fill: '#c68642', shade: '#9e6226', name: 'Tan / Dark' },
@@ -43,7 +43,7 @@ const SCENES = {
   night:    { name: 'Starry Night',   store: 'bg:night',  svg: '<rect width="120" height="120" fill="#10223b"/><circle cx="94" cy="22" r="10" fill="#fff59d"/><circle cx="24" cy="20" r="2" fill="#fff"/><circle cx="48" cy="14" r="1.5" fill="#fff"/><circle cx="72" cy="34" r="2" fill="#fff"/><circle cx="18" cy="54" r="1.5" fill="#fff"/>' },
 };
 
-const PARTS = {
+export const PARTS = {
   eyes: [
     { id: 'black', label: 'Black' }, { id: 'blue', label: 'Blue' }, { id: 'brown', label: 'Brown' },
     { id: 'green', label: 'Green' }, { id: 'grey', label: 'Grey' }, { id: 'red', label: 'Red' }, { id: 'wink', label: 'Wink' },

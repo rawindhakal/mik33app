@@ -57,12 +57,19 @@ export function seed() {
   );
   for (const u of real) addFriend.run(help.id, u.id);
 
-  // System lobby + starter rooms.
+  // System lobby + official country & game rooms.
   const starters = [
-    { name: 'Lobby', slug: 'lobby', icon: '🏠', desc: 'The main hall — say hello!', system: 1, capacity: 25, category: 'general' },
-    { name: 'Royale Battle', slug: 'royale-battle', icon: '⚔️', desc: 'Official 24/7 Royale Battle Arena — continuous non-stop rounds! Type /royalebattle to launch.', system: 1, capacity: 100, category: 'games' },
-    { name: 'Off Topic', slug: 'off-topic', icon: '🎲', desc: 'Anything goes.', system: 0, capacity: 25, category: 'general' },
-    { name: 'Marketplace Chat', slug: 'market-chat', icon: '🛒', desc: 'Talk shop with merchants.', system: 0, capacity: 25, category: 'general' },
+    { name: 'Lobby', slug: 'lobby', icon: '🏠', desc: 'The main hall — say hello!', system: 1, capacity: 100, category: 'general' },
+    { name: 'Royale Battle', slug: 'royale-battle', icon: '⚔️', desc: 'Official 24/7 Royale Battle Arena — continuous non-stop rounds!', system: 1, capacity: 200, category: 'games' },
+    { name: 'LowCard Arena', slug: 'lowcard-arena', icon: '🃏', desc: 'Fast-paced LowCard rounds — type /lowcard to play!', system: 1, capacity: 150, category: 'games' },
+    { name: 'Teen Patti Lounge', slug: 'teenpatti-lounge', icon: '👑', desc: '3-Card Teen Patti showdown with live pots!', system: 1, capacity: 120, category: 'games' },
+    { name: 'Nepal', slug: 'nepal', icon: '🇳🇵', desc: 'Welcome to Nepal — Namaste sabailai!', system: 1, capacity: 100, category: 'country' },
+    { name: 'India', slug: 'india', icon: '🇮🇳', desc: 'Welcome to India — Chat, play & make friends!', system: 1, capacity: 100, category: 'country' },
+    { name: 'Indonesia', slug: 'indonesia', icon: '🇮🇩', desc: 'Welcome to Indonesia — Halo semuanya!', system: 1, capacity: 100, category: 'country' },
+    { name: 'Maldives', slug: 'maldives', icon: '🇲🇻', desc: 'Welcome to Maldives — Island community room!', system: 1, capacity: 100, category: 'country' },
+    { name: 'Bangladesh', slug: 'bangladesh', icon: '🇧🇩', desc: 'Welcome to Bangladesh — Hang out & play!', system: 1, capacity: 80, category: 'country' },
+    { name: 'Off Topic', slug: 'off-topic', icon: '🎲', desc: 'Anything goes.', system: 0, capacity: 50, category: 'general' },
+    { name: 'Marketplace Chat', slug: 'market-chat', icon: '🛒', desc: 'Talk shop with merchants.', system: 0, capacity: 50, category: 'general' },
   ];
   for (const r of starters) {
     const exists = db.prepare('SELECT id FROM rooms WHERE slug = ?').get(r.slug);

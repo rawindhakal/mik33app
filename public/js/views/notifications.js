@@ -1,237 +1,267 @@
-// Fully functional interactive migAlerts inbox:
-// - Live Socket.IO updates + category filters (All, Unread, Friends, Gifts & Coins, Activity)
-// - Inline actionable buttons: Accept/Decline friend requests, Message, Open Room, Open Wallet, Open Buzz, View Profile
-// - Per-alert mark read, Mark all read, Dismiss single alert, Clear read alerts
+// Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mig33 theme.
 import { api } from '../api.js';
-import {
-  State,
-  loadAlerts,
-  markAlertsRead,
-  markAlertRead,
-  deleteAlert,
-  clearAlerts,
-  openTab,
-  openRoomTab,
-} from '../app.js';
-import { $, $$, esc, giftIconHtml, toast, timeAgo } from '../ui.js';
+import { State, loadAlerts, markAlertRead, deleteAlert, openTab, openRoomTab } from '../app.js';
+import { Tabs } from '../tabs.js';
+import { $, $$, esc, avatarHtml, giftIconHtml, toast, timeAgo } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
 let container = null;
 let bound = false;
-let activeFilter = 'all';
-
-const ICON = {
-  friend_request: '👋',
-  friend_accept: '🤝',
-  gift: '🎁',
-  credit: '💳',
-  mention: '💬',
-  dm: '✉️',
-  footprint: '👣',
-  buzz_like: '❤️',
-  level_up: '⭐',
-  system: '📣',
-};
+let activeFilter = 'all'; // all | mentions | social | rewards | system
+let subView = 'list'; // list | settings
+let prefs = null;
 
 const FILTERS = [
   ['all', 'All'],
-  ['unread', 'Unread'],
-  ['friends', 'Friends'],
-  ['economy', 'Gifts & Coins'],
-  ['activity', 'Activity'],
+  ['mentions', 'Mentions'],
+  ['social', 'Social'],
+  ['rewards', 'Rewards'],
+  ['system', 'System'],
 ];
 
-function matchesFilter(a, filter) {
-  if (filter === 'all') return true;
-  if (filter === 'unread') return !a.isRead;
-  if (filter === 'friends') return ['friend_request', 'friend_accept', 'dm'].includes(a.type);
-  if (filter === 'economy') return ['gift', 'credit'].includes(a.type);
-  if (filter === 'activity') return ['mention', 'footprint', 'buzz_like', 'level_up', 'system'].includes(a.type);
+function matchesFilter(a, f) {
+  if (f === 'all') return true;
+  if (f === 'mentions') return ['mention', 'dm'].includes(a.type);
+  if (f === 'social') return ['friend_request', 'friend_accept', 'footprint', 'buzz_like'].includes(a.type);
+  if (f === 'rewards') return ['gift', 'credit', 'level_up'].includes(a.type);
+  if (f === 'system') return a.type === 'system';
   return true;
 }
 
-export async function renderNotifications(root) {
+function cornerBadge(a) {
+  if (a.type === 'friend_request' || a.type === 'friend_accept') return '<span class="v2-nc-b" style="background:#3b82f6">👤+</span>';
+  if (a.type === 'footprint') return '<span class="v2-nc-b" style="background:#14b8a6">👁</span>';
+  if (a.type === 'gift') return '<span class="v2-nc-b" style="background:#ec4899">🎁</span>';
+  if (a.type === 'mention') return '<span class="v2-nc-b" style="background:#8b5cf6">@</span>';
+  if (a.type === 'credit') return '<span class="v2-nc-b" style="background:#f59e0b">💳</span>';
+  if (a.type === 'level_up') return '<span class="v2-nc-b" style="background:#eab308">🏆</span>';
+  return '<span class="v2-nc-b" style="background:var(--accent)">🔔</span>';
+}
+
+function isToday(ts) {
+  if (!ts) return false;
+  const d = new Date(String(ts).includes('T') ? ts : String(ts).replace(' ', 'T') + 'Z');
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+
+export async function renderNotifications(root, opts = {}) {
   container = root;
-  root.innerHTML = `
-    <div class="view-head">
-      <span class="mig-alert-ic">!</span>
-      <h2>migAlerts</h2>
-      <span class="sub" id="notif-summary"></span>
-      <span class="spacer"></span>
-      <button class="btn-ghost btn-sm" id="notif-refresh" title="Refresh alerts">↻ Refresh</button>
-      <button class="btn-cyan btn-sm" id="notif-markall">✓ Mark all read</button>
-      <button class="btn-ghost btn-sm" id="notif-clearread" title="Remove already-read alerts">🗑 Clear read</button>
-    </div>
-    <div class="view-body">
-      <div class="bz-filters" id="notif-filters" style="margin-bottom:12px"></div>
-      <div id="notif-list" class="flex-col" style="gap:8px"></div>
-    </div>`;
-
-  $('#notif-refresh', root).onclick = async () => {
-    await loadAlerts();
-    paint();
-    toast('migAlerts refreshed', 'ok');
-  };
-  $('#notif-markall', root).onclick = async () => {
-    await markAlertsRead();
-    paint();
-    toast('All alerts marked read', 'ok');
-  };
-  $('#notif-clearread', root).onclick = async () => {
-    await clearAlerts(false);
-    paint();
-    toast('Cleared read alerts', 'ok');
-  };
-
-  paint();
-  await loadAlerts();
-  paint();
+  subView = opts?.subView === 'settings' ? 'settings' : 'list';
   bindEvents();
+  if (subView === 'settings') return paintSettings();
+  await loadAlerts();
+  paintList();
 }
 
-function actionButtonsHtml(a) {
-  const b = a.body || {};
-  const btns = [];
-
-  if (a.type === 'friend_request') {
-    if (b.pending && b.reqId) {
-      btns.push(`<button class="btn-ok btn-sm" data-act="accept" data-reqid="${b.reqId}" data-aid="${a.id}">✓ Accept</button>`);
-      if (b.fromId) btns.push(`<button class="btn-ghost btn-sm" data-act="decline" data-uid="${b.fromId}" data-aid="${a.id}">✕ Decline</button>`);
-    } else if (b.reqId) {
-      btns.push(`<span class="muted" style="font-size:11px;font-weight:700">Handled</span>`);
-    }
-  }
-  if ((a.type === 'friend_accept' || a.type === 'dm') && b.fromId) {
-    btns.push(`<button class="btn-cyan btn-sm" data-act="dm" data-uid="${b.fromId}" data-aid="${a.id}">💬 Message</button>`);
-  }
-  if ((a.type === 'gift' || a.type === 'mention') && b.roomId) {
-    btns.push(`<button class="btn-cyan btn-sm" data-act="room" data-rid="${b.roomId}" data-aid="${a.id}">💬 Open Room</button>`);
-  }
-  if (a.type === 'credit') {
-    btns.push(`<button class="btn-cyan btn-sm" data-act="wallet" data-aid="${a.id}">💳 Wallet</button>`);
-  }
-  if (a.type === 'buzz_like') {
-    btns.push(`<button class="btn-cyan btn-sm" data-act="buzz" data-aid="${a.id}">⚡ Open Buzz</button>`);
-  }
-  if (a.type === 'level_up') {
-    btns.push(`<button class="btn-cyan btn-sm" data-act="profile-self" data-aid="${a.id}">🏅 My Profile</button>`);
-  }
-  if (b.fromId) {
-    btns.push(`<button class="btn-ghost btn-sm" data-act="view" data-uid="${b.fromId}" data-aid="${a.id}">👤 Profile</button>`);
-  }
-  return btns.length ? `<div class="ar-actions">${btns.join('')}</div>` : '';
+export async function renderNotifSettings(root) {
+  return renderNotifications(root, { subView: 'settings' });
 }
 
-function paint() {
+function paintList() {
   if (!container?.isConnected) return;
-  const summary = $('#notif-summary', container);
-  const unread = State.alerts.filter((a) => !a.isRead).length;
-  if (summary) summary.textContent = unread ? `${unread} unread` : `${State.alerts.length} total`;
+  const filtered = State.alerts.filter((a) => matchesFilter(a, activeFilter));
+  const todayList = filtered.filter((a) => isToday(a.createdAt));
+  const earlierList = filtered.filter((a) => !isToday(a.createdAt));
 
-  const filterBar = $('#notif-filters', container);
-  if (filterBar) {
-    filterBar.innerHTML = FILTERS.map(([k, label]) => {
-      const count = State.alerts.filter((a) => matchesFilter(a, k)).length;
-      return `<button class="bz-chip ${activeFilter === k ? 'active' : ''}" data-nf="${k}">${label}${count ? ` (${count})` : ''}</button>`;
-    }).join('');
-    $$('[data-nf]', filterBar).forEach((b) => (b.onclick = () => {
-      activeFilter = b.dataset.nf;
-      paint();
-    }));
-  }
+  const renderCard = (a) => {
+    const b = a.body || {};
+    const msg = b.message || a.type;
+    const fromName = b.fromName || b.username || '';
+    const isGift = a.type === 'gift';
+    const reqId = b.requestId || b.reqId;
+    const isReq = a.type === 'friend_request' && reqId && b.pending !== false && !b.handled;
+    const isFollow = a.type === 'friend_accept';
+    const quoteMatch = isGift ? String(msg).match(/:\s*"([^"]+)"/) : null;
+    const cleanHeadline = quoteMatch ? String(msg).replace(/:\s*"[^"]+"/, '') : msg;
 
-  const host = $('#notif-list', container);
-  if (!host) return;
-  const list = State.alerts.filter((a) => matchesFilter(a, activeFilter));
-  if (!list.length) {
-    host.innerHTML = `<div class="card muted" style="text-align:center;padding:36px">${
-      activeFilter === 'unread' ? 'You are all caught up — no unread alerts!' : 'No alerts in this category yet.'
-    }</div>`;
-    return;
-  }
-
-  host.innerHTML = list.map((a) => {
-    const icon = a.body?.giftIcon || ICON[a.type] || '📣';
-    const msg = a.body?.message || a.type;
     return `
-      <div class="alert-row ${a.isRead ? '' : 'unread'}" data-alert-id="${a.id}">
-        <span class="ar-icon">${giftIconHtml(icon, 24)}</span>
-        <div class="ar-body">
-          <div class="ar-msg">${esc(msg)}</div>
-          <div class="ar-meta">
-            <span>${timeAgo(a.createdAt)}</span>
-            ${a.isRead ? '' : '<span class="ar-dot">● New</span>'}
-          </div>
-          ${actionButtonsHtml(a)}
+      <div class="v2-card v2-notif-card ${a.isRead ? '' : 'unread'}" data-aid="${a.id}">
+        <div class="v2-notif-ava" data-uid="${b.fromId || ''}">
+          ${fromName
+            ? avatarHtml({}, fromName, 'md')
+            : `<div class="v2-notif-ic-circle">${a.type === 'level_up' ? '🏆' : a.type === 'credit' ? '💳' : '🔔'}</div>`}
+          ${cornerBadge(a)}
         </div>
-        <button class="ar-del" data-del-alert="${a.id}" title="Dismiss">✕</button>
+        <div class="v2-notif-body">
+          <div class="v2-notif-txt">${esc(cleanHeadline)}</div>
+          ${quoteMatch ? `<div class="v2-notif-quote">“${esc(quoteMatch[1])}”</div>` : ''}
+          <div class="v2-notif-time">${esc(timeAgo(a.createdAt))}${a.isRead ? '' : ' · <b style="color:var(--accent)">New</b>'}</div>
+        </div>
+        <div class="v2-notif-right">
+          ${isGift && b.giftIcon
+            ? `<div class="v2-notif-gift-thumb">${giftIconHtml(b.giftIcon, 34)}</div>`
+            : isReq
+              ? `<button class="v2-pill-btn primary" data-acc="${reqId}" data-al="${a.id}">Accept</button>`
+              : isFollow
+                ? '<span class="v2-soft-tag">Friends</span>'
+                : b.roomId
+                  ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(b.roomName || 'Room')}">Open</button>`
+                  : `<button class="v2-icon-x" data-del="${a.id}" title="Dismiss">✕</button>`}
+        </div>
       </div>`;
-  }).join('');
+  };
 
-  // Click card to mark read
-  $$('.alert-row', host).forEach((row) => {
-    row.onclick = (e) => {
-      if (e.target.closest('button')) return;
-      markAlertRead(Number(row.dataset.alertId));
-    };
-  });
+  container.innerHTML = `
+    <div class="v2-sub-shell">
+      <div class="v2-sub-header has-pill">
+        <div class="v2-sh-row">
+          <button class="v2-back-btn" id="nt-back" aria-label="Back">←</button>
+          <h2>Notifications</h2>
+          <button class="v2-sh-act" id="nt-settings-btn" title="Notification Settings">⚙️</button>
+        </div>
+        <div class="v2-float-tabs">
+          ${FILTERS.map(([k, lbl]) => `
+            <button class="v2-ft-btn ${activeFilter === k ? 'active' : ''}" data-nf="${k}">${lbl}</button>`).join('')}
+        </div>
+      </div>
 
-  // Dismiss single alert
-  $$('[data-del-alert]', host).forEach((b) => {
-    b.onclick = (e) => {
-      e.stopPropagation();
-      deleteAlert(Number(b.dataset.delAlert));
-    };
-  });
+      <div class="v2-page v2-sub-body">
+        ${!filtered.length
+          ? '<div class="v2-card v2-empty">You’re all caught up — no notifications here yet!</div>'
+          : `
+            ${todayList.length ? `<div class="v2-sec-head"><h3>Today</h3></div><div class="v2-stack">${todayList.map(renderCard).join('')}</div>` : ''}
+            ${earlierList.length ? `<div class="v2-sec-head"><h3>Earlier</h3></div><div class="v2-stack">${earlierList.map(renderCard).join('')}</div>` : ''}
+          `}
+      </div>
+    </div>
+  `;
 
-  // Inline alert actions
-  $$('[data-act]', host).forEach((b) => {
-    b.onclick = async (e) => {
-      e.stopPropagation();
-      const act = b.dataset.act;
-      const aid = Number(b.dataset.aid);
-      if (aid) markAlertRead(aid);
+  $('#nt-back', container).onclick = () => Tabs.goBack();
+  $('#nt-settings-btn', container).onclick = () => { subView = 'settings'; paintSettings(); };
+  $$('[data-nf]', container).forEach((b) => (b.onclick = () => { activeFilter = b.dataset.nf; paintList(); }));
+  $$('.v2-notif-card', container).forEach((row) => (row.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    markAlertRead(Number(row.dataset.aid));
+    row.classList.remove('unread');
+  }));
+  $$('[data-uid]', container).forEach((el) => (el.onclick = (e) => {
+    const id = Number(el.dataset.uid);
+    if (id) { e.stopPropagation(); viewUser(id); }
+  }));
+  $$('[data-del]', container).forEach((b) => (b.onclick = async (e) => {
+    e.stopPropagation();
+    await deleteAlert(Number(b.dataset.del));
+    paintList();
+  }));
+  $$('[data-acc]', container).forEach((b) => (b.onclick = async (e) => {
+    e.stopPropagation();
+    try {
+      await api.post(`/friends/request/${b.dataset.acc}/respond`, { accept: true });
+      await markAlertRead(Number(b.dataset.al));
+      toast('Friend request accepted!', 'ok');
+      await loadAlerts();
+      paintList();
+    } catch (err) { toast(err.message, 'err'); }
+  }));
+  $$('[data-openrm]', container).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    openRoomTab({ id: Number(b.dataset.openrm), name: b.dataset.rmname || 'Chatroom', icon: '💬' });
+  }));
+}
 
-      if (act === 'accept') {
-        try {
-          await api.post('/friends/accept', { reqId: Number(b.dataset.reqid) });
-          toast('Friend request accepted! 🤝', 'ok');
-          await loadAlerts();
-          paint();
-        } catch (err) { toast(err.message, 'err'); }
-      } else if (act === 'decline') {
-        try {
-          await api.post('/friends/remove', { userId: Number(b.dataset.uid) });
-          toast('Friend request declined', 'ok');
-          await loadAlerts();
-          paint();
-        } catch (err) { toast(err.message, 'err'); }
-      } else if (act === 'dm') {
-        try {
-          const { room } = await api.post('/rooms/dm', { userId: Number(b.dataset.uid) });
-          openRoomTab(room);
-        } catch (err) { toast(err.message, 'err'); }
-      } else if (act === 'room') {
-        try {
-          const { rooms } = await api.get('/rooms');
-          const r = rooms.find((x) => x.id === Number(b.dataset.rid));
-          if (r) openRoomTab(r);
-          else { toast('Room is no longer available', 'err'); openTab('rooms'); }
-        } catch (err) { toast(err.message, 'err'); }
-      } else if (act === 'wallet' || act === 'profile-self') {
-        openTab('profile');
-      } else if (act === 'buzz') {
-        openTab('buzz');
-      } else if (act === 'view') {
-        viewUser(Number(b.dataset.uid));
-      }
-    };
-  });
+async function paintSettings() {
+  if (!container?.isConnected) return;
+  if (!prefs) {
+    try {
+      const data = await api.get('/community/settings');
+      prefs = data.notifications || {};
+    } catch { prefs = {}; }
+  }
+
+  const sw = (key, icon, bg, label, sub = '') => `
+    <label class="v2-set-row">
+      <span class="v2-set-ic" style="background:${bg}">${icon}</span>
+      <span class="v2-set-txt">
+        <b>${label}</b>
+        ${sub ? `<small>${sub}</small>` : ''}
+      </span>
+      <span class="v2-switch">
+        <input type="checkbox" data-npref="${key}" ${prefs[key] !== false ? 'checked' : ''}/>
+        <span class="v2-sw-track"></span>
+      </span>
+    </label>`;
+
+  container.innerHTML = `
+    <div class="v2-sub-shell">
+      <div class="v2-sub-header">
+        <div class="v2-sh-row">
+          <button class="v2-back-btn" id="ns-back" aria-label="Back">←</button>
+          <h2>Notification Settings</h2>
+          <span></span>
+        </div>
+      </div>
+      <div class="v2-page v2-sub-body">
+        <div class="v2-card v2-list-card">
+          ${sw('push_enabled', '🔔', '#e0f2fe', 'Push Notifications', 'Receive push notifications for new messages and coins')}
+        </div>
+        <div class="v2-helper-txt">Choose what mig33 notifies you about. These apply to your account on every device.</div>
+
+        <div class="v2-sec-lbl">Gifts &amp; coins</div>
+        <div class="v2-card v2-list-card">
+          ${sw('gifts_received', '🎁', '#fce7f3', 'Gifts received')}
+        </div>
+
+        <div class="v2-sec-lbl">Social</div>
+        <div class="v2-card v2-list-card">
+          ${sw('new_followers', '👤+', '#dbeafe', 'New followers')}
+          ${sw('friend_requests', '👤+', '#dbeafe', 'Friend requests')}
+          ${sw('friend_requests_accepted', '🤝', '#dbeafe', 'Friend requests accepted')}
+          ${sw('profile_visits', '👁', '#ccfbf1', 'Profile visits')}
+        </div>
+
+        <div class="v2-sec-lbl">Posts</div>
+        <div class="v2-card v2-list-card">
+          ${sw('post_comments', '💬', '#dcfce7', 'Comments on your posts')}
+          ${sw('mentions', '@', '#ede9fe', 'Mentions')}
+          ${sw('reel_repost', '🔔', '#f1f5f9', 'Reel repost')}
+          ${sw('comment_like', '🔔', '#f1f5f9', 'Comment like')}
+        </div>
+
+        <div class="v2-sec-lbl">Stories</div>
+        <div class="v2-card v2-list-card">
+          ${sw('story_mention', '@', '#ede9fe', 'Story mention')}
+          ${sw('story_repost', '📖', '#fae8ff', 'Story repost')}
+        </div>
+
+        <div class="v2-sec-lbl">Achievements</div>
+        <div class="v2-card v2-list-card">
+          ${sw('achievements', '🏆', '#fef9c3', 'Achievements')}
+        </div>
+
+        <div class="v2-sec-lbl">Missions</div>
+        <div class="v2-card v2-list-card">
+          ${sw('mission_reminder', '🔔', '#f1f5f9', 'Mission reminder')}
+        </div>
+
+        <div class="v2-sec-lbl">Live</div>
+        <div class="v2-card v2-list-card">
+          ${sw('live_started', '🔔', '#f1f5f9', 'Live started')}
+        </div>
+
+        <div class="v2-lock-note">🔒 Coins you receive and direct messages always come through. Those cannot be switched off.</div>
+      </div>
+    </div>
+  `;
+
+  $('#ns-back', container).onclick = () => {
+    if (Tabs.active === 'notif_settings') Tabs.goBack();
+    else { subView = 'list'; paintList(); }
+  };
+
+  $$('[data-npref]', container).forEach((inp) => (inp.onchange = async () => {
+    const key = inp.dataset.npref;
+    prefs[key] = inp.checked;
+    try {
+      await api.patch('/community/settings', { notifications: { [key]: inp.checked } });
+    } catch (e) { toast(e.message, 'err'); }
+  }));
 }
 
 function bindEvents() {
   if (bound) return;
   bound = true;
-  document.addEventListener('mik:mikAlert', () => { if (container?.isConnected) paint(); });
-  document.addEventListener('mik:alerts-updated', () => { if (container?.isConnected) paint(); });
+  document.addEventListener('mik:alerts-updated', () => {
+    if (container?.isConnected && subView === 'list') paintList();
+  });
 }

@@ -1,0 +1,221 @@
+// Slide-Out Profile & Navigation Drawer (exact placement from Screenshot 1, in mig33 theme).
+import { api } from './api.js';
+import { State, openTab, logout, refreshMe } from './app.js';
+import { $, $$, esc, avatarHtml, eggSvg, toast } from './ui.js';
+
+let liveContestCount = 1;
+
+export function setDrawerContestCount(n) {
+  liveContestCount = Number(n || 0);
+  const pill = $('#drw-contest-pill');
+  if (pill) {
+    pill.textContent = `● ${liveContestCount} live`;
+    pill.classList.toggle('hidden', liveContestCount <= 0);
+  }
+}
+
+export function openDrawer() {
+  renderDrawer();
+  const d = $('#nav-drawer');
+  const b = $('#drawer-backdrop');
+  if (!d || !b) return;
+  b.classList.remove('hidden');
+  d.classList.add('open');
+  d.setAttribute('aria-hidden', 'false');
+}
+
+export function closeDrawer() {
+  const d = $('#nav-drawer');
+  const b = $('#drawer-backdrop');
+  if (!d || !b) return;
+  d.classList.remove('open');
+  d.setAttribute('aria-hidden', 'true');
+  b.classList.add('hidden');
+}
+
+function roleCircle(role) {
+  if (role === 'super_admin') return '<span class="drw-rc" style="background:#4cbb17">S</span>';
+  if (role === 'platform_admin' || role === 'admin') return '<span class="drw-rc" style="background:#f59e0b">A</span>';
+  if (role === 'staff') return '<span class="drw-rc" style="background:#10b981">S</span>';
+  if (role === 'moderator') return '<span class="drw-rc" style="background:#8b5cf6">M</span>';
+  return '<span class="drw-rc" style="background:#0ea5e9">U</span>';
+}
+
+export function renderDrawer() {
+  const host = $('#nav-drawer');
+  if (!host || !State.me) return;
+  const u = State.me;
+  const p = u.progress || { level: u.level || 1, percent: 0, intoLevel: 0, neededForNext: 100 };
+  const xpLeft = Math.max(0, (p.neededForNext || 100) - (p.intoLevel || 0));
+  const curStatus = u.status || 'online';
+  const isStaff = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator'].includes(u.role);
+
+  const statuses = [
+    ['online', 'Online', '#22c55e'],
+    ['busy', 'Busy', '#ef4444'],
+    ['away', 'Away', '#f59e0b'],
+    ['offline', 'Offline', '#94a3b8'],
+  ];
+
+  host.innerHTML = `
+    <div class="drw-head">
+      <div class="drw-profile-row" id="drw-open-profile">
+        <div class="drw-ava-wrap">
+          ${avatarHtml(u.avatar, u.username, 'md', u.activeFrame)}
+          <span class="st-dot ${esc(curStatus)}"></span>
+        </div>
+        <div class="drw-user-meta">
+          <div class="drw-disp">${esc(u.displayName || u.username)}</div>
+          <div class="drw-uname">${roleCircle(u.role)} <span>@${esc(u.username)}</span></div>
+        </div>
+        <span class="drw-chev">›</span>
+      </div>
+
+      <div class="drw-status-pill">
+        <span class="drw-sp-ic">💬</span>
+        <input id="drw-status-input" maxlength="100" value="${esc(u.statusMessage || '')}" placeholder="Set a status message"/>
+        <button id="drw-status-save" class="drw-sp-edit" title="Save status">✏️</button>
+      </div>
+
+      <div class="drw-presence-bar">
+        ${statuses.map(([k, lbl, col]) => `
+          <button type="button" class="drw-pres-btn ${curStatus === k ? 'active' : ''}" data-pres="${k}">
+            <span class="drw-pres-dot" style="background:${col}"></span>${lbl}
+          </button>`).join('')}
+      </div>
+
+      <div class="drw-lvl-row">
+        <span class="drw-lvl-left"><span class="drw-egg">${eggSvg()}</span> <b>Level ${p.level}</b></span>
+        <span class="drw-lvl-right">${xpLeft.toLocaleString()} XP to Lv ${p.level + 1}</span>
+      </div>
+      <div class="drw-xp-track"><div class="drw-xp-fill" style="width:${Math.max(4, p.percent || 0)}%"></div></div>
+    </div>
+
+    <div class="drw-body">
+      <div class="drw-card">
+        <button class="drw-item" data-go="market">
+          <span class="drw-ic" style="background:#0ea5e9">🛒</span>
+          <span class="drw-lbl">Store &amp; Rewards</span>
+          <span class="drw-credit-pill">💳 ${(u.mikCredit ?? 0).toLocaleString()}</span>
+        </button>
+        <button class="drw-item" data-go="avatar_maker">
+          <span class="drw-ic" style="background:#f97316">🎨</span>
+          <span class="drw-lbl">Avatar Maker</span>
+        </button>
+        <button class="drw-item" data-go="peoples">
+          <span class="drw-ic" style="background:#3b82f6">👥</span>
+          <span class="drw-lbl">Peoples</span>
+        </button>
+        <button class="drw-item" data-go="leaderboard">
+          <span class="drw-ic" style="background:#f59e0b">🏆</span>
+          <span class="drw-lbl">Leaderboards</span>
+        </button>
+        <button class="drw-item" data-go="contests">
+          <span class="drw-ic" style="background:#7c3aed">🏅</span>
+          <span class="drw-lbl">Contests</span>
+          <span class="drw-live-pill ${liveContestCount > 0 ? '' : 'hidden'}" id="drw-contest-pill">● ${liveContestCount} live</span>
+        </button>
+        <button class="drw-item" data-go="funzone">
+          <span class="drw-ic" style="background:#ec4899">🎮</span>
+          <span class="drw-lbl">Fun Zone</span>
+        </button>
+        <button class="drw-item" data-go="announcements">
+          <span class="drw-ic" style="background:#14b8a6">📢</span>
+          <span class="drw-lbl">Announcements</span>
+        </button>
+      </div>
+
+      <div class="drw-sec-lbl">YOU</div>
+      <div class="drw-card">
+        <button class="drw-item" data-go="profile">
+          <span class="drw-ic" style="background:#6366f1">👤</span>
+          <span class="drw-lbl">My Profile</span>
+        </button>
+        <button class="drw-item" data-go="merchant">
+          <span class="drw-ic" style="background:#10b981">🏪</span>
+          <span class="drw-lbl">Become a Merchant</span>
+        </button>
+        ${isStaff ? `
+        <a class="drw-item" href="/admin" style="text-decoration:none">
+          <span class="drw-ic" style="background:#4cbb17">🛡️</span>
+          <span class="drw-lbl">Super Admin Panel</span>
+        </a>` : ''}
+      </div>
+
+      <div class="drw-sec-lbl">HELP &amp; SETTINGS</div>
+      <div class="drw-card">
+        <button class="drw-item" data-go="settings">
+          <span class="drw-ic" style="background:#64748b">⚙️</span>
+          <span class="drw-lbl">Settings</span>
+        </button>
+        <button class="drw-item" data-go="help">
+          <span class="drw-ic" style="background:#0ea5e9">❓</span>
+          <span class="drw-lbl">Help &amp; Support</span>
+        </button>
+        <button class="drw-item" data-go="about">
+          <span class="drw-ic" style="background:#94a3b8">ℹ️</span>
+          <span class="drw-lbl">About</span>
+        </button>
+      </div>
+
+      <div class="drw-social-row">
+        <a class="drw-soc-btn" href="/api/releases/download/latest" download title="Download Android APK">📱</a>
+        <button class="drw-soc-btn" id="drw-copy-link" title="Copy mig33 invite link">🔗</button>
+        <button class="drw-soc-btn" data-go="buzz" title="Live Buzz">⚡</button>
+      </div>
+
+      <button class="drw-logout-btn" id="drw-logout">↪ Log out</button>
+    </div>
+  `;
+
+  $('#drw-open-profile', host).onclick = () => { closeDrawer(); openTab('profile'); };
+  $$('[data-go]', host).forEach((b) => (b.onclick = () => { closeDrawer(); openTab(b.dataset.go); }));
+  $('#drw-logout', host).onclick = () => { closeDrawer(); logout(); };
+
+  const copyBtn = $('#drw-copy-link', host);
+  if (copyBtn) {
+    copyBtn.onclick = async () => {
+      try { await navigator.clipboard.writeText(location.origin); toast('mig33 link copied!', 'ok'); }
+      catch { toast(location.origin, 'ok'); }
+    };
+  }
+
+  // Save inline status message
+  const statusInput = $('#drw-status-input', host);
+  const saveStatus = async () => {
+    const val = statusInput.value.trim();
+    if (val === (State.me.statusMessage || '')) return;
+    try {
+      await api.post('/users/me/status', { status: State.me.status || 'online', statusMessage: val });
+      State.me.statusMessage = val;
+      State.socket?.emit('status:set', { status: State.me.status || 'online', statusMessage: val });
+      toast('Status updated', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#drw-status-save', host).onclick = saveStatus;
+  statusInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); statusInput.blur(); saveStatus(); } });
+
+  // Switch presence
+  $$('[data-pres]', host).forEach((btn) => (btn.onclick = async () => {
+    const next = btn.dataset.pres;
+    try {
+      await api.post('/users/me/status', { status: next, statusMessage: State.me.statusMessage || '' });
+      State.me.status = next;
+      State.socket?.emit('status:set', { status: next, statusMessage: State.me.statusMessage || '' });
+      renderDrawer();
+      toast(`Status: ${next}`, 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+export function initDrawerShell() {
+  const menuBtn = $('#shell-menu-btn');
+  const backdrop = $('#drawer-backdrop');
+  if (menuBtn) menuBtn.onclick = openDrawer;
+  if (backdrop) backdrop.onclick = closeDrawer;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+  document.addEventListener('mik:me-updated', () => {
+    if ($('#nav-drawer')?.classList.contains('open')) renderDrawer();
+  });
+  api.get('/community/contests').then((d) => setDrawerContestCount(d?.liveCount ?? 0)).catch(() => {});
+}

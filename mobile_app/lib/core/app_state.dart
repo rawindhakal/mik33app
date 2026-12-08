@@ -26,14 +26,17 @@ class AppState extends ChangeNotifier {
 
   bool initialized = false;
   bool onboardingSeen = false;
-  ThemeMode themeMode = ThemeMode.system; // Light, Night, or Auto
+  ThemeMode themeMode = ThemeMode.light; // Light, Night, or Auto
+  String accentKey = 'blue'; // blue (mig33 default) | orange | green | red | purple
   MigUser? me;
 
-  // Navigation state: 0: Home, 1: Friends, 2: Buzz, 3: Rooms, 4: Games, 5: Store, 6: Profile
+  // Navigation state: 0: Home, 1: Friends, 2: Chatrooms, 3: Chats
   int bottomTab = 0;
   int storeInitialTab = 3; // Defaults to Daily Rewards tab when opening Store
   int? activeChatRoomId; // non-null when viewing an open room/DM tab
   Map<String, dynamic>? rewardsSummary;
+  int liveContestCount = 1;
+  List<int> recentRoomIds = [];
 
   // Friends, Alerts & Public Buzz Feed
   List<MigUser> friends = [];
@@ -61,7 +64,9 @@ class AppState extends ChangeNotifier {
   Future<void> bootstrap() async {
     final prefs = await SharedPreferences.getInstance();
     onboardingSeen = prefs.getBool('mig33_onboarding_done') ?? false;
-    final savedTheme = prefs.getString('mig33_theme_mode') ?? 'auto';
+    final savedTheme = prefs.getString('mig33_theme_mode') ?? 'light';
+    accentKey = prefs.getString('mig33_accent_key') ?? 'blue';
+    recentRoomIds = (prefs.getStringList('mig33_recent_rooms') ?? []).map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toList();
     gameChatFilter = prefs.getString('mig33_game_chat_filter') == 'results' ? 'results' : 'all';
     themeMode = savedTheme == 'light'
         ? ThemeMode.light
@@ -97,6 +102,22 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final v = mode == ThemeMode.light ? 'light' : mode == ThemeMode.dark ? 'dark' : 'auto';
     await prefs.setString('mig33_theme_mode', v);
+  }
+
+  Future<void> setAccentKey(String key) async {
+    accentKey = key;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('mig33_accent_key', key);
+  }
+
+  Future<void> trackVisitedRoom(int roomId) async {
+    if (roomId <= 0) return;
+    recentRoomIds.remove(roomId);
+    recentRoomIds.insert(0, roomId);
+    if (recentRoomIds.length > 8) recentRoomIds = recentRoomIds.sublist(0, 8);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('mig33_recent_rooms', recentRoomIds.map((e) => '$e').toList());
   }
 
   Future<void> setGameChatFilter(String mode) async {
@@ -251,6 +272,23 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> postBuzzShoutout(String text) async {
+    await api.post('/buzz', {'text': text});
+    await refreshBuzz();
+  }
+
+  Future<void> respondFriendRequest(int reqId, bool accept) async {
+    await api.post('/friends/request/$reqId/respond', {'accept': accept});
+    await refreshFriends();
+    await refreshAlerts();
+  }
+
+  Future<void> updateStatus(String status, String statusMessage) async {
+    await api.post('/users/me/status', {'status': status, 'statusMessage': statusMessage});
+    _socket?.emit('status:set', {'status': status, 'statusMessage': statusMessage});
+    await refreshMe();
+  }
+
   Future<void> refreshMe() async {
     if (me == null) return;
     try {
@@ -366,7 +404,7 @@ class AppState extends ChangeNotifier {
   // --- Navigation helpers ---------------------------------------------------
   void selectBottomTab(int idx) {
     activeChatRoomId = null;
-    bottomTab = idx;
+    bottomTab = idx.clamp(0, 3);
     notifyListeners();
   }
 
@@ -375,6 +413,15 @@ class AppState extends ChangeNotifier {
     activeChatRoomId = roomId;
     openChats[roomId]!.unread = 0;
     notifyListeners();
+  }
+
+  void switchAdjacentChat(int delta) {
+    if (openChats.length < 2 || activeChatRoomId == null) return;
+    final keys = openChats.keys.toList();
+    final idx = keys.indexOf(activeChatRoomId!);
+    if (idx < 0) return;
+    final nextIdx = (idx + delta + keys.length) % keys.length;
+    switchToChat(keys[nextIdx]);
   }
 
   Future<bool> openRoom(MigRoom room) async {
@@ -426,6 +473,7 @@ class AppState extends ChangeNotifier {
     }
     openChats[room.id] = session;
     activeChatRoomId = room.id;
+    if (!room.isDm) trackVisitedRoom(room.id);
     notifyListeners();
     if (!room.isDm) {
       _loadParticipants(room.id);

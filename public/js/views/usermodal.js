@@ -49,6 +49,9 @@ export async function viewUser(userId) {
       ${data.gifts?.length
         ? `<div class="flex" style="justify-content:center;flex-wrap:wrap;gap:6px;margin-top:6px">${data.gifts.map((g) => `<span title="${esc(g.name)}" style="display:inline-flex;align-items:center;gap:2px">${giftIconHtml(g.icon, 22)}<span style="font-size:11px" class="muted">×${g.c}</span></span>`).join('')}</div>`
         : ''}
+      ${data.joinedRooms?.length
+        ? `<div style="margin-top:10px"><div class="muted" style="font-size:11px;margin-bottom:4px">Currently in rooms</div><div class="flex" style="justify-content:center;flex-wrap:wrap;gap:5px">${data.joinedRooms.map((r) => `<button class="v2-pill-btn" data-jrm="${r.id}" data-jname="${esc(r.name)}" data-jic="${esc(r.icon || '💬')}">${esc(r.icon || '💬')} ${esc(r.name)}</button>`).join('')}</div></div>`
+        : ''}
     </div>
     <div class="row" style="margin-top:16px">
       <button class="btn-primary" data-msg style="flex:1">💬 Message</button>
@@ -56,7 +59,10 @@ export async function viewUser(userId) {
         : rel === 'pending' ? '<button class="btn-ghost" disabled style="flex:1">Request pending</button>'
         : '<button class="btn-ok" data-add style="flex:1">＋ Add friend</button>'}
     </div>
-    <div class="row" style="margin-top:8px"><button class="btn-ghost" data-close style="flex:1">Close</button></div>`;
+    <div class="row" style="margin-top:8px">
+      <button class="btn-ghost" data-blk style="flex:1;color:#dc2626">${data.isBlocked ? '🔓 Unblock' : '🚫 Block'}</button>
+      <button class="btn-ghost" data-close style="flex:1">Close</button>
+    </div>`;
 
   $('[data-close]', bg).onclick = close;
   $('[data-msg]', bg).onclick = async () => {
@@ -68,4 +74,20 @@ export async function viewUser(userId) {
     try { await api.post('/friends/request', { userId: u.id }); toast('Friend request sent 👋', 'ok'); close(); }
     catch (e) { toast(e.message, 'err'); }
   };
+  $('[data-blk]', bg).onclick = async () => {
+    try {
+      if (data.isBlocked) {
+        await api.del(`/community/blocks/${u.id}`);
+        toast(`Unblocked @${u.username}`, 'ok');
+      } else {
+        await api.post('/community/blocks', { userId: u.id });
+        toast(`Blocked @${u.username}`, 'ok');
+      }
+      close();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $$('[data-jrm]', bg).forEach((b) => (b.onclick = () => {
+    close();
+    openRoomTab({ id: Number(b.dataset.jrm), name: b.dataset.jname, icon: b.dataset.jic || '💬' });
+  }));
 }

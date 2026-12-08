@@ -1,0 +1,251 @@
+import 'package:flutter/material.dart';
+import '../core/app_state.dart';
+import '../core/theme.dart';
+import '../widgets/mig_widgets.dart';
+import '../widgets/user_profile_sheet.dart';
+
+/// 4th Primary Pill Tab — Chats: Active Open Chatrooms, Open Direct Chats & Quick Message Friends.
+class ChatsScreen extends StatefulWidget {
+  final AppState app;
+  const ChatsScreen({super.key, required this.app});
+
+  @override
+  State<ChatsScreen> createState() => _ChatsScreenState();
+}
+
+class _ChatsScreenState extends State<ChatsScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    final acc = MigAccent.of(widget.app.accentKey);
+    final term = _query.trim().toLowerCase();
+
+    final openList = widget.app.openChats.values
+        .where((s) => term.isEmpty || s.room.name.toLowerCase().contains(term))
+        .toList();
+    final openRooms = openList.where((s) => !s.room.isDm).toList();
+    final openDms = openList.where((s) => s.room.isDm).toList();
+    final friends = widget.app.friends
+        .where((f) => term.isEmpty || f.username.toLowerCase().contains(term))
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
+      children: [
+        // Search pill
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: pal.card,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: pal.border),
+          ),
+          child: TextField(
+            onChanged: (v) => setState(() => _query = v),
+            style: TextStyle(color: pal.ink, fontSize: 14),
+            decoration: InputDecoration(
+              icon: Icon(Icons.search_rounded, color: pal.muted, size: 20),
+              hintText: 'Search open rooms and direct chats…',
+              hintStyle: TextStyle(color: pal.muted, fontSize: 14),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Active Chatrooms
+        Row(
+          children: [
+            Text('Active Chatrooms', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
+            const SizedBox(width: 6),
+            Text('${openRooms.length}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: pal.muted)),
+            const Spacer(),
+            GestureDetector(
+              onTap: () => widget.app.selectBottomTab(2),
+              child: Text('Browse rooms ›', style: TextStyle(color: acc.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: pal.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: pal.border),
+          ),
+          child: openRooms.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Center(
+                    child: Text(
+                      'No open chatrooms yet — join any room from Chatrooms!\nTip: Open 2+ rooms and swipe left/right to switch.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: pal.muted, fontSize: 13, height: 1.45),
+                    ),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (int i = 0; i < openRooms.length; i++) ...[
+                      if (i > 0) Divider(height: 1, color: pal.border),
+                      ListTile(
+                        onTap: () => widget.app.switchToChat(openRooms[i].room.id),
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: acc.soft,
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Text(openRooms[i].room.icon, style: const TextStyle(fontSize: 22)),
+                        ),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                openRooms[i].room.name,
+                                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: pal.ink),
+                              ),
+                            ),
+                            if (openRooms[i].unread > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(999)),
+                                child: Text('${openRooms[i].unread}', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900)),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(color: const Color(0x2222C55E), borderRadius: BorderRadius.circular(999)),
+                                child: const Text('● Open', style: TextStyle(color: Color(0xFF15803D), fontSize: 10.5, fontWeight: FontWeight.w800)),
+                              ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          '${openRooms[i].liveCount} online · Swipe ⇄ when inside',
+                          style: TextStyle(fontSize: 12, color: pal.muted),
+                        ),
+                        trailing: TextButton(
+                          onPressed: () => widget.app.closeRoom(openRooms[i].room.id),
+                          style: TextButton.styleFrom(
+                            backgroundColor: pal.raised,
+                            foregroundColor: pal.ink,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Text('Leave', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+
+        if (openDms.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Open Direct Chats (${openDms.length})', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: pal.ink)),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: pal.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: pal.border),
+            ),
+            child: Column(
+              children: [
+                for (int i = 0; i < openDms.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: pal.border),
+                  ListTile(
+                    onTap: () => widget.app.switchToChat(openDms[i].room.id),
+                    leading: CircleAvatar(
+                      backgroundColor: acc.soft,
+                      child: const Text('✉️', style: TextStyle(fontSize: 18)),
+                    ),
+                    title: Text(openDms[i].room.name, style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                    subtitle: Text('Private message conversation', style: TextStyle(fontSize: 12, color: pal.muted)),
+                    trailing: IconButton(
+                      icon: Icon(Icons.close_rounded, color: pal.muted, size: 18),
+                      onPressed: () => widget.app.closeRoom(openDms[i].room.id),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Text('Quick Message Friends', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
+            const Spacer(),
+            GestureDetector(
+              onTap: () => widget.app.selectBottomTab(1),
+              child: Text('All friends ›', style: TextStyle(color: acc.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: pal.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: pal.border),
+          ),
+          child: friends.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Center(child: Text('Add friends to start private messages!', style: TextStyle(color: pal.muted))),
+                )
+              : Column(
+                  children: [
+                    for (int i = 0; i < friends.take(15).length; i++) ...[
+                      if (i > 0) Divider(height: 1, color: pal.border),
+                      ListTile(
+                        onTap: () => widget.app.openDmWith(friends[i].id),
+                        leading: GestureDetector(
+                          onTap: () => showUserProfileSheet(context, widget.app, friends[i].id),
+                          child: MigAvatar(
+                            avatar: friends[i].avatar,
+                            name: friends[i].username,
+                            size: 42,
+                            activeFrame: friends[i].activeFrame,
+                            presenceStatus: friends[i].status,
+                            isOnline: friends[i].online,
+                          ),
+                        ),
+                        title: Text(
+                          friends[i].username,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                            color: MigColors.usernameColor(role: friends[i].role),
+                          ),
+                        ),
+                        subtitle: Text(
+                          friends[i].statusMessage.isNotEmpty ? friends[i].statusMessage : 'Tap to message',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: pal.muted),
+                        ),
+                        trailing: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(color: acc.soft, shape: BoxShape.circle),
+                          child: Icon(Icons.chat_bubble_outline_rounded, size: 17, color: acc.dark),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}

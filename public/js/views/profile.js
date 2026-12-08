@@ -5,6 +5,7 @@
 // - Appearance Switcher (Light / Night / Auto) + Change Password
 import { api } from '../api.js';
 import { State, refreshMe, openTab, logout } from '../app.js';
+import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, roleBadge, toast, timeAgo } from '../ui.js';
 import { countryOptions } from '../countries.js';
 import { themeSwitcherHtml, bindThemeSwitcher } from '../theme.js';
@@ -52,6 +53,7 @@ export async function renderProfile(root) {
 
   root.innerHTML = `
     <div class="view-head">
+      <button class="v2-inline-back" id="pf-back" aria-label="Back">←</button>
       <h2>My Profile</h2>
       <div class="sub">@${esc(u.username)} · Level ${u.level}</div>
       <span class="spacer"></span>
@@ -114,8 +116,9 @@ export async function renderProfile(root) {
       <div id="pf-panel"></div>
     </div>`;
 
+  $('#pf-back', root).onclick = () => Tabs.goBack();
   $('#pf-logout', root).onclick = () => logout();
-  $('#pf-open-maker', root).onclick = () => openTab('market');
+  $('#pf-open-maker', root).onclick = () => openTab('avatar_maker');
 
   // Wire Gallery & Camera Photo Uploaders
   const galInput = $('#pf-file-gallery', root);

@@ -554,6 +554,10 @@ adminRouter.post('/broadcast', authRequired, adminOnly, (req, res) => {
       detail: `Platform announcement by @${req.user.username}`,
     });
   }
+  try {
+    db.prepare('INSERT INTO announcements (title, body, icon, created_by) VALUES (?, ?, ?, ?)')
+      .run('📢 OFFICIAL ANNOUNCEMENT', message, '📢', `@${req.user.username}`);
+  } catch {}
   logAudit(req.user, 'broadcast', toBuzz ? 'Alerts/Rooms/Buzz' : 'Alerts/Rooms', message.slice(0, 120));
   res.json({ ok: true, alertCount, roomBroadcasts, toBuzz });
 });

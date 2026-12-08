@@ -5,206 +5,117 @@ import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
 
+/// Friends Tab — exact layout from Screenshot 3 in mig33 theme:
+/// Search bar, Mail / Groups / Find friends pills, ONLINE NOW strip, FRIENDS list with live @RoomName!
 class FriendsScreen extends StatefulWidget {
   final AppState app;
   final VoidCallback onOpenAlerts;
-
-  const FriendsScreen({
-    super.key,
-    required this.app,
-    required this.onOpenAlerts,
-  });
+  const FriendsScreen({super.key, required this.app, required this.onOpenAlerts});
 
   @override
   State<FriendsScreen> createState() => _FriendsScreenState();
 }
 
 class _FriendsScreenState extends State<FriendsScreen> {
-  bool _onlineExpanded = true;
-  bool _offlineExpanded = true;
+  String _query = '';
+  Map<int, String> _roomMap = {};
 
-  void _editStatusDialog() {
-    final u = widget.app.me!;
-    final ctrl = TextEditingController(text: u.statusMessage);
-    String picked = u.status;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: const Text('Status & Mood'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: ['online', 'away', 'busy', 'dnd'].map((st) {
-                  final sel = picked == st;
-                  return ChoiceChip(
-                    selected: sel,
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: MigColors.presenceColor(st),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(st.toUpperCase(), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                    onSelected: (_) => setS(() => picked = st),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: ctrl,
-                maxLength: 80,
-                decoration: const InputDecoration(
-                  labelText: 'Status message',
-                  hintText: 'What are you up to?',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await widget.app.api.patch('/users/me/status', {
-                    'status': picked,
-                    'statusMessage': ctrl.text.trim(),
-                  });
-                  await widget.app.refreshMe();
-                  if (ctx.mounted) Navigator.pop(ctx);
-                } catch (e) {
-                  widget.app.showToast(e.toString(), isError: true);
-                }
-              },
-              child: const Text('Update'),
-            ),
-          ],
-        ),
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _loadPresence();
   }
 
-  void _showAddFriendSheet() {
+  Future<void> _loadPresence() async {
+    try {
+      final res = await widget.app.api.get('/community/friends-presence');
+      final raw = (res['roomMap'] as Map?) ?? {};
+      if (!mounted) return;
+      setState(() {
+        _roomMap = {
+          for (final e in raw.entries)
+            if (int.tryParse(e.key.toString()) != null && e.value is Map)
+              int.parse(e.key.toString()): (e.value['roomName'] ?? '').toString(),
+        };
+      });
+    } catch (_) {}
+  }
+
+  void _showFindFriendsSheet() {
+    final pal = MigPalette.of(context);
+    final acc = MigAccent.of(widget.app.accentKey);
     final ctrl = TextEditingController();
-    List<MigUser> results = [];
-    bool searching = false;
+    List<Map<String, dynamic>> results = [];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      backgroundColor: pal.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
+        builder: (ctx, setModal) => Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Add Friend', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: ctrl,
-                      decoration: const InputDecoration(
-                        hintText: 'Search username...',
-                        prefixIcon: Icon(Icons.search_rounded),
-                      ),
-                      onSubmitted: (_) async {
-                        final q = ctrl.text.trim();
-                        if (q.isEmpty) return;
-                        setS(() => searching = true);
-                        try {
-                          final res = await widget.app.api.get('/friends/search?q=${Uri.encodeComponent(q)}');
-                          results = ((res['users'] as List?) ?? [])
-                              .whereType<Map>()
-                              .map((e) => MigUser.fromJson(Map<String, dynamic>.from(e)))
-                              .toList();
-                        } catch (e) {
-                          widget.app.showToast(e.toString(), isError: true);
-                        }
-                        setS(() => searching = false);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  MigGlossyButton(
-                    label: 'Find',
-                    cyan: true,
-                    loading: searching,
-                    onPressed: () async {
-                      final q = ctrl.text.trim();
-                      if (q.isEmpty) return;
-                      setS(() => searching = true);
-                      try {
-                        final res = await widget.app.api.get('/friends/search?q=${Uri.encodeComponent(q)}');
-                        results = ((res['users'] as List?) ?? [])
-                            .whereType<Map>()
-                            .map((e) => MigUser.fromJson(Map<String, dynamic>.from(e)))
-                            .toList();
-                      } catch (e) {
-                        widget.app.showToast(e.toString(), isError: true);
-                      }
-                      setS(() => searching = false);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (results.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text('Type a mig33 username to find friends.', textAlign: TextAlign.center, style: TextStyle(color: MigPalette.of(ctx).muted)),
-                )
-              else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: results.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final u = results[i];
-                      return ListTile(
-                        leading: MigAvatar(avatar: u.avatar, name: u.username, size: 38, activeFrame: u.activeFrame),
-                        title: Row(
-                          children: [
-                            RoleBadgeWidget(role: u.role, isBot: u.isBot),
-                            const SizedBox(width: 5),
-                            Text(u.username, style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(role: u.role))),
-                          ],
-                        ),
-                        subtitle: Text('Level ${u.level}'),
-                        trailing: ElevatedButton(
-                          onPressed: () async {
-                            try {
-                              await widget.app.api.post('/friends/request', {'userId': u.id});
-                              widget.app.showToast('Friend request sent to @${u.username}');
-                              await widget.app.refreshFriends();
-                            } catch (e) {
-                              widget.app.showToast(e.toString(), isError: true);
-                            }
-                          },
-                          child: const Text('Add'),
-                        ),
-                      );
-                    },
-                  ),
+          child: SizedBox(
+            height: 420,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Find Friends on mig33', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink)),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: ctrl,
+                  autofocus: true,
+                  decoration: const InputDecoration(hintText: 'Search by @username…', prefixIcon: Icon(Icons.search_rounded)),
+                  onChanged: (v) async {
+                    if (v.trim().isEmpty) {
+                      setModal(() => results = []);
+                      return;
+                    }
+                    try {
+                      final res = await widget.app.api.get('/friends/search?q=${Uri.encodeComponent(v.trim())}');
+                      setModal(() {
+                        results = ((res['users'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+                      });
+                    } catch (_) {}
+                  },
                 ),
-            ],
+                const SizedBox(height: 10),
+                Expanded(
+                  child: results.isEmpty
+                      ? Center(child: Text('Type a username to search', style: TextStyle(color: pal.muted)))
+                      : ListView.builder(
+                          itemCount: results.length,
+                          itemBuilder: (_, i) {
+                            final u = results[i];
+                            final rel = (u['relation'] ?? 'none').toString();
+                            final uid = (u['id'] as num).toInt();
+                            return ListTile(
+                              leading: MigAvatar(avatar: u['avatar'] is Map ? Map<String, dynamic>.from(u['avatar']) : const {}, name: (u['username'] ?? '?').toString(), size: 38),
+                              title: Text('@${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                              subtitle: Text('Level ${u['level'] ?? 1}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                              trailing: rel == 'friend'
+                                  ? TextButton(onPressed: () { Navigator.pop(ctx); widget.app.openDmWith(uid); }, child: const Text('Chat'))
+                                  : rel == 'pending'
+                                      ? Text('Pending', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w700))
+                                      : ElevatedButton(
+                                          onPressed: () async {
+                                            try {
+                                              await widget.app.api.post('/friends/request', {'userId': uid});
+                                              widget.app.showToast('Friend request sent!');
+                                              setModal(() => u['relation'] = 'pending');
+                                            } catch (e) {
+                                              widget.app.showToast(e.toString(), isError: true);
+                                            }
+                                          },
+                                          style: ElevatedButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, shape: const StadiumBorder()),
+                                          child: const Text('+ Add'),
+                                        ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -213,315 +124,260 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final app = widget.app;
     final pal = MigPalette.of(context);
-    final u = widget.app.me!;
-    final onlineFriends = widget.app.friends.where((f) => f.online).toList();
-    final offlineFriends = widget.app.friends.where((f) => !f.online).toList();
+    final acc = MigAccent.of(app.accentKey);
+    final term = _query.trim().toLowerCase();
 
-    return Container(
-      color: pal.bg,
-      child: RefreshIndicator(
-        onRefresh: () async {
-          await widget.app.refreshMe();
-          await widget.app.refreshFriends();
-          await widget.app.refreshAlerts();
-        },
-        child: ListView(
-          children: [
-          // Classic mig33 Vivid Orange User Banner (Image 2 style)
+    final sorted = [...app.friends]..sort((a, b) {
+        if (a.online != b.online) return b.online ? 1 : -1;
+        return a.username.toLowerCase().compareTo(b.username.toLowerCase());
+      });
+    final onlineNow = sorted.where((f) => f.online).toList();
+    final filtered = sorted.where((f) {
+      if (term.isEmpty) return true;
+      final rm = _roomMap[f.id] ?? '';
+      return f.username.toLowerCase().contains(term) || f.statusMessage.toLowerCase().contains(term) || rm.toLowerCase().contains(term);
+    }).toList();
+    final unreadMail = app.unreadAlerts + app.incomingRequests.length;
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await app.refreshFriends();
+        await _loadPresence();
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
+        children: [
+          // Search pill
           Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [MigColors.orangeTop, MigColors.orangeBottom],
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: pal.border)),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              style: TextStyle(color: pal.ink, fontSize: 14),
+              decoration: InputDecoration(
+                icon: Icon(Icons.search_rounded, color: pal.muted, size: 20),
+                hintText: 'Search friends and chats',
+                hintStyle: TextStyle(color: pal.muted, fontSize: 14),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+
+          // 3 Quick Pills: Mail [N] | Groups | Find friends
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                GestureDetector(
-                  onTap: () => widget.app.selectBottomTab(6),
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: MigAvatar(
-                      avatar: u.avatar,
-                      name: u.username,
-                      size: 48,
-                      activeFrame: u.activeFrame,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _editStatusDialog,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                _qPill(pal, '✉️', 'Mail', widget.onOpenAlerts, badge: unreadMail),
+                const SizedBox(width: 8),
+                _qPill(pal, '👥', 'Groups', () => app.selectBottomTab(2)),
+                const SizedBox(width: 8),
+                _qPill(pal, '👤+', 'Find friends', _showFindFriendsSheet),
+              ],
+            ),
+          ),
+
+          // Incoming requests if any
+          if (app.incomingRequests.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('FRIEND REQUESTS ${app.incomingRequests.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+              child: Column(
+                children: app.incomingRequests.map((r) {
+                  final reqId = (r['reqId'] as num).toInt();
+                  return ListTile(
+                    leading: MigAvatar(avatar: r['avatar'] is Map ? Map<String, dynamic>.from(r['avatar']) : const {}, name: (r['username'] ?? '?').toString(), size: 40),
+                    title: Text((r['username'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                    subtitle: Text('Wants to be your friend', style: TextStyle(fontSize: 12, color: pal.muted)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 11,
-                              height: 11,
-                              decoration: BoxDecoration(
-                                color: MigColors.presenceColor(u.status),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 1.5),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                u.username,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            RoleBadgeWidget(role: u.role),
-                          ],
+                        ElevatedButton(
+                          onPressed: () => app.respondFriendRequest(reqId, true),
+                          style: ElevatedButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 32)),
+                          child: const Text('Accept', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          u.statusMessage.isNotEmpty ? u.statusMessage : '<Tap to set your status...>',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            fontSize: 12.5,
-                            fontStyle: u.statusMessage.isEmpty ? FontStyle.italic : FontStyle.normal,
-                          ),
-                        ),
+                        IconButton(icon: Icon(Icons.close_rounded, color: pal.muted, size: 18), onPressed: () => app.respondFriendRequest(reqId, false)),
                       ],
                     ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => widget.app.selectBottomTab(6),
-                  child: MigEggBadge(level: u.level),
-                ),
-              ],
+                  );
+                }).toList(),
+              ),
             ),
-          ),
+          ],
 
-          // Quick action rows (migAlerts + Add Friend)
-          Material(
-            color: pal.card,
-            child: Column(
+          // ONLINE NOW horizontal avatar strip
+          if (onlineNow.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Row(
               children: [
-                ListTile(
-                  dense: true,
-                  leading: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: MigColors.orange,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Icon(Icons.priority_high_rounded, color: Colors.white, size: 18),
-                  ),
-                  title: Text(
-                    'migAlerts (${widget.app.unreadAlerts})',
-                    style: TextStyle(
-                      color: pal.isDark ? MigColors.orangeTop : MigColors.orangeBottom,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14.5,
-                    ),
-                  ),
-                  trailing: Icon(Icons.chevron_right_rounded, color: pal.muted),
-                  onTap: widget.onOpenAlerts,
-                ),
-                Divider(height: 1, color: pal.border),
-                ListTile(
-                  dense: true,
-                  leading: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: MigColors.brand,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Icon(Icons.person_add_rounded, color: Colors.white, size: 17),
-                  ),
-                  title: Text(
-                    'Add Friend',
-                    style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 14.5),
-                  ),
-                  trailing: const Icon(Icons.search_rounded, color: MigColors.brand),
-                  onTap: _showAddFriendSheet,
-                ),
+                Text('ONLINE NOW ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
+                Text('${onlineNow.length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF16A34A))),
               ],
             ),
-          ),
-
-          // Pending incoming friend requests
-          if (widget.app.incomingRequests.isNotEmpty) ...[
-            _sectionHeader('Friend Requests (${widget.app.incomingRequests.length})', true, () {}),
-            ...widget.app.incomingRequests.map((req) {
-              final rid = (req['id'] is num) ? (req['id'] as num).toInt() : 0;
-              final uname = (req['username'] ?? '').toString();
-              return Material(
-                color: const Color(0xFFFFFBEB),
-                child: Column(
-                  children: [
-                    ListTile(
-                      dense: true,
-                      title: Text('@$uname wants to be your friend', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 82,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: onlineNow.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (_, i) {
+                  final f = onlineNow[i];
+                  return GestureDetector(
+                    onTap: () => app.openDmWith(f.id),
+                    child: SizedBox(
+                      width: 60,
+                      child: Column(
                         children: [
-                          TextButton(
-                            onPressed: () async {
-                              await widget.app.api.post('/friends/remove', {'userId': rid});
-                              await widget.app.refreshFriends();
-                            },
-                            child: Text('Decline', style: TextStyle(color: pal.muted)),
-                          ),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: MigColors.online, foregroundColor: Colors.white),
-                            onPressed: () async {
-                              await widget.app.api.post('/friends/accept', {'userId': rid});
-                              widget.app.showToast('You are now friends with @$uname');
-                              await widget.app.refreshFriends();
-                            },
-                            child: const Text('Accept'),
+                          MigAvatar(avatar: f.avatar, name: f.username, size: 52, activeFrame: f.activeFrame, presenceStatus: f.status, isOnline: true),
+                          const SizedBox(height: 4),
+                          Text(
+                            f.username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: MigColors.usernameColor(role: f.role)),
                           ),
                         ],
                       ),
                     ),
-                    const Divider(height: 1),
-                  ],
-                ),
-              );
-            }),
+                  );
+                },
+              ),
+            ),
           ],
 
-          // Online Friends collapsible group
-          _sectionHeader(
-            'Online Friends (${onlineFriends.length}/${widget.app.friends.length})',
-            _onlineExpanded,
-            () => setState(() => _onlineExpanded = !_onlineExpanded),
+          // FRIENDS N + New group
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text('👥 FRIENDS ${filtered.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
+              const Spacer(),
+              GestureDetector(
+                onTap: _showCreateGroupDialog,
+                child: Text('+ New group', style: TextStyle(color: acc.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+              ),
+            ],
           ),
-          if (_onlineExpanded)
-            if (onlineFriends.isEmpty)
-              Material(
-                color: pal.card,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text('No friends online right now.', style: TextStyle(color: pal.muted, fontSize: 13)),
-                ),
-              )
-            else
-              ...onlineFriends.map((f) => _friendRow(f, pal)),
+          const SizedBox(height: 8),
 
-          // Offline Friends collapsible group
-          _sectionHeader(
-            'Offline (${offlineFriends.length})',
-            _offlineExpanded,
-            () => setState(() => _offlineExpanded = !_offlineExpanded),
+          Container(
+            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+            child: filtered.isEmpty
+                ? Padding(padding: const EdgeInsets.all(22), child: Center(child: Text('No friends yet — tap Find friends above!', style: TextStyle(color: pal.muted))))
+                : Column(
+                    children: [
+                      for (int i = 0; i < filtered.length; i++) ...[
+                        if (i > 0) Divider(height: 1, color: pal.border),
+                        ListTile(
+                          onTap: () => app.openDmWith(filtered[i].id),
+                          leading: GestureDetector(
+                            onTap: () => showUserProfileSheet(context, app, filtered[i].id),
+                            child: MigAvatar(
+                              avatar: filtered[i].avatar,
+                              name: filtered[i].username,
+                              size: 44,
+                              activeFrame: filtered[i].activeFrame,
+                              presenceStatus: filtered[i].status,
+                              isOnline: filtered[i].online,
+                            ),
+                          ),
+                          title: Text(
+                            filtered[i].username,
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: MigColors.usernameColor(role: filtered[i].role)),
+                          ),
+                          subtitle: Text(
+                            (filtered[i].online && _roomMap.containsKey(filtered[i].id))
+                                ? '@${_roomMap[filtered[i].id]}'
+                                : (filtered[i].statusMessage.isNotEmpty ? filtered[i].statusMessage : 'No status'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: (filtered[i].online && _roomMap.containsKey(filtered[i].id)) ? acc.dark : pal.muted,
+                              fontWeight: (filtered[i].online && _roomMap.containsKey(filtered[i].id)) ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
           ),
-          if (_offlineExpanded)
-            if (offlineFriends.isEmpty)
-              Material(
-                color: pal.card,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text('No offline friends.', style: TextStyle(color: pal.muted, fontSize: 13)),
-                ),
-              )
-            else
-              ...offlineFriends.map((f) => _friendRow(f, pal)),
         ],
-      ),
       ),
     );
   }
 
-  Widget _sectionHeader(String title, bool expanded, VoidCallback onTap) {
-    final pal = MigPalette.of(context);
-    return InkWell(
+  void _showCreateGroupDialog() {
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Create New Group'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Group Name')),
+            const SizedBox(height: 8),
+            TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Topic / Description')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                final res = await widget.app.api.post('/rooms', {
+                  'name': nameCtrl.text.trim(),
+                  'description': descCtrl.text.trim(),
+                  'icon': '👥',
+                });
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (res['room'] is Map) {
+                  widget.app.openRoom(MigRoom.fromJson(Map<String, dynamic>.from(res['room'])));
+                }
+              } catch (e) {
+                widget.app.showToast(e.toString(), isError: true);
+              }
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _qPill(MigPalette pal, String ic, String label, VoidCallback onTap, {int badge = 0}) {
+    return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          gradient: pal.isDark
-              ? const LinearGradient(colors: [Color(0xFF202A3D), Color(0xFF1A2232)])
-              : LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: pal.isDark ? const [Color(0xFF212B40), Color(0xFF1A2233)] : const [MigColors.iceTop, MigColors.iceBottom],
-                ),
-          border: Border(
-            top: BorderSide(color: pal.border),
-            bottom: BorderSide(color: pal.border),
-          ),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: pal.border)),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(expanded ? Icons.remove : Icons.add, size: 16, color: pal.ink),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13.5),
-            ),
+            Text(ic, style: const TextStyle(fontSize: 14)),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: pal.ink)),
+            if (badge > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(999)),
+                child: Text(badge > 99 ? '99+' : '$badge', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900)),
+              ),
+            ],
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _friendRow(MigUser f, MigPalette pal) {
-    return Material(
-      color: pal.card,
-      child: Column(
-        children: [
-          ListTile(
-            dense: true,
-            leading: MigAvatar(
-              avatar: f.avatar,
-              name: f.username,
-              size: 38,
-              activeFrame: f.activeFrame,
-              presenceStatus: f.status,
-              isOnline: f.online,
-            ),
-            title: Row(
-              children: [
-                RoleBadgeWidget(role: f.role, isBot: f.isBot),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    f.username,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14.5,
-                      color: pal.isDark ? pal.ink : MigColors.usernameColor(role: f.role, isBot: f.isBot),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text('Lv.${f.level}', style: TextStyle(fontSize: 11, color: pal.muted, fontWeight: FontWeight.w700)),
-              ],
-            ),
-            subtitle: f.statusMessage.isNotEmpty
-                ? Text(f.statusMessage, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: pal.muted))
-                : null,
-            trailing: IconButton(
-              tooltip: 'Private Chat',
-              icon: const Icon(Icons.chat_bubble_outline_rounded, color: MigColors.brand, size: 20),
-              onPressed: () => widget.app.openDmWith(f.id),
-            ),
-            onTap: () => widget.app.openDmWith(f.id),
-            onLongPress: () => showUserProfileSheet(context, widget.app, f.id),
-          ),
-          Divider(height: 1, color: pal.border),
-        ],
       ),
     );
   }

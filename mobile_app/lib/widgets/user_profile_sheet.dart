@@ -29,6 +29,8 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
   String _relation = 'none';
   List<Map<String, dynamic>> _achievements = [];
   List<Map<String, dynamic>> _gifts = [];
+  List<Map<String, dynamic>> _joinedRooms = [];
+  bool _isBlocked = false;
 
   @override
   void initState() {
@@ -49,6 +51,11 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      _joinedRooms = ((res['joinedRooms'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      _isBlocked = res['isBlocked'] == true;
     } catch (e) {
       _error = e.toString();
     }
@@ -186,6 +193,24 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                 )).toList(),
               ),
             ],
+            if (_joinedRooms.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text('Currently in rooms', style: TextStyle(fontSize: 11.5, color: pal.muted, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _joinedRooms.map((r) => ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: pal.surfaceSoft,
+                  label: Text('${r['icon'] ?? '💬'} ${r['name']}', style: TextStyle(fontSize: 11.5, color: pal.ink, fontWeight: FontWeight.w700)),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.app.openRoomById((r['id'] as num).toInt());
+                  },
+                )).toList(),
+              ),
+            ],
             if (_relation != 'self') ...[
               const SizedBox(height: 16),
               Row(
@@ -219,6 +244,28 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                       ),
                     ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    try {
+                      if (_isBlocked) {
+                        await widget.app.api.delete('/community/blocks/${u.id}');
+                        widget.app.showToast('Unblocked @${u.username}');
+                      } else {
+                        await widget.app.api.post('/community/blocks', {'userId': u.id});
+                        widget.app.showToast('Blocked @${u.username}');
+                      }
+                      if (context.mounted) Navigator.pop(context);
+                    } catch (e) {
+                      widget.app.showToast(e.toString(), isError: true);
+                    }
+                  },
+                  icon: Icon(_isBlocked ? Icons.lock_open_rounded : Icons.block_rounded, size: 16, color: const Color(0xFFDC2626)),
+                  label: Text(_isBlocked ? 'Unblock @${u.username}' : 'Block @${u.username}', style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800)),
+                ),
               ),
             ],
           ],

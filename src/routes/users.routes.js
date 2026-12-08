@@ -6,7 +6,7 @@ import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { publicUser, hashPassword, verifyPassword } from '../auth.js';
 import { levelProgress, unlocksFor, MAX_LEVEL } from '../leveling.js';
-import { isOnline, io, onlineUserIds } from '../realtime.js';
+import { isOnline, io, onlineUserIds, roomParticipants } from '../realtime.js';
 import { serialize } from './auth.routes.js';
 import { friendIdsOf } from './friends.routes.js';
 import { pushAlert } from '../alerts.js';
@@ -62,6 +62,23 @@ usersRouter.get('/:id', authRequired, (req, res) => {
     .prepare('SELECT icon, name, COUNT(*) c FROM gifts WHERE recipient_id = ? GROUP BY code ORDER BY c DESC LIMIT 12')
     .all(u.id);
 
+  const isBlocked = !!db.prepare('SELECT 1 FROM user_blocks WHERE user_id = ? AND blocked_user_id = ?').get(req.user.id, u.id);
+
+  // Respect target's "Show joined chatrooms on profile" privacy switch
+  let showJoined = true;
+  try {
+    const prow = db.prepare('SELECT privacy_json FROM user_preferences WHERE user_id = ?').get(u.id);
+    if (prow?.privacy_json) {
+      const pj = JSON.parse(prow.privacy_json);
+      if (pj.show_joined_chatrooms === false) showJoined = false;
+    }
+  } catch {}
+  let joinedRooms = [];
+  if (showJoined) {
+    const pubRooms = db.prepare("SELECT id, name, icon FROM rooms WHERE is_private = 0 AND slug NOT LIKE 'dm-%'").all();
+    joinedRooms = pubRooms.filter((r) => roomParticipants(r.id).includes(u.id)).slice(0, 5);
+  }
+
   res.json({
     user: {
       ...publicUser(u),
@@ -70,6 +87,8 @@ usersRouter.get('/:id', authRequired, (req, res) => {
     },
     achievements,
     gifts,
+    joinedRooms,
+    isBlocked,
     relation,
   });
 });
@@ -189,9 +208,9 @@ usersRouter.patch('/me/password', authRequired, writeLimiter, (req, res) => {
   res.json({ ok: true });
 });
 
-// Update presence status + status message.
-const STATUSES = ['online', 'busy', 'away', 'dnd'];
-usersRouter.patch('/me/status', authRequired, (req, res) => {
+// Update presence status + status message (supports PATCH and POST).
+const STATUSES = ['online', 'busy', 'away', 'dnd', 'offline'];
+function handleStatusUpdate(req, res) {
   const { status, statusMessage } = req.body || {};
   const updates = [];
   const params = [];
@@ -214,7 +233,9 @@ usersRouter.patch('/me/status', authRequired, (req, res) => {
     });
   }
   res.json({ user: serialize(fresh) });
-});
+}
+usersRouter.patch('/me/status', authRequired, handleStatusUpdate);
+usersRouter.post('/me/status', authRequired, handleStatusUpdate);
 
 // Save the caller's coarse location (for the Nearby feature).
 usersRouter.post('/me/location', authRequired, (req, res) => {

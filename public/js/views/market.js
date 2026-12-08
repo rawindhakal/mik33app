@@ -2,6 +2,7 @@
 // Emoticon Packs, Virtual Gifts Catalog, and Daily Rewards (NO merchant/payout).
 import { api } from '../api.js';
 import { State, refreshMe } from '../app.js';
+import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, toast } from '../ui.js';
 import { mountAvatarMaker } from '../avatar-maker.js';
 
@@ -19,6 +20,7 @@ export async function renderMarket(main) {
   container = main;
   main.innerHTML = `
     <div class="view-head">
+      <button class="v2-inline-back" id="mk-back" aria-label="Back">←</button>
       <h2>🛒 mig33 Store</h2>
       <div class="sub">Balance: <b id="st-bal">💳 ${(State.me.mikCredit ?? 0).toLocaleString()} migCredit</b></div>
       <span class="spacer"></span>
@@ -33,6 +35,7 @@ export async function renderMarket(main) {
     </div>
     <div class="view-body" id="store-body"><div class="muted">Loading store…</div></div>`;
 
+  $('#mk-back', main).onclick = () => Tabs.goBack();
   $$('[data-st]', main).forEach((b) => (b.onclick = () => { storeTab = b.dataset.st; paint(); }));
   await loadCatalog();
   paint();

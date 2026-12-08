@@ -333,3 +333,40 @@ ThemeData buildMigDarkTheme() {
 }
 
 ThemeData buildMigTheme() => buildMigLightTheme();
+
+/// User-selectable theme color accents (mig33 Blue default + Orange, Green, Red, Purple).
+class MigAccent {
+  final String key;
+  final String name;
+  final Color primary;
+  final Color dark;
+  final Color light;
+
+  const MigAccent({
+    required this.key,
+    required this.name,
+    required this.primary,
+    required this.dark,
+    required this.light,
+  });
+
+  LinearGradient get gradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [light, primary, dark],
+      );
+
+  Color get soft => primary.withValues(alpha: 0.13);
+
+  static const List<MigAccent> all = [
+    MigAccent(key: 'blue', name: 'Blue', primary: Color(0xFF00A6E8), dark: Color(0xFF0C78BE), light: Color(0xFF27C0F6)),
+    MigAccent(key: 'orange', name: 'Orange', primary: Color(0xFFF36523), dark: Color(0xFFD64B10), light: Color(0xFFFF8547)),
+    MigAccent(key: 'green', name: 'Green', primary: Color(0xFF22A854), dark: Color(0xFF15803D), light: Color(0xFF34C769)),
+    MigAccent(key: 'red', name: 'Red', primary: Color(0xFFEF4444), dark: Color(0xFFC92A2A), light: Color(0xFFFB6666)),
+    MigAccent(key: 'purple', name: 'Purple', primary: Color(0xFF8B5CF6), dark: Color(0xFF6D28D9), light: Color(0xFFA78BFA)),
+  ];
+
+  static MigAccent of(String key) {
+    return all.firstWhere((a) => a.key == key, orElse: () => all.first);
+  }
+}

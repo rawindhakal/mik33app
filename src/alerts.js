@@ -1,8 +1,33 @@
 import { db } from './db.js';
 import { io } from './realtime.js';
 
+const ALERT_PREF_KEY = {
+  gift: 'gifts_received',
+  friend_request: 'friend_requests',
+  friend_accept: 'friend_requests_accepted',
+  footprint: 'profile_visits',
+  mention: 'mentions',
+  buzz_like: 'comment_like',
+  level_up: 'achievements',
+};
+
+function isAlertAllowed(userId, type) {
+  // Coins received & direct messages ALWAYS come through and cannot be switched off.
+  if (type === 'credit' || type === 'dm' || type === 'system') return true;
+  try {
+    const row = db.prepare('SELECT notif_json FROM user_preferences WHERE user_id = ?').get(userId);
+    if (!row?.notif_json) return true;
+    const prefs = JSON.parse(row.notif_json);
+    if (prefs.push_enabled === false) return false;
+    const key = ALERT_PREF_KEY[type];
+    if (key && prefs[key] === false) return false;
+  } catch {}
+  return true;
+}
+
 // Persist an alert and push it live to the user as a `mikAlert` event.
 export function pushAlert(userId, type, payload = {}) {
+  if (!isAlertAllowed(userId, type)) return null;
   const body = JSON.stringify(payload);
   const info = db
     .prepare('INSERT INTO alerts (user_id, type, body) VALUES (?, ?, ?)')

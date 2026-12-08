@@ -1,6 +1,7 @@
 // mig33 Games Hub — 4 Official Chatroom Games (LowCard, Dice, Teen Patti, Royale Battle).
 import { api } from '../api.js';
 import { State, openTab, openRoomTab } from '../app.js';
+import { Tabs } from '../tabs.js';
 import { $, $$, esc, toast } from '../ui.js';
 
 const GAMES = [
@@ -30,7 +31,8 @@ const GAMES = [
 export async function renderFunZone(root) {
   root.innerHTML = `
     <div class="view-head">
-      <h2>Games</h2>
+      <button class="v2-inline-back" id="fz-back" aria-label="Back">←</button>
+      <h2>🎮 Fun Zone</h2>
       <div class="sub">Balance: <b>${(State.me.mikCredit ?? 0).toLocaleString()} migCredit</b></div>
       <span class="spacer"></span>
       <button class="btn-cyan btn-sm" id="gm-rooms">Browse Rooms</button>
@@ -57,6 +59,7 @@ export async function renderFunZone(root) {
       </div>
     </div>`;
 
+  $('#fz-back', root).onclick = () => Tabs.goBack();
   $('#gm-rooms', root).onclick = () => openTab('rooms');
   $$('[data-openroom]', root).forEach((b) => (b.onclick = async () => {
     try {

@@ -1,6 +1,7 @@
 // Public BUZZ Feed — Live community broadcast of gifts sent, game wins, level-ups & shoutouts.
 import { api } from '../api.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
+import { Tabs } from '../tabs.js';
 import { viewUser } from './usermodal.js';
 
 let container = null;
@@ -27,6 +28,7 @@ export async function renderBuzz(root) {
   container = root;
   root.innerHTML = `
     <div class="view-head">
+      <button class="v2-inline-back" id="bz-back" aria-label="Back">←</button>
       <h2>⚡ mig33 Buzz</h2>
       <div class="sub">Live gifts, game wins &amp; community news</div>
       <span class="spacer"></span>
@@ -48,6 +50,7 @@ export async function renderBuzz(root) {
     </div>`;
 
   $('#bz-refresh', root).onclick = () => loadBuzz();
+  $('#bz-back', root).onclick = () => Tabs.goBack();
   $$('[data-bf]', root).forEach((b) => (b.onclick = () => {
     activeFilter = b.dataset.bf;
     $$('[data-bf]', root).forEach((x) => x.classList.toggle('active', x.dataset.bf === activeFilter));

@@ -101,6 +101,24 @@ roomsRouter.post('/dm', authRequired, (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(other);
   if (!target || other === req.user.id) return res.status(400).json({ error: 'Invalid user' });
 
+  // Enforce user blocks & "Messages from non-friends" privacy setting (global admins bypass).
+  if (!isAdmin(req.user)) {
+    const blocked = db.prepare(
+      'SELECT 1 FROM user_blocks WHERE (user_id = ? AND blocked_user_id = ?) OR (user_id = ? AND blocked_user_id = ?)'
+    ).get(req.user.id, other, other, req.user.id);
+    if (blocked) return res.status(403).json({ error: 'Cannot message this user (blocked)' });
+
+    try {
+      const prow = db.prepare('SELECT privacy_json FROM user_preferences WHERE user_id = ?').get(other);
+      if (prow?.privacy_json && JSON.parse(prow.privacy_json).messages_from_non_friends === false) {
+        const isFriend = db.prepare(
+          "SELECT 1 FROM friendships WHERE status = 'accepted' AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?))"
+        ).get(req.user.id, other, other, req.user.id);
+        if (!isFriend) return res.status(403).json({ error: `@${target.username} only accepts messages from friends` });
+      }
+    } catch {}
+  }
+
   const a = Math.min(req.user.id, other);
   const b = Math.max(req.user.id, other);
   const slug = `dm-${a}-${b}`;

@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { State, openRoomTab } from '../app.js';
+import { Tabs } from '../tabs.js';
 import { $, esc, avatarHtml, roleBadge, toast } from '../ui.js';
 import { countryLabel } from '../countries.js';
 
@@ -11,13 +12,14 @@ const GENDER_LABEL = { male: '♂ Male', female: '♀ Female', other: '⚧ Other
 export async function renderNearby(root) {
   container = root;
   root.innerHTML = `
-    <div class="view-head"><h2>🌍 migWorld · Find Nearby</h2><div class="sub">Meet a random person near you</div></div>
+    <div class="view-head"><button class="v2-inline-back" id="nb-back" aria-label="Back">←</button><h2>🌍 migWorld · Find Nearby</h2><div class="sub">Meet a random person near you</div></div>
     <div class="view-body" style="display:flex;flex-direction:column;align-items:center;gap:16px">
       <div id="nearby-card" style="width:100%;max-width:380px"></div>
       <button class="btn-primary" id="nearby-find">🧭 Find someone</button>
       <p class="muted" style="font-size:12px;text-align:center;max-width:340px">
         We'll use your location to find people nearby. If location is off, we'll surface a random online member instead.</p>
     </div>`;
+  $('#nb-back', container).onclick = () => Tabs.goBack();
   $('#nearby-find', container).onclick = find;
 }
 

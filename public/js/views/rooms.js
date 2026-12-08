@@ -1,114 +1,376 @@
+// Chatrooms Discovery Tab — exact layout & 6 subtabs from Screenshots 4–10, in mig33 theme.
+// Subtabs: ✨ For you | 🎮 Games | 🛡️ Official | 🌐 Countries | 🔥 Popular | 👤 Mine (Starred)
 import { api } from '../api.js';
 import { State, openRoomTab } from '../app.js';
-import { $, $$, esc, toast, modal } from '../ui.js';
+import { Tabs } from '../tabs.js';
+import { $, $$, esc, avatarHtml, toast, modal } from '../ui.js';
 
 let container = null;
-let allRooms = [];
 let bound = false;
+let subTab = 'foryou'; // foryou | games | official | countries | popular | mine
+let gameFilter = 'all'; // all | royale | lowcard | teenpatti | dice
+let searchQ = '';
+let discoverData = null;
+
+const RECENT_KEY = 'mig33_recent_rooms_v2';
+function getRecentRoomIds() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
+}
+export function trackVisitedRoom(roomId) {
+  try {
+    const id = Number(roomId);
+    if (!id) return;
+    const prev = getRecentRoomIds().filter((x) => x !== id);
+    prev.unshift(id);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(prev.slice(0, 8)));
+  } catch {}
+}
+
+const SUBTABS = [
+  ['foryou',    'For you',   '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2l2.2 6.2L20 10.5l-5.8 2.3L12 19l-2.2-6.2L4 10.5l5.8-2.3L12 2z"/></svg>'],
+  ['games',     'Games',     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M8 10.5v4M6 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.8" cy="13.5" r="1"/></svg>'],
+  ['official',  'Official',  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>'],
+  ['countries', 'Countries', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.5 12h17"/></svg>'],
+  ['popular',   'Popular',   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3.5 5 5.3 5 9.5a5 5 0 1 1-10 0c0-2 1-3.8 2.2-5 .3 1.4 1.3 2.2 2.3 2.2C11.5 7 11.2 4.8 12 3z"/></svg>'],
+  ['mine',      'Mine',      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c0-3.8 3.4-6.5 7.5-6.5s7.5 2.7 7.5 6.5"/></svg>'],
+];
 
 export async function renderRooms(root) {
   container = root;
   root.innerHTML = `
-    <div class="view-head">
-      <h2>💬 Chatrooms</h2><span class="spacer"></span>
-      <button class="btn-primary btn-sm" id="new-room">＋ New room</button>
-    </div>
-    <div class="view-body">
-      <input id="room-search" placeholder="🔍 Search rooms…" autocomplete="off" style="margin-bottom:14px"/>
-      <div id="rooms-grid" class="grid"><div class="muted">Loading…</div></div>
-    </div>`;
+    <div class="v2-page v2-rooms-page">
+      <div class="v2-search-wrap">
+        <span class="v2-search-ic">🔍</span>
+        <input id="rm-search" class="v2-search-in" placeholder="Search chatrooms…" value="${esc(searchQ)}" autocomplete="off"/>
+      </div>
 
-  $('#new-room', container).onclick = createRoomDialog;
-  $('#room-search', container).oninput = (e) => paint(e.target.value);
-  await load();
+      <div class="v2-subtab-bar" id="rm-subtabs">
+        ${SUBTABS.map(([k, lbl, svg]) => `
+          <button class="v2-st-btn ${subTab === k ? 'active' : ''}" data-st="${k}" title="${lbl}">
+            ${svg}
+            <span class="v2-st-lbl">${lbl}</span>
+          </button>`).join('')}
+      </div>
+
+      <div id="rm-body"><div class="v2-empty">Loading chatrooms…</div></div>
+
+      <button class="v2-fab" id="rm-create-fab">＋ Create</button>
+    </div>
+  `;
+
+  $('#rm-search', root).oninput = (e) => {
+    searchQ = e.target.value;
+    paintBody();
+  };
+  $$('[data-st]', root).forEach((b) => (b.onclick = () => {
+    subTab = b.dataset.st;
+    $$('[data-st]', root).forEach((x) => x.classList.toggle('active', x.dataset.st === subTab));
+    paintBody();
+  }));
+  $('#rm-create-fab', root).onclick = createRoomDialog;
+
   bindEvents();
+  await loadDiscover();
 }
 
-async function load() {
+async function loadDiscover() {
+  if (!container?.isConnected) return;
   try {
-    const { rooms } = await api.get('/rooms');
-    allRooms = rooms;
-    paint($('#room-search', container)?.value || '');
+    discoverData = await api.get('/community/rooms/discover');
+    paintBody();
   } catch (e) {
-    const g = $('#rooms-grid', container);
-    if (g) g.innerHTML = `<div class="muted">${esc(e.message)}</div>`;
+    const b = $('#rm-body', container);
+    if (b) b.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`;
   }
 }
 
-function paint(q = '') {
-  const grid = $('#rooms-grid', container);
-  if (!grid) return;
-  const term = q.trim().toLowerCase();
-  const rooms = allRooms
-    .filter((r) => !r.slug.startsWith('dm-'))
-    .filter((r) => !term || r.name.toLowerCase().includes(term) || (r.description || '').toLowerCase().includes(term));
+function isRoomOpen(roomId) {
+  return Tabs.has(`room:${roomId}`);
+}
 
-  const isGlobalAdmin = ['admin', 'platform_admin', 'super_admin'].includes(State.me?.role);
-  grid.innerHTML = rooms.length
-    ? rooms.map((r) => {
-        const full = r.live >= r.capacity;
-        const blocked = full && !isGlobalAdmin;
-        return `
-        <div class="card room-card" data-room="${r.id}">
-          <div class="flex" style="gap:10px">
-            <span style="font-size:30px">${esc(r.icon)}</span>
-            <div style="flex:1;min-width:0">
-              <h3>${esc(r.name)}${r.is_private ? ' 🔒' : ''}</h3>
-              <div class="muted" style="font-size:12px">${esc(r.description || 'No description')}</div>
+function roomAvatarTile(r) {
+  const icon = r.countryFlag || r.icon || '';
+  if (r.gameTag?.code === 'royale') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff">⚔️</div>`;
+  if (r.gameTag?.code === 'lowcard') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff">🃏</div>`;
+  if (r.gameTag?.code === 'teenpatti') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff">👑</div>`;
+  if (r.gameTag?.code === 'dice') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#10b981,#047857);color:#fff">🎲</div>`;
+  if (icon && icon !== '💬') return `<div class="v2-rm-tile soft">${esc(icon)}</div>`;
+  const ch = (r.name || 'R').trim().charAt(0).toUpperCase();
+  return `<div class="v2-rm-tile letter">${esc(ch)}</div>`;
+}
+
+function roomRowHtml(r, { showGameBadge = false } = {}) {
+  const open = isRoomOpen(r.id);
+  const pct = Math.min(100, Math.round(((r.live || 0) / Math.max(1, r.capacity || 50)) * 100));
+  const isLiveGame = !!r.activeGame;
+  const gameStatusPill = isLiveGame
+    ? (r.activeGame.state === 'joining' || r.activeGame.state === 'betting'
+        ? '<span class="v2-chip green">● Joining</span>'
+        : '<span class="v2-chip red">● Live</span>')
+    : '';
+  return `
+    <div class="v2-rm-row clickable" data-openroom="${r.id}">
+      ${roomAvatarTile(r)}
+      <div class="v2-rm-info">
+        <div class="v2-rm-title">
+          <span>${esc(r.name)}</span>
+          ${r.isOfficial ? '<span class="v2-ver-shield" title="Official mig33 room">✓</span>' : ''}
+          ${r.is_private ? '<span title="Private room">🔒</span>' : ''}
+        </div>
+        <div class="v2-rm-desc">${esc(r.description || `Welcome to ${r.name}`)}</div>
+        <div class="v2-rm-chips">
+          ${open ? '<span class="v2-chip accent">Open</span>' : ''}
+          ${showGameBadge ? gameStatusPill : ''}
+          <span class="v2-cap-chip">
+            <span class="v2-cap-bar"><i style="width:${Math.max(12, pct)}%"></i></span>
+            ${r.live || 0}/${r.capacity || 50}
+          </span>
+          ${showGameBadge && r.gameTag ? `<span class="v2-chip purple">${r.gameTag.icon} ${esc(r.gameTag.label)}</span>` : ''}
+          ${r.countryCode ? '<span class="v2-chip amber">Lv 1+</span>' : ''}
+        </div>
+      </div>
+      <button class="v2-star-btn ${r.isStarred ? 'starred' : ''}" data-star="${r.id}" title="${r.isStarred ? 'Unstar room' : 'Star room'}">
+        ${r.isStarred ? '★' : '☆'}
+      </button>
+    </div>`;
+}
+
+function paintBody() {
+  const body = $('#rm-body', container);
+  if (!body || !discoverData) return;
+  const { totalOnline, activeRoomsCount, myCountry, friendsHere, liveGames, rooms } = discoverData;
+  const term = searchQ.trim().toLowerCase();
+
+  // If user typed a search query, show instant filtered results across all rooms
+  if (term) {
+    const matched = rooms.filter((r) =>
+      (r.name || '').toLowerCase().includes(term) ||
+      (r.description || '').toLowerCase().includes(term) ||
+      (r.gameTag?.label || '').toLowerCase().includes(term)
+    );
+    body.innerHTML = `
+      <div class="v2-sec-head"><h3>Search results <span class="muted">${matched.length}</span></h3></div>
+      <div class="v2-card v2-list-card">
+        ${matched.length ? matched.map((r) => roomRowHtml(r, { showGameBadge: true })).join('') : `<div class="v2-empty">No chatrooms match "${esc(searchQ)}".</div>`}
+      </div>`;
+    wireRoomInteractions(body);
+    return;
+  }
+
+  if (subTab === 'foryou') {
+    const recentIds = getRecentRoomIds();
+    const recentRooms = recentIds.map((id) => rooms.find((r) => r.id === id)).filter(Boolean);
+    const jumpRooms = recentRooms.length ? recentRooms : rooms.slice(0, 4);
+    const popularTop = [...rooms].sort((a, b) => (b.live || 0) - (a.live || 0)).slice(0, 5);
+    const officialTop = rooms.filter((r) => r.isOfficial).slice(0, 5);
+
+    body.innerHTML = `
+      <div class="v2-ticker">
+        <span class="v2-dot-live"></span>
+        <b>${Number(totalOnline || 0).toLocaleString()}</b> online · <b>${activeRoomsCount || 0}</b> rooms active
+      </div>
+
+      <div class="v2-sec-head"><h3>Jump back in</h3></div>
+      <div class="v2-hscroll">
+        ${jumpRooms.map((r) => `
+          <button class="v2-jump-pill" data-openroom="${r.id}">
+            ${roomAvatarTile(r)}
+            <div class="v2-jump-meta">
+              <b>${esc(r.name)}</b>
+              <span><i class="v2-mini-dot ${r.live > 0 ? 'on' : ''}"></i> ${r.live || 0} online</span>
             </div>
-          </div>
-          <div class="row-between" style="margin-top:12px">
-            <span class="cap-pill ${full ? 'full' : ''}">👥 ${r.live}/${r.capacity}</span>
-            <button class="btn-primary btn-sm" data-join="${r.id}" ${blocked ? 'disabled' : ''}>${blocked ? 'Full' : 'Join'}</button>
-          </div>
-        </div>`;
-      }).join('')
-    : `<div class="muted">No rooms match “${esc(q)}”. Create one!</div>`;
+          </button>`).join('')}
+      </div>
 
-  $$('[data-join]', grid).forEach((b) => (b.onclick = (e) => {
+      ${friendsHere.length ? `
+      <div class="v2-sec-head"><h3>Friends here</h3></div>
+      <div class="v2-card v2-list-card">
+        ${friendsHere.slice(0, 4).map((fh) => {
+          const open = isRoomOpen(fh.roomId);
+          return `
+            <div class="v2-fh-row clickable" data-openroom="${fh.roomId}">
+              ${avatarHtml(fh.friend.avatar, fh.friend.username, 'md', fh.friend.activeFrame)}
+              <div class="v2-fh-mid">
+                <b>${esc(fh.roomName)}</b>
+                <span>${esc(fh.friend.username)} is here</span>
+              </div>
+              <button class="v2-soft-btn ${open ? 'open' : ''}" data-openroom="${fh.roomId}">${open ? 'Open' : 'Join'}</button>
+            </div>`;
+        }).join('')}
+      </div>` : ''}
+
+      <div class="v2-sec-head">
+        <h3>Live games</h3>
+        <button class="v2-see-all" data-jump-st="games">See all ›</button>
+      </div>
+      <div class="v2-hscroll">
+        ${liveGames.slice(0, 6).map((r) => `
+          <div class="v2-game-card">
+            <div class="v2-gc-top">
+              ${roomAvatarTile(r)}
+              <span class="v2-chip ${r.activeGame ? 'green' : 'accent'}">● ${r.activeGame ? 'Joining' : 'Open'}</span>
+            </div>
+            <div class="v2-gc-name">${esc(r.name)}</div>
+            <div class="v2-gc-sub">${esc(r.gameTag?.label || 'Arena')} · ${r.activeGame?.players || r.live || 0} joined</div>
+            <button class="v2-gc-btn" data-openroom="${r.id}">${isRoomOpen(r.id) ? 'Open' : 'Join'}</button>
+          </div>`).join('')}
+      </div>
+
+      <div class="v2-sec-head">
+        <h3>Popular now</h3>
+        <button class="v2-see-all" data-jump-st="popular">See all ›</button>
+      </div>
+      <div class="v2-card v2-list-card">
+        ${popularTop.map((r) => roomRowHtml(r)).join('')}
+      </div>
+
+      <div class="v2-sec-head">
+        <h3>Official rooms</h3>
+        <button class="v2-see-all" data-jump-st="official">See all ›</button>
+      </div>
+      <div class="v2-card v2-list-card">
+        ${officialTop.map((r) => roomRowHtml(r)).join('')}
+      </div>
+    `;
+  } else if (subTab === 'games') {
+    const counts = {
+      royale: liveGames.filter((r) => r.gameTag?.code === 'royale').length,
+      lowcard: liveGames.filter((r) => r.gameTag?.code === 'lowcard').length,
+      teenpatti: liveGames.filter((r) => r.gameTag?.code === 'teenpatti').length,
+      dice: liveGames.filter((r) => r.gameTag?.code === 'dice').length,
+    };
+    const filtered = gameFilter === 'all' ? liveGames : liveGames.filter((r) => r.gameTag?.code === gameFilter);
+    body.innerHTML = `
+      <div class="v2-chip-scroll">
+        <button class="v2-fchip ${gameFilter === 'all' ? 'active' : ''}" data-gf="all">All</button>
+        <button class="v2-fchip ${gameFilter === 'royale' ? 'active' : ''}" data-gf="royale">⚔️ Royale Battle <span>${counts.royale}</span></button>
+        <button class="v2-fchip ${gameFilter === 'lowcard' ? 'active' : ''}" data-gf="lowcard">🃏 LowCard <span>${counts.lowcard}</span></button>
+        <button class="v2-fchip ${gameFilter === 'teenpatti' ? 'active' : ''}" data-gf="teenpatti">👑 Teen Patti <span>${counts.teenpatti}</span></button>
+        <button class="v2-fchip ${gameFilter === 'dice' ? 'active' : ''}" data-gf="dice">🎲 Dice <span>${counts.dice}</span></button>
+      </div>
+      <div class="v2-sec-head"><h3>Playing now <span class="muted">${filtered.length}</span></h3></div>
+      <div class="v2-card v2-list-card">
+        ${filtered.length ? filtered.map((r) => roomRowHtml(r, { showGameBadge: true })).join('') : '<div class="v2-empty">No rooms in this game category yet — start one with /lowcard, /dice, or /teenpatti!</div>'}
+      </div>`;
+    $$('[data-gf]', body).forEach((b) => (b.onclick = () => { gameFilter = b.dataset.gf; paintBody(); }));
+  } else if (subTab === 'official') {
+    const list = rooms.filter((r) => r.isOfficial);
+    body.innerHTML = `
+      <div class="v2-sec-head"><h3>Official rooms <span class="muted">${list.length}</span></h3></div>
+      <div class="v2-card v2-list-card">
+        ${list.length ? list.map((r) => roomRowHtml(r)).join('') : '<div class="v2-empty">No official rooms found.</div>'}
+      </div>`;
+  } else if (subTab === 'countries') {
+    const countryRooms = rooms.filter((r) => r.countryCode);
+    const myC = String(myCountry || 'Nepal').toLowerCase();
+    const mine = countryRooms.filter((r) => r.name.toLowerCase().includes(myC) || r.countryCode.toLowerCase() === myC);
+    const others = countryRooms.filter((r) => !mine.includes(r));
+    body.innerHTML = `
+      ${mine.length ? `
+        <div class="v2-sec-head"><h3>Your country</h3></div>
+        <div class="v2-card v2-list-card">${mine.map((r) => roomRowHtml(r)).join('')}</div>` : ''}
+      <div class="v2-sec-head"><h3>Around the world <span class="muted">${others.length}</span></h3></div>
+      <div class="v2-card v2-list-card">
+        ${others.length ? others.map((r) => roomRowHtml(r)).join('') : '<div class="v2-empty">No country rooms yet.</div>'}
+      </div>`;
+  } else if (subTab === 'popular') {
+    const sorted = [...rooms].sort((a, b) => (b.live || 0) - (a.live || 0));
+    body.innerHTML = `
+      <div class="v2-sec-head"><h3>Busiest right now</h3></div>
+      <div class="v2-card v2-list-card">
+        ${sorted.map((r) => roomRowHtml(r)).join('')}
+      </div>`;
+  } else if (subTab === 'mine') {
+    const starred = rooms.filter((r) => r.isStarred);
+    const owned = rooms.filter((r) => r.owner_id === State.me?.id);
+    body.innerHTML = `
+      <div class="v2-sec-head"><h3>Starred <span class="muted">${starred.length}</span></h3></div>
+      <div class="v2-card v2-list-card">
+        ${starred.length
+          ? starred.map((r) => roomRowHtml(r, { showGameBadge: true })).join('')
+          : '<div class="v2-empty">Tap ☆ on any chatroom to pin it here for quick access.</div>'}
+      </div>
+      ${owned.length ? `
+        <div class="v2-sec-head"><h3>My rooms <span class="muted">${owned.length}</span></h3></div>
+        <div class="v2-card v2-list-card">${owned.map((r) => roomRowHtml(r)).join('')}</div>` : ''}`;
+  }
+
+  wireRoomInteractions(body);
+}
+
+function wireRoomInteractions(scope) {
+  $$('[data-jump-st]', scope).forEach((b) => (b.onclick = () => {
+    subTab = b.dataset.jumpSt;
+    $$('[data-st]', container).forEach((x) => x.classList.toggle('active', x.dataset.st === subTab));
+    paintBody();
+  }));
+
+  $$('[data-star]', scope).forEach((b) => (b.onclick = async (e) => {
     e.stopPropagation();
-    const room = allRooms.find((r) => r.id === Number(b.dataset.join));
-    if (room) openRoomTab(room);
+    const id = Number(b.dataset.star);
+    try {
+      const res = await api.post(`/community/rooms/${id}/star`);
+      const room = discoverData?.rooms?.find((r) => r.id === id);
+      if (room) room.isStarred = !!res.starred;
+      paintBody();
+    } catch (err) { toast(err.message, 'err'); }
+  }));
+
+  $$('[data-openroom]', scope).forEach((el) => (el.onclick = (e) => {
+    if (e.target.closest('[data-star]')) return;
+    e.stopPropagation();
+    const id = Number(el.dataset.openroom);
+    const room = discoverData?.rooms?.find((r) => r.id === id);
+    if (!room) return;
+    const isGlobalAdmin = ['admin', 'platform_admin', 'super_admin'].includes(State.me?.role);
+    if (!isGlobalAdmin && (room.liveHumans || 0) >= (room.capacity || 50) && !isRoomOpen(room.id)) {
+      toast(`Room is full (${room.capacity} max)`, 'err');
+      return;
+    }
+    trackVisitedRoom(room.id);
+    openRoomTab(room);
   }));
 }
 
 async function createRoomDialog() {
-  if (!State.me.unlocks.canCreateRoom) return toast('Reach level 3 to create rooms', 'err');
-  const priv = State.me.unlocks.canCreatePrivateRoom;
-  await modal(
-    'Create a room',
-    `<div class="field"><label>Room name</label><input data-name placeholder="My cool room" maxlength="40"/></div>
-     <div class="field"><label>Icon (emoji)</label><input data-icon value="💬" maxlength="4"/></div>
-     <div class="field"><label>Description</label><input data-desc placeholder="What's it about?" maxlength="200"/></div>
-     <p class="muted" style="font-size:12px">Capacity is set from your level — currently up to <b>${10 + State.me.level * 5}</b> members.</p>
-     ${priv ? `<label class="flex"><input type="checkbox" data-priv style="width:auto"/> Private (invite-only)</label>` : ''}`,
-    {
-      okText: 'Create',
-      onOk: async (body) => {
-        const name = body.querySelector('[data-name]').value.trim();
-        if (name.length < 3) { toast('Name too short', 'err'); return false; }
-        try {
-          const { room } = await api.post('/rooms', {
-            name,
-            icon: body.querySelector('[data-icon]').value || '💬',
-            description: body.querySelector('[data-desc]').value,
-            isPrivate: body.querySelector('[data-priv]')?.checked,
-          });
-          await load();
-          openRoomTab(room);
-          toast('Room created!', 'ok');
-        } catch (e) { toast(e.message, 'err'); return false; }
-      },
-    }
-  );
+  if (!State.me?.unlocks?.canCreateRoom && !['admin', 'platform_admin', 'super_admin'].includes(State.me?.role)) {
+    return toast('Reach level 3 to create rooms', 'err');
+  }
+  const priv = State.me?.unlocks?.canCreatePrivateRoom || ['admin', 'platform_admin', 'super_admin'].includes(State.me?.role);
+  modal('Create a Chatroom', `
+    <div class="field"><label>Room name</label><input id="nr-name" maxlength="40" placeholder="e.g. Kathmandu Hangout"/></div>
+    <div class="field"><label>Description</label><input id="nr-desc" maxlength="200" placeholder="What's this room about?"/></div>
+    <div class="field"><label>Icon (emoji)</label><input id="nr-icon" maxlength="4" value="💬"/></div>
+    ${priv ? `<label class="flex" style="margin:8px 0"><input type="checkbox" id="nr-priv" style="width:auto"/> Private (invite-only)</label>` : ''}
+    <div class="row" style="margin-top:12px">
+      <button class="btn-ghost" data-close style="flex:1">Cancel</button>
+      <button class="btn-primary" id="nr-go" style="flex:1">Create</button>
+    </div>`, (bg, close) => {
+    $('#nr-go', bg).onclick = async () => {
+      try {
+        const { room } = await api.post('/rooms', {
+          name: $('#nr-name', bg).value,
+          description: $('#nr-desc', bg).value,
+          icon: $('#nr-icon', bg).value || '💬',
+          isPrivate: $('#nr-priv', bg)?.checked || false,
+        });
+        close();
+        toast('Room created!', 'ok');
+        trackVisitedRoom(room.id);
+        openRoomTab(room);
+        loadDiscover();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  });
 }
 
 function bindEvents() {
   if (bound) return;
   bound = true;
-  document.addEventListener('mik:rooms-changed', () => { if (container?.isConnected) load(); });
+  document.addEventListener('mik:rooms-changed', () => { if (container?.isConnected) loadDiscover(); });
   document.addEventListener('mik:room:count', (e) => {
-    const r = allRooms.find((x) => x.id === e.detail.roomId);
-    if (r) { r.live = e.detail.live; if (container?.isConnected) paint($('#room-search', container)?.value || ''); }
+    const { roomId, live } = e.detail || {};
+    const room = discoverData?.rooms?.find((r) => r.id === roomId);
+    if (room) room.live = live;
   });
 }

@@ -99,6 +99,10 @@ class MigUser {
     );
   }
 
+  int get intoLevel => _toInt(progress['intoLevel']);
+  int get neededForNext => _toInt(progress['neededForNext'], 100);
+  int get levelPercent => _toInt(progress['percent']);
+
   MigUser copyWith({
     String? displayName,
     String? bio,

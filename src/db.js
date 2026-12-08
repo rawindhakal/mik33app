@@ -392,7 +392,152 @@ CREATE TABLE IF NOT EXISTS app_releases (
   published_by  TEXT DEFAULT 'system',
   created_at    TEXT DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS starred_rooms (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  room_id    INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, room_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_blocks (
+  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at      TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, blocked_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_preferences (
+  user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  notif_json    TEXT DEFAULT '{}',
+  privacy_json  TEXT DEFAULT '{}',
+  security_json TEXT DEFAULT '{}',
+  updated_at    TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS contests (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  title           TEXT NOT NULL,
+  subtitle        TEXT DEFAULT '',
+  category        TEXT DEFAULT 'Game Playing',
+  room_id         INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+  room_name       TEXT DEFAULT '',
+  prize_pool      INTEGER DEFAULT 100000,
+  prizes_json     TEXT DEFAULT '[]',
+  qualifying_rule TEXT DEFAULT '',
+  banner_style    TEXT DEFAULT 'cyan',
+  status          TEXT DEFAULT 'live',
+  starts_at       TEXT DEFAULT (datetime('now')),
+  ends_at         TEXT DEFAULT (datetime('now', '+12 hours')),
+  created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  icon        TEXT DEFAULT '📢',
+  created_by  TEXT DEFAULT 'mig33 TEAM',
+  created_at  TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS verify_requests (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason      TEXT DEFAULT '',
+  status      TEXT DEFAULT 'pending',
+  created_at  TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS merchant_requests (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  business_name TEXT DEFAULT '',
+  contact       TEXT DEFAULT '',
+  note          TEXT DEFAULT '',
+  status        TEXT DEFAULT 'pending',
+  created_at    TEXT DEFAULT (datetime('now'))
+);
 `);
+
+// Seed default official mig33 announcements & sample contests (only if empty)
+if ((db.prepare('SELECT COUNT(*) AS c FROM announcements').get()?.c || 0) === 0) {
+  const insAnn = db.prepare('INSERT INTO announcements (title, body, icon, created_by, created_at) VALUES (?, ?, ?, ?, ?)');
+  insAnn.run(
+    '📢 mig33 BETA UPDATE NOTICE 📢',
+    'Download the latest mig33 Beta release directly from the Web Home page or About screen to enjoy custom gift images, smooth Royale Battle rounds, long-press chat actions, and @username tagging.\n\n📱 Android users: Direct Beta APK available now!\n🌐 Web & PWA users: Always up-to-date automatically.\n\nThank you for your support! 🙏\n\n— mig33 TEAM',
+    '📢',
+    'mig33 TEAM',
+    new Date(Date.now() - 2 * 86400000).toISOString().replace('T', ' ').slice(0, 19)
+  );
+  insAnn.run(
+    '🎉💙 WELCOME TO mig33! 💙🎉',
+    'Welcome to mig33 — Connect, Chat, Play & Enjoy! 🚀\n\n🌍 Meet people from around the world\n💬 Chat & make new friends in lively rooms\n🎮 Play Royale Battle, LowCard, Dice & Teen Patti\n🎁 Send & receive virtual gifts\n🏆 Join contests and climb Daily, Weekly & Monthly leaderboards\n✨ Level up and unlock avatar frames & rooms\n\nWe’re happy to have you with us. Respect each other, follow community rules, and most importantly — have fun! 💙\n\n🔥 Welcome to the mig33 Family! 🔥\n\n— mig33 TEAM',
+    '🎉',
+    'mig33 TEAM',
+    new Date(Date.now() - 14 * 86400000).toISOString().replace('T', ' ').slice(0, 19)
+  );
+  insAnn.run(
+    '📢 mig33 SHORT DIGIT ID — LIMITED TIME EVENT',
+    'Short username & VIP badge applications open every Thursday! Reach Level 10+ and apply via Settings → Verify Profile to claim your verified community badge.\n\n— mig33 TEAM',
+    '✨',
+    'mig33 TEAM',
+    new Date(Date.now() - 30 * 86400000).toISOString().replace('T', ' ').slice(0, 19)
+  );
+}
+
+if ((db.prepare('SELECT COUNT(*) AS c FROM contests').get()?.c || 0) === 0) {
+  const insC = db.prepare(
+    `INSERT INTO contests (title, subtitle, category, room_id, room_name, prize_pool, prizes_json, qualifying_rule, banner_style, status, starts_at, ends_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const royaleRoom = db.prepare("SELECT id, name FROM rooms WHERE slug = 'royale-battle' LIMIT 1").get();
+  const lobbyRoom = db.prepare("SELECT id, name FROM rooms WHERE slug = 'lobby' LIMIT 1").get();
+  const now = Date.now();
+  const fmt = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
+  insC.run(
+    'Royale Battle Arena',
+    'Top players competing in live rounds',
+    'Game Playing',
+    royaleRoom?.id || null,
+    royaleRoom?.name || 'Royale Battle',
+    300000,
+    JSON.stringify([150000, 100000, 50000]),
+    'Qualifying wager: 500 – 1,500 coins',
+    'cyan',
+    'live',
+    fmt(now - 3600000),
+    fmt(now + 12 * 3600000)
+  );
+  insC.run(
+    'SEND GIFTS • WIN REWARDS • SHINE TOGETHER 🎁',
+    'Total gift coins spent across mig33 rooms',
+    'Total gift coins spent',
+    lobbyRoom?.id || null,
+    lobbyRoom?.name || 'Lobby',
+    900000,
+    JSON.stringify([200000, 150000, 120000, 80000, 70000, 60000, 60000, 55000, 55000, 50000]),
+    'All public rooms · Top 10 gifters rewarded',
+    'gold',
+    'ended',
+    fmt(now - 5 * 86400000),
+    fmt(now - 11 * 3600000)
+  );
+  insC.run(
+    'Weekend LowCard Masters 🃏',
+    'Highest total LowCard wins this weekend',
+    'Game Playing',
+    lobbyRoom?.id || null,
+    lobbyRoom?.name || 'Lobby',
+    500000,
+    JSON.stringify([250000, 150000, 100000]),
+    'Minimum 10 games played · All levels welcome',
+    'purple',
+    'upcoming',
+    fmt(now + 24 * 3600000),
+    fmt(now + 72 * 3600000)
+  );
+}
 
 // LowCard platform commission settings.
 const seedSetting = db.prepare(

@@ -1,29 +1,48 @@
-import { $, el, esc } from './ui.js';
+import { $, esc } from './ui.js';
 
-// A lightweight tab workspace. Pinned tabs (Home, Rooms) can't be closed.
-// Room tabs keep their DOM alive while open so chat state persists when you
-// switch away; other tabs re-render on each activation for fresh data.
+const PRIMARY_TYPES = new Set(['hub', 'home', 'rooms', 'chats']);
+
+// Workspace manager supporting:
+// - 4 Primary Pill Tabs (Home, Friends, Chatrooms, Chats) with curved mig33 header
+// - Secondary full-screen views (Notifications, Settings, Leaderboards, Contests, etc.) with ← Back curved header
+// - Persistent live Chatroom / DM panes that NEVER unmount while open!
 export const Tabs = {
   list: [],
   active: null,
+  lastPrimary: 'hub',
+  historyStack: [],
   blinking: new Set(),
-  renderers: {},      // type -> fn(contentEl, tab)
-  onClose: null,      // optional hook(tab) before a tab is removed
+  renderers: {},
+  onClose: null,
 
   init() {
     this.bar = $('#tabbar');
     this.area = $('#tabarea');
   },
 
-  // Make a tab chip blink to signal a new message (cleared when activated).
   blink(id) {
     if (this.active === id || !this.has(id)) return;
     this.blinking.add(id);
     this.renderBar();
+    this.syncOpenRoomsDot();
   },
 
   has(id) {
     return this.list.some((t) => t.id === id);
+  },
+
+  openRooms() {
+    return this.list.filter((t) => t.type === 'room');
+  },
+
+  switchAdjacentRoom(delta) {
+    const rooms = this.openRooms();
+    if (rooms.length < 2) return false;
+    const idx = rooms.findIndex((t) => t.id === this.active);
+    if (idx < 0) return false;
+    const nextIdx = (idx + delta + rooms.length) % rooms.length;
+    this.activate(rooms[nextIdx].id, { fromBack: true });
+    return true;
   },
 
   open(tab) {
@@ -40,20 +59,35 @@ export const Tabs = {
     this.activate(tab.id);
   },
 
-  activate(id) {
+  activate(id, { fromBack = false } = {}) {
     const tab = this.list.find((t) => t.id === id);
     if (!tab) return;
+    if (!fromBack && this.active && this.active !== id) {
+      this.historyStack.push(this.active);
+      if (this.historyStack.length > 20) this.historyStack.shift();
+    }
     this.active = id;
+    if (PRIMARY_TYPES.has(tab.type)) this.lastPrimary = tab.id;
     this.blinking.delete(id);
     for (const t of this.list) t._el.style.display = t.id === id ? '' : 'none';
 
-    // Rooms keep their mounted DOM; everything else re-renders each visit.
     if (tab.type !== 'room' || !tab.mounted) {
       this.renderers[tab.type]?.(tab._el, tab);
       tab.mounted = true;
     }
+    this.syncChrome(tab);
     this.renderBar();
-    this.syncRail(tab.type);
+    this.syncOpenRoomsDot();
+  },
+
+  goBack() {
+    while (this.historyStack.length) {
+      const prev = this.historyStack.pop();
+      if (prev !== this.active && this.has(prev)) {
+        return this.activate(prev, { fromBack: true });
+      }
+    }
+    this.activate(this.lastPrimary || 'hub', { fromBack: true });
   },
 
   close(id) {
@@ -64,30 +98,62 @@ export const Tabs = {
     this.onClose?.(tab);
     tab._el.remove();
     this.list.splice(i, 1);
+    this.blinking.delete(id);
     if (this.active === id) {
-      const next = this.list[i - 1] || this.list[this.list.length - 1];
-      if (next) this.activate(next.id);
+      const openRoom = this.list.find((t) => t.type === 'room');
+      if (tab.type === 'room' && openRoom) this.activate(openRoom.id, { fromBack: true });
+      else this.activate(this.lastPrimary || 'chats', { fromBack: true });
     }
     this.renderBar();
+    this.syncOpenRoomsDot();
   },
 
-  // Re-run the active tab's renderer (used after data changes).
   refresh(id = this.active) {
     const tab = this.list.find((t) => t.id === id);
     if (tab && tab.type !== 'room') this.renderers[tab.type]?.(tab._el, tab);
   },
 
+  syncChrome(tab) {
+    const shellHeader = $('#shell-header');
+    const isPrimary = PRIMARY_TYPES.has(tab.type);
+    if (shellHeader) shellHeader.classList.toggle('hidden', !isPrimary);
+
+    // Highlight active primary pill tab
+    document.querySelectorAll('.spn-btn[data-primary]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.primary === tab.type);
+    });
+
+    // Show compact room tab switcher strip ONLY when viewing an open chatroom
+    if (this.bar) {
+      this.bar.classList.toggle('hidden', tab.type !== 'room');
+    }
+  },
+
+  syncOpenRoomsDot() {
+    const dot = $('#chats-open-dot');
+    if (!dot) return;
+    const hasOpen = this.openRooms().length > 0 || this.blinking.size > 0;
+    dot.classList.toggle('hidden', !hasOpen);
+    dot.classList.toggle('blink', this.blinking.size > 0);
+  },
+
   renderBar() {
-    this.bar.innerHTML = this.list
-      .map(
-        (t) => `
-      <div class="tab-chip ${t.id === this.active ? 'active' : ''} ${this.blinking.has(t.id) ? 'blink' : ''}" data-id="${esc(t.id)}">
-        <span class="tc-icon">${esc(t.icon || '•')}</span>
-        <span class="tc-title">${esc(t.title)}</span>
-        ${t.pinned ? '' : `<span class="tc-close" data-close="${esc(t.id)}">✕</span>`}
-      </div>`
-      )
-      .join('');
+    if (!this.bar) return;
+    const rooms = this.openRooms();
+    this.bar.innerHTML =
+      `<button class="tab-back-btn" id="tab-back-chats" title="Back to Chats">←</button>` +
+      rooms
+        .map(
+          (t) => `
+        <div class="tab-chip ${t.id === this.active ? 'active' : ''} ${this.blinking.has(t.id) ? 'blink' : ''}" data-id="${esc(t.id)}">
+          <span class="tc-icon">${esc(t.icon || '💬')}</span>
+          <span class="tc-title">${esc(t.title)}</span>
+          <span class="tc-close" data-close="${esc(t.id)}">✕</span>
+        </div>`
+        )
+        .join('');
+    const backBtn = $('#tab-back-chats', this.bar);
+    if (backBtn) backBtn.onclick = () => this.activate('chats');
     this.bar.querySelectorAll('.tab-chip').forEach((chip) => {
       chip.onclick = (e) => {
         if (e.target.dataset.close) { this.close(e.target.dataset.close); return; }
@@ -97,10 +163,5 @@ export const Tabs = {
     this.bar.querySelector('.tab-chip.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   },
 
-  // Keep the icon rail highlight in sync with the active tab.
-  syncRail(type) {
-    document.querySelectorAll('.rail-btn[data-open]').forEach((b) =>
-      b.classList.toggle('active', b.dataset.open === type)
-    );
-  },
+  syncRail() {},
 };
