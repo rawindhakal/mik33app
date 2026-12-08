@@ -142,7 +142,8 @@ vj.apkSha256 = process.argv[2];
 fs.writeFileSync('version.json', JSON.stringify(vj, null, 2) + '\n');
 " "$APK_SIZE" "$APK_SHA"
 
-echo "✅ APK built: ${APK_NAME} ($(awk "BEGIN {printf \"%.1f\", ${APK_SIZE}/1048576}") MB, SHA256=${APK_SHA:0:16}...)"
+APK_MB=$(node -e "console.log((Number(process.argv[1])/1048576).toFixed(1))" "$APK_SIZE")
+echo "✅ APK built: ${APK_NAME} (${APK_MB} MB, SHA256=${APK_SHA:0:16}...)"
 
 # 4. Git commit & tag release
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -168,13 +169,13 @@ sshpass -p "$REMOTE_PASS" rsync -az --delete \
   "${ROOT_DIR}/" "${REMOTE_HOST}:${REMOTE_DIR}/"
 
 sshpass -p "$REMOTE_PASS" ssh -o StrictHostKeyChecking=no "$REMOTE_HOST" "mkdir -p ${REMOTE_DIR}/public/downloads"
-sshpass -p "$REMOTE_PASS" rsync -az --progress \
+sshpass -p "$REMOTE_PASS" rsync -a --partial --inplace --progress \
+  -e "ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=6" \
   "public/downloads/${APK_NAME}" \
-  "public/downloads/mig33-latest-beta.apk" \
-  "${REMOTE_HOST}:${REMOTE_DIR}/public/downloads/"
+  "${REMOTE_HOST}:${REMOTE_DIR}/public/downloads/${APK_NAME}"
 
 sshpass -p "$REMOTE_PASS" ssh -o StrictHostKeyChecking=no "$REMOTE_HOST" \
-  "pm2 restart mik33 --update-env && sleep 2 && pm2 logs mik33 --err --lines 5 --nostream"
+  "cp -f ${REMOTE_DIR}/public/downloads/${APK_NAME} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mik33 --update-env && sleep 2 && pm2 logs mik33 --err --lines 5 --nostream"
 
 # 6. Verify live version & download endpoint
 echo "🔎 Verifying live release at ${PUBLIC_URL}..."
