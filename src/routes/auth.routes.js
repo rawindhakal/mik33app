@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
 import {
@@ -11,6 +12,8 @@ import { authRequired } from '../middleware.js';
 import { authLimiter } from '../security.js';
 import { awardXp, addCoins, addCredit, levelProgress, unlocksFor, grantAchievement } from '../leveling.js';
 import { pushAlert } from '../alerts.js';
+import { kickUserOtherSessions } from '../realtime.js';
+import { recordLoginTelemetry, updateClientTelemetry } from '../telemetry.js';
 
 export const authRouter = Router();
 
@@ -90,12 +93,15 @@ const SIGNUP_BONUS_COINS = 1_000_000;
     pushAlert(user.id, 'system', { message: '👋 mig Guide is now your friend! Message me to learn the games and how to earn migCredit.' });
   }
 
-  const token = signToken(user);
-  res.json({ token, user: serialize(user) });
+  const sessionId = crypto.randomBytes(16).toString('hex');
+  recordLoginTelemetry({ userId: user.id, sessionId, req, clientMeta: req.body?.client || {}, isSignup: true });
+  const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  const token = signToken(freshUser, sessionId);
+  res.json({ token, user: serialize(freshUser) });
 });
 
 authRouter.post('/login', authLimiter, (req, res) => {
-  const { login, password } = req.body || {};
+  const { login, password, client } = req.body || {};
   const user = getUserByLogin((login || '').trim());
   if (!user || !verifyPassword(password || '', user.password_hash)) {
     return res.status(401).json({ error: 'Invalid credentials' });
@@ -105,9 +111,35 @@ authRouter.post('/login', authLimiter, (req, res) => {
   }
 
   applyDailyReward(user);
+
+  // Strict single-device enforcement: issue a brand-new session ID and immediately kick any older device!
+  const sessionId = crypto.randomBytes(16).toString('hex');
+  const dev = recordLoginTelemetry({ userId: user.id, sessionId, req, clientMeta: client || {}, isSignup: false });
+  kickUserOtherSessions(user.id, sessionId, {
+    reason: `Signed out: your account was logged in from another device (${dev.deviceLabel || dev.deviceType}).`,
+    device: dev.deviceLabel || dev.deviceType,
+  });
+
   const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
-  const token = signToken(fresh);
+  const token = signToken(fresh, sessionId);
   res.json({ token, user: serialize(fresh) });
+});
+
+authRouter.post('/logout', authRequired, (req, res) => {
+  const sid = req.sessionId || '';
+  if (!sid || req.user.active_session_id === sid) {
+    const revoked = `revoked:${crypto.randomBytes(6).toString('hex')}`;
+    db.prepare("UPDATE users SET active_session_id = ?, active_device_label = '' WHERE id = ?").run(revoked, req.user.id);
+  }
+  db.prepare(
+    "UPDATE user_login_history SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now')) WHERE user_id = ? AND is_active = 1"
+  ).run(req.user.id);
+  res.json({ ok: true });
+});
+
+authRouter.post('/telemetry', authRequired, (req, res) => {
+  updateClientTelemetry(req.user.id, req, req.body || {});
+  res.json({ ok: true });
 });
 
 authRouter.get('/me', authRequired, (req, res) => {

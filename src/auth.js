@@ -11,8 +11,11 @@ export function verifyPassword(plain, hash) {
   return bcrypt.compareSync(plain, hash);
 }
 
-export function signToken(user) {
-  return jwt.sign({ id: user.id, username: user.username }, config.jwtSecret, {
+export function signToken(user, sessionId = null) {
+  const payload = { id: user.id, username: user.username };
+  if (sessionId) payload.sid = sessionId;
+  else if (user.active_session_id) payload.sid = user.active_session_id;
+  return jwt.sign(payload, config.jwtSecret, {
     expiresIn: config.tokenTtl,
   });
 }
@@ -28,6 +31,11 @@ export function verifyToken(token) {
 export function isTokenRevoked(payload, user) {
   if (!payload?.iat || !user?.password_changed_at) return false;
   return payload.iat < user.password_changed_at;
+}
+
+export function isSessionReplaced(payload, user) {
+  if (!user?.active_session_id) return false;
+  return !payload?.sid || payload.sid !== user.active_session_id;
 }
 
 // Whole years between a YYYY-MM-DD date of birth and today (null if unset).

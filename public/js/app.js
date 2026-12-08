@@ -1,4 +1,4 @@
-import { api, auth } from './api.js';
+import { api, auth, collectClientMeta } from './api.js';
 import { $, $$, el, esc, avatarHtml, toast } from './ui.js';
 import { initTheme } from './theme.js';
 import { Tabs } from './tabs.js';
@@ -103,8 +103,11 @@ function wireAuth() {
 
 async function doAuth(path, body) {
   $('#auth-error').textContent = '';
-  try { const { token, user } = await api.post(path, body); auth.token = token; await onAuthed(user); }
-  catch (err) { $('#auth-error').textContent = err.message; }
+  try {
+    const { token, user } = await api.post(path, { ...body, client: collectClientMeta() });
+    auth.token = token;
+    await onAuthed(user);
+  } catch (err) { $('#auth-error').textContent = err.message; }
 }
 
 // --- After login ------------------------------------------------------------
@@ -149,6 +152,7 @@ async function onAuthed(user) {
   wireShellNav();
   initDrawerShell();
   renderRailUser();
+  api.post('/auth/telemetry', collectClientMeta()).catch(() => {});
   api.get('/store/catalog').then((c) => { State.ownedEmotePacks = c.owned?.emotePacks || []; }).catch(() => {});
   await loadAlerts();
 
@@ -195,7 +199,35 @@ export function renderRailUser() {
   if ($('#nav-drawer')?.classList.contains('open')) renderDrawer();
 }
 
-function logout() { auth.token = null; State.socket?.disconnect(); location.reload(); }
+let sessionKickedHandling = false;
+function handleSessionKicked(reason) {
+  if (sessionKickedHandling) return;
+  sessionKickedHandling = true;
+  auth.token = null;
+  try {
+    if (State.socket) {
+      State.socket.io.opts.reconnection = false;
+      State.socket.disconnect();
+      State.socket = null;
+    }
+  } catch {}
+  State.me = null;
+  $('#app')?.classList.add('hidden');
+  $('#auth')?.classList.remove('hidden');
+  const errEl = $('#auth-error');
+  if (errEl) errEl.textContent = reason || 'Signed out: your account was logged in from another device.';
+  toast(reason || 'Signed out: logged in on another device', 'err');
+  setTimeout(() => { sessionKickedHandling = false; }, 1500);
+}
+
+window.addEventListener('mik:session-kicked', (e) => handleSessionKicked(e.detail?.reason));
+
+async function logout() {
+  try { await api.post('/auth/logout'); } catch {}
+  auth.token = null;
+  State.socket?.disconnect();
+  location.reload();
+}
 export { logout };
 
 // --- Alerts (mikAlert) ------------------------------------------------------
@@ -267,7 +299,16 @@ function connectSocket() {
     if (hasConnectedOnce) rejoinOpenRooms();
     hasConnectedOnce = true;
   });
-  socket.on('connect_error', (e) => { if (e.message === 'unauthorized') logout(); });
+  socket.on('connect_error', (e) => {
+    if (e.message === 'session_replaced') {
+      handleSessionKicked('Signed out: your account was logged in from another device.');
+    } else if (e.message === 'unauthorized') {
+      logout();
+    }
+  });
+  socket.on('session:kicked', (d) => {
+    handleSessionKicked(d?.reason || 'Signed out: your account was logged in from another device.');
+  });
 
   // Keep session & rooms alive when minimizing/switching tabs!
   if (!window.__migKeepAliveBound) {

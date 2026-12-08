@@ -33,6 +33,35 @@ export function onlineUserIds() {
   return [...presence.keys()];
 }
 
+// Kick any live Socket.IO sessions for userId that don't match `keepSessionId`
+// (or ALL sessions if keepSessionId is null). Enforces single-device login in real time.
+export function kickUserOtherSessions(userId, keepSessionId = null, { reason = '', device = '' } = {}) {
+  if (!io) return 0;
+  const sids = presence.get(userId);
+  if (!sids || sids.size === 0) return 0;
+  let kicked = 0;
+  const msg =
+    reason ||
+    'Your account was signed in on another device. Only one device can be logged in at a time.';
+  for (const sockId of [...sids]) {
+    const sock = io.sockets.sockets.get(sockId);
+    if (!sock) continue;
+    if (keepSessionId && sock.sessionId === keepSessionId) continue;
+    kicked++;
+    try {
+      sock.emit('session:kicked', {
+        code: 'SESSION_REPLACED',
+        reason: msg,
+        device: device || '',
+      });
+      setTimeout(() => {
+        try { sock.disconnect(true); } catch {}
+      }, 150);
+    } catch {}
+  }
+  return kicked;
+}
+
 // --- Live room participation -------------------------------------------------
 // roomId -> Set of userIds currently *in* the room (joined a chat tab).
 export const roomPresence = new Map();

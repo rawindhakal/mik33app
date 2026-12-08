@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:socket_io_client/socket_io_client.dart' as sio;
 import 'api_service.dart';
 import 'models.dart';
 import 'notification_service.dart';
+import 'version.dart';
 
 class OpenChatSession {
   final MigRoom room;
@@ -40,6 +43,8 @@ class AppState extends ChangeNotifier {
   bool isAppForeground = true;
   Map<String, dynamic> notificationPrefs = {};
   int announcementsRevision = 0;
+  String? sessionNotice;
+  bool _handlingSessionKick = false;
 
   // Friends, Alerts & Public Buzz Feed
   List<MigUser> friends = [];
@@ -83,6 +88,7 @@ class AppState extends ChangeNotifier {
             ? ThemeMode.dark
             : ThemeMode.system;
     await api.init();
+    api.onSessionReplaced = (reason) => _handleSessionKicked(reason);
     await NotificationService.instance.init(onNotificationTap: handleNotificationTap);
 
     if (api.token != null && api.token!.isNotEmpty) {
@@ -202,19 +208,68 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String loginStr, String password) async {
-    final res = await api.post('/auth/login', {'login': loginStr.trim(), 'password': password});
-    await api.setToken((res['token'] ?? '').toString());
-    me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
-    await _afterAuth();
-    notifyListeners();
+  Map<String, dynamic> _collectClientMeta() {
+    String platform = 'web';
+    String os = '';
+    if (!kIsWeb) {
+      if (Platform.isAndroid) {
+        platform = 'android';
+        os = 'Android ${Platform.operatingSystemVersion}';
+      } else if (Platform.isIOS) {
+        platform = 'ios';
+        os = 'iOS ${Platform.operatingSystemVersion}';
+      } else {
+        platform = Platform.operatingSystem;
+        os = Platform.operatingSystemVersion;
+      }
+    }
+    String screenRes = '';
+    String language = '';
+    try {
+      final d = WidgetsBinding.instance.platformDispatcher;
+      language = d.locale.toLanguageTag();
+      if (d.views.isNotEmpty) {
+        final sz = d.views.first.physicalSize;
+        screenRes = '${sz.width.round()}x${sz.height.round()}';
+      }
+    } catch (_) {}
+    final now = DateTime.now();
+    final off = now.timeZoneOffset;
+    final sign = off.isNegative ? '-' : '+';
+    final hrs = off.inHours.abs().toString().padLeft(2, '0');
+    final mins = (off.inMinutes.abs() % 60).toString().padLeft(2, '0');
+    final tz = '${now.timeZoneName} (UTC$sign$hrs:$mins)';
+    return {
+      'platform': platform,
+      'os': os.length > 60 ? os.substring(0, 60) : os,
+      'browser': platform == 'android' ? 'mig33 Android App' : 'mig33 App',
+      'appVersion': 'v${AppVersion.version}',
+      'screenRes': screenRes,
+      'language': language,
+      'timezone': tz,
+    };
   }
 
-  Future<void> register(String username, String email, String password) async {
-    final res = await api.post('/auth/register', {
-      'username': username.trim(),
-      'email': email.trim(),
+  Future<void> _handleSessionKicked(String reason) async {
+    if (_handlingSessionKick || me == null) return;
+    _handlingSessionKick = true;
+    final msg = reason.isNotEmpty
+        ? reason
+        : 'Signed out: your account was logged in from another device.';
+    sessionNotice = msg;
+    await logout(notifyServer: false, keepNotice: true);
+    showToast(msg, isError: true);
+    Future.delayed(const Duration(seconds: 2), () {
+      _handlingSessionKick = false;
+    });
+  }
+
+  Future<void> login(String loginStr, String password) async {
+    sessionNotice = null;
+    final res = await api.post('/auth/login', {
+      'login': loginStr.trim(),
       'password': password,
+      'client': _collectClientMeta(),
     });
     await api.setToken((res['token'] ?? '').toString());
     me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
@@ -222,7 +277,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> logout() async {
+  Future<void> register(String username, String email, String password) async {
+    sessionNotice = null;
+    final res = await api.post('/auth/register', {
+      'username': username.trim(),
+      'email': email.trim(),
+      'password': password,
+      'client': _collectClientMeta(),
+    });
+    await api.setToken((res['token'] ?? '').toString());
+    me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
+    await _afterAuth();
+    notifyListeners();
+  }
+
+  Future<void> logout({bool notifyServer = true, bool keepNotice = false}) async {
+    if (notifyServer && api.token != null && api.token!.isNotEmpty) {
+      try {
+        await api.post('/auth/logout');
+      } catch (_) {}
+    }
     _disconnectSocket();
     openChats.clear();
     activeChatRoomId = null;
@@ -233,6 +307,7 @@ class AppState extends ChangeNotifier {
     rooms = [];
     me = null;
     bottomTab = 0;
+    if (!keepNotice) sessionNotice = null;
     await api.setToken(null);
     notifyListeners();
   }
@@ -240,6 +315,7 @@ class AppState extends ChangeNotifier {
   Future<void> _afterAuth() async {
     _connectSocket();
     NotificationService.instance.requestPermission();
+    api.post('/auth/telemetry', _collectClientMeta()).catchError((_) => <String, dynamic>{});
     await Future.wait([
       refreshFriends(),
       refreshRooms(),
@@ -702,9 +778,19 @@ class AppState extends ChangeNotifier {
     });
 
     socket.onConnectError((err) {
-      if (err.toString().contains('unauthorized')) {
-        logout();
+      final s = err.toString();
+      if (s.contains('session_replaced')) {
+        _handleSessionKicked('Signed out: your account was logged in from another device.');
+      } else if (s.contains('unauthorized')) {
+        logout(notifyServer: false);
       }
+    });
+
+    socket.on('session:kicked', (data) {
+      final reason = (data is Map && data['reason'] != null)
+          ? data['reason'].toString()
+          : 'Signed out: your account was logged in from another device.';
+      _handleSessionKicked(reason);
     });
 
     socket.on('friend:status', (_) {

@@ -136,6 +136,34 @@ class _AuthScreenState extends State<AuthScreen> {
                       'Chat, make friends, play games & level up.',
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5),
                     ),
+                    if (widget.app.sessionNotice != null && widget.app.sessionNotice!.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Text('🔒', style: TextStyle(fontSize: 18)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                widget.app.sessionNotice!,
+                                style: const TextStyle(
+                                  color: Color(0xFF991B1B),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 22),
                     Container(
                       padding: const EdgeInsets.all(20),

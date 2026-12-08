@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.7",
-  "buildNumber": 7,
+  "version": "1.0.0-beta.8",
+  "buildNumber": 8,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-08T18:28:06.433Z",
-  "notes": "Beta 7 — Admin Announcements Manager, Full Mobile Notifications (Android Local Push + Interactive Inbox), Removed Contests/Fun Zone/Merchant",
-  "apkFilename": "mig33-v1.0.0-beta.7.apk",
-  "apkSize": 57874528,
-  "apkSha256": "3a50ca8cb5a2d429113846995e3604490a6558de9728f9c67580522aba0b9e7c"
+  "releasedAt": "2026-12-08T18:44:26.544Z",
+  "notes": "Beta 8 — Strict Single-Device Login Enforcement, Full Structured User Dossier & Ad/Location Audience Intelligence + CSV/JSON Export",
+  "apkFilename": "mig33-v1.0.0-beta.8.apk",
+  "apkSize": 57907296,
+  "apkSha256": "9009c67ebe7fb27e5cf1f3e1033b0b9acd0330511af7d2559abbc750b63a8271"
 }

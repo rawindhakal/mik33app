@@ -351,6 +351,33 @@ ensureColumn('users', 'transfer_pin', "transfer_pin TEXT DEFAULT ''");
 ensureColumn('users', 'active_frame', "active_frame TEXT DEFAULT ''");
 ensureColumn('users', 'footprints', 'footprints INTEGER DEFAULT 0');
 ensureColumn('users', 'password_changed_at', 'password_changed_at INTEGER DEFAULT 0');
+// Single-device active session & structured ad/location telemetry columns
+ensureColumn('users', 'active_session_id', "active_session_id TEXT DEFAULT ''");
+ensureColumn('users', 'active_device_label', "active_device_label TEXT DEFAULT ''");
+ensureColumn('users', 'last_ip', "last_ip TEXT DEFAULT ''");
+ensureColumn('users', 'signup_ip', "signup_ip TEXT DEFAULT ''");
+ensureColumn('users', 'geo_country', "geo_country TEXT DEFAULT ''");
+ensureColumn('users', 'geo_country_code', "geo_country_code TEXT DEFAULT ''");
+ensureColumn('users', 'geo_region', "geo_region TEXT DEFAULT ''");
+ensureColumn('users', 'geo_city', "geo_city TEXT DEFAULT ''");
+ensureColumn('users', 'geo_timezone', "geo_timezone TEXT DEFAULT ''");
+ensureColumn('users', 'geo_isp', "geo_isp TEXT DEFAULT ''");
+ensureColumn('users', 'geo_lat', 'geo_lat REAL');
+ensureColumn('users', 'geo_lon', 'geo_lon REAL');
+ensureColumn('users', 'device_type', "device_type TEXT DEFAULT ''");
+ensureColumn('users', 'device_os', "device_os TEXT DEFAULT ''");
+ensureColumn('users', 'browser_name', "browser_name TEXT DEFAULT ''");
+ensureColumn('users', 'device_model', "device_model TEXT DEFAULT ''");
+ensureColumn('users', 'app_version', "app_version TEXT DEFAULT ''");
+ensureColumn('users', 'screen_res', "screen_res TEXT DEFAULT ''");
+ensureColumn('users', 'language', "language TEXT DEFAULT ''");
+ensureColumn('users', 'referrer', "referrer TEXT DEFAULT ''");
+ensureColumn('users', 'utm_source', "utm_source TEXT DEFAULT ''");
+ensureColumn('users', 'utm_medium', "utm_medium TEXT DEFAULT ''");
+ensureColumn('users', 'utm_campaign', "utm_campaign TEXT DEFAULT ''");
+ensureColumn('users', 'login_count', 'login_count INTEGER DEFAULT 0');
+ensureColumn('users', 'last_login_at', "last_login_at TEXT DEFAULT ''");
+ensureColumn('users', 'last_seen', "last_seen TEXT DEFAULT ''");
 ensureColumn('rooms', 'is_locked', 'is_locked INTEGER DEFAULT 0');
 ensureColumn('rooms', 'announcement', "announcement TEXT DEFAULT ''");
 ensureColumn('rooms', 'category', "category TEXT DEFAULT 'general'");
@@ -457,6 +484,49 @@ CREATE TABLE IF NOT EXISTS merchant_requests (
   note          TEXT DEFAULT '',
   status        TEXT DEFAULT 'pending',
   created_at    TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS user_login_history (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  session_id    TEXT DEFAULT '',
+  ip            TEXT DEFAULT '',
+  country       TEXT DEFAULT '',
+  country_code  TEXT DEFAULT '',
+  region        TEXT DEFAULT '',
+  city          TEXT DEFAULT '',
+  timezone      TEXT DEFAULT '',
+  isp           TEXT DEFAULT '',
+  device_type   TEXT DEFAULT '',
+  device_os     TEXT DEFAULT '',
+  browser       TEXT DEFAULT '',
+  device_model  TEXT DEFAULT '',
+  app_version   TEXT DEFAULT '',
+  screen_res    TEXT DEFAULT '',
+  language      TEXT DEFAULT '',
+  utm_source    TEXT DEFAULT '',
+  utm_medium    TEXT DEFAULT '',
+  utm_campaign  TEXT DEFAULT '',
+  referrer      TEXT DEFAULT '',
+  user_agent    TEXT DEFAULT '',
+  is_active     INTEGER DEFAULT 1,
+  ended_at      TEXT,
+  created_at    TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_login_hist_user ON user_login_history(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_login_hist_sid ON user_login_history(session_id);
+
+CREATE TABLE IF NOT EXISTS ip_geo_cache (
+  ip            TEXT PRIMARY KEY,
+  country       TEXT DEFAULT '',
+  country_code  TEXT DEFAULT '',
+  region        TEXT DEFAULT '',
+  city          TEXT DEFAULT '',
+  timezone      TEXT DEFAULT '',
+  isp           TEXT DEFAULT '',
+  lat           REAL,
+  lon           REAL,
+  updated_at    TEXT DEFAULT (datetime('now'))
 );
 `);
 

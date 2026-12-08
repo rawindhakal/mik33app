@@ -6,9 +6,10 @@ import { Router } from 'express';
 import { config } from '../config.js';
 import { db, getAllSettings, setSetting, getSetting } from '../db.js';
 import { authRequired, adminOnly, staffOnly } from '../middleware.js';
-import { publicUser, hashPassword } from '../auth.js';
+import { publicUser, hashPassword, ageFromDob } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
-import { io, isOnline, onlineUserIds, roomCount } from '../realtime.js';
+import { io, isOnline, onlineUserIds, roomCount, kickUserOtherSessions } from '../realtime.js';
+import { ageBracket, computeAdSegments } from '../telemetry.js';
 import { pushAlert } from '../alerts.js';
 import { botSay } from '../bot.js';
 import { postBuzz } from '../buzz.js';
@@ -128,20 +129,169 @@ adminRouter.get('/search', authRequired, staffOnly, (req, res) => {
   res.json({ users, rooms, buzz });
 });
 
-// Searchable, filterable user list.
+// Searchable, filterable user list (with structured location, device & session summary).
 adminRouter.get('/users', authRequired, staffOnly, (req, res) => {
   const q = `%${(req.query.q || '').replace(/[%_]/g, '')}%`;
   const role = req.query.role || '';
   const banned = req.query.banned || '';
-  let sql = 'SELECT * FROM users WHERE is_bot = 0 AND (username LIKE ? OR email LIKE ? OR display_name LIKE ?)';
-  const params = [q, q, q];
+  let sql = `SELECT * FROM users WHERE is_bot = 0
+    AND (username LIKE ? OR email LIKE ? OR display_name LIKE ? OR COALESCE(geo_country,'') LIKE ? OR COALESCE(geo_city,'') LIKE ? OR COALESCE(last_ip,'') LIKE ?)`;
+  const params = [q, q, q, q, q, q];
   if (role) { sql += ' AND role = ?'; params.push(role); }
   if (banned === '1') sql += ' AND is_banned = 1';
-  sql += ' ORDER BY id DESC LIMIT 150';
+  sql += ' ORDER BY id DESC LIMIT 200';
   const rows = db.prepare(sql).all(...params);
   res.json({
-    users: rows.map((u) => ({ ...publicUser(u, { includePrivate: true }), online: isOnline(u.id) })),
+    users: rows.map((u) => {
+      const pub = publicUser(u, { includePrivate: true });
+      const age = ageFromDob(u.dob);
+      return {
+        ...pub,
+        online: isOnline(u.id),
+        ageBracket: ageBracket(age),
+        telemetry: {
+          hasActiveSession: Boolean(u.active_session_id && !String(u.active_session_id).startsWith('revoked:')),
+          activeDeviceLabel: u.active_device_label || '',
+          lastIp: u.last_ip || '',
+          signupIp: u.signup_ip || '',
+          geoCountry: u.geo_country || u.country || '',
+          geoCountryCode: u.geo_country_code || '',
+          geoRegion: u.geo_region || '',
+          geoCity: u.geo_city || '',
+          geoTimezone: u.geo_timezone || '',
+          geoIsp: u.geo_isp || '',
+          deviceType: u.device_type || '',
+          deviceOs: u.device_os || '',
+          browserName: u.browser_name || '',
+          deviceModel: u.device_model || '',
+          appVersion: u.app_version || '',
+          screenRes: u.screen_res || '',
+          language: u.language || '',
+          utmSource: u.utm_source || '',
+          utmMedium: u.utm_medium || '',
+          utmCampaign: u.utm_campaign || '',
+          referrer: u.referrer || '',
+          loginCount: u.login_count || 0,
+          lastLoginAt: u.last_login_at || '',
+          lastSeen: u.last_seen || '',
+        },
+      };
+    }),
   });
+});
+
+// Structured full User Dossier (Identity, Demographics, Location, Device/Session, Engagement, Ad Segments, Login History)
+adminRouter.get('/users/:id/dossier', authRequired, staffOnly, (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(req.params.id));
+  if (!u) return res.status(404).json({ error: 'User not found' });
+
+  const messagesSent = db.prepare('SELECT COUNT(*) AS c FROM messages WHERE user_id = ? AND is_deleted = 0').get(u.id)?.c || 0;
+  const giftsSentRow = db.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(price),0) AS v FROM gifts WHERE sender_id = ?').get(u.id);
+  const giftsRecRow = db.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(price),0) AS v FROM gifts WHERE recipient_id = ?').get(u.id);
+  const friendsCount = db.prepare("SELECT COUNT(*) AS c FROM friendships WHERE status = 'accepted' AND (requester_id = ? OR addressee_id = ?)").get(u.id, u.id)?.c || 0;
+  const buzzCount = db.prepare('SELECT COUNT(*) AS c FROM buzz_feed WHERE actor_id = ?').get(u.id)?.c || 0;
+  const gamesPlayed = db.prepare("SELECT COUNT(*) AS c FROM xp_log WHERE user_id = ? AND (reason LIKE '%game%' OR reason LIKE '%royale%' OR reason LIKE '%lowcard%' OR reason LIKE '%dice%' OR reason LIKE '%teenpatti%')").get(u.id)?.c || 0;
+  const creditIn = db.prepare('SELECT COALESCE(SUM(amount),0) AS v FROM credit_log WHERE user_id = ? AND amount > 0').get(u.id)?.v || 0;
+  const creditOut = db.prepare('SELECT COALESCE(SUM(ABS(amount)),0) AS v FROM credit_log WHERE user_id = ? AND amount < 0').get(u.id)?.v || 0;
+
+  const rooms = db.prepare(`
+    SELECT r.id, r.name, r.icon, r.category, rm.role
+    FROM room_members rm JOIN rooms r ON r.id = rm.room_id
+    WHERE rm.user_id = ? AND r.slug NOT LIKE 'dm-%'
+    ORDER BY r.id ASC LIMIT 20
+  `).all(u.id);
+
+  const loginHistory = db.prepare(`
+    SELECT id, session_id, ip, country, country_code, region, city, timezone, isp,
+           device_type, device_os, browser, device_model, app_version, screen_res, language,
+           utm_source, utm_medium, utm_campaign, referrer, is_active, ended_at, created_at
+    FROM user_login_history
+    WHERE user_id = ?
+    ORDER BY id DESC LIMIT 30
+  `).all(u.id);
+
+  const age = ageFromDob(u.dob);
+  const engagement = {
+    messagesSent,
+    giftsSent: giftsSentRow?.c || 0,
+    giftsSentWorth: giftsSentRow?.v || 0,
+    giftsReceived: giftsRecRow?.c || 0,
+    giftsReceivedWorth: giftsRecRow?.v || 0,
+    friendsCount,
+    buzzCount,
+    gamesPlayed,
+    creditEarned: creditIn,
+    creditSpent: creditOut,
+    footprints: u.footprints || 0,
+    loginStreak: u.login_streak || 0,
+  };
+
+  res.json({
+    identity: {
+      ...publicUser(u, { includePrivate: true }),
+      online: isOnline(u.id),
+      age,
+      ageBracket: ageBracket(age),
+      lastSeen: u.last_seen || '',
+      lastLoginAt: u.last_login_at || '',
+      loginCount: u.login_count || 0,
+    },
+    location: {
+      profileCountry: u.country || '',
+      profileLocationName: u.location_name || '',
+      gpsLat: u.lat ?? null,
+      gpsLon: u.lng ?? null,
+      signupIp: u.signup_ip || '',
+      lastIp: u.last_ip || '',
+      geoCountry: u.geo_country || '',
+      geoCountryCode: u.geo_country_code || '',
+      geoRegion: u.geo_region || '',
+      geoCity: u.geo_city || '',
+      geoTimezone: u.geo_timezone || '',
+      geoIsp: u.geo_isp || '',
+      geoLat: u.geo_lat ?? null,
+      geoLon: u.geo_lon ?? null,
+      language: u.language || '',
+    },
+    deviceAndSession: {
+      hasActiveSession: Boolean(u.active_session_id && !String(u.active_session_id).startsWith('revoked:')),
+      activeSessionMask: (u.active_session_id && !String(u.active_session_id).startsWith('revoked:')) ? `${u.active_session_id.slice(0, 6)}…${u.active_session_id.slice(-4)}` : '',
+      activeDeviceLabel: u.active_device_label || '',
+      deviceType: u.device_type || '',
+      deviceOs: u.device_os || '',
+      browserName: u.browser_name || '',
+      deviceModel: u.device_model || '',
+      appVersion: u.app_version || '',
+      screenRes: u.screen_res || '',
+    },
+    attribution: {
+      referrer: u.referrer || '',
+      utmSource: u.utm_source || '',
+      utmMedium: u.utm_medium || '',
+      utmCampaign: u.utm_campaign || '',
+    },
+    engagement,
+    adSegments: computeAdSegments(u, engagement),
+    rooms,
+    loginHistory,
+  });
+});
+
+// Force sign-out a user's active device immediately (Admin only)
+adminRouter.post('/users/:id/kick-session', authRequired, adminOnly, (req, res) => {
+  const u = db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(Number(req.params.id));
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  if (u.role === 'super_admin' && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only a Super Admin can kick a Super Admin session' });
+  }
+  const revoked = `revoked:${crypto.randomBytes(6).toString('hex')}`;
+  db.prepare("UPDATE users SET active_session_id = ?, active_device_label = '' WHERE id = ?").run(revoked, u.id);
+  db.prepare("UPDATE user_login_history SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now')) WHERE user_id = ? AND is_active = 1").run(u.id);
+  const kicked = kickUserOtherSessions(u.id, null, {
+    reason: 'Your session was signed out by a mig33 administrator.',
+  });
+  logAudit(req.user, 'user:kick-session', `@${u.username}`, `kickedSockets=${kicked}`);
+  res.json({ ok: true, kicked });
 });
 
 // Create / Add a new user directly from the Super Admin Panel (any username length, lowercase).
@@ -1150,6 +1300,202 @@ adminRouter.delete('/announcements/:id', authRequired, adminOnly, (req, res) => 
   io?.emit('announcement:deleted', { id });
   logAudit(req.user, 'announcement:delete', existing.title, `id=#${id}`);
   res.json({ ok: true });
+});
+
+// --- Audience & Ad-Targeting Intelligence + CSV/JSON Export -----------------
+function buildStructuredAudienceRows(query = {}) {
+  const allUsers = db.prepare('SELECT * FROM users WHERE is_bot = 0 ORDER BY id DESC').all();
+  const msgMap = new Map(
+    db.prepare('SELECT user_id, COUNT(*) AS c FROM messages WHERE is_deleted = 0 AND user_id IS NOT NULL GROUP BY user_id').all().map((r) => [r.user_id, r.c])
+  );
+  const giftSentMap = new Map(
+    db.prepare('SELECT sender_id, COUNT(*) AS c, COALESCE(SUM(price),0) AS v FROM gifts WHERE sender_id IS NOT NULL GROUP BY sender_id').all().map((r) => [r.sender_id, r])
+  );
+  const friendMap = new Map();
+  for (const f of db.prepare("SELECT requester_id, addressee_id FROM friendships WHERE status = 'accepted'").all()) {
+    friendMap.set(f.requester_id, (friendMap.get(f.requester_id) || 0) + 1);
+    friendMap.set(f.addressee_id, (friendMap.get(f.addressee_id) || 0) + 1);
+  }
+  const gameMap = new Map(
+    db.prepare("SELECT user_id, COUNT(*) AS c FROM xp_log WHERE reason LIKE '%game%' OR reason LIKE '%royale%' OR reason LIKE '%lowcard%' OR reason LIKE '%dice%' OR reason LIKE '%teenpatti%' GROUP BY user_id").all().map((r) => [r.user_id, r.c])
+  );
+
+  const countryFilter = String(query.country || '').trim().toLowerCase();
+  const genderFilter = String(query.gender || '').trim().toLowerCase();
+  const ageFilter = String(query.ageBracket || '').trim();
+  const deviceFilter = String(query.deviceType || '').trim().toLowerCase();
+  const minLevel = Number(query.minLevel || 0) || 0;
+  const search = String(query.q || '').trim().toLowerCase();
+
+  const enriched = allUsers.map((u) => {
+    const age = ageFromDob(u.dob);
+    const bracket = ageBracket(age);
+    const country = (u.geo_country && u.geo_country !== 'Local / Private') ? u.geo_country : (u.country || 'Unknown');
+    const city = (u.geo_city && u.geo_city !== 'Localhost') ? u.geo_city : (u.location_name || '');
+    const stats = {
+      messagesSent: msgMap.get(u.id) || 0,
+      giftsSent: giftSentMap.get(u.id)?.c || 0,
+      giftsSentWorth: giftSentMap.get(u.id)?.v || 0,
+      friendsCount: friendMap.get(u.id) || 0,
+      gamesPlayed: gameMap.get(u.id) || 0,
+    };
+    const adSegments = computeAdSegments(u, stats);
+    return {
+      id: u.id,
+      username: u.username,
+      displayName: u.display_name || u.username,
+      email: u.email,
+      role: u.role,
+      gender: u.gender || 'unknown',
+      dob: u.dob || '',
+      age,
+      ageBracket: bracket,
+      country,
+      countryCode: u.geo_country_code || '',
+      region: u.geo_region || '',
+      city,
+      timezone: u.geo_timezone || '',
+      isp: u.geo_isp || '',
+      lat: u.lat ?? u.geo_lat ?? null,
+      lon: u.lng ?? u.geo_lon ?? null,
+      lastIp: u.last_ip || '',
+      signupIp: u.signup_ip || '',
+      deviceType: u.device_type || 'Unknown',
+      deviceOs: u.device_os || '',
+      browser: u.browser_name || '',
+      deviceModel: u.device_model || '',
+      appVersion: u.app_version || '',
+      screenRes: u.screen_res || '',
+      language: u.language || '',
+      utmSource: u.utm_source || 'direct',
+      utmMedium: u.utm_medium || '',
+      utmCampaign: u.utm_campaign || '',
+      referrer: u.referrer || '',
+      level: u.level || 1,
+      xp: u.xp || 0,
+      mikCredit: u.mik_credit || 0,
+      giftsReceived: u.gifts_received || 0,
+      giftsWorth: u.gifts_worth || 0,
+      loginCount: u.login_count || 0,
+      loginStreak: u.login_streak || 0,
+      hasActiveSession: Boolean(u.active_session_id && !String(u.active_session_id).startsWith('revoked:')),
+      activeDeviceLabel: u.active_device_label || '',
+      online: isOnline(u.id),
+      isBanned: Boolean(u.is_banned),
+      createdAt: u.created_at || '',
+      lastSeen: u.last_seen || '',
+      lastLoginAt: u.last_login_at || '',
+      ...stats,
+      adSegments,
+    };
+  });
+
+  const filtered = enriched.filter((r) => {
+    if (countryFilter && r.country.toLowerCase() !== countryFilter) return false;
+    if (genderFilter && r.gender.toLowerCase() !== genderFilter) return false;
+    if (ageFilter && r.ageBracket !== ageFilter) return false;
+    if (deviceFilter && r.deviceType.toLowerCase() !== deviceFilter) return false;
+    if (minLevel > 0 && r.level < minLevel) return false;
+    if (search) {
+      const hay = `${r.username} ${r.email} ${r.country} ${r.city} ${r.region} ${r.lastIp} ${r.deviceType} ${r.deviceModel} ${r.utmSource} ${r.adSegments.join(' ')}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  return { all: enriched, filtered };
+}
+
+function tallyBy(rows, fn) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = fn(r) || 'Unknown';
+    m.set(k, (m.get(k) || 0) + 1);
+  }
+  return [...m.entries()]
+    .map(([label, count]) => ({ label, count, pct: rows.length ? Math.round((count / rows.length) * 100) : 0 }))
+    .sort((a, b) => b.count - a.count);
+}
+
+adminRouter.get('/audience', authRequired, staffOnly, (req, res) => {
+  const { all, filtered } = buildStructuredAudienceRows(req.query);
+  const now = Date.now();
+  const isRecent = (ts, days) => {
+    if (!ts) return false;
+    const ms = new Date(String(ts).replace(' ', 'T') + (String(ts).includes('T') ? '' : 'Z')).getTime();
+    return Number.isFinite(ms) && now - ms <= days * 86400000;
+  };
+
+  const segTally = new Map();
+  for (const r of filtered) {
+    for (const s of r.adSegments) segTally.set(s, (segTally.get(s) || 0) + 1);
+  }
+  const segments = [...segTally.entries()]
+    .map(([label, count]) => ({ label, count, pct: filtered.length ? Math.round((count / filtered.length) * 100) : 0 }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 16);
+
+  res.json({
+    summary: {
+      totalUsers: all.length,
+      matchedUsers: filtered.length,
+      onlineNow: filtered.filter((r) => r.online).length,
+      active24h: filtered.filter((r) => isRecent(r.lastSeen || r.lastLoginAt, 1)).length,
+      active7d: filtered.filter((r) => isRecent(r.lastSeen || r.lastLoginAt, 7)).length,
+      active30d: filtered.filter((r) => isRecent(r.lastSeen || r.lastLoginAt, 30)).length,
+      androidAppUsers: filtered.filter((r) => r.deviceType === 'Android App').length,
+      webUsers: filtered.filter((r) => r.deviceType.includes('Web')).length,
+      profileComplete: filtered.filter((r) => r.gender !== 'unknown' && r.dob).length,
+      withGeoData: filtered.filter((r) => r.country && r.country !== 'Unknown').length,
+      activeSessions: filtered.filter((r) => r.hasActiveSession).length,
+    },
+    filterOptions: {
+      countries: tallyBy(all, (r) => r.country).map((x) => x.label),
+      devices: tallyBy(all, (r) => r.deviceType).map((x) => x.label),
+    },
+    breakdowns: {
+      countries: tallyBy(filtered, (r) => r.country).slice(0, 12),
+      cities: tallyBy(filtered.filter((r) => r.city), (r) => `${r.city}${r.country && r.country !== 'Unknown' ? `, ${r.country}` : ''}`).slice(0, 12),
+      genders: tallyBy(filtered, (r) => r.gender),
+      ageBrackets: tallyBy(filtered, (r) => r.ageBracket),
+      devices: tallyBy(filtered, (r) => r.deviceType),
+      os: tallyBy(filtered, (r) => r.deviceOs || 'Unknown').slice(0, 10),
+      languages: tallyBy(filtered, (r) => r.language || 'Unknown').slice(0, 10),
+      sources: tallyBy(filtered, (r) => r.utmSource || 'direct').slice(0, 10),
+      segments,
+    },
+    users: filtered.slice(0, 250),
+  });
+});
+
+adminRouter.get('/audience/export', authRequired, adminOnly, (req, res) => {
+  const { filtered } = buildStructuredAudienceRows(req.query);
+  const format = String(req.query.format || 'csv').toLowerCase();
+  logAudit(req.user, 'audience:export', `${filtered.length} users`, `format=${format}`);
+  if (format === 'json') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="mig33-audience-${new Date().toISOString().slice(0, 10)}.json"`);
+    return res.send(JSON.stringify({ exportedAt: new Date().toISOString(), count: filtered.length, users: filtered }, null, 2));
+  }
+  const cols = [
+    'id', 'username', 'displayName', 'email', 'role', 'gender', 'dob', 'age', 'ageBracket',
+    'country', 'countryCode', 'region', 'city', 'timezone', 'isp', 'lat', 'lon',
+    'lastIp', 'signupIp', 'deviceType', 'deviceOs', 'browser', 'deviceModel', 'appVersion',
+    'screenRes', 'language', 'utmSource', 'utmMedium', 'utmCampaign', 'referrer',
+    'level', 'xp', 'mikCredit', 'messagesSent', 'giftsSent', 'giftsSentWorth', 'giftsReceived', 'giftsWorth',
+    'friendsCount', 'gamesPlayed', 'loginCount', 'loginStreak', 'hasActiveSession', 'createdAt', 'lastLoginAt', 'lastSeen', 'adSegments',
+  ];
+  const csvCell = (v) => {
+    const s = Array.isArray(v) ? v.join(' | ') : String(v ?? '');
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [
+    cols.join(','),
+    ...filtered.map((r) => cols.map((c) => csvCell(r[c])).join(',')),
+  ];
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="mig33-audience-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(lines.join('\n'));
 });
 
 // --- Recent Activity --------------------------------------------------------

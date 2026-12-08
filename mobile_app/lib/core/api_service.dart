@@ -5,7 +5,8 @@ import 'package:http/http.dart' as http;
 class ApiException implements Exception {
   final String message;
   final int statusCode;
-  ApiException(this.message, [this.statusCode = 0]);
+  final String? code;
+  ApiException(this.message, [this.statusCode = 0, this.code]);
   @override
   String toString() => message;
 }
@@ -20,6 +21,7 @@ class ApiService {
 
   String _baseUrl = defaultBaseUrl;
   String? _token;
+  void Function(String reason)? onSessionReplaced;
 
   String get baseUrl => _baseUrl;
   String? get token => _token;
@@ -102,10 +104,12 @@ class ApiService {
     }
 
     if (res.statusCode >= 400) {
-      throw ApiException(
-        (data['error'] ?? 'Request failed (${res.statusCode})').toString(),
-        res.statusCode,
-      );
+      final errMsg = (data['error'] ?? 'Request failed (${res.statusCode})').toString();
+      final errCode = data['code']?.toString();
+      if (res.statusCode == 401 && errCode == 'SESSION_REPLACED') {
+        onSessionReplaced?.call(errMsg);
+      }
+      throw ApiException(errMsg, res.statusCode, errCode);
     }
     return data;
   }

@@ -1,5 +1,5 @@
 import { db, getSetting } from './db.js';
-import { verifyToken, getUserById, isTokenRevoked } from './auth.js';
+import { verifyToken, getUserById, isTokenRevoked, isSessionReplaced } from './auth.js';
 import { allowSocketEvent, clearSocketBuckets } from './security.js';
 import { awardXp, addCoins, grantAchievement } from './leveling.js';
 import { hydrateMessage } from './routes/messages.routes.js';
@@ -16,7 +16,7 @@ import { moderate } from './moderation.js';
 import { helpReply } from './helpbot.js';
 import { pushAlert } from './alerts.js';
 import {
-  markOnline, markOffline, isOnline,
+  markOnline, markOffline, isOnline, kickUserOtherSessions,
   joinRoomPresence, leaveRoomPresence, roomParticipants, roomCount,
 } from './realtime.js';
 import {
@@ -165,15 +165,22 @@ export function registerSocketHandlers(io) {
     if (!payload) return next(new Error('unauthorized'));
     const user = getUserById(payload.id);
     if (!user || user.is_banned || isTokenRevoked(payload, user)) return next(new Error('unauthorized'));
+    if (isSessionReplaced(payload, user)) return next(new Error('session_replaced'));
     socket.userId = user.id;
     socket.username = user.username;
     socket.userRole = user.role || 'user';
+    socket.sessionId = payload.sid || '';
     next();
   });
 
   io.on('connection', (socket) => {
     const userId = socket.userId;
     socket.roomIds = new Set();
+
+    // Enforce strict single-device live connection: disconnect any lingering socket from an older session
+    if (socket.sessionId) {
+      kickUserOtherSessions(userId, socket.sessionId);
+    }
 
     // Cancel any pending background-disconnect grace timer & silently restore room sockets!
     const pendingGrace = pendingDisconnects.get(userId);

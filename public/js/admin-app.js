@@ -94,9 +94,10 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
-  overview:   { title: 'Dashboard',    sub: 'Analytics & Platform Overview' },
-  users:      { title: 'Community',    sub: 'Users, Usernames & Role Permissions' },
-  rooms:      { title: 'Community',    sub: 'Chatrooms, Topics & Live Occupancy' },
+  overview:      { title: 'Dashboard',    sub: 'Analytics & Platform Overview' },
+  users:         { title: 'Community',    sub: 'Users, Usernames & Role Permissions' },
+  audience:      { title: 'Ad Intelligence', sub: 'Structured User Data, Locations, Demographics & Ad Export' },
+  rooms:         { title: 'Community',    sub: 'Chatrooms, Topics & Live Occupancy' },
   bots:       { title: 'Bot Army',     sub: '5,000 Autonomous 24/7 Nepali & English Community Bots' },
   buzz:       { title: 'Social Feed',  sub: 'Buzz Posts & Official Announcements' },
   messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
@@ -142,6 +143,7 @@ function wireLogin() {
         throw new Error('This account does not have admin or moderator access.');
       }
       api.token = token;
+      localStorage.setItem('mik33_token', token);
       ME = user;
       showShell();
     } catch (err) {
@@ -265,7 +267,7 @@ async function route() {
   $('#adm-page-title').textContent = meta.title;
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
-    overview, users, rooms, bots, buzz, messages, games, gifts, rewards,
+    overview, users, audience, rooms, bots, buzz, messages, games, gifts, rewards,
     accounting, moderation, announcements, broadcast, audit, releases, settings, system,
   };
   await (views[TAB] || overview)();
@@ -565,7 +567,7 @@ async function users() {
   const host = $('#adm-content');
   host.innerHTML = `
     <div class="card flex" style="margin-bottom:14px">
-      <input id="u-q" placeholder="Search username, display name, or email…" style="flex:2;min-width:220px"/>
+      <input id="u-q" placeholder="Search @username, email, country, city, or IP…" style="flex:2;min-width:220px"/>
       <select id="u-role" style="width:170px">
         <option value="">All roles</option>
         <option value="user">User</option>
@@ -647,16 +649,169 @@ async function loadUsers() {
   const banned = $('#u-ban')?.checked ? '1' : '';
   const { users: list } = await api.get(`/admin/users?q=${encodeURIComponent(q)}&role=${encodeURIComponent(role)}&banned=${banned}`);
   $('#u-table').innerHTML = `<table>
-    <thead><tr><th>Member</th><th>Level</th><th>migCredit</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
-    <tbody>${list.map((u) => `<tr>
+    <thead><tr><th>Member</th><th>Demographics</th><th>Location &amp; IP</th><th>Device &amp; Session</th><th>Level &amp; Coins</th><th>Role / Status</th><th>Actions</th></tr></thead>
+    <tbody>${list.map((u) => {
+      const t = u.telemetry || {};
+      const loc = [t.geoCity && t.geoCity !== 'Localhost' ? t.geoCity : '', t.geoCountry && t.geoCountry !== 'Local / Private' ? t.geoCountry : (u.country || '')].filter(Boolean).join(', ') || '—';
+      const demo = [u.gender ? u.gender : '', u.age != null ? `${u.age}y (${u.ageBracket})` : ''].filter(Boolean).join(' · ') || '—';
+      return `<tr>
       <td><b>@${esc(u.username)}</b> ${u.online ? '<span class="pill ok">online</span>' : ''}<div class="muted" style="font-size:11px">${esc(u.email)}</div></td>
-      <td>Lvl <b>${u.level}</b> <span class="muted">(${(u.xp || 0).toLocaleString()} XP)</span></td>
-      <td><b>💳 ${(u.mikCredit ?? 0).toLocaleString()}</b></td>
-      <td>${rolePill(u.role)}</td>
-      <td>${u.isBanned ? '<span class="pill bad">banned</span>' : '<span class="pill ok">active</span>'}</td>
-      <td><button class="btn-primary btn-sm" data-m='${esc(JSON.stringify(u))}'>Manage</button></td>
-    </tr>`).join('') || '<tr><td colspan="6" class="muted">No users found.</td></tr>'}</tbody></table>`;
+      <td style="font-size:12px"><div>${esc(demo)}</div><div class="muted" style="font-size:11px">Logins: ${t.loginCount || 0}</div></td>
+      <td style="font-size:12px"><div>📍 ${esc(loc)}</div><div class="muted" style="font-size:11px">${esc(t.lastIp || '—')}${t.geoTimezone ? ` · ${esc(t.geoTimezone)}` : ''}</div></td>
+      <td style="font-size:12px">
+        <div>${t.deviceType ? `<span class="pill user">${esc(t.deviceType)}</span>` : '<span class="muted">—</span>'} ${t.hasActiveSession ? '<span class="pill ok" title="Single active device lock">1 device</span>' : ''}</div>
+        <div class="muted" style="font-size:11px">${esc([t.deviceOs, t.appVersion || t.browserName].filter(Boolean).join(' · ') || 'No session')}</div>
+      </td>
+      <td>Lvl <b>${u.level}</b><div class="muted" style="font-size:11px">💳 ${(u.mikCredit ?? 0).toLocaleString()}</div></td>
+      <td>${rolePill(u.role)} ${u.isBanned ? '<span class="pill bad">banned</span>' : '<span class="pill ok">active</span>'}</td>
+      <td class="flex" style="gap:6px">
+        <button class="btn-ghost btn-sm" data-dossier="${u.id}">📋 Dossier</button>
+        <button class="btn-primary btn-sm" data-m='${esc(JSON.stringify(u))}'>Manage</button>
+      </td>
+    </tr>`;
+    }).join('') || '<tr><td colspan="7" class="muted">No users found.</td></tr>'}</tbody></table>`;
   $$('[data-m]', $('#u-table')).forEach((b) => (b.onclick = () => manageUser(JSON.parse(b.dataset.m))));
+  $$('[data-dossier]', $('#u-table')).forEach((b) => (b.onclick = () => openUserDossier(Number(b.dataset.dossier))));
+}
+
+async function openUserDossier(userId) {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal" style="max-width:860px;width:95vw;max-height:90vh;overflow-y:auto">
+    <div class="row-between" style="margin-bottom:10px">
+      <h3 style="margin:0">📋 Loading User Dossier…</h3>
+      <button class="btn-ghost btn-sm" id="dos-x">✕</button>
+    </div>
+    <div class="muted">Fetching full structured profile, location, device &amp; ad telemetry…</div>
+  </div>`;
+  $('#adm-modal').appendChild(bg);
+  const close = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  $('#dos-x', bg).onclick = close;
+
+  try {
+    const d = await api.get(`/admin/users/${userId}/dossier`);
+    const id = d.identity || {};
+    const loc = d.location || {};
+    const dev = d.deviceAndSession || {};
+    const attr = d.attribution || {};
+    const eng = d.engagement || {};
+    const kv = (k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12.5px"><span class="muted">${k}</span><b style="text-align:right;word-break:break-word">${esc(v === '' || v == null ? '—' : String(v))}</b></div>`;
+
+    bg.querySelector('.modal').innerHTML = `
+      <div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h3 style="margin:0">📋 @${esc(id.username)} <span class="muted" style="font-size:13px;font-weight:600">#${id.id}</span></h3>
+          <div class="muted" style="font-size:12px">${esc(id.email)} · ${rolePill(id.role)} ${id.online ? '<span class="pill ok">Online Now</span>' : '<span class="pill">Offline</span>'} ${dev.hasActiveSession ? '<span class="pill ok">🔒 Single-Device Active</span>' : '<span class="pill">No Active Session</span>'}</div>
+        </div>
+        <div class="flex" style="gap:6px">
+          ${isAdmin() && dev.hasActiveSession ? '<button class="btn-danger btn-sm" id="dos-kick">⚡ Force Sign Out Device</button>' : ''}
+          <button class="btn-ghost btn-sm" id="dos-close">✕ Close</button>
+        </div>
+      </div>
+
+      ${(d.adSegments || []).length ? `
+      <div style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--border)">
+        <div class="muted" style="font-size:11px;font-weight:800;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">🎯 Auto-Computed Ad Targeting Segments</div>
+        <div class="flex" style="flex-wrap:wrap;gap:6px">
+          ${d.adSegments.map((s) => `<span class="pill ok">${esc(s)}</span>`).join('')}
+        </div>
+      </div>` : ''}
+
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="card" style="margin:0;padding:12px">
+          <h4 style="margin:0 0 8px">👤 Identity &amp; Demographics</h4>
+          ${kv('Display Name', id.displayName)}
+          ${kv('Email', id.email)}
+          ${kv('Gender', id.gender || 'Not set')}
+          ${kv('Date of Birth', id.dob || 'Not set')}
+          ${kv('Age / Bracket', id.age != null ? `${id.age} yrs (${id.ageBracket})` : 'Unknown')}
+          ${kv('Profile Country', loc.profileCountry || 'Not set')}
+          ${kv('Signed Up', (id.createdAt || '').slice(0, 19))}
+          ${kv('Last Login', (id.lastLoginAt || '').slice(0, 19))}
+          ${kv('Total Logins / Streak', `${id.loginCount || 0} logins · ${eng.loginStreak || 0}d streak`)}
+        </div>
+
+        <div class="card" style="margin:0;padding:12px">
+          <h4 style="margin:0 0 8px">📍 Location &amp; Network Intelligence</h4>
+          ${kv('Geo Country', loc.geoCountry ? `${loc.geoCountry}${loc.geoCountryCode ? ` (${loc.geoCountryCode})` : ''}` : 'Pending / Local')}
+          ${kv('Region / State', loc.geoRegion)}
+          ${kv('City', loc.geoCity || loc.profileLocationName)}
+          ${kv('Timezone', loc.geoTimezone)}
+          ${kv('ISP / Carrier', loc.geoIsp)}
+          ${kv('Last IP', loc.lastIp)}
+          ${kv('Signup IP', loc.signupIp)}
+          ${kv('GPS / Geo Lat, Lon', (loc.gpsLat ?? loc.geoLat) != null ? `${Number(loc.gpsLat ?? loc.geoLat).toFixed(4)}, ${Number(loc.gpsLon ?? loc.geoLon).toFixed(4)}` : '—')}
+          ${kv('Language', loc.language)}
+        </div>
+
+        <div class="card" style="margin:0;padding:12px">
+          <h4 style="margin:0 0 8px">📱 Active Device &amp; Single-Device Lock</h4>
+          ${kv('Session Status', dev.hasActiveSession ? `Active (${dev.activeSessionMask})` : 'Signed out')}
+          ${kv('Active Device', dev.activeDeviceLabel)}
+          ${kv('Device Type', dev.deviceType)}
+          ${kv('Operating System', dev.deviceOs)}
+          ${kv('Browser / Client', dev.browserName)}
+          ${kv('Device Model', dev.deviceModel)}
+          ${kv('App Version', dev.appVersion)}
+          ${kv('Screen Resolution', dev.screenRes)}
+        </div>
+
+        <div class="card" style="margin:0;padding:12px">
+          <h4 style="margin:0 0 8px">📊 Engagement, Monetization &amp; Attribution</h4>
+          ${kv('Level & XP', `Lv.${id.level} (${(id.xp || 0).toLocaleString()} XP)`)}
+          ${kv('Coin Balance', `💳 ${(id.mikCredit || 0).toLocaleString()}`)}
+          ${kv('Coins In / Out', `+${(eng.creditEarned || 0).toLocaleString()} / -${(eng.creditSpent || 0).toLocaleString()}`)}
+          ${kv('Messages / Buzz / Friends', `${eng.messagesSent} msgs · ${eng.buzzCount} buzz · ${eng.friendsCount} friends`)}
+          ${kv('Gifts Sent / Received', `${eng.giftsSent} (${(eng.giftsSentWorth || 0).toLocaleString()}) / ${eng.giftsReceived} (${(eng.giftsReceivedWorth || 0).toLocaleString()})`)}
+          ${kv('Games Played', eng.gamesPlayed)}
+          ${kv('UTM Source / Medium', [attr.utmSource || 'direct', attr.utmMedium].filter(Boolean).join(' / '))}
+          ${kv('UTM Campaign', attr.utmCampaign)}
+          ${kv('Referrer', attr.referrer)}
+        </div>
+      </div>
+
+      ${(d.rooms || []).length ? `
+      <div class="card" style="margin:0 0 12px;padding:12px">
+        <h4 style="margin:0 0 8px">💬 Joined Chatrooms (${d.rooms.length})</h4>
+        <div class="flex" style="flex-wrap:wrap;gap:6px">
+          ${d.rooms.map((r) => `<span class="pill user">${esc(r.icon || '💬')} ${esc(r.name)}</span>`).join('')}
+        </div>
+      </div>` : ''}
+
+      <div class="card" style="margin:0;padding:12px">
+        <h4 style="margin:0 0 8px">🕒 Login &amp; Device Session History (${(d.loginHistory || []).length})</h4>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Status</th><th>Device / OS</th><th>IP Address</th><th>Location &amp; ISP</th><th>App / Screen</th><th>Signed In</th></tr></thead>
+          <tbody>${(d.loginHistory || []).map((h) => `<tr>
+            <td>${h.is_active ? '<span class="pill ok">Active</span>' : '<span class="pill">Ended</span>'}</td>
+            <td><b>${esc(h.device_type || '—')}</b><div class="muted" style="font-size:11px">${esc([h.device_model || h.browser, h.device_os].filter(Boolean).join(' · '))}</div></td>
+            <td><code>${esc(h.ip || '—')}</code></td>
+            <td style="font-size:12px">${esc([h.city, h.region, h.country].filter(Boolean).join(', ') || '—')}<div class="muted" style="font-size:11px">${esc(h.isp || h.timezone || '')}</div></td>
+            <td class="muted" style="font-size:11.5px">${esc([h.app_version, h.screen_res].filter(Boolean).join(' · ') || '—')}</td>
+            <td class="muted" style="font-size:11.5px;white-space:nowrap">${esc((h.created_at || '').slice(0, 16))}</td>
+          </tr>`).join('') || '<tr><td colspan="6" class="muted">No recorded login sessions yet.</td></tr>'}</tbody>
+        </table></div>
+      </div>`;
+
+    $('#dos-close', bg).onclick = close;
+    const kickBtn = $('#dos-kick', bg);
+    if (kickBtn) {
+      kickBtn.onclick = async () => {
+        if (!confirm(`Force sign-out @${id.username} from their active device right now?`)) return;
+        try {
+          await api.post(`/admin/users/${id.id}/kick-session`, {});
+          toast(`Signed out @${id.username}'s active device`, 'ok');
+          close();
+          if (TAB === 'users') loadUsers();
+          else if (TAB === 'audience') audience();
+        } catch (e) { toast(e.message, 'err'); }
+      };
+    }
+  } catch (e) {
+    bg.querySelector('.modal').innerHTML = `<h3>Error</h3><div class="muted">${esc(e.message)}</div><button class="btn-ghost" style="margin-top:12px" id="dos-err-x">Close</button>`;
+    $('#dos-err-x', bg).onclick = close;
+  }
 }
 
 function manageUser(u) {
@@ -2324,6 +2479,161 @@ async function announcements() {
       announcements();
     } catch (e) { toast(e.message, 'err'); }
   }));
+}
+
+// --- 18. Audience, Location & Ad-Targeting Intelligence ---------------------
+const AUD_STATE = { q: '', country: '', gender: '', ageBracket: '', deviceType: '', minLevel: '' };
+
+async function audience() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading structured audience &amp; ad-targeting intelligence…</div>';
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(AUD_STATE)) if (v) qs.set(k, v);
+  const data = await api.get(`/admin/audience?${qs.toString()}`);
+  const s = data.summary || {};
+  const b = data.breakdowns || {};
+  const opts = data.filterOptions || {};
+  const list = data.users || [];
+
+  const barCard = (title, items, emptyTxt = 'No data yet') => `
+    <div class="card" style="margin:0;padding:14px">
+      <h4 style="margin:0 0 10px">${title}</h4>
+      ${items && items.length
+        ? items.map((it) => `
+          <div style="margin-bottom:8px">
+            <div class="row-between" style="font-size:12.5px;margin-bottom:3px">
+              <span style="font-weight:700">${esc(it.label)}</span>
+              <span class="muted"><b>${it.count}</b> (${it.pct}%)</span>
+            </div>
+            <div style="height:6px;border-radius:99px;background:var(--border);overflow:hidden">
+              <div style="height:100%;width:${Math.max(4, it.pct)}%;background:linear-gradient(90deg,#00a6e8,#4cbb17);border-radius:99px"></div>
+            </div>
+          </div>`).join('')
+        : `<div class="muted" style="font-size:12.5px">${emptyTxt}</div>`}
+    </div>`;
+
+  host.innerHTML = `
+    <div class="card" style="margin-bottom:14px">
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h3 style="margin:0">🎯 Audience Builder &amp; Structured Ad-Targeting Data</h3>
+          <div class="muted" style="font-size:12.5px">Filter real users by country, age bracket, gender, device &amp; level, then export structured CSV/JSON for Meta, Google, or TikTok Ads.</div>
+        </div>
+        ${isAdmin() ? `
+        <div class="flex" style="gap:8px">
+          <button class="btn-grad btn-sm" id="aud-exp-csv">⬇️ Export CSV (${s.matchedUsers || 0})</button>
+          <button class="btn-ghost btn-sm" id="aud-exp-json">⬇️ Export JSON</button>
+        </div>` : ''}
+      </div>
+
+      <div class="flex" style="flex-wrap:wrap;gap:8px">
+        <input id="aud-q" value="${esc(AUD_STATE.q)}" placeholder="Search user, city, IP, UTM, segment…" style="flex:2;min-width:190px"/>
+        <select id="aud-country" style="min-width:140px">
+          <option value="">All Countries</option>
+          ${(opts.countries || []).map((c) => `<option value="${esc(c)}" ${AUD_STATE.country === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+        </select>
+        <select id="aud-gender" style="min-width:120px">
+          <option value="">All Genders</option>
+          ${['male', 'female', 'other', 'unknown'].map((g) => `<option value="${g}" ${AUD_STATE.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
+        </select>
+        <select id="aud-age" style="min-width:120px">
+          <option value="">All Ages</option>
+          ${['<18', '18-24', '25-34', '35-44', '45-54', '55+', 'Unknown'].map((a) => `<option value="${a}" ${AUD_STATE.ageBracket === a ? 'selected' : ''}>${a}</option>`).join('')}
+        </select>
+        <select id="aud-dev" style="min-width:140px">
+          <option value="">All Devices</option>
+          ${(opts.devices || []).map((d) => `<option value="${esc(d)}" ${AUD_STATE.deviceType === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
+        </select>
+        <input id="aud-lvl" type="number" min="0" value="${esc(AUD_STATE.minLevel)}" placeholder="Min Lv" style="width:90px"/>
+        <button class="btn-primary btn-sm" id="aud-apply">Apply</button>
+        <button class="btn-ghost btn-sm" id="aud-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-lbl">Matched Reachable Audience</div><div class="stat-val">${(s.matchedUsers || 0).toLocaleString()}</div><div class="stat-sub">of ${(s.totalUsers || 0).toLocaleString()} total real users</div></div>
+      <div class="stat"><div class="stat-lbl">Active (24h / 7d / 30d)</div><div class="stat-val">${s.active24h || 0} / ${s.active7d || 0}</div><div class="stat-sub">30d active: ${s.active30d || 0} · Online now: ${s.onlineNow || 0}</div></div>
+      <div class="stat"><div class="stat-lbl">Platform Split</div><div class="stat-val">${s.androidAppUsers || 0} App</div><div class="stat-sub">${s.webUsers || 0} Web · ${s.activeSessions || 0} locked active sessions</div></div>
+      <div class="stat"><div class="stat-lbl">Ad Profile Completeness</div><div class="stat-val">${s.matchedUsers ? Math.round((s.profileComplete / s.matchedUsers) * 100) : 0}%</div><div class="stat-sub">DOB+Gender: ${s.profileComplete || 0} · Geo-located: ${s.withGeoData || 0}</div></div>
+    </div>
+
+    <div class="two-col" style="margin-bottom:14px">
+      ${barCard('🌍 Countries (Geo + Profile)', b.countries)}
+      ${barCard('🏙️ Top Cities', b.cities, 'Cities populate automatically as users log in')}
+      ${barCard('🎂 Age Brackets (Ad Targeting)', b.ageBrackets)}
+      ${barCard('👤 Gender Breakdown', b.genders)}
+      ${barCard('📱 Device & Platform', b.devices)}
+      ${barCard('📣 Acquisition Sources (UTM) & Languages', [...(b.sources || []).slice(0, 5), ...(b.languages || []).slice(0, 5)])}
+    </div>
+
+    ${(b.segments || []).length ? `
+    <div class="card" style="margin-bottom:14px">
+      <h4 style="margin:0 0 8px">🏷️ Top Auto-Tagged Ad Segments</h4>
+      <div class="flex" style="flex-wrap:wrap;gap:6px">
+        ${b.segments.map((sg) => `<button class="btn-ghost btn-sm" data-aud-seg="${esc(sg.label)}">${esc(sg.label)} <b>(${sg.count})</b></button>`).join('')}
+      </div>
+    </div>` : ''}
+
+    <div class="card">
+      <h3>📋 Structured User Intelligence Directory (${list.length}${s.matchedUsers > list.length ? ` of ${s.matchedUsers}` : ''})</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>User</th><th>Age / Gender</th><th>Location &amp; ISP</th><th>Device / App</th><th>Acquisition</th><th>Activity &amp; Value</th><th>Ad Segments</th><th>Dossier</th></tr></thead>
+        <tbody>${list.map((u) => `<tr>
+          <td><b>@${esc(u.username)}</b> ${u.online ? '<span class="pill ok">live</span>' : ''}<div class="muted" style="font-size:11px">${esc(u.email)}</div></td>
+          <td style="font-size:12px"><b>${esc(u.gender)}</b><div class="muted" style="font-size:11px">${u.age != null ? `${u.age}y (${u.ageBracket})` : 'Age unset'}</div></td>
+          <td style="font-size:12px"><div>📍 ${esc([u.city, u.region, u.country].filter(Boolean).join(', '))}</div><div class="muted" style="font-size:11px">${esc([u.lastIp, u.isp].filter(Boolean).join(' · ') || '—')}</div></td>
+          <td style="font-size:12px"><div>${esc(u.deviceType)} ${u.hasActiveSession ? '<span class="pill ok">1 dev</span>' : ''}</div><div class="muted" style="font-size:11px">${esc([u.deviceOs, u.deviceModel || u.browser, u.appVersion].filter(Boolean).join(' · ') || '—')}</div></td>
+          <td style="font-size:11.5px"><div>${esc(u.utmSource || 'direct')}</div><div class="muted">${esc([u.utmMedium, u.utmCampaign].filter(Boolean).join(' / ') || u.language || '—')}</div></td>
+          <td style="font-size:11.5px"><div>Lv.${u.level} · 💳 ${u.mikCredit.toLocaleString()}</div><div class="muted">${u.messagesSent}m · ${u.giftsSent}g · ${u.gamesPlayed}gm</div></td>
+          <td style="max-width:200px"><div class="flex" style="flex-wrap:wrap;gap:3px">${(u.adSegments || []).slice(0, 4).map((tg) => `<span class="pill user" style="font-size:10px">${esc(tg)}</span>`).join('')}</div></td>
+          <td><button class="btn-ghost btn-sm" data-aud-dos="${u.id}">📋 View</button></td>
+        </tr>`).join('') || '<tr><td colspan="8" class="muted">No users match these filters.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+
+  const apply = () => {
+    AUD_STATE.q = $('#aud-q').value.trim();
+    AUD_STATE.country = $('#aud-country').value;
+    AUD_STATE.gender = $('#aud-gender').value;
+    AUD_STATE.ageBracket = $('#aud-age').value;
+    AUD_STATE.deviceType = $('#aud-dev').value;
+    AUD_STATE.minLevel = $('#aud-lvl').value.trim();
+    audience();
+  };
+  $('#aud-apply').onclick = apply;
+  $('#aud-q').onkeydown = (e) => { if (e.key === 'Enter') apply(); };
+  $('#aud-reset').onclick = () => {
+    Object.keys(AUD_STATE).forEach((k) => { AUD_STATE[k] = ''; });
+    audience();
+  };
+  $$('[data-aud-seg]', host).forEach((btn) => (btn.onclick = () => {
+    AUD_STATE.q = btn.dataset.audSeg;
+    audience();
+  }));
+  $$('[data-aud-dos]', host).forEach((btn) => (btn.onclick = () => openUserDossier(Number(btn.dataset.audDos))));
+
+  const doExport = async (fmt) => {
+    try {
+      const expQs = new URLSearchParams(qs);
+      expQs.set('format', fmt);
+      const r = await fetch(`/api/admin/audience/export?${expQs.toString()}`, {
+        headers: { Authorization: 'Bearer ' + api.token },
+      });
+      if (!r.ok) throw new Error('Export failed');
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mig33-audience-${new Date().toISOString().slice(0, 10)}.${fmt}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast(`Exported ${s.matchedUsers || 0} users as ${fmt.toUpperCase()}!`, 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  if ($('#aud-exp-csv')) $('#aud-exp-csv').onclick = () => doExport('csv');
+  if ($('#aud-exp-json')) $('#aud-exp-json').onclick = () => doExport('json');
 }
 
 boot();
