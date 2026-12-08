@@ -276,9 +276,13 @@ function sendRaw(roomId, text, replyTo = null) {
   State.socket.emit('message:send', payload, (res) => { if (res?.error) toast(res.error, 'err'); });
 }
 
+function isReplyableUserMessage(m) {
+  return !!(m && !m.isBot && !m.isAction && !m.isSystem && !m.isDeleted);
+}
+
 function setReplyTo(view, m) {
-  if (!view || !m || m.isDeleted) return;
-  const author = m.isBot ? (m.displayName || 'BOT') : (m.username || 'user');
+  if (!view || !isReplyableUserMessage(m)) return;
+  const author = m.username || 'user';
   view.replyTo = { id: m.id, username: author, text: String(m.content || '').slice(0, 140) };
   const bar = view.replyBarEl;
   if (!bar) return;
@@ -560,10 +564,10 @@ function canModerateCurrentRoom(view) {
 
 function openMessageSheet(m, view) {
   document.querySelector('.mx-msg-sheet-bg')?.remove();
-  if (!m || !view) return;
+  if (!view || !isReplyableUserMessage(m)) return;
   const mine = m.userId === State.me.id;
-  const canDelete = !m.isDeleted && (mine || canModerateCurrentRoom(view));
-  const author = m.isBot ? (m.displayName || 'BOT') : (m.username || 'user');
+  const canDelete = mine || canModerateCurrentRoom(view);
+  const author = m.username || 'user';
   const bg = el(`
     <div class="mx-msg-sheet-bg">
       <div class="mx-msg-sheet">
@@ -665,23 +669,16 @@ function bindMessageLongPress(node, m, view) {
 
 function messageNode(m) {
   const view = views.get(m.roomId);
-  const mine = m.userId === State.me.id;
   const cls = unameClass({ id: m.userId, role: m.authorRole, roomRole: m.roomRole, isBot: m.isBot });
-  const canDelete = mine || canModerateCurrentRoom(view);
   const clickAttr = m.isBot ? '' : `data-viewuser="${m.userId}"`;
 
   if (m.isAction) {
     const isShower = String(m.content || '').includes('*GIFT SHOWER*');
     const safeAction = esc(m.content).replace(/\*([^*]+)\*/g, '<b>$1</b>');
-    const node = el(`
+    return el(`
       <div class="msg is-action ${isShower ? 'is-shower' : ''}" data-id="${m.id}" data-uid="${m.userId}" title="${esc(clockTime(m.createdAt))}">
         <span class="msg-action ${m.isDeleted ? 'deleted' : ''} ${isShower ? 'shower-text' : `uname ${cls}`}">${isShower ? '' : '✦ '}${m.isDeleted ? 'action removed' : renderEmoticonsHtml(safeAction)}</span>
-        <span class="msg-actions">${canDelete ? '<button data-del title="Delete">🗑</button>' : ''}</span>
       </div>`);
-    const del = $('[data-del]', node);
-    if (del) del.onclick = async () => { try { await api.del(`/messages/${m.id}?roomId=${m.roomId}`); } catch (e) { toast(e.message, 'err'); } };
-    bindMessageLongPress(node, m, view);
-    return node;
   }
   const badgeHtml = roleBadge({ role: m.authorRole, roomRole: m.roomRole, isBot: m.isBot });
   const isActivity = isGameActivityFlood(m);
@@ -689,27 +686,19 @@ function messageNode(m) {
   const replyHtml = m.replyTo?.username
     ? `<div class="msg-reply-quote"><span class="mrq-ic">↩️</span><b>@${esc(m.replyTo.username)}</b>: <span>${esc(m.replyTo.text || '')}</span></div>`
     : '';
+  const canLongPress = isReplyableUserMessage(m);
   const node = el(`
-    <div class="msg ${m.isBot ? 'is-bot' : ''} ${filteredCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" title="Long-press or right-click for actions · @${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
+    <div class="msg ${m.isBot ? 'is-bot' : ''} ${filteredCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
       ${replyHtml}
       <div class="msg-line">
         ${badgeHtml}
         <span class="msg-author uname ${cls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon">:</span>
         <span class="msg-text ${m.isDeleted ? 'deleted' : ''}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
-        <span class="msg-actions">
-          <button data-reply title="Reply">↩️</button>
-          <button data-react title="React">😊</button>
-          ${canDelete ? '<button data-del title="Delete">🗑</button>' : ''}
-        </span>
       </div>
       <div class="reactions"></div>
     </div>`);
   renderReactions(node, m);
-  $('[data-reply]', node).onclick = () => setReplyTo(view, m);
-  $('[data-react]', node).onclick = (e) => openReactionPicker(e.currentTarget, m.id, m.roomId);
-  const del = $('[data-del]', node);
-  if (del) del.onclick = async () => { try { await api.del(`/messages/${m.id}?roomId=${m.roomId}`); } catch (e) { toast(e.message, 'err'); } };
-  bindMessageLongPress(node, m, view);
+  if (canLongPress) bindMessageLongPress(node, m, view);
   return node;
 }
 

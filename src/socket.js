@@ -92,6 +92,8 @@ function participantList(roomId) {
 const ROOM_RECONNECT_GRACE_MS = 180000; // 3 minutes
 const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
 
+const isSilentAdminRole = (role) => ['admin', 'platform_admin', 'super_admin'].includes(role);
+
 // Remove a user from a room: purge ephemeral messages (public rooms ONLY — DM history is preserved!), update presence.
 function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
   if (socket && !socket.roomIds?.has(roomId)) return;
@@ -104,12 +106,15 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
   const room = db.prepare('SELECT is_private, slug FROM rooms WHERE id = ?').get(roomId);
   const isDm = !!room?.slug?.startsWith('dm-');
   const isPrivate = !!(room?.is_private || isDm);
+  const uRole = socket?.userRole || getUserById(userId)?.role || 'user';
 
   // Ephemeral ONLY for public chatrooms; private DMs preserve full chat history!
   if (!isDm) {
     db.prepare('DELETE FROM messages WHERE room_id = ? AND user_id = ?').run(roomId, userId);
     io.to(`room:${roomId}`).emit('room:purge', { roomId, userId });
-    io.to(`room:${roomId}`).emit('room:system', { roomId, text: `${usernameOverride || socket?.username || 'user'} left`, kind: 'leave' });
+    if (!isSilentAdminRole(uRole)) {
+      io.to(`room:${roomId}`).emit('room:system', { roomId, text: `${usernameOverride || socket?.username || 'user'} left`, kind: 'leave' });
+    }
   }
 
   io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: participantList(roomId), count: displayRoomCount(roomId, isPrivate) });
@@ -146,6 +151,7 @@ export function registerSocketHandlers(io) {
     if (!user || user.is_banned || isTokenRevoked(payload, user)) return next(new Error('unauthorized'));
     socket.userId = user.id;
     socket.username = user.username;
+    socket.userRole = user.role || 'user';
     next();
   });
 
@@ -240,8 +246,8 @@ export function registerSocketHandlers(io) {
       const isPriv = !!(room.is_private || isDm);
       const dispCount = displayRoomCount(roomId, isPriv);
       io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: participantList(roomId), count: dispCount });
-      // Never emit "joined" system lines in private DMs, and don't double-announce if already present.
-      if (!isDm && !already) {
+      // Never emit "joined" system lines in private DMs, don't double-announce, and keep admin/super_admin entry stealth!
+      if (!isDm && !already && !isSilentAdminRole(user.role)) {
         io.to(`room:${roomId}`).emit('room:system', { roomId, text: `${socket.username} joined`, kind: 'join' });
         if (!room.is_private) {
           onUserEnteredRoom({ roomId, roomName: room.name, isDm: false, username: socket.username });
@@ -343,9 +349,18 @@ export function registerSocketHandlers(io) {
         return ack?.({ ok: false, blocked: true });
       }
 
-      const repId = replyTo && Number.isFinite(Number(replyTo.id)) ? Number(replyTo.id) : null;
-      const repUser = replyTo?.username ? String(replyTo.username).trim().replace(/^@/, '').toLowerCase().slice(0, 32) : '';
-      const repText = replyTo?.text ? String(replyTo.text).trim().slice(0, 140) : '';
+      let repId = replyTo && Number.isFinite(Number(replyTo.id)) ? Number(replyTo.id) : null;
+      let repUser = replyTo?.username ? String(replyTo.username).trim().replace(/^@/, '').toLowerCase().slice(0, 32) : '';
+      let repText = replyTo?.text ? String(replyTo.text).trim().slice(0, 140) : '';
+      // Reject replies targeting game-bot or action messages (only user chat messages can be replied to).
+      if (repId && repId > 0) {
+        const orig = db
+          .prepare('SELECT m.is_action, u.is_bot FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ?')
+          .get(repId);
+        if (orig && (orig.is_bot || orig.is_action)) {
+          repId = null; repUser = ''; repText = '';
+        }
+      }
 
       const info = db
         .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text) VALUES (?, ?, ?, ?, ?, ?)')

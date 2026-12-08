@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.1",
-  "buildNumber": 1,
+  "version": "1.0.0-beta.2",
+  "buildNumber": 2,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-08T06:26:54.889Z",
-  "notes": "Public Beta 1 — Official mig33 logo, Super Admin Control Center, 5,000 Human-Like 24/7 Bots, Long-Press Chat Actions, @mention Picker & migAlert Tagging",
-  "apkFilename": "mig33-v1.0.0-beta.1.apk",
-  "apkSize": 56692011,
-  "apkSha256": "30857b7b14ffeb0595b36e28fc86fac8516bccebeb1ee9f6b5dab481835f4bce"
+  "releasedAt": "2026-12-08T10:32:08.288Z",
+  "notes": "Beta 2 — Stealth Admin/Super Admin room entry & exit, user-only message replies, clean long-press-only actions (no inline icons)",
+  "apkFilename": "mig33-v1.0.0-beta.2.apk",
+  "apkSize": 56692003,
+  "apkSha256": "b82393c9cec906abeb6d5ed04824d7b7910a295f30e7ced8e42dafc8ea50a0f0"
 }

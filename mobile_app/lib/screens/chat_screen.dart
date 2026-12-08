@@ -444,7 +444,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _showMessageActions(MigMessage m) {
-    if (m.isSystem) return;
+    if (m.isSystem || m.isAction || m.isDeleted || (m.author?.isBot ?? false)) return;
     final pal = MigPalette.of(context);
     final authorName = (m.author?.isBot ?? false)
         ? (m.botDisplayName.isNotEmpty ? m.botDisplayName : 'BOT')
@@ -1403,8 +1403,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final colonColor = isBot ? botNameColor : const Color(0xFF64748B);
     final myId = widget.app.me?.id;
 
+    final canLongPress = !isBot && !m.isDeleted;
     return InkWell(
-      onLongPress: () => _showMessageActions(m),
+      onLongPress: canLongPress ? () => _showMessageActions(m) : null,
       onTap: a != null && !isBot && a.id != 0 ? () => showUserProfileSheet(context, widget.app, a.id) : null,
       borderRadius: BorderRadius.circular(6),
       child: Padding(
