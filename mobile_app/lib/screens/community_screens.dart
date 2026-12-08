@@ -1,7 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
+import '../core/notification_service.dart';
 import '../core/theme.dart';
 import '../core/version.dart';
 import '../widgets/mig_widgets.dart';
@@ -129,11 +129,115 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
       case 'social':
         return ['friend_request', 'friend_accept', 'footprint', 'buzz_like'].contains(a.type);
       case 'rewards':
-        return ['gift', 'credit', 'level_up'].contains(a.type);
+        return ['gift', 'credit', 'level_up', 'achievement'].contains(a.type);
       case 'system':
-        return a.type == 'system';
+        return ['system', 'announcement'].contains(a.type);
       default:
         return true;
+    }
+  }
+
+  String _relativeTime(String raw) {
+    if (raw.isEmpty) return '';
+    final dt = DateTime.tryParse(raw.contains('T') ? raw : '${raw.replaceFirst(' ', 'T')}Z');
+    if (dt == null) return raw;
+    final diff = DateTime.now().toUtc().difference(dt.toUtc());
+    if (diff.inSeconds < 60) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    return '${dt.day}/${dt.month}/${dt.year}';
+  }
+
+  Color _badgeColor(String type, MigAccent acc) {
+    switch (type) {
+      case 'gift':
+        return const Color(0xFFEC4899);
+      case 'footprint':
+        return const Color(0xFF14B8A6);
+      case 'friend_request':
+      case 'friend_accept':
+        return const Color(0xFF3B82F6);
+      case 'mention':
+        return const Color(0xFF8B5CF6);
+      case 'dm':
+        return const Color(0xFF0EA5E9);
+      case 'credit':
+        return const Color(0xFFF59E0B);
+      case 'level_up':
+      case 'achievement':
+        return const Color(0xFFEAB308);
+      case 'buzz_like':
+        return const Color(0xFFEF4444);
+      case 'announcement':
+        return const Color(0xFF0D9488);
+      default:
+        return acc.primary;
+    }
+  }
+
+  String _badgeGlyph(String type) {
+    switch (type) {
+      case 'gift':
+        return '🎁';
+      case 'footprint':
+        return '👁';
+      case 'friend_request':
+      case 'friend_accept':
+        return '👤';
+      case 'mention':
+        return '@';
+      case 'dm':
+        return '✉';
+      case 'credit':
+        return '💳';
+      case 'level_up':
+      case 'achievement':
+        return '🏆';
+      case 'buzz_like':
+        return '❤';
+      case 'announcement':
+        return '📣';
+      default:
+        return '🔔';
+    }
+  }
+
+  Future<void> _openAlert(MigAlert a) async {
+    await widget.app.markAlertRead(a.id);
+    if (!mounted) return;
+    final fromId = a.body['fromId'] is num ? (a.body['fromId'] as num).toInt() : null;
+    final fromName = (a.body['fromName'] ?? a.body['username'] ?? '').toString();
+    final roomId = a.body['roomId'] is num ? (a.body['roomId'] as num).toInt() : null;
+    final isDm = a.type == 'dm' || a.body['isDm'] == true;
+
+    if (a.type == 'announcement') {
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => AnnouncementsScreen(app: widget.app),
+      ));
+      return;
+    }
+    if (isDm) {
+      if (fromId != null && fromId > 0) {
+        Navigator.of(context).pop();
+        widget.app.openDmWith(fromId);
+        return;
+      }
+      if (roomId != null && roomId > 0) {
+        Navigator.of(context).pop();
+        widget.app.openRoomById(roomId, isDm: true, peerId: fromId, peerName: fromName);
+        return;
+      }
+    }
+    if (a.type == 'mention' && roomId != null && roomId > 0) {
+      Navigator.of(context).pop();
+      widget.app.openRoomById(roomId);
+      return;
+    }
+    if ((a.type == 'footprint' || a.type == 'friend_accept' || a.type == 'gift' || a.type == 'buzz_like') &&
+        fromId != null &&
+        fromId > 0) {
+      showUserProfileSheet(context, widget.app, fromId);
     }
   }
 
@@ -161,6 +265,16 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                 app: widget.app,
                 title: 'Notifications',
                 actions: [
+                  if (widget.app.unreadAlerts > 0)
+                    headerActionBtn(Icons.done_all_rounded, () async {
+                      await widget.app.markAlertsRead();
+                      widget.app.showToast('All notifications marked read');
+                    }),
+                  if (widget.app.alerts.any((a) => a.isRead))
+                    headerActionBtn(Icons.cleaning_services_rounded, () async {
+                      await widget.app.clearAlerts(all: false);
+                      widget.app.showToast('Cleared read notifications');
+                    }),
                   headerActionBtn(Icons.tune_rounded, () {
                     Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => NotificationSettingsScreen(app: widget.app),
@@ -206,135 +320,228 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                 ),
               ),
               Expanded(
-                child: list.isEmpty
-                    ? Center(child: Text('You’re all caught up!', style: TextStyle(color: pal.muted, fontSize: 14)))
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-                        itemCount: list.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, i) {
-                          final a = list[i];
-                          final gi = a.body['giftIcon']?.toString();
-                          final msg = (a.body['message'] ?? a.type).toString();
-                          final fromId = a.body['fromId'] is num ? (a.body['fromId'] as num).toInt() : null;
-                          final fromName = (a.body['fromName'] ?? '').toString();
-                          final roomId = a.body['roomId'] is num ? (a.body['roomId'] as num).toInt() : null;
-                          final rawReq = a.body['requestId'] ?? a.body['reqId'];
-                          final reqId = rawReq is num ? rawReq.toInt() : null;
-
-                          return InkWell(
-                            onTap: () => widget.app.markAlertRead(a.id),
-                            borderRadius: BorderRadius.circular(18),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: pal.card,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: a.isRead ? pal.border : acc.primary.withValues(alpha: 0.55)),
-                              ),
-                              child: Row(
+                child: RefreshIndicator(
+                  onRefresh: widget.app.refreshAlerts,
+                  child: list.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            const SizedBox(height: 120),
+                            Center(
+                              child: Column(
                                 children: [
-                                  GestureDetector(
-                                    onTap: fromId != null ? () => showUserProfileSheet(context, widget.app, fromId) : null,
-                                    child: Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        fromName.isNotEmpty
-                                            ? MigAvatar(avatar: const {}, name: fromName, size: 42)
-                                            : Container(
-                                                width: 42,
-                                                height: 42,
-                                                alignment: Alignment.center,
-                                                decoration: BoxDecoration(color: acc.soft, shape: BoxShape.circle),
-                                                child: GiftIconWidget(
-                                                  icon: (gi != null && gi.isNotEmpty) ? gi : '🔔',
-                                                  size: 22,
-                                                  baseUrl: widget.app.api.baseUrl,
-                                                ),
-                                              ),
-                                        Positioned(
-                                          right: -3,
-                                          bottom: -2,
-                                          child: Container(
-                                            width: 18,
-                                            height: 18,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: a.type == 'gift'
-                                                  ? const Color(0xFFEC4899)
-                                                  : a.type == 'footprint'
-                                                      ? const Color(0xFF14B8A6)
-                                                      : acc.primary,
-                                              shape: BoxShape.circle,
-                                              border: Border.all(color: pal.card, width: 1.5),
-                                            ),
-                                            child: Text(
-                                              a.type == 'gift'
-                                                  ? '🎁'
-                                                  : a.type == 'footprint'
-                                                      ? '👁'
-                                                      : a.type == 'mention'
-                                                          ? '@'
-                                                          : '🔔',
-                                              style: const TextStyle(fontSize: 8.5, color: Colors.white),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(msg, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: pal.ink, height: 1.3)),
-                                        const SizedBox(height: 3),
-                                        Text(a.createdAt, style: TextStyle(fontSize: 11.5, color: pal.muted)),
-                                      ],
-                                    ),
-                                  ),
-                                  if (a.type == 'gift' && gi != null && gi.isNotEmpty)
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0x1AEC4899),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: GiftIconWidget(icon: gi, size: 30, baseUrl: widget.app.api.baseUrl),
-                                    )
-                                  else if (a.type == 'friend_request' && reqId != null && a.body['pending'] != false)
-                                    ElevatedButton(
-                                      onPressed: () async {
-                                        await widget.app.respondFriendRequest(reqId, true);
-                                        await widget.app.markAlertRead(a.id);
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: acc.primary,
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                        minimumSize: Size.zero,
-                                        shape: const StadiumBorder(),
-                                      ),
-                                      child: const Text('Accept', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                                    )
-                                  else if (roomId != null)
-                                    TextButton(
-                                      onPressed: () {
-                                        Navigator.of(context).pop();
-                                        widget.app.openRoomById(roomId);
-                                      },
-                                      style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark),
-                                      child: const Text('Open', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                                    ),
+                                  const Text('🔔', style: TextStyle(fontSize: 40)),
+                                  const SizedBox(height: 10),
+                                  Text('You’re all caught up!', style: TextStyle(color: pal.ink, fontSize: 15, fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 4),
+                                  Text('Pull down to refresh', style: TextStyle(color: pal.muted, fontSize: 12.5)),
                                 ],
                               ),
                             ),
-                          );
-                        },
-                      ),
+                          ],
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+                          itemCount: list.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (_, i) {
+                            final a = list[i];
+                            final gi = a.body['giftIcon']?.toString();
+                            final msg = (a.body['message'] ?? a.body['text'] ?? a.type).toString();
+                            final fromId = a.body['fromId'] is num ? (a.body['fromId'] as num).toInt() : null;
+                            final fromName = (a.body['fromName'] ?? a.body['username'] ?? '').toString();
+                            final roomId = a.body['roomId'] is num ? (a.body['roomId'] as num).toInt() : null;
+                            final isDm = a.type == 'dm' || a.body['isDm'] == true;
+                            final rawReq = a.body['requestId'] ?? a.body['reqId'];
+                            final reqId = rawReq is num ? rawReq.toInt() : null;
+                            final isPendingReq = a.type == 'friend_request' && reqId != null && a.body['pending'] != false && a.body['handled'] != true;
+                            final fallbackIcon = a.type == 'announcement'
+                                ? (a.body['icon']?.toString() ?? '📣')
+                                : a.type == 'level_up' || a.type == 'achievement'
+                                    ? '🏆'
+                                    : a.type == 'credit'
+                                        ? '💳'
+                                        : (gi != null && gi.isNotEmpty)
+                                            ? gi
+                                            : '🔔';
+
+                            return Dismissible(
+                              key: ValueKey('alert_${a.id}'),
+                              direction: DismissDirection.endToStart,
+                              background: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 18),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEF4444),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                              ),
+                              onDismissed: (_) => widget.app.deleteAlert(a.id),
+                              child: InkWell(
+                                onTap: () => _openAlert(a),
+                                borderRadius: BorderRadius.circular(18),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: a.isRead ? pal.card : acc.soft.withValues(alpha: 0.35),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: a.isRead ? pal.border : acc.primary.withValues(alpha: 0.55)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      GestureDetector(
+                                        onTap: fromId != null ? () => showUserProfileSheet(context, widget.app, fromId) : null,
+                                        child: Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            fromName.isNotEmpty
+                                                ? MigAvatar(avatar: const {}, name: fromName, size: 42)
+                                                : Container(
+                                                    width: 42,
+                                                    height: 42,
+                                                    alignment: Alignment.center,
+                                                    decoration: BoxDecoration(color: acc.soft, shape: BoxShape.circle),
+                                                    child: GiftIconWidget(
+                                                      icon: fallbackIcon,
+                                                      size: 22,
+                                                      baseUrl: widget.app.api.baseUrl,
+                                                    ),
+                                                  ),
+                                            Positioned(
+                                              right: -3,
+                                              bottom: -2,
+                                              child: Container(
+                                                width: 18,
+                                                height: 18,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: _badgeColor(a.type, acc),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(color: pal.card, width: 1.5),
+                                                ),
+                                                child: Text(
+                                                  _badgeGlyph(a.type),
+                                                  style: const TextStyle(fontSize: 8.5, color: Colors.white, fontWeight: FontWeight.w900),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(msg, style: TextStyle(fontWeight: a.isRead ? FontWeight.w600 : FontWeight.w800, fontSize: 13.5, color: pal.ink, height: 1.3)),
+                                            const SizedBox(height: 3),
+                                            Row(
+                                              children: [
+                                                Text(_relativeTime(a.createdAt), style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                                                if (!a.isRead) ...[
+                                                  const SizedBox(width: 6),
+                                                  Text('· New', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: acc.primary)),
+                                                ],
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      if (a.type == 'gift' && gi != null && gi.isNotEmpty)
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0x1AEC4899),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: GiftIconWidget(icon: gi, size: 30, baseUrl: widget.app.api.baseUrl),
+                                        )
+                                      else if (isPendingReq)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            ElevatedButton(
+                                              onPressed: () async {
+                                                try {
+                                                  await widget.app.respondFriendRequest(reqId, true);
+                                                  await widget.app.markAlertRead(a.id);
+                                                  widget.app.showToast('Friend request accepted!');
+                                                } catch (e) {
+                                                  widget.app.showToast(e.toString(), isError: true);
+                                                }
+                                              },
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: acc.primary,
+                                                foregroundColor: Colors.white,
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                minimumSize: Size.zero,
+                                                shape: const StadiumBorder(),
+                                              ),
+                                              child: const Text('Accept', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            InkWell(
+                                              onTap: () async {
+                                                try {
+                                                  await widget.app.respondFriendRequest(reqId, false);
+                                                  await widget.app.deleteAlert(a.id);
+                                                  widget.app.showToast('Request declined');
+                                                } catch (e) {
+                                                  widget.app.showToast(e.toString(), isError: true);
+                                                }
+                                              },
+                                              borderRadius: BorderRadius.circular(999),
+                                              child: Container(
+                                                padding: const EdgeInsets.all(6),
+                                                decoration: BoxDecoration(color: pal.raised, shape: BoxShape.circle),
+                                                child: Icon(Icons.close_rounded, size: 15, color: pal.muted),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else if (a.type == 'announcement')
+                                        TextButton(
+                                          onPressed: () => _openAlert(a),
+                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
+                                          child: const Text('View', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                        )
+                                      else if (a.type == 'friend_accept' && fromId != null)
+                                        TextButton(
+                                          onPressed: () {
+                                            widget.app.markAlertRead(a.id);
+                                            Navigator.of(context).pop();
+                                            widget.app.openDmWith(fromId);
+                                          },
+                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
+                                          child: const Text('Chat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                        )
+                                      else if (roomId != null || isDm)
+                                        TextButton(
+                                          onPressed: () => _openAlert(a),
+                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
+                                          child: const Text('Open', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                        )
+                                      else
+                                        InkWell(
+                                          onTap: () => widget.app.deleteAlert(a.id),
+                                          borderRadius: BorderRadius.circular(999),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(6),
+                                            child: Icon(Icons.close_rounded, size: 16, color: pal.muted),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
               ),
             ],
           ),
@@ -363,18 +570,14 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   }
 
   Future<void> _load() async {
-    try {
-      final res = await widget.app.api.get('/community/settings');
-      _prefs = Map<String, dynamic>.from((res['notifications'] as Map?) ?? {});
-    } catch (_) {}
+    await widget.app.refreshNotificationPrefs();
+    _prefs = Map<String, dynamic>.from(widget.app.notificationPrefs);
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _toggle(String key, bool val) async {
     setState(() => _prefs[key] = val);
-    try {
-      await widget.app.api.patch('/community/settings', {'notifications': {key: val}});
-    } catch (_) {}
+    await widget.app.updateNotificationPref(key, val);
   }
 
   Widget _row(MigPalette pal, MigAccent acc, String key, String icon, Color bg, String title, [String sub = '']) {
@@ -441,6 +644,22 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     children: [
                       _group(pal, [
                         _row(pal, acc, 'push_enabled', '🔔', const Color(0xFFE0F2FE), 'Push Notifications', 'Receive push notifications for new messages and coins'),
+                        ListTile(
+                          onTap: () async {
+                            await NotificationService.instance.showTestNotification();
+                            widget.app.showToast('Test notification sent!');
+                          },
+                          leading: Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(11)),
+                            child: const Text('🧪', style: TextStyle(fontSize: 17)),
+                          ),
+                          title: Text('Send Test Notification', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: pal.ink)),
+                          subtitle: Text('Verify sound & status-bar alerts on this device', style: TextStyle(fontSize: 12, color: pal.muted)),
+                          trailing: Icon(Icons.send_rounded, size: 18, color: acc.primary),
+                        ),
                       ]),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
@@ -738,7 +957,7 @@ class _LeaderboardsV2ScreenState extends State<LeaderboardsV2Screen> {
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: [('all', '⊞ All'), ('gifts_rooms', '🎁 Gifts & rooms'), ('games', '🎮 Games'), ('funzone', '⭐ Levels')].map((f) {
+                          children: [('all', '⊞ All'), ('gifts_rooms', '🎁 Gifts & rooms'), ('games', '🎮 Games'), ('levels', '⭐ Levels')].map((f) {
                             final active = _catFilter == f.$1;
                             return Padding(
                               padding: const EdgeInsets.only(right: 8),
@@ -822,7 +1041,7 @@ class _LeaderboardsV2ScreenState extends State<LeaderboardsV2Screen> {
                           ),
                         ),
                       ],
-                      if (_catFilter == 'all' || _catFilter == 'funzone') ...[
+                      if (_catFilter == 'all' || _catFilter == 'levels') ...[
                         const SizedBox(height: 14),
                         Text('Community Levels', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: pal.ink)),
                         const SizedBox(height: 8),
@@ -995,209 +1214,7 @@ class LeaderboardDetailScreen extends StatelessWidget {
 }
 
 // ============================================================================
-// 4. CONTESTS SCREEN (Screenshot 17)
-// ============================================================================
-class ContestsScreen extends StatefulWidget {
-  final AppState app;
-  const ContestsScreen({super.key, required this.app});
-
-  @override
-  State<ContestsScreen> createState() => _ContestsScreenState();
-}
-
-class _ContestsScreenState extends State<ContestsScreen> {
-  String _filter = 'all';
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final res = await widget.app.api.get('/community/contests');
-      _items = ((res['contests'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      if (res['liveCount'] is num) widget.app.liveContestCount = (res['liveCount'] as num).toInt();
-    } catch (_) {}
-    if (mounted) setState(() => _loading = false);
-  }
-
-  String _countdown(String? iso) {
-    if (iso == null || iso.isEmpty) return 'Ended';
-    final dt = DateTime.tryParse(iso.contains('T') ? iso : '${iso.replaceFirst(' ', 'T')}Z');
-    if (dt == null) return '';
-    final diff = dt.difference(DateTime.now().toUtc()).inSeconds;
-    if (diff <= 0) return 'Ended';
-    final h = (diff ~/ 3600).toString().padLeft(2, '0');
-    final m = ((diff % 3600) ~/ 60).toString().padLeft(2, '0');
-    final s = (diff % 60).toString().padLeft(2, '0');
-    return 'Ends in $h:$m:$s';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = MigPalette.of(context);
-    final acc = MigAccent.of(widget.app.accentKey);
-    final filtered = _filter == 'all' ? _items : _items.where((c) => c['status'] == _filter).toList();
-
-    return Scaffold(
-      backgroundColor: pal.bg,
-      body: Column(
-        children: [
-          MigCurvedHeader(app: widget.app, title: 'Contests', actions: [headerActionBtn(Icons.refresh_rounded, _load)]),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
-                    children: [
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [('all', '🏆 All'), ('live', '⚡ Live'), ('upcoming', '🕒 Upcoming'), ('ended', '🏳️ Ended')].map((f) {
-                            final active = _filter == f.$1;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: GestureDetector(
-                                onTap: () => setState(() => _filter = f.$1),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    gradient: active ? acc.gradient : null,
-                                    color: active ? null : pal.card,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: active ? Colors.transparent : pal.border),
-                                  ),
-                                  child: Text(f.$2, style: TextStyle(color: active ? Colors.white : pal.ink, fontWeight: FontWeight.w800, fontSize: 12.5)),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...filtered.map((c) {
-                        final isLive = c['status'] == 'live';
-                        final prizes = (c['prizes'] as List?) ?? [];
-                        final roomId = (c['roomId'] as num?)?.toInt();
-                        final style = c['bannerStyle']?.toString() ?? 'cyan';
-                        final grad = style == 'gold'
-                            ? const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEA580C)])
-                            : style == 'purple'
-                                ? const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)])
-                                : acc.gradient;
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                height: 108,
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(gradient: grad),
-                                child: Align(
-                                  alignment: Alignment.bottomLeft,
-                                  child: Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                        decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(999)),
-                                        child: Text(
-                                          isLive ? '● Live' : (c['status'] == 'upcoming' ? '🕒 Upcoming' : '🏳️ Ended'),
-                                          style: TextStyle(color: isLive ? const Color(0xFF86EFAC) : Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
-                                        ),
-                                      ),
-                                      if (isLive)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(999)),
-                                          child: Text('⏱ ${_countdown(c['endsAt']?.toString())}', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(child: Text((c['title'] ?? '').toString(), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink))),
-                                        Text('🪙 ${c['prizePool'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFD97706), fontSize: 14)),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text('📊 ${c['category'] ?? 'Game Playing'}', style: TextStyle(fontSize: 12.5, color: pal.muted)),
-                                    if ((c['qualifyingRule'] ?? '').toString().isNotEmpty)
-                                      Text(c['qualifyingRule'].toString(), style: TextStyle(fontSize: 12.5, color: pal.muted)),
-                                    if (roomId != null) ...[
-                                      const SizedBox(height: 8),
-                                      GestureDetector(
-                                        onTap: () {
-                                          Navigator.of(context).pop();
-                                          widget.app.openRoomById(roomId);
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                                          decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(999)),
-                                          child: Text('🚪 ${c['roomName'] ?? 'Room'} ›', style: TextStyle(color: acc.dark, fontWeight: FontWeight.w800, fontSize: 12.5)),
-                                        ),
-                                      ),
-                                    ],
-                                    if (prizes.isNotEmpty) ...[
-                                      const SizedBox(height: 10),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 6,
-                                        children: [
-                                          for (int i = 0; i < prizes.take(3).length; i++)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                              decoration: BoxDecoration(color: pal.raised, borderRadius: BorderRadius.circular(999)),
-                                              child: Text('${i + 1}st · ${prizes[i]}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: pal.ink)),
-                                            ),
-                                        ],
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================================
-// 5. ANNOUNCEMENTS SCREEN (Screenshot 18)
+// 4. ANNOUNCEMENTS SCREEN (Live-updating from Admin Panel)
 // ============================================================================
 class AnnouncementsScreen extends StatefulWidget {
   final AppState app;
@@ -1210,11 +1227,27 @@ class AnnouncementsScreen extends StatefulWidget {
 class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  int _lastRev = -1;
 
   @override
   void initState() {
     super.initState();
+    _lastRev = widget.app.announcementsRevision;
+    widget.app.addListener(_onAppChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.app.removeListener(_onAppChanged);
+    super.dispose();
+  }
+
+  void _onAppChanged() {
+    if (widget.app.announcementsRevision != _lastRev) {
+      _lastRev = widget.app.announcementsRevision;
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -1233,49 +1266,64 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       backgroundColor: pal.bg,
       body: Column(
         children: [
-          MigCurvedHeader(app: widget.app, title: 'Announcements'),
+          MigCurvedHeader(
+            app: widget.app,
+            title: 'Announcements',
+            actions: [headerActionBtn(Icons.refresh_rounded, _load)],
+          ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
-                    itemCount: _items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) {
-                      final a = _items[i];
-                      return Container(
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(11)),
-                                  child: Text((a['icon'] ?? '📢').toString(), style: const TextStyle(fontSize: 18)),
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: _items.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: [
+                              const SizedBox(height: 120),
+                              Center(child: Text('No announcements yet.', style: TextStyle(color: pal.muted, fontSize: 14))),
+                            ],
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
+                            itemCount: _items.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 12),
+                            itemBuilder: (_, i) {
+                              final a = _items[i];
+                              return Container(
+                                padding: const EdgeInsets.all(15),
+                                decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 38,
+                                          height: 38,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(11)),
+                                          child: Text((a['icon'] ?? '📢').toString(), style: const TextStyle(fontSize: 18)),
+                                        ),
+                                        const SizedBox(width: 11),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text((a['title'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: pal.ink)),
+                                              Text('Posted ${a['created_at'] ?? ''}', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text((a['body'] ?? '').toString(), style: TextStyle(fontSize: 13.5, color: pal.ink, height: 1.5)),
+                                  ],
                                 ),
-                                const SizedBox(width: 11),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text((a['title'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: pal.ink)),
-                                      Text('Posted ${a['created_at'] ?? ''}', style: TextStyle(fontSize: 11.5, color: pal.muted)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Text((a['body'] ?? '').toString(), style: TextStyle(fontSize: 13.5, color: pal.ink, height: 1.5)),
-                          ],
-                        ),
-                      );
-                    },
+                              );
+                            },
+                          ),
                   ),
           ),
         ],
@@ -2039,112 +2087,6 @@ class AboutV2Screen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 Center(child: Text('2026 mig33. All rights reserved.', style: TextStyle(fontSize: 12.5, color: pal.muted))),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================================
-// 9. BECOME A MERCHANT SCREEN
-// ============================================================================
-class MerchantScreen extends StatefulWidget {
-  final AppState app;
-  const MerchantScreen({super.key, required this.app});
-
-  @override
-  State<MerchantScreen> createState() => _MerchantScreenState();
-}
-
-class _MerchantScreenState extends State<MerchantScreen> {
-  final _biz = TextEditingController();
-  final _contact = TextEditingController();
-  final _note = TextEditingController();
-  bool _submitting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _contact.text = widget.app.me?.email ?? '';
-  }
-
-  @override
-  void dispose() {
-    _biz.dispose();
-    _contact.dispose();
-    _note.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = MigPalette.of(context);
-    final acc = MigAccent.of(widget.app.accentKey);
-    return Scaffold(
-      backgroundColor: pal.bg,
-      body: Column(
-        children: [
-          MigCurvedHeader(app: widget.app, title: 'Become a Merchant'),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(gradient: acc.gradient, borderRadius: BorderRadius.circular(20)),
-                  child: const Column(
-                    children: [
-                      Text('🏪', style: TextStyle(fontSize: 38)),
-                      SizedBox(height: 6),
-                      Text('mig33 Community Merchant', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-                      SizedBox(height: 4),
-                      Text('Host official gift contests & represent your community!', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
-                  child: Column(
-                    children: [
-                      TextField(controller: _biz, decoration: const InputDecoration(labelText: 'Community / Brand Name')),
-                      const SizedBox(height: 10),
-                      TextField(controller: _contact, decoration: const InputDecoration(labelText: 'Contact Email or Handle')),
-                      const SizedBox(height: 10),
-                      TextField(controller: _note, maxLines: 3, decoration: const InputDecoration(labelText: 'Tell us about your community')),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _submitting
-                              ? null
-                              : () async {
-                                  setState(() => _submitting = true);
-                                  try {
-                                    await widget.app.api.post('/community/merchant-request', {
-                                      'businessName': _biz.text.trim(),
-                                      'contact': _contact.text.trim(),
-                                      'note': _note.text.trim(),
-                                    });
-                                    widget.app.showToast('Merchant application submitted!');
-                                    if (context.mounted) Navigator.pop(context);
-                                  } catch (e) {
-                                    widget.app.showToast(e.toString(), isError: true);
-                                  } finally {
-                                    if (mounted) setState(() => _submitting = false);
-                                  }
-                                },
-                          style: ElevatedButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
-                          child: const Text('Submit Application', style: TextStyle(fontWeight: FontWeight.w900)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),

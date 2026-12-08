@@ -7,7 +7,7 @@ import { viewUser } from './usermodal.js';
 
 let container = null;
 let period = 'daily'; // daily | weekly | monthly
-let catFilter = 'all'; // all | gifts_rooms | games | funzone
+let catFilter = 'all'; // all | gifts_rooms | games | levels
 let activeBoardId = null; // null = overview, string = detail ranking view
 let dataCache = null;
 
@@ -116,7 +116,7 @@ function paintOverview() {
           <button class="v2-fchip ${catFilter === 'all' ? 'active' : ''}" data-cf="all">⊞ All</button>
           <button class="v2-fchip ${catFilter === 'gifts_rooms' ? 'active' : ''}" data-cf="gifts_rooms">🎁 Gifts &amp; rooms</button>
           <button class="v2-fchip ${catFilter === 'games' ? 'active' : ''}" data-cf="games">🎮 Games</button>
-          <button class="v2-fchip ${catFilter === 'funzone' ? 'active' : ''}" data-cf="funzone">⭐ Levels</button>
+          <button class="v2-fchip ${catFilter === 'levels' ? 'active' : ''}" data-cf="levels">⭐ Levels</button>
         </div>
 
         ${featured ? `
@@ -140,7 +140,7 @@ function paintOverview() {
         <div class="v2-sec-head"><h3>Chatroom games</h3><span class="muted">${gamesList.length}</span></div>
         <div class="v2-card v2-list-card">${gamesList.map(rowHtml).join('')}</div>` : ''}
 
-        ${(catFilter === 'all' || catFilter === 'funzone') ? `
+        ${(catFilter === 'all' || catFilter === 'levels') ? `
         <div class="v2-sec-head"><h3>Community Levels</h3><span class="muted">${funList.length}</span></div>
         <div class="v2-card v2-list-card">${funList.map(rowHtml).join('')}</div>` : ''}
       </div>

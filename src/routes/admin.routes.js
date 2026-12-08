@@ -220,7 +220,7 @@ adminRouter.patch('/users/:id', authRequired, adminOnly, (req, res) => {
       }
       io?.to(`user:${target.id}`).emit('profile-updated', { username: cleanUsername });
       io?.emit('rooms-changed');
-      pushAlert(target.id, 'system', { text: `Your username was changed to @${cleanUsername} by an admin.` });
+      pushAlert(target.id, 'system', { message: `Your username was changed to @${cleanUsername} by an admin.` });
     }
   }
   if (typeof displayName === 'string') {
@@ -1062,6 +1062,93 @@ adminRouter.delete('/bots/:id', authRequired, adminOnly, (req, res) => {
   reloadBotCache();
   broadcastAllRoomCounts();
   logAudit(req.user, 'bots:delete', `@${bot.username}`, '');
+  res.json({ ok: true });
+});
+
+// --- Announcements Management (Admin Panel) ---------------------------------
+adminRouter.get('/announcements', authRequired, staffOnly, (_req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT a.*, u.username AS author_username
+       FROM announcements a
+       LEFT JOIN users u ON u.id = a.created_by
+       ORDER BY a.id DESC
+       LIMIT 100`
+    )
+    .all();
+  res.json({ announcements: rows });
+});
+
+adminRouter.post('/announcements', authRequired, adminOnly, (req, res) => {
+  const title = String(req.body?.title || '').trim().slice(0, 140);
+  const body = String(req.body?.body || '').trim().slice(0, 2000);
+  const icon = String(req.body?.icon || '📢').trim().slice(0, 12) || '📢';
+  const notifyUsers = req.body?.notifyUsers !== false;
+  if (title.length < 2) return res.status(400).json({ error: 'Announcement title is required (min 2 chars)' });
+  if (body.length < 3) return res.status(400).json({ error: 'Announcement message body is required' });
+
+  const info = db
+    .prepare('INSERT INTO announcements (title, body, icon, created_by) VALUES (?, ?, ?, ?)')
+    .run(title, body, icon, req.user.id);
+  const row = db
+    .prepare(
+      `SELECT a.*, u.username AS author_username
+       FROM announcements a
+       LEFT JOIN users u ON u.id = a.created_by
+       WHERE a.id = ?`
+    )
+    .get(info.lastInsertRowid);
+
+  let notified = 0;
+  if (notifyUsers) {
+    const users = db.prepare('SELECT id FROM users WHERE is_bot = 0 AND is_banned = 0').all();
+    const snippet = body.length > 110 ? `${body.slice(0, 110)}…` : body;
+    for (const u of users) {
+      pushAlert(u.id, 'announcement', {
+        announcementId: row.id,
+        title: row.title,
+        icon: row.icon,
+        message: `${row.icon} ${row.title} — ${snippet}`,
+      });
+      notified++;
+    }
+  }
+  io?.emit('announcement:new', row);
+  logAudit(req.user, 'announcement:create', title, `notified=${notified}`);
+  res.status(201).json({ ok: true, announcement: row, notified });
+});
+
+adminRouter.patch('/announcements/:id', authRequired, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Announcement not found' });
+  const title = req.body?.title !== undefined ? String(req.body.title).trim().slice(0, 140) : existing.title;
+  const body = req.body?.body !== undefined ? String(req.body.body).trim().slice(0, 2000) : existing.body;
+  const icon = req.body?.icon !== undefined ? (String(req.body.icon).trim().slice(0, 12) || '📢') : existing.icon;
+  if (title.length < 2) return res.status(400).json({ error: 'Title must be at least 2 characters' });
+  if (body.length < 3) return res.status(400).json({ error: 'Body must be at least 3 characters' });
+
+  db.prepare('UPDATE announcements SET title = ?, body = ?, icon = ? WHERE id = ?').run(title, body, icon, id);
+  const row = db
+    .prepare(
+      `SELECT a.*, u.username AS author_username
+       FROM announcements a
+       LEFT JOIN users u ON u.id = a.created_by
+       WHERE a.id = ?`
+    )
+    .get(id);
+  io?.emit('announcement:updated', row);
+  logAudit(req.user, 'announcement:update', title, `id=#${id}`);
+  res.json({ ok: true, announcement: row });
+});
+
+adminRouter.delete('/announcements/:id', authRequired, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Announcement not found' });
+  db.prepare('DELETE FROM announcements WHERE id = ?').run(id);
+  io?.emit('announcement:deleted', { id });
+  logAudit(req.user, 'announcement:delete', existing.title, `id=#${id}`);
   res.json({ ok: true });
 });
 

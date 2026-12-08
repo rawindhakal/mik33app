@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:socket_io_client/socket_io_client.dart' as sio;
 import 'api_service.dart';
 import 'models.dart';
+import 'notification_service.dart';
 
 class OpenChatSession {
   final MigRoom room;
@@ -35,8 +36,10 @@ class AppState extends ChangeNotifier {
   int storeInitialTab = 3; // Defaults to Daily Rewards tab when opening Store
   int? activeChatRoomId; // non-null when viewing an open room/DM tab
   Map<String, dynamic>? rewardsSummary;
-  int liveContestCount = 1;
   List<int> recentRoomIds = [];
+  bool isAppForeground = true;
+  Map<String, dynamic> notificationPrefs = {};
+  int announcementsRevision = 0;
 
   // Friends, Alerts & Public Buzz Feed
   List<MigUser> friends = [];
@@ -49,9 +52,15 @@ class AppState extends ChangeNotifier {
   List<MigRoom> rooms = [];
   final Map<int, OpenChatSession> openChats = {};
 
-  // Live toast/banner stream for UI feedback
+  // Live toast/banner & notification navigation streams
   final _toastController = StreamController<({String text, bool isError})>.broadcast();
   Stream<({String text, bool isError})> get toasts => _toastController.stream;
+
+  final _liveAlertController = StreamController<MigAlert>.broadcast();
+  Stream<MigAlert> get liveAlerts => _liveAlertController.stream;
+
+  final _navEventController = StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get navEvents => _navEventController.stream;
 
   Timer? _friendsDebounce;
   Timer? _keepAliveTimer;
@@ -74,6 +83,7 @@ class AppState extends ChangeNotifier {
             ? ThemeMode.dark
             : ThemeMode.system;
     await api.init();
+    await NotificationService.instance.init(onNotificationTap: handleNotificationTap);
 
     if (api.token != null && api.token!.isNotEmpty) {
       try {
@@ -128,6 +138,7 @@ class AppState extends ChangeNotifier {
   }
 
   void onLifecycleChanged(AppLifecycleState state) {
+    isAppForeground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed && me != null) {
       if (_socket == null) {
         _connectSocket();
@@ -136,6 +147,8 @@ class AppState extends ChangeNotifier {
       } else {
         _rejoinOpenRoomsSilently();
       }
+      refreshAlerts();
+      refreshFriends();
     }
   }
 
@@ -226,13 +239,82 @@ class AppState extends ChangeNotifier {
 
   Future<void> _afterAuth() async {
     _connectSocket();
+    NotificationService.instance.requestPermission();
     await Future.wait([
       refreshFriends(),
       refreshRooms(),
       refreshAlerts(),
       refreshBuzz(),
       refreshRewards(),
+      refreshNotificationPrefs(),
     ]);
+  }
+
+  Future<void> refreshNotificationPrefs() async {
+    if (me == null) return;
+    try {
+      final res = await api.get('/community/settings');
+      notificationPrefs = Map<String, dynamic>.from((res['notifications'] as Map?) ?? {});
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> updateNotificationPref(String key, bool val) async {
+    notificationPrefs[key] = val;
+    notifyListeners();
+    if (key == 'push_enabled' && val) {
+      await NotificationService.instance.requestPermission();
+    }
+    try {
+      await api.patch('/community/settings', {'notifications': {key: val}});
+    } catch (_) {}
+  }
+
+  bool _shouldDeliverOsNotification(String type) {
+    // Coins, DMs, announcements, and system notices always deliver.
+    if (type == 'credit' || type == 'dm' || type == 'system' || type == 'announcement') {
+      return true;
+    }
+    if (notificationPrefs['push_enabled'] == false) return false;
+    const map = {
+      'gift': 'gifts_received',
+      'friend_request': 'friend_requests',
+      'friend_accept': 'friend_requests_accepted',
+      'footprint': 'profile_visits',
+      'mention': 'mentions',
+      'buzz_like': 'comment_like',
+      'level_up': 'achievements',
+      'achievement': 'achievements',
+    };
+    final k = map[type];
+    if (k != null && notificationPrefs[k] == false) return false;
+    return true;
+  }
+
+  Future<void> handleNotificationTap(Map<String, dynamic> payload) async {
+    final alertId = payload['alertId'] is num ? (payload['alertId'] as num).toInt() : null;
+    if (alertId != null && alertId > 0) {
+      markAlertRead(alertId);
+    }
+    final type = (payload['type'] ?? '').toString();
+    final roomId = payload['roomId'] is num ? (payload['roomId'] as num).toInt() : null;
+    final fromId = payload['fromId'] is num ? (payload['fromId'] as num).toInt() : null;
+
+    if (type == 'dm') {
+      if (fromId != null && fromId > 0) {
+        await openDmWith(fromId);
+        return;
+      }
+      if (roomId != null && roomId > 0) {
+        await openRoomById(roomId);
+        return;
+      }
+    }
+    if (type == 'mention' && roomId != null && roomId > 0) {
+      await openRoomById(roomId);
+      return;
+    }
+    _navEventController.add(payload);
   }
 
   Future<void> refreshRewards() async {
@@ -391,11 +473,28 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> openRoomById(int roomId) async {
+  Future<void> openRoomById(int roomId, {bool isDm = false, int? peerId, String? peerName}) async {
+    if (openChats.containsKey(roomId)) {
+      switchToChat(roomId);
+      return;
+    }
+    if (isDm && peerId != null && peerId > 0) {
+      await openDmWith(peerId);
+      return;
+    }
     await refreshRooms();
     final match = rooms.where((r) => r.id == roomId).firstOrNull;
     if (match != null) {
       await openRoom(match);
+    } else if (isDm) {
+      await openRoom(MigRoom(
+        id: roomId,
+        slug: 'dm-$roomId',
+        name: (peerName ?? 'user').replaceFirst(RegExp(r'^@'), ''),
+        icon: '✉️',
+        isDm: true,
+        peerId: peerId,
+      ));
     } else {
       showToast('Room is no longer available', isError: true);
     }
@@ -597,8 +696,9 @@ class AppState extends ChangeNotifier {
     });
 
     socket.onConnect((_) {
-      // Silently re-attach any open rooms after reconnect / resume from background!
+      // Silently re-attach any open rooms & refresh alerts after reconnect / resume!
       _rejoinOpenRoomsSilently();
+      refreshAlerts();
     });
 
     socket.onConnectError((err) {
@@ -617,10 +717,43 @@ class AppState extends ChangeNotifier {
     socket.on('mikAlert', (data) {
       if (data is Map) {
         final a = MigAlert.fromJson(Map<String, dynamic>.from(data));
+        alerts.removeWhere((x) => x.id == a.id);
         alerts.insert(0, a);
-        unreadAlerts++;
+        unreadAlerts = alerts.where((x) => !x.isRead).length;
         notifyListeners();
+
+        // Trigger real Android/iOS OS notification respecting user preferences
+        if (_shouldDeliverOsNotification(a.type)) {
+          NotificationService.instance.showForAlert(a);
+        }
+        // Trigger sleek clickable in-app notification banner when in foreground
+        if (isAppForeground) {
+          _liveAlertController.add(a);
+        }
+
+        // Keep dependent UI state fresh automatically
+        if (a.type == 'friend_request' || a.type == 'friend_accept') {
+          refreshFriends();
+        } else if (a.type == 'gift' || a.type == 'credit' || a.type == 'level_up') {
+          refreshMe();
+        } else if (a.type == 'announcement') {
+          announcementsRevision++;
+          notifyListeners();
+        }
       }
+    });
+
+    socket.on('announcement:new', (_) {
+      announcementsRevision++;
+      notifyListeners();
+    });
+    socket.on('announcement:updated', (_) {
+      announcementsRevision++;
+      notifyListeners();
+    });
+    socket.on('announcement:deleted', (_) {
+      announcementsRevision++;
+      notifyListeners();
     });
 
     socket.on('xp', (data) {
@@ -658,7 +791,9 @@ class AppState extends ChangeNotifier {
     socket.on('dm:incoming', (data) {
       if (data is Map && data['room'] is Map) {
         final room = MigRoom.fromJson(Map<String, dynamic>.from(data['room'] as Map));
+        final wasInOtherChat = activeChatRoomId != null && activeChatRoomId != room.id;
         if (!openChats.containsKey(room.id)) {
+          final prevActive = activeChatRoomId;
           openRoom(room).then((ok) {
             if (ok && data['message'] is Map) {
               final msg = MigMessage.fromJson(Map<String, dynamic>.from(data['message'] as Map));
@@ -666,17 +801,22 @@ class AppState extends ChangeNotifier {
               if (sess != null && !sess.messages.any((x) => x.id == msg.id)) {
                 sess.messages.add(msg);
               }
-              activeChatRoomId = room.id;
+              if (wasInOtherChat && prevActive != null && openChats.containsKey(prevActive)) {
+                activeChatRoomId = prevActive;
+                if (sess != null) sess.unread++;
+              } else if (activeChatRoomId == null) {
+                if (sess != null) sess.unread++;
+              }
               notifyListeners();
             }
           });
         } else {
+          final sess = openChats[room.id]!;
           if (data['message'] is Map) {
             final msg = MigMessage.fromJson(Map<String, dynamic>.from(data['message'] as Map));
-            final sess = openChats[room.id]!;
             if (!sess.messages.any((x) => x.id == msg.id)) sess.messages.add(msg);
           }
-          activeChatRoomId = room.id;
+          if (activeChatRoomId != room.id) sess.unread++;
           notifyListeners();
         }
       }
@@ -759,8 +899,35 @@ class AppState extends ChangeNotifier {
           if (!sess.messages.any((m) => m.id == msg.id)) {
             sess.messages.add(msg);
             _trimMessages(sess);
+            final notViewing = activeChatRoomId != msg.roomId || !isAppForeground;
             if (activeChatRoomId != msg.roomId) sess.unread++;
             notifyListeners();
+
+            // Notify on incoming DMs when user is in another tab/room or app is backgrounded
+            if (sess.room.isDm && !msg.isSystem && msg.userId != me?.id && notViewing) {
+              final senderName = (msg.author?.username.isNotEmpty == true) ? msg.author!.username : sess.room.name;
+              NotificationService.instance.showDirectMessage(
+                roomId: msg.roomId,
+                senderId: msg.userId ?? sess.room.peerId ?? 0,
+                senderName: senderName,
+                text: msg.content,
+              );
+              if (isAppForeground && activeChatRoomId != msg.roomId) {
+                _liveAlertController.add(MigAlert(
+                  id: -msg.id,
+                  type: 'dm',
+                  body: {
+                    'fromId': msg.userId ?? sess.room.peerId,
+                    'fromName': senderName,
+                    'roomId': msg.roomId,
+                    'isDm': true,
+                    'message': '✉️ @$senderName: ${msg.content}',
+                  },
+                  isRead: false,
+                  createdAt: msg.createdAt,
+                ));
+              }
+            }
           }
         }
       }
@@ -933,6 +1100,8 @@ class AppState extends ChangeNotifier {
     _friendsDebounce?.cancel();
     _disconnectSocket();
     _toastController.close();
+    _liveAlertController.close();
+    _navEventController.close();
     super.dispose();
   }
 }

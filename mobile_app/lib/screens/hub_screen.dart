@@ -4,7 +4,6 @@ import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
 import 'community_screens.dart';
-import 'games_screen.dart';
 import 'store_screen.dart';
 
 /// Home Tab (1st primary pill tab) — Modern social feed + Post composer + Quick shortcuts + Live Buzz stream!
@@ -133,13 +132,11 @@ class _HubScreenState extends State<HubScreen> {
                         ));
                       }),
                       const SizedBox(width: 6),
-                      _shortcutChip(pal, '🏅 Contests', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ContestsScreen(app: app)))),
-                      const SizedBox(width: 6),
                       _shortcutChip(pal, '🏆 Leaders', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeaderboardsV2Screen(app: app)))),
                       const SizedBox(width: 6),
-                      _shortcutChip(pal, '🎮 Fun Zone', () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => Scaffold(appBar: AppBar(title: const Text('Fun Zone'), backgroundColor: acc.primary), body: GamesScreen(app: app)),
-                      ))),
+                      _shortcutChip(pal, '📢 Announcements', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementsScreen(app: app)))),
+                      const SizedBox(width: 6),
+                      _shortcutChip(pal, '👥 Peoples', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PeoplesScreen(app: app)))),
                     ],
                   ),
                 ),

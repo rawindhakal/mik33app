@@ -1,18 +1,7 @@
-// Slide-Out Profile & Navigation Drawer (exact placement from Screenshot 1, in mig33 theme).
+// Slide-Out Profile & Navigation Drawer (mig33 theme).
 import { api } from './api.js';
-import { State, openTab, logout, refreshMe } from './app.js';
+import { State, openTab, logout } from './app.js';
 import { $, $$, esc, avatarHtml, eggSvg, toast } from './ui.js';
-
-let liveContestCount = 1;
-
-export function setDrawerContestCount(n) {
-  liveContestCount = Number(n || 0);
-  const pill = $('#drw-contest-pill');
-  if (pill) {
-    pill.textContent = `● ${liveContestCount} live`;
-    pill.classList.toggle('hidden', liveContestCount <= 0);
-  }
-}
 
 export function openDrawer() {
   renderDrawer();
@@ -110,15 +99,6 @@ export function renderDrawer() {
           <span class="drw-ic" style="background:#f59e0b">🏆</span>
           <span class="drw-lbl">Leaderboards</span>
         </button>
-        <button class="drw-item" data-go="contests">
-          <span class="drw-ic" style="background:#7c3aed">🏅</span>
-          <span class="drw-lbl">Contests</span>
-          <span class="drw-live-pill ${liveContestCount > 0 ? '' : 'hidden'}" id="drw-contest-pill">● ${liveContestCount} live</span>
-        </button>
-        <button class="drw-item" data-go="funzone">
-          <span class="drw-ic" style="background:#ec4899">🎮</span>
-          <span class="drw-lbl">Fun Zone</span>
-        </button>
         <button class="drw-item" data-go="announcements">
           <span class="drw-ic" style="background:#14b8a6">📢</span>
           <span class="drw-lbl">Announcements</span>
@@ -130,10 +110,6 @@ export function renderDrawer() {
         <button class="drw-item" data-go="profile">
           <span class="drw-ic" style="background:#6366f1">👤</span>
           <span class="drw-lbl">My Profile</span>
-        </button>
-        <button class="drw-item" data-go="merchant">
-          <span class="drw-ic" style="background:#10b981">🏪</span>
-          <span class="drw-lbl">Become a Merchant</span>
         </button>
         ${isStaff ? `
         <a class="drw-item" href="/admin" style="text-decoration:none">
@@ -217,5 +193,4 @@ export function initDrawerShell() {
   document.addEventListener('mik:me-updated', () => {
     if ($('#nav-drawer')?.classList.contains('open')) renderDrawer();
   });
-  api.get('/community/contests').then((d) => setDrawerContestCount(d?.liveCount ?? 0)).catch(() => {});
 }

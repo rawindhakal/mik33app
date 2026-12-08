@@ -11,17 +11,14 @@ import { renderBuzz } from './views/buzz.js';
 import { renderMarket } from './views/market.js';
 import { renderLeaderboard } from './views/leaderboard.js';
 import { renderProfile, promptCompleteProfile } from './views/profile.js';
-import { renderFunZone } from './views/funzone.js';
 import { renderNotifications, renderNotifSettings } from './views/notifications.js';
 import { renderNearby } from './views/nearby.js';
 import { renderPeoples } from './views/peoples.js';
-import { renderContests } from './views/contests.js';
 import { renderAnnouncements } from './views/announcements.js';
 import { renderSettings } from './views/settings.js';
 import { renderHelp } from './views/help.js';
 import { renderAbout } from './views/about.js';
 import { renderAvatarMakerScreen } from './views/avatar-screen.js';
-import { renderMerchant } from './views/merchant.js';
 import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms } from './views/chat.js';
 import { viewUser } from './views/usermodal.js';
 
@@ -125,7 +122,6 @@ async function onAuthed(user) {
     rooms: renderRooms,
     chats: renderChats,
     buzz: renderBuzz,
-    funzone: renderFunZone,
     notifications: renderNotifications,
     notif_settings: renderNotifSettings,
     market: renderMarket,
@@ -133,13 +129,11 @@ async function onAuthed(user) {
     leaderboard: renderLeaderboard,
     profile: renderProfile,
     peoples: renderPeoples,
-    contests: renderContests,
     announcements: renderAnnouncements,
     settings: renderSettings,
     help: renderHelp,
     about: renderAbout,
     avatar_maker: renderAvatarMakerScreen,
-    merchant: renderMerchant,
     room: (elm, tab) => mountRoomView(elm, tab.room),
   };
   Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
@@ -177,7 +171,6 @@ const TAB_META = {
   rooms: ['rooms', '💬', 'Chatrooms', true],
   chats: ['chats', '🗨️', 'Chats', true],
   buzz: ['buzz', '⚡', 'Buzz', false],
-  funzone: ['funzone', '🎮', 'Fun Zone', false],
   notifications: ['notifications', '🔔', 'Notifications', false],
   notif_settings: ['notif_settings', '⚙️', 'Notification Settings', false],
   market: ['market', '🛒', 'Store', false],
@@ -185,13 +178,11 @@ const TAB_META = {
   leaderboard: ['leaderboard', '🏆', 'Leaderboards', false],
   profile: ['profile', '👤', 'My Profile', false],
   peoples: ['peoples', '👥', 'Peoples', false],
-  contests: ['contests', '🏅', 'Contests', false],
   announcements: ['announcements', '📢', 'Announcements', false],
   settings: ['settings', '⚙️', 'Settings', false],
   help: ['help', '❓', 'Help & Support', false],
   about: ['about', 'ℹ️', 'About', false],
   avatar_maker: ['avatar_maker', '🎨', 'Avatar Maker', false],
-  merchant: ['merchant', '🏪', 'Become a Merchant', false],
 };
 
 export function openTab(type) {

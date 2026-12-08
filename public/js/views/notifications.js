@@ -23,8 +23,8 @@ function matchesFilter(a, f) {
   if (f === 'all') return true;
   if (f === 'mentions') return ['mention', 'dm'].includes(a.type);
   if (f === 'social') return ['friend_request', 'friend_accept', 'footprint', 'buzz_like'].includes(a.type);
-  if (f === 'rewards') return ['gift', 'credit', 'level_up'].includes(a.type);
-  if (f === 'system') return a.type === 'system';
+  if (f === 'rewards') return ['gift', 'credit', 'level_up', 'achievement'].includes(a.type);
+  if (f === 'system') return ['system', 'announcement'].includes(a.type);
   return true;
 }
 
@@ -34,7 +34,8 @@ function cornerBadge(a) {
   if (a.type === 'gift') return '<span class="v2-nc-b" style="background:#ec4899">🎁</span>';
   if (a.type === 'mention') return '<span class="v2-nc-b" style="background:#8b5cf6">@</span>';
   if (a.type === 'credit') return '<span class="v2-nc-b" style="background:#f59e0b">💳</span>';
-  if (a.type === 'level_up') return '<span class="v2-nc-b" style="background:#eab308">🏆</span>';
+  if (a.type === 'level_up' || a.type === 'achievement') return '<span class="v2-nc-b" style="background:#eab308">🏆</span>';
+  if (a.type === 'announcement') return '<span class="v2-nc-b" style="background:#14b8a6">📣</span>';
   return '<span class="v2-nc-b" style="background:var(--accent)">🔔</span>';
 }
 
@@ -80,7 +81,7 @@ function paintList() {
         <div class="v2-notif-ava" data-uid="${b.fromId || ''}">
           ${fromName
             ? avatarHtml({}, fromName, 'md')
-            : `<div class="v2-notif-ic-circle">${a.type === 'level_up' ? '🏆' : a.type === 'credit' ? '💳' : '🔔'}</div>`}
+            : `<div class="v2-notif-ic-circle">${a.type === 'announcement' ? esc(b.icon || '📣') : a.type === 'level_up' ? '🏆' : a.type === 'credit' ? '💳' : '🔔'}</div>`}
           ${cornerBadge(a)}
         </div>
         <div class="v2-notif-body">
@@ -95,9 +96,11 @@ function paintList() {
               ? `<button class="v2-pill-btn primary" data-acc="${reqId}" data-al="${a.id}">Accept</button>`
               : isFollow
                 ? '<span class="v2-soft-tag">Friends</span>'
-                : b.roomId
-                  ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(a.type === 'dm' ? (b.fromName || b.roomName || 'DM') : (b.roomName || 'Room'))}" data-isdm="${a.type === 'dm' || b.isDm ? '1' : '0'}" data-peerid="${b.fromId || ''}">Open</button>`
-                  : `<button class="v2-icon-x" data-del="${a.id}" title="Dismiss">✕</button>`}
+                : a.type === 'announcement'
+                  ? `<button class="v2-pill-btn" data-openann="${a.id}">View</button>`
+                  : b.roomId
+                    ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(a.type === 'dm' ? (b.fromName || b.roomName || 'DM') : (b.roomName || 'Room'))}" data-isdm="${a.type === 'dm' || b.isDm ? '1' : '0'}" data-peerid="${b.fromId || ''}">Open</button>`
+                    : `<button class="v2-icon-x" data-del="${a.id}" title="Dismiss">✕</button>`}
         </div>
       </div>`;
   };
@@ -153,6 +156,11 @@ function paintList() {
       await loadAlerts();
       paintList();
     } catch (err) { toast(err.message, 'err'); }
+  }));
+  $$('[data-openann]', container).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    markAlertRead(Number(b.dataset.openann));
+    openTab('announcements');
   }));
   $$('[data-openrm]', container).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();

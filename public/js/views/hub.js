@@ -33,9 +33,9 @@ export async function renderHub(root) {
         </div>
         <div class="v2-comp-shortcuts">
           <button class="v2-comp-chip" id="hm-go-rewards">🎁 Daily Rewards</button>
-          <button class="v2-comp-chip" id="hm-go-contests">🏅 Contests</button>
           <button class="v2-comp-chip" id="hm-go-leaders">🏆 Leaders</button>
-          <button class="v2-comp-chip" id="hm-go-games">🎮 Fun Zone</button>
+          <button class="v2-comp-chip" id="hm-go-announcements">📢 Announcements</button>
+          <button class="v2-comp-chip" id="hm-go-peoples">👥 Peoples</button>
         </div>
       </div>
 
@@ -59,9 +59,9 @@ export async function renderHub(root) {
   `;
 
   $('#hm-go-rewards', root).onclick = () => { focusStoreRewardsTab(); openTab('market'); };
-  $('#hm-go-contests', root).onclick = () => openTab('contests');
   $('#hm-go-leaders', root).onclick = () => openTab('leaderboard');
-  $('#hm-go-games', root).onclick = () => openTab('funzone');
+  $('#hm-go-announcements', root).onclick = () => openTab('announcements');
+  $('#hm-go-peoples', root).onclick = () => openTab('peoples');
 
   const submitPost = async () => {
     const inp = $('#hm-post-in', root);

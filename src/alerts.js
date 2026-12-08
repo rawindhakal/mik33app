@@ -9,11 +9,12 @@ const ALERT_PREF_KEY = {
   mention: 'mentions',
   buzz_like: 'comment_like',
   level_up: 'achievements',
+  achievement: 'achievements',
 };
 
 function isAlertAllowed(userId, type) {
-  // Coins received & direct messages ALWAYS come through and cannot be switched off.
-  if (type === 'credit' || type === 'dm' || type === 'system') return true;
+  // Coins received, direct messages, official announcements & system alerts ALWAYS come through.
+  if (type === 'credit' || type === 'dm' || type === 'system' || type === 'announcement') return true;
   try {
     const row = db.prepare('SELECT notif_json FROM user_preferences WHERE user_id = ?').get(userId);
     if (!row?.notif_json) return true;

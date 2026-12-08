@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.6",
-  "buildNumber": 6,
+  "version": "1.0.0-beta.7",
+  "buildNumber": 7,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-08T18:14:59.893Z",
-  "notes": "Beta 6 — Show exact peer @username (instead of room/DM label) in all private DMs across Web and Android",
-  "apkFilename": "mig33-v1.0.0-beta.6.apk",
-  "apkSize": 57495343,
-  "apkSha256": "b5787067a50ad51b6daaeb9b67a11e328ce0e2e202fbbbda09762b5fbaae5cc0"
+  "releasedAt": "2026-12-08T18:28:06.433Z",
+  "notes": "Beta 7 — Admin Announcements Manager, Full Mobile Notifications (Android Local Push + Interactive Inbox), Removed Contests/Fun Zone/Merchant",
+  "apkFilename": "mig33-v1.0.0-beta.7.apk",
+  "apkSize": 57874528,
+  "apkSha256": "3a50ca8cb5a2d429113846995e3604490a6558de9728f9c67580522aba0b9e7c"
 }

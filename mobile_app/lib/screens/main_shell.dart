@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
+import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
+import '../widgets/user_profile_sheet.dart';
 import 'chat_screen.dart';
 import 'chats_screen.dart';
 import 'community_screens.dart';
 import 'friends_screen.dart';
-import 'games_screen.dart';
 import 'hub_screen.dart';
 import 'profile_screen.dart';
 import 'rooms_screen.dart';
@@ -32,6 +33,8 @@ class _MainShellState extends State<MainShell> {
   PageController? _chatPageCtrl;
   int _lastChatPageCount = 0;
   StreamSubscription? _toastSub;
+  StreamSubscription? _alertSub;
+  StreamSubscription? _navSub;
 
   @override
   void initState() {
@@ -49,11 +52,87 @@ class _MainShellState extends State<MainShell> {
           ),
         );
     });
+    _alertSub = widget.app.liveAlerts.listen(_showInAppAlertBanner);
+    _navSub = widget.app.navEvents.listen(_handleNotificationNav);
+  }
+
+  void _showInAppAlertBanner(MigAlert alert) {
+    if (!mounted) return;
+    final msg = (alert.body['message'] ?? alert.body['text'] ?? alert.type).toString();
+    final acc = MigAccent.of(widget.app.accentKey);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          backgroundColor: alert.type == 'announcement' ? const Color(0xFF0F766E) : acc.dark,
+          duration: const Duration(seconds: 4),
+          content: Row(
+            children: [
+              Text(
+                alert.type == 'gift'
+                    ? '🎁'
+                    : alert.type == 'credit'
+                        ? '💳'
+                        : alert.type == 'dm'
+                            ? '✉️'
+                            : alert.type == 'mention'
+                                ? '🏷️'
+                                : alert.type == 'announcement'
+                                    ? (alert.body['icon']?.toString() ?? '📣')
+                                    : alert.type == 'friend_request'
+                                        ? '👋'
+                                        : '🔔',
+                style: const TextStyle(fontSize: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  msg,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'Open',
+            textColor: Colors.white,
+            onPressed: () {
+              widget.app.handleNotificationTap({
+                'type': alert.type,
+                'alertId': alert.id,
+                if (alert.body['roomId'] != null) 'roomId': alert.body['roomId'],
+                if (alert.body['fromId'] != null) 'fromId': alert.body['fromId'],
+                if (alert.body['fromName'] != null) 'fromName': alert.body['fromName'],
+              });
+            },
+          ),
+        ),
+      );
+  }
+
+  void _handleNotificationNav(Map<String, dynamic> payload) {
+    if (!mounted) return;
+    final type = (payload['type'] ?? '').toString();
+    final fromId = payload['fromId'] is num ? (payload['fromId'] as num).toInt() : null;
+    if (type == 'announcement') {
+      _pushScreen(AnnouncementsScreen(app: widget.app));
+    } else if ((type == 'footprint' || type == 'friend_accept' || type == 'gift') && fromId != null && fromId > 0) {
+      showUserProfileSheet(context, widget.app, fromId);
+    } else {
+      _pushScreen(NotificationsV2Screen(app: widget.app));
+    }
   }
 
   @override
   void dispose() {
     _toastSub?.cancel();
+    _alertSub?.cancel();
+    _navSub?.cancel();
     _mainPageCtrl.dispose();
     _chatPageCtrl?.dispose();
     super.dispose();
@@ -677,26 +756,11 @@ class _MigDrawerState extends State<_MigDrawer> {
                   }),
                   navRow('👥', const Color(0xFF3B82F6), 'Peoples', () => widget.onNavigate(PeoplesScreen(app: app))),
                   navRow('🏆', const Color(0xFFF59E0B), 'Leaderboards', () => widget.onNavigate(LeaderboardsV2Screen(app: app))),
-                  navRow(
-                    '🏅',
-                    const Color(0xFF7C3AED),
-                    'Contests',
-                    () => widget.onNavigate(ContestsScreen(app: app)),
-                    trailing: app.liveContestCount > 0
-                        ? Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(999)),
-                            child: Text('● ${app.liveContestCount} live', style: const TextStyle(color: Color(0xFF15803D), fontSize: 11, fontWeight: FontWeight.w800)),
-                          )
-                        : null,
-                  ),
-                  navRow('🎮', const Color(0xFFEC4899), 'Fun Zone', () => widget.onNavigate(Scaffold(appBar: AppBar(title: const Text('Fun Zone'), backgroundColor: acc.primary), body: GamesScreen(app: app)))),
                   navRow('📢', const Color(0xFF14B8A6), 'Announcements', () => widget.onNavigate(AnnouncementsScreen(app: app))),
                 ]),
                 Padding(padding: const EdgeInsets.fromLTRB(6, 14, 6, 6), child: Text('YOU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: pal.muted, letterSpacing: 0.7))),
                 cardGroup([
                   navRow('👤', const Color(0xFF6366F1), 'My Profile', () => widget.onNavigate(Scaffold(appBar: AppBar(title: const Text('My Profile'), backgroundColor: acc.primary), body: ProfileScreen(app: app)))),
-                  navRow('🏪', const Color(0xFF10B981), 'Become a Merchant', () => widget.onNavigate(MerchantScreen(app: app))),
                 ]),
                 Padding(padding: const EdgeInsets.fromLTRB(6, 14, 6, 6), child: Text('HELP & SETTINGS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: pal.muted, letterSpacing: 0.7))),
                 cardGroup([

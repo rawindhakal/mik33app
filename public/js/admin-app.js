@@ -104,8 +104,9 @@ const TAB_META = {
   gifts:      { title: 'Economy',      sub: 'Virtual Gifts Store Catalog' },
   rewards:    { title: 'Economy',      sub: 'Daily Rewards, Spins & Coin Drops' },
   accounting: { title: 'Economy',      sub: 'Full Credit Accounting & Ledger' },
-  moderation: { title: 'Safety',       sub: 'Banned Users, Mutes & AutoMod' },
-  broadcast:  { title: 'Operations',   sub: 'Platform-Wide Broadcast Center' },
+  moderation:    { title: 'Safety',       sub: 'Banned Users, Mutes & AutoMod' },
+  announcements: { title: 'Operations',   sub: 'Official App Announcements & Push Notices' },
+  broadcast:     { title: 'Operations',   sub: 'Platform-Wide Broadcast Center' },
   audit:      { title: 'Operations',   sub: 'Admin Audit Trail & Recent Activity' },
   releases:   { title: 'Releases',     sub: 'Beta Version Control, APK Uploads & Downloads' },
   settings:   { title: 'System',       sub: 'Platform Configuration & Rules' },
@@ -265,7 +266,7 @@ async function route() {
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
     overview, users, rooms, bots, buzz, messages, games, gifts, rewards,
-    accounting, moderation, broadcast, audit, releases, settings, system,
+    accounting, moderation, announcements, broadcast, audit, releases, settings, system,
   };
   await (views[TAB] || overview)();
 }
@@ -2200,6 +2201,128 @@ async function releases() {
     if (!confirm(`Delete release v${b.dataset.rver} and its APK file?`)) return;
     try { await api.del(`/admin/releases/${b.dataset.relDel}`); toast('Release deleted', 'ok'); releases(); }
     catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// --- 17. Announcements Manager ----------------------------------------------
+async function announcements() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading announcements…</div>';
+  const data = await api.get('/admin/announcements');
+  const list = data.announcements || [];
+  const iconPresets = ['📢', '🎉', '🚀', '🎁', '⚡', '🛡️', '🔥', '🛠️', '🏆', '💬'];
+
+  host.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-lbl">Published Announcements</div><div class="stat-val">${list.length}</div><div class="stat-sub">Visible on Web &amp; Mobile App</div></div>
+      <div class="stat"><div class="stat-lbl">Latest Announcement</div><div class="stat-val" style="font-size:15px">${list[0] ? esc(list[0].title.slice(0, 32)) : 'None yet'}</div><div class="stat-sub">${list[0] ? esc((list[0].created_at || '').slice(0, 16)) : 'Publish your first notice below'}</div></div>
+    </div>
+
+    ${isAdmin() ? `
+    <div class="card">
+      <h3>📣 Publish New Announcement</h3>
+      <div class="muted" style="margin-bottom:12px">Announcements appear immediately in the <b>Announcements</b> screen on Web and Android Mobile App, and can optionally send a real-time push notification to all users.</div>
+      <div class="two-col" style="margin-bottom:10px">
+        <div class="field" style="margin:0">
+          <label>Title</label>
+          <input id="ann-title" maxlength="140" placeholder="e.g. Welcome to mig33 v2 &amp; Weekend Coin Event!"/>
+        </div>
+        <div class="field" style="margin:0">
+          <label>Icon (Emoji)</label>
+          <div class="flex" style="gap:6px;flex-wrap:wrap;align-items:center">
+            <input id="ann-icon" value="📢" maxlength="12" style="width:74px;text-align:center;font-size:18px"/>
+            ${iconPresets.map((ic) => `<button type="button" class="btn-ghost btn-sm" data-ann-ic="${ic}" style="padding:6px 8px;font-size:15px">${ic}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Announcement Message</label>
+        <textarea id="ann-body" rows="4" maxlength="2000" placeholder="Write the full announcement details for mig33 users…"></textarea>
+      </div>
+      <label class="flex" style="gap:8px;align-items:center;margin-bottom:12px;cursor:pointer;font-size:13px;font-weight:700">
+        <input id="ann-notify" type="checkbox" checked style="width:16px;height:16px"/>
+        <span>🔔 Also send live notification &amp; mobile push alert to all active users</span>
+      </label>
+      <button class="btn-grad" id="ann-create-btn" style="width:100%">📣 Publish Announcement</button>
+    </div>` : ''}
+
+    <div class="card">
+      <h3>📋 All Announcements (${list.length})</h3>
+      ${!list.length
+        ? '<div class="muted" style="padding:18px 0">No announcements published yet.</div>'
+        : `<div class="tbl-wrap"><table>
+            <thead><tr><th>Icon</th><th>Title &amp; Message</th><th>Author</th><th>Posted</th><th>Actions</th></tr></thead>
+            <tbody>${list.map((a) => `<tr>
+              <td style="font-size:22px;width:44px;text-align:center">${esc(a.icon || '📢')}</td>
+              <td style="max-width:440px">
+                <div style="font-weight:800;margin-bottom:3px">${esc(a.title)}</div>
+                <div class="muted" style="font-size:12.5px;white-space:pre-wrap;line-height:1.45">${esc(a.body)}</div>
+              </td>
+              <td class="muted">${a.author_username ? `@${esc(a.author_username)}` : 'System'}</td>
+              <td class="muted" style="white-space:nowrap">${esc((a.created_at || '').slice(0, 16))}</td>
+              <td class="flex" style="gap:6px">
+                ${isAdmin() ? `<button class="btn-ghost btn-sm" data-ann-edit="${a.id}">✏️ Edit</button>` : ''}
+                ${isAdmin() ? `<button class="btn-danger btn-sm" data-ann-del="${a.id}" data-atitle="${esc(a.title)}">🗑 Delete</button>` : ''}
+              </td>
+            </tr>`).join('')}</tbody>
+          </table></div>`}
+    </div>`;
+
+  if (!isAdmin()) return;
+
+  $$('[data-ann-ic]', host).forEach((b) => (b.onclick = () => { $('#ann-icon').value = b.dataset.annIc; }));
+
+  $('#ann-create-btn').onclick = async () => {
+    const title = $('#ann-title').value.trim();
+    const body = $('#ann-body').value.trim();
+    const icon = $('#ann-icon').value.trim() || '📢';
+    const notifyUsers = $('#ann-notify').checked;
+    if (title.length < 2) return toast('Enter an announcement title', 'err');
+    if (body.length < 3) return toast('Enter the announcement message', 'err');
+    const btn = $('#ann-create-btn');
+    btn.disabled = true;
+    try {
+      const r = await api.post('/admin/announcements', { title, body, icon, notifyUsers });
+      toast(notifyUsers ? `Announcement published & notified ${r.notified} users!` : 'Announcement published!', 'ok');
+      announcements();
+    } catch (e) {
+      toast(e.message, 'err');
+      btn.disabled = false;
+    }
+  };
+
+  $$('[data-ann-edit]', host).forEach((b) => (b.onclick = () => {
+    const item = list.find((x) => x.id === Number(b.dataset.annEdit));
+    if (!item) return;
+    openModal(`Edit Announcement #${item.id}`, `
+      <div class="two-col">
+        <div class="field"><label>Title</label><input id="ea-title" maxlength="140" value="${esc(item.title)}"/></div>
+        <div class="field"><label>Icon</label><input id="ea-icon" maxlength="12" value="${esc(item.icon || '📢')}"/></div>
+      </div>
+      <div class="field"><label>Message</label><textarea id="ea-body" rows="5" maxlength="2000">${esc(item.body)}</textarea></div>
+      <button class="btn-grad" id="ea-save" style="width:100%">💾 Save Changes</button>
+    `);
+    $('#ea-save').onclick = async () => {
+      try {
+        await api.patch(`/admin/announcements/${item.id}`, {
+          title: $('#ea-title').value.trim(),
+          icon: $('#ea-icon').value.trim() || '📢',
+          body: $('#ea-body').value.trim(),
+        });
+        closeModal();
+        toast('Announcement updated!', 'ok');
+        announcements();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }));
+
+  $$('[data-ann-del]', host).forEach((b) => (b.onclick = async () => {
+    if (!confirm(`Delete announcement "${b.dataset.atitle}"?`)) return;
+    try {
+      await api.del(`/admin/announcements/${b.dataset.annDel}`);
+      toast('Announcement deleted', 'ok');
+      announcements();
+    } catch (e) { toast(e.message, 'err'); }
   }));
 }
 
