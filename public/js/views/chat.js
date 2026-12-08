@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { State } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, el, esc, avatarHtml, roleBadge, roleColorClass, toast, clockTime } from '../ui.js';
+import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime } from '../ui.js';
 import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
 import { createGamePanelController } from '../room-game-ui.js';
 
@@ -487,7 +487,7 @@ async function openGiftModal(view) {
     const grid = $('#gm-grid', bg);
     grid.innerHTML = list.map((g) => `
       <button class="gm-item ${g.code === selectedGift ? 'active' : ''}" data-gcode="${g.code}">
-        <span style="font-size:24px">${g.icon}</span>
+        <span style="display:inline-flex;align-items:center;justify-content:center;height:32px">${giftIconHtml(g.icon, 30)}</span>
         <b>${esc(g.name)}</b>
         <small>💳 ${g.price}</small>
       </button>`).join('');
@@ -674,7 +674,7 @@ function messageNode(m) {
 
   if (m.isAction) {
     const isShower = String(m.content || '').includes('*GIFT SHOWER*');
-    const safeAction = esc(m.content).replace(/\*([^*]+)\*/g, '<b>$1</b>');
+    const safeAction = renderGiftTokensHtml(esc(m.content).replace(/\*([^*]+)\*/g, '<b>$1</b>'), 22);
     return el(`
       <div class="msg is-action ${isShower ? 'is-shower' : ''}" data-id="${m.id}" data-uid="${m.userId}" title="${esc(clockTime(m.createdAt))}">
         <span class="msg-action ${m.isDeleted ? 'deleted' : ''} ${isShower ? 'shower-text' : `uname ${cls}`}">${isShower ? '' : '✦ '}${m.isDeleted ? 'action removed' : renderEmoticonsHtml(safeAction)}</span>
@@ -724,7 +724,7 @@ function formatContent(m) {
       return `${pre}<span class="msg-mention ${isMe ? 'me' : ''}">${tag}</span>`;
     });
   }
-  return renderEmoticonsHtml(safe);
+  return renderGiftTokensHtml(renderEmoticonsHtml(safe), 20);
 }
 
 function renderReactions(node, m) {

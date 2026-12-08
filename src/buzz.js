@@ -65,7 +65,7 @@ export function postBuzz({
         u.active_frame || u.activeFrame || '',
         Number(target?.id) > 0 ? target.id : null,
         target?.username || '',
-        String(icon || '⚡').slice(0, 8),
+        String(icon || '⚡').startsWith('/uploads/') ? String(icon).slice(0, 255) : String(icon || '⚡').slice(0, 8),
         String(headline).slice(0, 220),
         String(detail || '').slice(0, 280),
         Math.max(0, Math.floor(Number(amount) || 0)),

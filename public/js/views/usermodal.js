@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { State } from '../app.js';
 import { openRoomTab } from './chat.js';
-import { $, $$, el, esc, avatarHtml, roleBadge, roleColorClass, toast } from '../ui.js';
+import { $, $$, el, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, toast } from '../ui.js';
 import { countryLabel } from '../countries.js';
 
 const GENDER = { male: '♂ Male', female: '♀ Female', other: '⚧ Other', prefer_not: '' };
@@ -47,7 +47,7 @@ export async function viewUser(userId) {
         : ''}
       <div class="muted" style="margin-top:10px;font-size:12px">🎁 ${u.giftsReceived || 0} gifts · 👣 ${u.footprints || 0} footprints</div>
       ${data.gifts?.length
-        ? `<div class="flex" style="justify-content:center;flex-wrap:wrap;gap:6px;margin-top:6px">${data.gifts.map((g) => `<span title="${esc(g.name)}" style="font-size:20px">${g.icon}<span style="font-size:11px" class="muted">×${g.c}</span></span>`).join('')}</div>`
+        ? `<div class="flex" style="justify-content:center;flex-wrap:wrap;gap:6px;margin-top:6px">${data.gifts.map((g) => `<span title="${esc(g.name)}" style="display:inline-flex;align-items:center;gap:2px">${giftIconHtml(g.icon, 22)}<span style="font-size:11px" class="muted">×${g.c}</span></span>`).join('')}</div>`
         : ''}
     </div>
     <div class="row" style="margin-top:16px">

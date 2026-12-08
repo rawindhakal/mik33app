@@ -13,7 +13,7 @@ import {
   openTab,
   openRoomTab,
 } from '../app.js';
-import { $, $$, esc, toast, timeAgo } from '../ui.js';
+import { $, $$, esc, giftIconHtml, toast, timeAgo } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
 let container = null;
@@ -155,7 +155,7 @@ function paint() {
     const msg = a.body?.message || a.type;
     return `
       <div class="alert-row ${a.isRead ? '' : 'unread'}" data-alert-id="${a.id}">
-        <span class="ar-icon">${icon}</span>
+        <span class="ar-icon">${giftIconHtml(icon, 24)}</span>
         <div class="ar-body">
           <div class="ar-msg">${esc(msg)}</div>
           <div class="ar-meta">

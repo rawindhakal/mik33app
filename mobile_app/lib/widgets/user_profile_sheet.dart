@@ -159,7 +159,18 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                 children: _gifts.take(8).map((g) => Chip(
                   visualDensity: VisualDensity.compact,
                   backgroundColor: pal.surfaceSoft,
-                  label: Text('${g['icon'] ?? '🎁'} ${g['name']} ×${g['c']}', style: TextStyle(fontSize: 11.5, color: pal.ink)),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GiftIconWidget(
+                        icon: (g['icon'] ?? '🎁').toString(),
+                        size: 18,
+                        baseUrl: widget.app.api.baseUrl,
+                      ),
+                      const SizedBox(width: 4),
+                      Text('${g['name']} ×${g['c']}', style: TextStyle(fontSize: 11.5, color: pal.ink)),
+                    ],
+                  ),
                 )).toList(),
               ),
             ],

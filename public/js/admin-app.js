@@ -24,6 +24,27 @@ const api = {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isGiftImg = (icon) => /^\/uploads\/gifts\/[a-zA-Z0-9._-]{4,120}$/.test(String(icon || '').trim());
+const giftIconHtml = (icon, size = 28) => {
+  const s = String(icon || '🎁').trim();
+  if (isGiftImg(s)) {
+    return `<img src="${esc(s)}" alt="gift" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;border-radius:7px;background:rgba(255,255,255,0.06)"/>`;
+  }
+  return `<span style="font-size:${Math.round(size * 0.8)}px;line-height:1;vertical-align:middle">${esc(s || '🎁')}</span>`;
+};
+async function uploadGiftImageFile(file) {
+  if (!file) throw new Error('No image selected');
+  if (file.size > 2 * 1024 * 1024) throw new Error('Image must be under 2 MB');
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.readAsDataURL(file);
+  });
+  const res = await api.post('/admin/gifts/upload-image', { image: dataUrl });
+  if (!res?.url) throw new Error('Upload failed');
+  return res.url;
+}
 const fmtCompact = (n) => {
   n = Number(n || 0);
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
@@ -949,8 +970,19 @@ async function gifts() {
     ${isAdmin() ? `
     <div class="card">
       <h3>＋ Add New Virtual Gift</h3>
-      <div class="flex" style="align-items:flex-end">
-        <div class="field" style="width:74px;margin:0"><label>Icon</label><input id="g-icon" value="🎁" maxlength="8"/></div>
+      <div class="flex" style="align-items:flex-end;flex-wrap:wrap;gap:10px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div id="g-icon-preview" style="width:46px;height:46px;border-radius:11px;border:1px solid var(--border);background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">
+            ${giftIconHtml('🎁', 34)}
+          </div>
+          <div class="field" style="width:155px;margin:0">
+            <label>Icon / Image</label>
+            <input id="g-icon" value="🎁" maxlength="200" placeholder="🎁 or upload image"/>
+          </div>
+          <input id="g-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none"/>
+          <button type="button" class="btn-ghost btn-sm" id="g-icon-upload" title="Upload PNG/JPG/WebP/GIF (max 2MB)">🖼️ Upload</button>
+          <button type="button" class="btn-ghost btn-sm" id="g-icon-clear" title="Reset to emoji" style="display:none">✕</button>
+        </div>
         <div class="field" style="flex:2;min-width:140px;margin:0"><label>Gift Name</label><input id="g-name" placeholder="e.g. Dragon, Momo, Pizza"/></div>
         <div class="field" style="flex:1;min-width:110px;margin:0"><label>Code</label><input id="g-code" placeholder="auto-slug"/></div>
         <div class="field" style="width:105px;margin:0"><label>Price (💳)</label><input id="g-price" type="number" min="1" value="25"/></div>
@@ -960,11 +992,12 @@ async function gifts() {
         </div>
         <button class="btn-grad btn-sm" id="g-create">＋ Add Gift</button>
       </div>
+      <div class="muted" style="font-size:11.5px;margin-top:8px">Tip: Upload a transparent PNG, WebP, JPG, or animated GIF (max 2 MB) in place of an emoji icon, or type any emoji directly.</div>
     </div>` : ''}
     <div class="tbl-wrap"><table>
       <thead><tr><th>Gift</th><th>Command</th><th>Category</th><th>Price</th><th>Bonus</th><th>Sent</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>${list.map((g) => `<tr>
-        <td><span style="font-size:20px;vertical-align:middle;margin-right:6px">${esc(g.icon)}</span><b>${esc(g.name)}</b></td>
+        <td><span style="display:inline-flex;align-items:center;gap:8px">${giftIconHtml(g.icon, 30)}<b>${esc(g.name)}</b>${isGiftImg(g.icon) ? '<span class="pill ok" style="font-size:10px;padding:1px 6px">IMG</span>' : ''}</span></td>
         <td><code>/gift @user ${esc(g.code)}</code></td>
         <td><span class="pill user">${esc(g.category)}</span></td>
         <td><b>💳 ${Number(g.price || 0).toLocaleString()}</b></td>
@@ -981,6 +1014,28 @@ async function gifts() {
       </tr>`).join('')}</tbody></table></div>`;
 
   if ($('#g-create')) {
+    const syncPreview = () => {
+      const val = $('#g-icon').value.trim() || '🎁';
+      $('#g-icon-preview').innerHTML = giftIconHtml(val, 34);
+      $('#g-icon-clear').style.display = isGiftImg(val) ? '' : 'none';
+    };
+    $('#g-icon').oninput = syncPreview;
+    $('#g-icon-upload').onclick = () => $('#g-icon-file').click();
+    $('#g-icon-clear').onclick = () => { $('#g-icon').value = '🎁'; syncPreview(); };
+    $('#g-icon-file').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const btn = $('#g-icon-upload');
+      btn.disabled = true; btn.textContent = 'Uploading…';
+      try {
+        const url = await uploadGiftImageFile(file);
+        $('#g-icon').value = url;
+        syncPreview();
+        toast('Gift image uploaded!', 'ok');
+      } catch (err) { toast(err.message, 'err'); }
+      finally { btn.disabled = false; btn.textContent = '🖼️ Upload'; }
+    };
     $('#g-create').onclick = async () => {
       try {
         await api.post('/admin/gifts', {
@@ -1007,9 +1062,21 @@ function openEditGiftModal(g) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
   bg.innerHTML = `<div class="modal">
-    <h3>✏️ Edit Gift: ${esc(g.icon)} ${esc(g.name)}</h3>
-    <div class="flex"><div class="field" style="width:80px"><label>Icon</label><input id="eg-icon" value="${esc(g.icon)}"/></div>
-      <div class="field" style="flex:1"><label>Name</label><input id="eg-name" value="${esc(g.name)}"/></div></div>
+    <h3 style="display:flex;align-items:center;gap:8px">✏️ Edit Gift: ${giftIconHtml(g.icon, 26)} ${esc(g.name)}</h3>
+    <div class="flex" style="align-items:center;gap:10px;margin-bottom:10px">
+      <div id="eg-icon-preview" style="width:56px;height:56px;border-radius:12px;border:1px solid var(--border);background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">
+        ${giftIconHtml(g.icon, 42)}
+      </div>
+      <div style="flex:1">
+        <div class="flex" style="gap:6px;margin-bottom:6px">
+          <input id="eg-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none"/>
+          <button type="button" class="btn-primary btn-sm" id="eg-icon-upload">🖼️ Upload Image</button>
+          <button type="button" class="btn-ghost btn-sm" id="eg-icon-clear" style="${isGiftImg(g.icon) ? '' : 'display:none'}">Use Emoji</button>
+        </div>
+        <input id="eg-icon" value="${esc(g.icon)}" maxlength="200" placeholder="🎁 emoji or uploaded /uploads/gifts/…"/>
+      </div>
+    </div>
+    <div class="field"><label>Name</label><input id="eg-name" value="${esc(g.name)}"/></div>
     <div class="flex"><div class="field" style="flex:1"><label>Price</label><input id="eg-price" type="number" min="1" value="${g.price}"/></div>
       <div class="field" style="flex:1"><label>Bonus</label><input id="eg-rew" type="number" min="0" value="${g.reward || 0}"/></div></div>
     <div class="field"><label>Category</label><select id="eg-cat">${['Popular', 'Special', 'Event', 'Premium'].map((c) => `<option ${g.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
@@ -1019,6 +1086,28 @@ function openEditGiftModal(g) {
   const close = () => bg.remove();
   bg.onclick = (e) => { if (e.target === bg) close(); };
   $('#eg-cancel', bg).onclick = close;
+  const syncEditPreview = () => {
+    const val = $('#eg-icon', bg).value.trim() || '🎁';
+    $('#eg-icon-preview', bg).innerHTML = giftIconHtml(val, 42);
+    $('#eg-icon-clear', bg).style.display = isGiftImg(val) ? '' : 'none';
+  };
+  $('#eg-icon', bg).oninput = syncEditPreview;
+  $('#eg-icon-upload', bg).onclick = () => $('#eg-icon-file', bg).click();
+  $('#eg-icon-clear', bg).onclick = () => { $('#eg-icon', bg).value = '🎁'; syncEditPreview(); };
+  $('#eg-icon-file', bg).onchange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const btn = $('#eg-icon-upload', bg);
+    btn.disabled = true; btn.textContent = 'Uploading…';
+    try {
+      const url = await uploadGiftImageFile(file);
+      $('#eg-icon', bg).value = url;
+      syncEditPreview();
+      toast('Gift image uploaded!', 'ok');
+    } catch (err) { toast(err.message, 'err'); }
+    finally { btn.disabled = false; btn.textContent = '🖼️ Upload Image'; }
+  };
   $('#eg-save', bg).onclick = async () => {
     try {
       await api.patch(`/admin/gifts/${encodeURIComponent(g.code)}`, {
@@ -1326,7 +1415,7 @@ async function audit() {
       <div class="card">
         <h3>🎁 Recent Virtual Gifts</h3>
         <div class="tbl-wrap"><table><tbody>
-          ${act.gifts.map((g) => `<tr><td>${esc(g.icon)} <b>${esc(g.name)}</b></td><td>@${esc(g.sender || '?')} → @${esc(g.recipient || '?')}</td><td class="muted">💳 ${g.price}</td></tr>`).join('') || '<tr><td class="muted">None</td></tr>'}
+          ${act.gifts.map((g) => `<tr><td><span style="display:inline-flex;align-items:center;gap:6px">${giftIconHtml(g.icon, 22)}<b>${esc(g.name)}</b></span></td><td>@${esc(g.sender || '?')} → @${esc(g.recipient || '?')}</td><td class="muted">💳 ${g.price}</td></tr>`).join('') || '<tr><td class="muted">None</td></tr>'}
         </tbody></table></div>
       </div>
     </div>`;
@@ -1422,7 +1511,7 @@ async function bots() {
     (includeAll ? `<option value="">All Public Rooms</option>` : '') +
     roomList.map((r) => `<option value="${r.id}" ${String(r.id) === String(sel) ? 'selected' : ''}>${esc(r.icon || '💬')} ${esc(r.name)} (${r.active_bots.toLocaleString()})</option>`).join('');
   const giftOpts = `<option value="">🎁 Random Gift</option>` +
-    giftsCatalog.map((g) => `<option value="${esc(g.code)}">${esc(g.icon || '🎁')} ${esc(g.name)} (${g.price})</option>`).join('');
+    giftsCatalog.map((g) => `<option value="${esc(g.code)}">${isGiftImg(g.icon) ? '🖼️' : esc(g.icon || '🎁')} ${esc(g.name)} (${g.price})</option>`).join('');
 
   host.innerHTML = `
     <div class="stat-grid">

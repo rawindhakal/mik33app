@@ -623,3 +623,79 @@ class MigGlossyButton extends StatelessWidget {
     );
   }
 }
+
+final RegExp _giftImgPathRe = RegExp(r'^/uploads/gifts/[a-zA-Z0-9._-]{4,120}$');
+final RegExp _giftTokenRe = RegExp(r'\[gimg:(/uploads/gifts/[a-zA-Z0-9._-]{4,120})\]');
+
+bool isGiftImageUrl(String? icon) {
+  final s = (icon ?? '').trim();
+  return _giftImgPathRe.hasMatch(s) || s.startsWith('http://') || s.startsWith('https://');
+}
+
+/// Renders either a custom uploaded gift image (`/uploads/gifts/...`) or a classic emoji icon.
+class GiftIconWidget extends StatelessWidget {
+  final String icon;
+  final double size;
+  final String? baseUrl;
+
+  const GiftIconWidget({
+    super.key,
+    required this.icon,
+    this.size = 24,
+    this.baseUrl,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = icon.trim();
+    if (isGiftImageUrl(s)) {
+      final base = (baseUrl != null && baseUrl!.isNotEmpty) ? baseUrl! : ApiService.defaultBaseUrl;
+      final resolved = s.startsWith('/') ? '$base$s' : s;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular((size * 0.2).clamp(3.0, 10.0)),
+        child: Image.network(
+          resolved,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, _, _) => Text('🎁', style: TextStyle(fontSize: size * 0.8, height: 1.0)),
+        ),
+      );
+    }
+    return Text(
+      s.isEmpty ? '🎁' : s,
+      style: TextStyle(fontSize: size * 0.85, height: 1.0),
+    );
+  }
+}
+
+/// Converts inline `[gimg:/uploads/gifts/...]` tokens inside chat/bot text into inline `WidgetSpan` images.
+List<InlineSpan> buildGiftInlineSpans(
+  String text,
+  TextStyle? style, {
+  double iconSize = 20,
+  String? baseUrl,
+}) {
+  if (!text.contains('[gimg:')) return [TextSpan(text: text, style: style)];
+  final spans = <InlineSpan>[];
+  int last = 0;
+  for (final m in _giftTokenRe.allMatches(text)) {
+    if (m.start > last) {
+      spans.add(TextSpan(text: text.substring(last, m.start), style: style));
+    }
+    final url = m.group(1)!;
+    spans.add(WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: GiftIconWidget(icon: url, size: iconSize, baseUrl: baseUrl),
+      ),
+    ));
+    last = m.end;
+  }
+  if (last < text.length) {
+    spans.add(TextSpan(text: text.substring(last), style: style));
+  }
+  return spans;
+}

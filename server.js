@@ -37,6 +37,7 @@ app.set('trust proxy', 1);
 app.use(securityHeaders);
 app.use(compression({ threshold: 1024 }));
 app.use('/api/users/me/avatar-upload', express.json({ limit: '2.5mb' }));
+app.use('/api/admin/gifts/upload-image', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '256kb' }));
 
 // --- REST API ---------------------------------------------------------------

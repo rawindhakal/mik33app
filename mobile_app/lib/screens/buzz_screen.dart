@@ -258,9 +258,24 @@ class _BuzzScreenState extends State<BuzzScreen> {
                           ],
                         ),
                         const SizedBox(height: 5),
-                        Text(
-                          '${b.icon} ${b.headline}',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.ink, height: 1.3),
+                        RichText(
+                          text: TextSpan(
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.ink, height: 1.3),
+                            children: [
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 5),
+                                  child: GiftIconWidget(
+                                    icon: b.icon,
+                                    size: 20,
+                                    baseUrl: widget.app.api.baseUrl,
+                                  ),
+                                ),
+                              ),
+                              TextSpan(text: b.headline),
+                            ],
+                          ),
                         ),
                         if (b.detail.isNotEmpty) ...[
                           const SizedBox(height: 3),

@@ -1,6 +1,6 @@
 // Public BUZZ Feed — Live community broadcast of gifts sent, game wins, level-ups & shoutouts.
 import { api } from '../api.js';
-import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
+import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
 let container = null;
@@ -108,7 +108,7 @@ function paintList() {
               <span class="spacer"></span>
               <span class="muted" style="font-size:11px">${esc(timeAgo(it.createdAt))}</span>
             </div>
-            <div class="bz-headline"><span class="bz-big-ic">${esc(it.icon)}</span> ${esc(it.headline)}</div>
+            <div class="bz-headline"><span class="bz-big-ic">${giftIconHtml(it.icon, 22)}</span> ${esc(it.headline)}</div>
             ${it.detail ? `<div class="bz-detail">${esc(it.detail)}</div>` : ''}
           </div>
         </div>

@@ -346,7 +346,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text((g['icon'] ?? '🎁').toString(), style: const TextStyle(fontSize: 28)),
+                                GiftIconWidget(icon: (g['icon'] ?? '🎁').toString(), size: 32, baseUrl: widget.app.api.baseUrl),
                                 const SizedBox(height: 4),
                                 Text((g['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 11.5)),
                                 Text('${g['price']} cr', style: const TextStyle(color: _mxCoral, fontWeight: FontWeight.w800, fontSize: 11)),
@@ -1246,7 +1246,12 @@ class _ChatScreenState extends State<ChatScreen> {
     int last = 0;
     for (final m in tokenRe.allMatches(text)) {
       if (m.start > last) {
-        spans.add(TextSpan(text: text.substring(last, m.start), style: TextStyle(color: botColor)));
+        spans.addAll(buildGiftInlineSpans(
+          text.substring(last, m.start),
+          TextStyle(color: botColor),
+          iconSize: 20,
+          baseUrl: widget.app.api.baseUrl,
+        ));
       }
       final boldTxt = m.group(1);
       if (boldTxt != null) {
@@ -1286,7 +1291,12 @@ class _ChatScreenState extends State<ChatScreen> {
       last = m.end;
     }
     if (last < text.length) {
-      spans.add(TextSpan(text: text.substring(last), style: TextStyle(color: botColor)));
+      spans.addAll(buildGiftInlineSpans(
+        text.substring(last),
+        TextStyle(color: botColor),
+        iconSize: 20,
+        baseUrl: widget.app.api.baseUrl,
+      ));
     }
     return spans;
   }
@@ -1296,11 +1306,30 @@ class _ChatScreenState extends State<ChatScreen> {
     final re = RegExp(r'\*([^*]+)\*');
     int last = 0;
     for (final m in re.allMatches(text)) {
-      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start), style: normal));
-      spans.add(TextSpan(text: m.group(1), style: bold));
+      if (m.start > last) {
+        spans.addAll(buildGiftInlineSpans(
+          text.substring(last, m.start),
+          normal,
+          iconSize: 22,
+          baseUrl: widget.app.api.baseUrl,
+        ));
+      }
+      spans.addAll(buildGiftInlineSpans(
+        m.group(1) ?? '',
+        bold,
+        iconSize: 22,
+        baseUrl: widget.app.api.baseUrl,
+      ));
       last = m.end;
     }
-    if (last < text.length) spans.add(TextSpan(text: text.substring(last), style: normal));
+    if (last < text.length) {
+      spans.addAll(buildGiftInlineSpans(
+        text.substring(last),
+        normal,
+        iconSize: 22,
+        baseUrl: widget.app.api.baseUrl,
+      ));
+    }
     return spans;
   }
 
@@ -1382,17 +1411,27 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
         );
       }
+      final actionStyle = TextStyle(
+        color: m.isDeleted ? pal.muted : nameColor,
+        fontStyle: FontStyle.italic,
+        fontSize: 13.5,
+        height: 1.4,
+      );
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        child: Text(
-          m.isDeleted ? '✦ action removed' : '✦ ${_formatEmotes(m.content)}',
-          style: TextStyle(
-            color: m.isDeleted ? pal.muted : nameColor,
-            fontStyle: FontStyle.italic,
-            fontSize: 13.5,
-            height: 1.4,
-          ),
-        ),
+        child: m.isDeleted
+            ? Text('✦ action removed', style: actionStyle)
+            : RichText(
+                text: TextSpan(
+                  style: actionStyle,
+                  children: buildGiftInlineSpans(
+                    '✦ ${_formatEmotes(m.content)}',
+                    actionStyle,
+                    iconSize: 22,
+                    baseUrl: widget.app.api.baseUrl,
+                  ),
+                ),
+              ),
       );
     }
 

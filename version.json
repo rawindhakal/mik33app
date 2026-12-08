@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.3",
-  "buildNumber": 3,
+  "version": "1.0.0-beta.4",
+  "buildNumber": 4,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-08T10:47:35.328Z",
-  "notes": "Beta 3 — Fix Royale Battle countdown timer freeze, jitter & phase ring sync across Web and Android",
-  "apkFilename": "mig33-v1.0.0-beta.3.apk",
-  "apkSize": 56692007,
-  "apkSha256": "d6970318e5f420847c1d06cf9a8842348e5228b60e5fe1fb1f2b545816455499"
+  "releasedAt": "2026-12-08T11:10:23.838Z",
+  "notes": "Beta 4 — Custom Gift Image Upload in Super Admin Panel (Web + Android) & Spoiler-Free Royale Rounds",
+  "apkFilename": "mig33-v1.0.0-beta.4.apk",
+  "apkSize": 56708387,
+  "apkSha256": "bb32c2e69966efe4484225469d2843f78caa3ce22b293a46fba58ba09831bdc6"
 }

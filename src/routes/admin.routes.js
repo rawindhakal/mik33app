@@ -1,4 +1,7 @@
 import fs from 'fs';
+import crypto from 'crypto';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { db, getAllSettings, setSetting, getSetting } from '../db.js';
@@ -19,6 +22,10 @@ import {
   enterBotsToRoom, removeBotsFromRoom, floodRoomText, stopRoomFlood,
   makeBotsPlayGame, makeBotsSendGifts, startConversationInRoom,
 } from '../chatbots.js';
+
+const __adminDir = dirname(fileURLToPath(import.meta.url));
+const GIFT_IMG_DIR = join(__adminDir, '..', '..', 'public', 'uploads', 'gifts');
+fs.mkdirSync(GIFT_IMG_DIR, { recursive: true });
 
 export const adminRouter = Router();
 
@@ -421,21 +428,68 @@ adminRouter.get('/gifts', authRequired, staffOnly, (_req, res) => {
   res.json({ gifts: listAdminGifts() });
 });
 
+// Upload a custom gift image (PNG / JPEG / WebP / GIF, max 2 MB) to use in place of emoji icon.
+adminRouter.post('/gifts/upload-image', authRequired, adminOnly, (req, res) => {
+  const raw = String(req.body?.image || req.body?.dataUrl || '').trim();
+  const match = raw.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) {
+    return res.status(400).json({ error: 'Please upload a valid PNG, JPG, WebP, or GIF image.' });
+  }
+  const b64 = match[2].replace(/\s+/g, '');
+  let buf;
+  try {
+    buf = Buffer.from(b64, 'base64');
+  } catch {
+    return res.status(400).json({ error: 'Invalid image data' });
+  }
+  if (!buf.length || buf.length > 2 * 1024 * 1024) {
+    return res.status(400).json({ error: 'Gift image must be under 2 MB' });
+  }
+
+  // Verify actual image magic bytes to prevent disguised non-image uploads.
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isWebp = buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+  const isGif = buf.length > 6 && (buf.toString('ascii', 0, 6) === 'GIF87a' || buf.toString('ascii', 0, 6) === 'GIF89a');
+  if (!isPng && !isJpeg && !isWebp && !isGif) {
+    return res.status(400).json({ error: 'Unsupported or corrupted image file' });
+  }
+
+  const ext = isPng ? 'png' : isWebp ? 'webp' : isGif ? 'gif' : 'jpg';
+  const rand = crypto.randomBytes(4).toString('hex');
+  const fileName = `g_${Date.now()}_${rand}.${ext}`;
+  const destPath = join(GIFT_IMG_DIR, fileName);
+
+  try {
+    fs.mkdirSync(GIFT_IMG_DIR, { recursive: true });
+    fs.writeFileSync(destPath, buf);
+  } catch (e) {
+    return res.status(500).json({ error: `Failed to save image: ${e.message}` });
+  }
+
+  const url = `/uploads/gifts/${fileName}`;
+  logAudit(req.user, 'gift:upload-image', fileName, `${Math.round(buf.length / 1024)} KB`);
+  res.json({ ok: true, url });
+});
+
 adminRouter.post('/gifts', authRequired, adminOnly, (req, res) => {
   const result = createAdminGift(req.body || {});
   if (result.error) return res.status(result.status || 400).json({ error: result.error });
+  logAudit(req.user, 'gift:create', result.gift?.code || '', `${result.gift?.name} (${result.gift?.price} cr)`);
   res.json(result);
 });
 
 adminRouter.patch('/gifts/:code', authRequired, adminOnly, (req, res) => {
   const result = updateAdminGift(req.params.code, req.body || {});
   if (result.error) return res.status(result.status || 400).json({ error: result.error });
+  logAudit(req.user, 'gift:update', req.params.code, JSON.stringify(req.body || {}).slice(0, 120));
   res.json(result);
 });
 
 adminRouter.delete('/gifts/:code', authRequired, adminOnly, (req, res) => {
   const result = deleteAdminGift(req.params.code);
   if (result.error) return res.status(result.status || 400).json({ error: result.error });
+  logAudit(req.user, 'gift:delete', req.params.code, '');
   res.json(result);
 });
 

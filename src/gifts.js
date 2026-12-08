@@ -109,6 +109,29 @@ export function listAdminGifts() {
   }));
 }
 
+const GIFT_IMG_RE = /^\/uploads\/gifts\/[a-zA-Z0-9._-]{4,120}$/;
+
+export function isGiftImageUrl(icon) {
+  return typeof icon === 'string' && GIFT_IMG_RE.test(icon.trim());
+}
+
+function sanitizeGiftIcon(icon, fallback = '🎁') {
+  const raw = String(icon || '').trim();
+  if (!raw) return fallback;
+  if (isGiftImageUrl(raw)) return raw;
+  return raw.slice(0, 8) || fallback;
+}
+
+export function giftIconToken(icon) {
+  const raw = String(icon || '🎁').trim();
+  if (isGiftImageUrl(raw)) return `[gimg:${raw}]`;
+  return raw || '🎁';
+}
+
+function giftTextPrefix(icon) {
+  return isGiftImageUrl(icon) ? '' : `${icon} `;
+}
+
 export function createAdminGift({ code, name, icon, price, category, reward = 0 }) {
   const cleanName = String(name || '').trim().slice(0, 40);
   if (!cleanName) return { error: 'Gift name is required', status: 400 };
@@ -117,7 +140,7 @@ export function createAdminGift({ code, name, icon, price, category, reward = 0 
   if (db.prepare('SELECT 1 FROM gift_catalog WHERE code = ?').get(rawCode)) {
     return { error: `Gift code "${rawCode}" already exists`, status: 409 };
   }
-  const cleanIcon = String(icon || '🎁').trim().slice(0, 8) || '🎁';
+  const cleanIcon = sanitizeGiftIcon(icon, '🎁');
   const cleanPrice = Math.max(1, Math.floor(Number(price) || 0));
   const cleanReward = Math.max(0, Math.floor(Number(reward) || 0));
   const cleanCat = VALID_GIFT_CATS.has(category) ? category : 'Popular';
@@ -136,7 +159,7 @@ export function updateAdminGift(code, { name, icon, price, category, reward, isA
   if (!row) return { error: 'Gift not found', status: 404 };
 
   const nextName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : row.name;
-  const nextIcon = typeof icon === 'string' && icon.trim() ? icon.trim().slice(0, 8) : row.icon;
+  const nextIcon = typeof icon === 'string' && icon.trim() ? sanitizeGiftIcon(icon, row.icon) : row.icon;
   const nextPrice = price != null ? Math.max(1, Math.floor(Number(price) || row.price)) : row.price;
   const nextReward = reward != null ? Math.max(0, Math.floor(Number(reward) || 0)) : row.reward;
   const nextCat = VALID_GIFT_CATS.has(category) ? category : row.category;
@@ -187,7 +210,7 @@ function recordGift(sender, recipient, gift, code, message, roomId = null) {
     giftIcon: gift.icon,
     roomId: roomId || undefined,
     roomName,
-    message: `🎁 @${sender.username} sent you ${gift.icon} ${gift.name}${message ? `: "${message}"` : ''}`,
+    message: `🎁 @${sender.username} sent you ${giftTextPrefix(gift.icon)}${gift.name}${message ? `: "${message}"` : ''}`,
   });
   io?.to(`user:${recipient.id}`).emit('gift:received', {
     from: sender.username, icon: gift.icon, name: gift.name, price: gift.price, message,
@@ -218,13 +241,13 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
     if (names.length === 1) targetText = names[0];
     else if (names.length <= 4) targetText = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     else targetText = `${names.slice(0, 4).join(', ')} and ${names.length - 4} others`;
-    const showerLine = `<<  *GIFT SHOWER*  ${sender.username} [${sender.level}] gives a ${gift.icon} ${gift.name}  to ${targetText}! Hurray! >>${cleanMsg ? ` "${cleanMsg}"` : ''}`;
+    const showerLine = `<<  *GIFT SHOWER*  ${sender.username} [${sender.level}] gives a ${giftIconToken(gift.icon)} ${gift.name}  to ${targetText}! Hurray! >>${cleanMsg ? ` "${cleanMsg}"` : ''}`;
     if (roomId) announce(roomId, sender.id, showerLine);
     postBuzz({
       kind: 'gift',
       actor: sender,
       icon: gift.icon,
-      headline: `@${sender.username} showered the room with ${gift.icon} ${gift.name}s!`,
+      headline: `@${sender.username} showered the room with ${giftTextPrefix(gift.icon)}${gift.name}s!`,
       detail: cleanMsg || `${recipientUsers.length} lucky members received a ${gift.name}`,
       amount: total,
       roomId,
@@ -240,13 +263,13 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
 
   addCredit(sender.id, -gift.price, `gift ${gift.name} to ${recipient.username}`);
   recordGift(sender, recipient, gift, code, cleanMsg, roomId);
-  if (roomId) announce(roomId, sender.id, `🎁 ${sender.username} sent a ${gift.icon} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
+  if (roomId) announce(roomId, sender.id, `🎁 ${sender.username} sent a ${giftIconToken(gift.icon)} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
   postBuzz({
     kind: 'gift',
     actor: sender,
     target: recipient,
     icon: gift.icon,
-    headline: `@${sender.username} gifted @${recipient.username} a ${gift.icon} ${gift.name}!`,
+    headline: `@${sender.username} gifted @${recipient.username} a ${giftTextPrefix(gift.icon)}${gift.name}!`,
     detail: cleanMsg,
     amount: gift.price,
     roomId,
@@ -259,7 +282,7 @@ export function handleGift({ roomId, user, parts }) {
   const sub = (parts[0] || '').toLowerCase();
 
   if (!sub || sub === 'list' || sub === 'help') {
-    const list = Object.entries(GIFTS).slice(0, 20).map(([c, g]) => `${g.icon} ${c} (${g.price})`).join('  ');
+    const list = Object.entries(GIFTS).slice(0, 20).map(([c, g]) => `${giftIconToken(g.icon)} ${c} (${g.price})`).join('  ');
     botSay(roomId, `🎁 *Gifts* — /gift <username> <gift> [-m msg] or /g all <gift>\n${list}\nOpen the 🎁 button or Store for all ${Object.keys(GIFTS).length} gifts!`);
     return true;
   }
@@ -268,7 +291,7 @@ export function handleGift({ roomId, user, parts }) {
     const target = parts[1] ? findUser(parts[1]) : user;
     if (!target) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
     const top = db.prepare('SELECT icon, COUNT(*) c FROM gifts WHERE recipient_id = ? GROUP BY code ORDER BY c DESC LIMIT 8').all(target.id);
-    const icons = top.map((t) => `${t.icon}×${t.c}`).join(' ') || 'none yet';
+    const icons = top.map((t) => `${giftIconToken(t.icon)}×${t.c}`).join(' ') || 'none yet';
     botSay(roomId, `🎁 ${target.username} has received ${target.gifts_received} gifts (worth ${target.gifts_worth} 💳): ${icons}`);
     return true;
   }
@@ -326,14 +349,14 @@ export function sendBotGift({ roomId, botUser, recipient, code = null, message =
       giftIcon: gift.icon,
       roomId: roomId || undefined,
       roomName,
-      message: `🎁 @${botUser.username} sent you ${gift.icon} ${gift.name}${cleanMsg ? `: "${cleanMsg}"` : ''}`,
+      message: `🎁 @${botUser.username} sent you ${giftTextPrefix(gift.icon)}${gift.name}${cleanMsg ? `: "${cleanMsg}"` : ''}`,
     });
     io?.to(`user:${recipient.id}`).emit('gift:received', {
       from: botUser.username, icon: gift.icon, name: gift.name, price: gift.price, message: cleanMsg,
     });
   }
 
-  const line = `🎁 ${botUser.username} sent a ${gift.icon} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`;
+  const line = `🎁 ${botUser.username} sent a ${giftIconToken(gift.icon)} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`;
   if (roomId && io) {
     const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
     io.to(`room:${roomId}`).emit('message:new', {

@@ -90,6 +90,25 @@ export function avatarHtml(avatar = {}, name = '?', cls = '', frame = '') {
   return `<div class="avatar ${cls}${fCls}" style="background:${esc(avatar?.bg || '#189bd0')}">${esc(init)}</div>`;
 }
 
+export function isGiftImageUrl(icon) {
+  const s = String(icon || '').trim();
+  return /^\/uploads\/gifts\/[a-zA-Z0-9._-]{4,120}$/.test(s) || /^https?:\/\//i.test(s);
+}
+
+export function giftIconHtml(icon, size = 24) {
+  const s = String(icon || '🎁').trim();
+  if (isGiftImageUrl(s)) {
+    return `<img class="gift-img" src="${esc(s)}" alt="gift" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;border-radius:6px"/>`;
+  }
+  return `<span style="font-size:${size}px;line-height:1;vertical-align:middle">${esc(s || '🎁')}</span>`;
+}
+
+export function renderGiftTokensHtml(safeHtml, size = 22) {
+  return String(safeHtml || '').replace(/\[gimg:(\/uploads\/gifts\/[a-zA-Z0-9._-]{4,120})\]/g, (_m, url) =>
+    `<img class="gift-inline-img" src="${esc(url)}" alt="gift" style="width:${size}px;height:${size}px"/>`
+  );
+}
+
 // Unified role resolution across global role + room moderator status.
 export function resolveRoleTier(user = {}) {
   if (user.isBot || user.is_bot) return 'bot';

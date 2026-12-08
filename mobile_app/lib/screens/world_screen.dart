@@ -477,7 +477,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                             color: MigColors.orange.withValues(alpha: 0.14),
                                             borderRadius: BorderRadius.circular(11),
                                           ),
-                                          child: Text(_iconFor(a), style: const TextStyle(fontSize: 19)),
+                                          child: GiftIconWidget(
+                                            icon: _iconFor(a),
+                                            size: 24,
+                                            baseUrl: widget.app.api.baseUrl,
+                                          ),
                                         ),
                                         const SizedBox(width: 11),
                                         Expanded(
