@@ -129,7 +129,23 @@ function loadDmHistory(roomId, limit = 80) {
   return rows.map((r) => hydrateMessage(r.id)).filter(Boolean);
 }
 
-function buildRoomWelcomeInfo(room) {
+function buildRoomWelcomeInfo(room, viewerUserId = null) {
+  const isDm = !!room.slug?.startsWith('dm-');
+  if (isDm) {
+    const otherId = room.slug.split('-').map(Number).filter((n) => n && n !== viewerUserId)[0];
+    const peer = otherId ? db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(otherId) : null;
+    return {
+      id: room.id,
+      name: peer?.username || room.name,
+      peerId: peer?.id || null,
+      peerRole: peer?.role || 'user',
+      icon: '✉️',
+      description: '',
+      ownerName: '',
+      announcement: '',
+      isDm: true,
+    };
+  }
   const owner = db.prepare('SELECT username FROM users WHERE id = ?').get(room.owner_id);
   return {
     id: room.id,
@@ -138,7 +154,7 @@ function buildRoomWelcomeInfo(room) {
     description: room.description || '',
     ownerName: owner?.username || 'admin',
     announcement: room.announcement || '',
-    isDm: !!room.slug?.startsWith('dm-'),
+    isDm: false,
   };
 }
 
@@ -259,7 +275,7 @@ export function registerSocketHandlers(io) {
       const liveGame = getRoomGameState(roomId);
       if (liveGame) socket.emit('room:game', { roomId, game: liveGame });
       const history = isDm ? loadDmHistory(roomId, 80) : [];
-      const roomInfo = buildRoomWelcomeInfo(room);
+      const roomInfo = buildRoomWelcomeInfo(room, userId);
       ack?.({ ok: true, capacity: room.capacity, count: dispCount, game: liveGame || null, history, roomInfo });
     });
 
@@ -435,13 +451,15 @@ export function registerSocketHandlers(io) {
           } else if (isOnline(otherId)) {
             // Online but not in the DM: auto-open a blinking tab on their side + push migAlert.
             io.to(`user:${otherId}`).emit('dm:incoming', {
-              room: { id: roomId, name: u?.username || 'someone', icon: '✉️', isDm: true, slug: room.slug },
+              room: { id: roomId, name: u?.username || 'someone', peerId: userId, peerRole: u?.role || 'user', icon: '✉️', isDm: true, slug: room.slug },
               message: hydrateMessage(info.lastInsertRowid),
             });
             pushAlert(otherId, 'dm', {
               fromId: userId,
               fromName: u?.username || 'someone',
               roomId,
+              roomName: u?.username || 'someone',
+              isDm: true,
               snippet: content.slice(0, 80),
               message: `✉️ @${u?.username || 'someone'} sent you a DM: "${content.slice(0, 60)}"`,
             });
@@ -453,6 +471,8 @@ export function registerSocketHandlers(io) {
               fromId: userId,
               fromName: u?.username || 'someone',
               roomId,
+              roomName: u?.username || 'someone',
+              isDm: true,
               snippet: content.slice(0, 80),
               message: `✉️ @${u?.username || 'someone'} sent you a DM: "${content.slice(0, 60)}"`,
             });

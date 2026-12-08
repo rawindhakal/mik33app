@@ -453,15 +453,25 @@ class AppState extends ChangeNotifier {
       return false;
     }
 
+    final rInfo = ack['roomInfo'] is Map ? Map<String, dynamic>.from(ack['roomInfo'] as Map) : const <String, dynamic>{};
+    final resolvedIsDm = room.isDm || rInfo['isDm'] == true;
+    final resolvedName = resolvedIsDm
+        ? (rInfo['name']?.toString().isNotEmpty == true ? rInfo['name'].toString() : room.name).replaceFirst(RegExp(r'^@'), '')
+        : room.name;
     final session = OpenChatSession(room.copyWith(
+      name: resolvedName,
+      icon: resolvedIsDm ? '✉️' : room.icon,
+      isDm: resolvedIsDm,
+      peerId: rInfo['peerId'] is num ? (rInfo['peerId'] as num).toInt() : room.peerId,
+      peerRole: rInfo['peerRole']?.toString() ?? room.peerRole,
       capacity: (ack['capacity'] is num) ? (ack['capacity'] as num).toInt() : room.capacity,
       live: (ack['count'] is num) ? (ack['count'] as num).toInt() : room.live,
     ));
     if (ack['game'] is Map) {
       session.gameState = _stampGame(ack['game'] as Map);
     }
-    if (!room.isDm && ack['roomInfo'] is Map) {
-      session.roomInfo = Map<String, dynamic>.from(ack['roomInfo'] as Map);
+    if (!resolvedIsDm && rInfo.isNotEmpty) {
+      session.roomInfo = rInfo;
     }
     final hist = ack['history'];
     if (hist is List) {

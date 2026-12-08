@@ -210,12 +210,20 @@ class MigRoom {
     );
   }
 
-  MigRoom copyWith({int? live, int? capacity}) => MigRoom(
+  MigRoom copyWith({
+    String? name,
+    String? icon,
+    int? live,
+    int? capacity,
+    bool? isDm,
+    int? peerId,
+    String? peerRole,
+  }) => MigRoom(
         id: id,
-        name: name,
+        name: name ?? this.name,
         slug: slug,
         description: description,
-        icon: icon,
+        icon: icon ?? this.icon,
         category: category,
         ownerId: ownerId,
         isPrivate: isPrivate,
@@ -223,9 +231,9 @@ class MigRoom {
         isLocked: isLocked,
         capacity: capacity ?? this.capacity,
         live: live ?? this.live,
-        isDm: isDm,
-        peerId: peerId,
-        peerRole: peerRole,
+        isDm: isDm ?? this.isDm,
+        peerId: peerId ?? this.peerId,
+        peerRole: peerRole ?? this.peerRole,
       );
 }
 

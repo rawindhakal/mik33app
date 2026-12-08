@@ -79,19 +79,28 @@ export function openRoomTab(room, { activate = true } = {}) {
   }
   State.socket.emit('room:join', { roomId: room.id }, (ack) => {
     if (ack?.error) return toast(ack.error, 'err');
+    const info = ack.roomInfo || {};
+    const isDm = !!(room.isDm || info.isDm || String(room.slug || '').startsWith('dm-'));
+    const cleanName = isDm ? String(info.name || room.name || '').replace(/^@/, '') : (room.name || info.name || 'Chatroom');
+    const resolvedRoom = {
+      ...room,
+      isDm,
+      name: cleanName,
+      icon: isDm ? '✉️' : (room.icon || info.icon || '💬'),
+      peerId: isDm ? (info.peerId || room.peerId || null) : room.peerId,
+      peerRole: isDm ? (info.peerRole || room.peerRole || 'user') : room.peerRole,
+      capacity: ack.capacity,
+      initialGame: ack.game || null,
+      history: ack.history || [],
+      roomInfo: ack.roomInfo || null,
+    };
     Tabs.open({
       id: tabId,
       type: 'room',
-      title: room.name,
-      icon: room.icon || '💬',
+      title: isDm ? `@${cleanName}` : cleanName,
+      icon: resolvedRoom.icon,
       roomId: room.id,
-      room: {
-        ...room,
-        capacity: ack.capacity,
-        initialGame: ack.game || null,
-        history: ack.history || [],
-        roomInfo: ack.roomInfo || null,
-      },
+      room: resolvedRoom,
     });
     if (activate) Tabs.activate(tabId);
   });
@@ -123,13 +132,15 @@ function scrollToBottom(view, force = false) {
 }
 
 export function mountRoomView(root, room) {
-  const dm = !!room.isDm;
   const info = room.roomInfo || {};
-  const rName = info.name || room.name;
-  const rIcon = info.icon || room.icon || '';
+  const dm = !!(room.isDm || info.isDm || String(room.slug || '').startsWith('dm-'));
+  const rName = dm ? String(info.name || room.name || '').replace(/^@/, '') : (info.name || room.name);
+  const rIcon = dm ? '✉️' : (info.icon || room.icon || '');
   const rDesc = info.description || room.description || '';
   const rOwner = info.ownerName || 'admin';
   const rAnn = info.announcement || room.announcement || '';
+  const peerId = info.peerId || room.peerId || null;
+  const peerRole = info.peerRole || room.peerRole || 'user';
 
   const filterToggleHtml = dm ? '' : `
     <div class="mx-filter-seg" title="Filter game bot messages">
@@ -154,8 +165,8 @@ export function mountRoomView(root, room) {
             <div class="mx-room-capsule">
               <span class="mx-online-dot"></span>
               <div class="mx-room-title-wrap">
-                <span class="mx-room-name">${dm ? `${roleBadge({ role: room.peerRole })} <span class="uname ${roleColorClass({ id: room.peerId, role: room.peerRole }, State.me.id)}">@${esc(room.name)}</span>` : esc(room.name)}</span>
-                <span class="mx-room-cap" data-cap>${dm ? 'Private chat' : `1/${room.capacity || 2} online`}</span>
+                <span class="mx-room-name">${dm ? `${roleBadge({ role: peerRole })} <span class="uname clickable ${roleColorClass({ id: peerId, role: peerRole }, State.me.id)}" ${peerId ? `data-viewuser="${peerId}"` : ''}>@${esc(rName)}</span>` : esc(rName)}</span>
+                <span class="mx-room-cap" data-cap>${dm ? 'Direct Message' : `1/${room.capacity || 2} online`}</span>
               </div>
               <div class="mx-head-actions">
                 ${filterToggleHtml}

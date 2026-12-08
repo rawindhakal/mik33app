@@ -49,10 +49,25 @@ roomsRouter.get('/', authRequired, (req, res) => {
        ORDER BY r.is_system DESC, member_count DESC`
     )
     .all(req.user.id, adminCanSeeAll ? 1 : 0, req.user.id);
-  // Decorate with live participant counts (real users + active room bots for public rooms).
+  // Decorate with live participant counts (real users + active room bots for public rooms),
+  // and resolve exact peer username for any DM rooms.
   res.json({
     rooms: rows.map((r) => {
-      const isPriv = !!(r.is_private || r.slug?.startsWith('dm-'));
+      const isDm = !!r.slug?.startsWith('dm-');
+      const isPriv = !!(r.is_private || isDm);
+      if (isDm) {
+        const otherId = r.slug.split('-').map(Number).filter((n) => n && n !== req.user.id)[0];
+        const peer = otherId ? db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(otherId) : null;
+        return {
+          ...r,
+          name: peer?.username || r.name,
+          peerId: peer?.id || null,
+          peerRole: peer?.role || 'user',
+          icon: '✉️',
+          isDm: true,
+          live: roomCount(r.id),
+        };
+      }
       return { ...r, live: roomCount(r.id) + (isPriv ? 0 : roomBotCount(r.id)) };
     }),
   });
@@ -134,11 +149,11 @@ roomsRouter.post('/dm', authRequired, (req, res) => {
     db.prepare('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)').run(info.lastInsertRowid, b);
     room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(info.lastInsertRowid);
   }
-  // Label the room with the *other* participant's name & role for this requester.
+  // Label the DM room strictly with the other participant's username & role.
   res.json({
     room: {
       ...room,
-      name: target.display_name || target.username,
+      name: target.username,
       peerRole: target.role || 'user',
       peerId: target.id,
       icon: '✉️',

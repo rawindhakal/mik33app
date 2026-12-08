@@ -96,7 +96,7 @@ function paintList() {
               : isFollow
                 ? '<span class="v2-soft-tag">Friends</span>'
                 : b.roomId
-                  ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(b.roomName || 'Room')}">Open</button>`
+                  ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(a.type === 'dm' ? (b.fromName || b.roomName || 'DM') : (b.roomName || 'Room'))}" data-isdm="${a.type === 'dm' || b.isDm ? '1' : '0'}" data-peerid="${b.fromId || ''}">Open</button>`
                   : `<button class="v2-icon-x" data-del="${a.id}" title="Dismiss">✕</button>`}
         </div>
       </div>`;
@@ -156,7 +156,14 @@ function paintList() {
   }));
   $$('[data-openrm]', container).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
-    openRoomTab({ id: Number(b.dataset.openrm), name: b.dataset.rmname || 'Chatroom', icon: '💬' });
+    const isDm = b.dataset.isdm === '1';
+    openRoomTab({
+      id: Number(b.dataset.openrm),
+      name: b.dataset.rmname || (isDm ? 'user' : 'Chatroom'),
+      icon: isDm ? '✉️' : '💬',
+      isDm,
+      peerId: b.dataset.peerid ? Number(b.dataset.peerid) : null,
+    });
   }));
 }
 

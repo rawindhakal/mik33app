@@ -58,15 +58,18 @@ function paint() {
     ${openDms.length ? `
     <div class="v2-sec-head"><h3>Open Direct Chats <span class="muted">${openDms.length}</span></h3></div>
     <div class="v2-card v2-list-card">
-      ${openDms.map((t) => `
+      ${openDms.map((t) => {
+        const uname = String(t.room?.name || t.title || '').replace(/^@/, '');
+        return `
         <div class="v2-rm-row clickable" data-act="${esc(t.id)}">
           <div class="v2-rm-tile soft">✉️</div>
           <div class="v2-rm-info">
-            <div class="v2-rm-title"><span>${esc(t.title)}</span> ${Tabs.blinking.has(t.id) ? '<span class="v2-chip red">New</span>' : ''}</div>
-            <div class="v2-rm-desc">Private message conversation</div>
+            <div class="v2-rm-title"><span>@${esc(uname)}</span> ${Tabs.blinking.has(t.id) ? '<span class="v2-chip red">New</span>' : ''}</div>
+            <div class="v2-rm-desc">Direct message</div>
           </div>
           <button class="v2-pill-btn" data-leave="${esc(t.id)}">✕</button>
-        </div>`).join('')}
+        </div>`;
+      }).join('')}
     </div>` : ''}
 
     <div class="v2-sec-head">

@@ -176,7 +176,9 @@ class _MainShellState extends State<MainShell> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '${sess.room.icon} ${sess.room.name}',
+                                        sess.room.isDm
+                                            ? '✉️ @${sess.room.name.replaceFirst(RegExp(r'^@'), '')}'
+                                            : '${sess.room.icon} ${sess.room.name}',
                                         style: TextStyle(
                                           color: isCur ? (pal.isDark ? Colors.white : acc.dark) : Colors.white,
                                           fontWeight: FontWeight.w800,

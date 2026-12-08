@@ -167,8 +167,8 @@ class _ChatsScreenState extends State<ChatsScreen> {
                       backgroundColor: acc.soft,
                       child: const Text('✉️', style: TextStyle(fontSize: 18)),
                     ),
-                    title: Text(openDms[i].room.name, style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
-                    subtitle: Text('Private message conversation', style: TextStyle(fontSize: 12, color: pal.muted)),
+                    title: Text('@${openDms[i].room.name.replaceFirst(RegExp(r'^@'), '')}', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                    subtitle: Text('Direct message', style: TextStyle(fontSize: 12, color: pal.muted)),
                     trailing: IconButton(
                       icon: Icon(Icons.close_rounded, color: pal.muted, size: 18),
                       onPressed: () => widget.app.closeRoom(openDms[i].room.id),
