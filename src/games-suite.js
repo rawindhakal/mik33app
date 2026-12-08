@@ -360,6 +360,13 @@ function nextRoyaleRound(g, expectedToken) {
   if (expectedToken != null && g.roundToken !== expectedToken) return;
   clearTimeout(g.timer);
   clearTimeout(g.revealMsgTimer);
+  if (g.pendingHistEntry) {
+    const h = royaleHistory.get(g.roomId) || [];
+    h.push(g.pendingHistEntry);
+    if (h.length > 24) h.shift();
+    royaleHistory.set(g.roomId, h);
+    g.pendingHistEntry = null;
+  }
   const { redCards, blueCards } = dealRoyaleHands(null);
   g.roundToken = (g.roundToken || 0) + 1;
   const tok = g.roundToken;
@@ -500,11 +507,8 @@ function resolveRoyale(g, expectedToken) {
   const winSide = (er.cat > eb.cat || (er.cat === eb.cat && er.tie >= eb.tie)) ? 'red' : 'blue';
   const winEval = winSide === 'red' ? er : eb;
 
-  // Record in room's Last Rounds history (max 24 beads)
-  const hist = royaleHistory.get(g.roomId) || [];
-  hist.push({ side: winSide, handCode: winEval.code });
-  if (hist.length > 24) hist.shift();
-  royaleHistory.set(g.roomId, hist);
+  // Defer appending the winning bead to Last Rounds until the 3D card flip finishes (no spoiler!)
+  g.pendingHistEntry = { side: winSide, handCode: winEval.code };
 
   const winnersMap = new Map();
   const losersSet = new Set();
@@ -576,6 +580,7 @@ function resolveRoyale(g, expectedToken) {
     winners,
   };
 
+  let resultMsg = null;
   if (roomCount(g.roomId) > 0 || winners.length > 0) {
     // Overlapped per-user bet summary: merges multiple bids by the same user into ONE clean entry at round end.
     if (g.bets.length > 0) {
@@ -609,20 +614,32 @@ function resolveRoyale(g, expectedToken) {
     const payoutLines = winners.length
       ? '\n\n' + winners.map((w) => `- ${w.name} won *${w.payout.toLocaleString()} credits* (${w.breakdownText})`).join('\n')
       : '';
-    const msg =
+    resultMsg =
       `🔴 Red: ${redCardsStr}  — ${redDesc}\n` +
       `🔵 Blue: ${blueCardsStr}  — ${blueDesc}\n\n` +
       `*${winLabel} wins with ${winDesc}!*\n` +
       `Hand-category result: ${winDesc} (only the winning side's category pays).` +
       payoutLines;
-
-    // Post chat result right as the slow 3D card reveal animation completes!
-    g.revealMsgTimer = setTimeout(() => {
-      if (suiteGames.get(g.roomId) !== g || g.roundToken !== tok) return;
-      botSay(g.roomId, msg, { botName: 'Royale Battle Bot', gameTag: 'result' });
-    }, RB_FLIP_TOTAL_MS);
   }
+
+  // Emit reveal cards immediately WITHOUT adding the new dot to Last Rounds yet!
   emitRoomGame(g.roomId, buildRoyalePayload(g));
+
+  // Append the winning dot, update tallies, and post chat result ONLY once the slow 3D card flip finishes!
+  g.revealMsgTimer = setTimeout(() => {
+    if (suiteGames.get(g.roomId) !== g || g.roundToken !== tok) return;
+    if (g.pendingHistEntry) {
+      const hist = royaleHistory.get(g.roomId) || [];
+      hist.push(g.pendingHistEntry);
+      if (hist.length > 24) hist.shift();
+      royaleHistory.set(g.roomId, hist);
+      g.pendingHistEntry = null;
+    }
+    emitRoomGame(g.roomId, buildRoyalePayload(g));
+    if (resultMsg) {
+      botSay(g.roomId, resultMsg, { botName: 'Royale Battle Bot', gameTag: 'result' });
+    }
+  }, RB_FLIP_TOTAL_MS);
 
   // Continuous 24/7 Royale Battle: NEVER stops even with 0 players or 0 bets!
   g.timer = setTimeout(() => nextRoyaleRound(g, tok), RB_REVEAL_MS);
