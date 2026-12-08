@@ -221,19 +221,20 @@ export function registerSocketHandlers(io) {
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
       if (!room) return ack?.({ error: 'Room not found' });
 
-      // Private or locked rooms require membership/staff.
+      // Private or locked rooms require membership/staff; Admins & Super Admins can enter any room even if full.
       const user = getUserById(userId);
       const rRole = memberRole(roomId, userId);
+      const isGlobalAdmin = isSilentAdminRole(user.role);
       if (room.is_private && !rRole && user.role === 'user') {
         return ack?.({ error: 'This room is invite-only' });
       }
-      if (room.is_locked && room.owner_id !== userId && !['admin', 'mod'].includes(rRole) && user.role === 'user') {
+      if (room.is_locked && !isGlobalAdmin && room.owner_id !== userId && !['admin', 'mod'].includes(rRole) && user.role === 'user') {
         return ack?.({ error: '🔒 This room is currently locked by the room admin' });
       }
 
-      // Capacity check (only counts users not already inside).
+      // Capacity check (only counts users not already inside; Admins & Super Admins bypass full-room capacity).
       const already = roomParticipants(roomId).includes(userId);
-      if (!already && roomCount(roomId) >= room.capacity) {
+      if (!already && !isGlobalAdmin && roomCount(roomId) >= room.capacity) {
         return ack?.({ error: `Room is full (${room.capacity} max)` });
       }
 

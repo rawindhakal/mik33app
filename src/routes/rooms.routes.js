@@ -35,19 +35,20 @@ export function canModerateRoom(room, user) {
   return r === 'admin' || r === 'mod';
 }
 
-// List rooms the user can see (public ones + private ones they belong to).
+// List rooms the user can see (public ones + private ones they belong to; Admins & Super Admins see all non-DM rooms).
 roomsRouter.get('/', authRequired, (req, res) => {
+  const adminCanSeeAll = isAdmin(req.user);
   const rows = db
     .prepare(
       `SELECT r.*,
               (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id) AS member_count,
               EXISTS(SELECT 1 FROM room_members m WHERE m.room_id = r.id AND m.user_id = ?) AS joined
        FROM rooms r
-       WHERE r.is_private = 0
+       WHERE (r.slug NOT LIKE 'dm-%' AND (? = 1 OR r.is_private = 0))
           OR EXISTS(SELECT 1 FROM room_members m WHERE m.room_id = r.id AND m.user_id = ?)
        ORDER BY r.is_system DESC, member_count DESC`
     )
-    .all(req.user.id, req.user.id);
+    .all(req.user.id, adminCanSeeAll ? 1 : 0, req.user.id);
   // Decorate with live participant counts (real users + active room bots for public rooms).
   res.json({
     rooms: rows.map((r) => {

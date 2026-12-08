@@ -1,7 +1,7 @@
 // Modernized mig33 Home Hub — Personalized Hero, Appearance Switcher, Live Buzz Ticker & Quick Rooms.
 import { api } from '../api.js';
 import { State, openTab, openRoomTab } from '../app.js';
-import { $, $$, esc, avatarHtml, roleBadge, timeAgo } from '../ui.js';
+import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, timeAgo } from '../ui.js';
 import { themeSwitcherHtml, bindThemeSwitcher } from '../theme.js';
 import { focusStoreRewardsTab } from './market.js';
 
@@ -165,7 +165,7 @@ async function loadHomeData() {
       buzzHost.innerHTML = list.length
         ? list.map((b) => `
             <div class="mh-buzz-row" data-go-buzz>
-              <span class="mh-buzz-ic">${esc(b.icon)}</span>
+              <span class="mh-buzz-ic">${giftIconHtml(b.icon, 20)}</span>
               <div class="mh-buzz-txt">
                 <b>${esc(b.headline)}</b>
                 <span>${esc(timeAgo(b.createdAt))}</span>

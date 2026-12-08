@@ -43,9 +43,11 @@ function paint(q = '') {
     .filter((r) => !r.slug.startsWith('dm-'))
     .filter((r) => !term || r.name.toLowerCase().includes(term) || (r.description || '').toLowerCase().includes(term));
 
+  const isGlobalAdmin = ['admin', 'platform_admin', 'super_admin'].includes(State.me?.role);
   grid.innerHTML = rooms.length
     ? rooms.map((r) => {
         const full = r.live >= r.capacity;
+        const blocked = full && !isGlobalAdmin;
         return `
         <div class="card room-card" data-room="${r.id}">
           <div class="flex" style="gap:10px">
@@ -57,7 +59,7 @@ function paint(q = '') {
           </div>
           <div class="row-between" style="margin-top:12px">
             <span class="cap-pill ${full ? 'full' : ''}">👥 ${r.live}/${r.capacity}</span>
-            <button class="btn-primary btn-sm" data-join="${r.id}" ${full ? 'disabled' : ''}>${full ? 'Full' : 'Join'}</button>
+            <button class="btn-primary btn-sm" data-join="${r.id}" ${blocked ? 'disabled' : ''}>${blocked ? 'Full' : 'Join'}</button>
           </div>
         </div>`;
       }).join('')
