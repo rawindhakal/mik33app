@@ -1,0 +1,158 @@
+import express from 'express';
+import compression from 'compression';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+import { config } from './src/config.js';
+import { db } from './src/db.js';
+import { seed } from './src/seed.js';
+import { setIo } from './src/realtime.js';
+import { registerSocketHandlers } from './src/socket.js';
+import { bootContinuousGames } from './src/games.js';
+import { bootChatBots } from './src/chatbots.js';
+import { securityHeaders, apiLimiter, isAllowedOrigin } from './src/security.js';
+
+import { authRouter } from './src/routes/auth.routes.js';
+import { usersRouter } from './src/routes/users.routes.js';
+import { roomsRouter } from './src/routes/rooms.routes.js';
+import { messagesRouter } from './src/routes/messages.routes.js';
+import { adminRouter } from './src/routes/admin.routes.js';
+import { friendsRouter } from './src/routes/friends.routes.js';
+import { creditsRouter } from './src/routes/credits.routes.js';
+import { storeRouter } from './src/routes/store.routes.js';
+import { buzzRouter } from './src/routes/buzz.routes.js';
+import { releasesRouter, adminReleasesRouter, syncVersionJsonToDb, getCurrentReleasePayload } from './src/routes/releases.routes.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+seed();
+syncVersionJsonToDb();
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+app.use(securityHeaders);
+app.use(compression({ threshold: 1024 }));
+app.use('/api/users/me/avatar-upload', express.json({ limit: '2.5mb' }));
+app.use(express.json({ limit: '256kb' }));
+
+// --- REST API ---------------------------------------------------------------
+app.get('/api/health', (_req, res) => {
+  const rel = getCurrentReleasePayload();
+  res.json({
+    ok: true,
+    name: 'mig33',
+    version: rel.version,
+    channel: rel.channel,
+    buildNumber: rel.buildNumber,
+    uptimeSec: Math.floor(process.uptime()),
+  });
+});
+
+app.get('/api/version', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json(getCurrentReleasePayload());
+});
+
+// Direct APK downloads & admin APK uploads (before rate limiter / 256kb JSON body cap)
+app.use('/api/releases', releasesRouter);
+app.use('/api/admin/releases', adminReleasesRouter);
+
+app.use('/api', apiLimiter);
+app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
+app.use('/api/rooms', roomsRouter);
+app.use('/api/messages', messagesRouter);
+app.use('/api/admin', adminRouter);
+app.use('/api/friends', friendsRouter);
+app.use('/api/credits', creditsRouter);
+app.use('/api/store', storeRouter);
+app.use('/api/buzz', buzzRouter);
+
+// --- Separated Standalone Super Admin Panel (/admin) ------------------------
+app.get(['/admin', '/admin/*'], (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(join(__dirname, 'public', 'admin.html'));
+});
+
+// --- Static PWA with tuned caching ------------------------------------------
+app.use(
+  express.static(join(__dirname, 'public'), {
+    etag: true,
+    lastModified: true,
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+      }
+    },
+  })
+);
+
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) return next();
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(join(__dirname, 'public', 'index.html'));
+});
+
+// --- HTTP + Socket.IO -------------------------------------------------------
+const server = createServer(app);
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
+const io = new Server(server, {
+  cors: {
+    origin: (origin, cb) => cb(null, isAllowedOrigin(origin)),
+    methods: ['GET', 'POST'],
+  },
+  transports: ['websocket', 'polling'],
+  pingInterval: 25000,
+  pingTimeout: 60000,
+  maxHttpBufferSize: 16384,
+  perMessageDeflate: false, // saves substantial CPU & RAM per WebSocket at high concurrency
+});
+
+// Optional multi-node horizontal scale hook: set REDIS_URL + install @socket.io/redis-adapter + redis.
+if (config.redisUrl) {
+  try {
+    const [{ createAdapter }, { createClient }] = await Promise.all([
+      import('@socket.io/redis-adapter'),
+      import('redis'),
+    ]);
+    const pubClient = createClient({ url: config.redisUrl });
+    const subClient = pubClient.duplicate();
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    io.adapter(createAdapter(pubClient, subClient));
+    console.log('  🔌 Socket.IO Redis adapter connected for multi-node scaling');
+  } catch (err) {
+    console.warn('  ⚠️ REDIS_URL set, but Redis adapter could not start:', err.message);
+  }
+}
+
+setIo(io);
+registerSocketHandlers(io);
+bootContinuousGames();
+bootChatBots();
+
+server.listen(config.port, () => {
+  console.log(`\n  ⚡ mig33 running at http://localhost:${config.port}`);
+  console.log(`  🛡️ Super Admin Panel at http://localhost:${config.port}/admin\n`);
+});
+
+// --- Graceful Shutdown ------------------------------------------------------
+function shutdown(signal) {
+  console.log(`\n  ${signal} received — shutting down mig33 cleanly...`);
+  io.close(() => {
+    server.close(() => {
+      try { db.close(); } catch {}
+      process.exit(0);
+    });
+  });
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

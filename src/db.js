@@ -1,0 +1,446 @@
+import Database from 'better-sqlite3';
+import { config } from './config.js';
+
+export const db = new Database(config.dbFile);
+db.pragma('journal_mode = WAL');     // readers don't block the single writer
+db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 5000');    // wait up to 5s on write contention vs. erroring
+db.pragma('synchronous = NORMAL');   // safe with WAL, better write throughput
+db.pragma('cache_size = -32000');    // ~32MB page cache
+db.pragma('temp_store = MEMORY');
+db.pragma('mmap_size = 268435456');  // 256MB memory-mapped reads
+
+// --- Schema -----------------------------------------------------------------
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  username      TEXT UNIQUE NOT NULL,
+  email         TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  display_name  TEXT,
+  bio           TEXT DEFAULT '',
+  avatar        TEXT DEFAULT '{}',          -- JSON: {type, value, bg}
+  role          TEXT DEFAULT 'user',        -- user | moderator | admin
+  level         INTEGER DEFAULT 1,
+  xp            INTEGER DEFAULT 0,
+  coins         INTEGER DEFAULT 100,
+  is_merchant   INTEGER DEFAULT 0,
+  is_banned     INTEGER DEFAULT 0,
+  ban_reason    TEXT DEFAULT '',
+  login_streak  INTEGER DEFAULT 0,
+  last_login    TEXT,
+  status        TEXT DEFAULT 'online',       -- online | busy | away | dnd
+  status_message TEXT DEFAULT '',
+  mik_credit    INTEGER DEFAULT 100,         -- gambling currency (LowCard, etc.)
+  is_bot        INTEGER DEFAULT 0,
+  created_at    TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS rooms (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT NOT NULL,
+  slug        TEXT UNIQUE NOT NULL,
+  description TEXT DEFAULT '',
+  icon        TEXT DEFAULT '💬',
+  owner_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  is_private  INTEGER DEFAULT 0,
+  is_system   INTEGER DEFAULT 0,
+  capacity    INTEGER DEFAULT 25,            -- max concurrent members, from creator XP
+  created_at  TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS room_members (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id     INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role        TEXT DEFAULT 'member',        -- member | admin | mod
+  is_muted    INTEGER DEFAULT 0,
+  muted_until TEXT,
+  joined_at   TEXT DEFAULT (datetime('now')),
+  UNIQUE(room_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id    INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  content    TEXT NOT NULL,
+  is_deleted INTEGER DEFAULT 0,
+  is_edited  INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS reactions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji      TEXT NOT NULL,
+  UNIQUE(message_id, user_id, emoji)
+);
+
+CREATE TABLE IF NOT EXISTS achievements (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code      TEXT NOT NULL,
+  name      TEXT NOT NULL,
+  icon      TEXT NOT NULL,
+  earned_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(user_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS xp_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount     INTEGER NOT NULL,
+  reason     TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS merchant_items (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  merchant_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  price       INTEGER NOT NULL,
+  icon        TEXT DEFAULT '📦',
+  stock       INTEGER DEFAULT -1,           -- -1 = unlimited
+  is_active   INTEGER DEFAULT 1,
+  created_at  TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  buyer_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  seller_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  item_id    INTEGER REFERENCES merchant_items(id) ON DELETE SET NULL,
+  title      TEXT,
+  amount     INTEGER NOT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT
+);
+
+CREATE TABLE IF NOT EXISTS friendships (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  addressee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status       TEXT DEFAULT 'pending',       -- pending | accepted
+  created_at   TEXT DEFAULT (datetime('now')),
+  UNIQUE(requester_id, addressee_id)
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type       TEXT NOT NULL,                  -- friend_request | friend_accept | system | room_invite
+  body       TEXT NOT NULL,                  -- JSON payload
+  is_read    INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS lowcard_stats (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  games   INTEGER DEFAULT 0,
+  wins    INTEGER DEFAULT 0,
+  won     INTEGER DEFAULT 0               -- total mikCredit won
+);
+
+CREATE TABLE IF NOT EXISTS credit_offers (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  merchant_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount      INTEGER NOT NULL,            -- mikCredit sold
+  price_coins INTEGER NOT NULL,            -- cost in coins
+  is_active   INTEGER DEFAULT 1,
+  created_at  TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS credit_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  amount     INTEGER NOT NULL,
+  reason     TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Merchants request mikCredit top-ups from the platform admin, paid offline
+-- (1 NPR = 1 mikCredit). Admin approves to credit the merchant's balance.
+CREATE TABLE IF NOT EXISTS credit_requests (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  merchant_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount      INTEGER NOT NULL,            -- mikCredit requested (== NPR to pay)
+  status      TEXT DEFAULT 'pending',      -- pending | approved | rejected
+  note        TEXT DEFAULT '',
+  resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT DEFAULT (datetime('now')),
+  resolved_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS gifts (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code         TEXT NOT NULL,
+  name         TEXT NOT NULL,
+  icon         TEXT NOT NULL,
+  price        INTEGER NOT NULL,
+  message      TEXT DEFAULT '',
+  created_at   TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS dm_inbox (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sender_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  sender_name  TEXT,
+  content      TEXT NOT NULL,
+  delivered    INTEGER DEFAULT 0,
+  created_at   TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS dice_stats (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  games   INTEGER DEFAULT 0,
+  wins    INTEGER DEFAULT 0,
+  won     INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS user_items (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_type  TEXT NOT NULL,                  -- frame | emote_pack | avatar_item
+  item_code  TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(user_id, item_type, item_code)
+);
+
+CREATE TABLE IF NOT EXISTS profile_views (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewer_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewed_at       TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS game_stats (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game    TEXT NOT NULL,
+  games   INTEGER DEFAULT 0,
+  wins    INTEGER DEFAULT 0,
+  won     INTEGER DEFAULT 0,
+  PRIMARY KEY (user_id, game)
+);
+
+CREATE TABLE IF NOT EXISTS daily_claims (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  claim_date  TEXT NOT NULL,
+  reward_type TEXT NOT NULL,                 -- checkin | messages | games | gifts
+  amount      INTEGER NOT NULL,
+  created_at  TEXT DEFAULT (datetime('now')),
+  UNIQUE(user_id, claim_date, reward_type)
+);
+
+CREATE TABLE IF NOT EXISTS buzz_feed (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind         TEXT NOT NULL,                -- gift | game | level | post
+  actor_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  actor_name   TEXT NOT NULL,
+  actor_role   TEXT DEFAULT 'user',
+  actor_avatar TEXT DEFAULT '{}',
+  actor_frame  TEXT DEFAULT '',
+  target_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  target_name  TEXT DEFAULT '',
+  icon         TEXT DEFAULT '⚡',
+  headline     TEXT NOT NULL,
+  detail       TEXT DEFAULT '',
+  amount       INTEGER DEFAULT 0,
+  room_name    TEXT DEFAULT '',
+  likes        INTEGER DEFAULT 0,
+  created_at   TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS buzz_likes (
+  buzz_id    INTEGER NOT NULL REFERENCES buzz_feed(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (buzz_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS gift_catalog (
+  code       TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  icon       TEXT NOT NULL DEFAULT '🎁',
+  price      INTEGER NOT NULL DEFAULT 10,
+  category   TEXT NOT NULL DEFAULT 'Popular',
+  reward     INTEGER NOT NULL DEFAULT 0,
+  is_active  INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  admin_name  TEXT NOT NULL,
+  action      TEXT NOT NULL,
+  target      TEXT DEFAULT '',
+  detail      TEXT DEFAULT '',
+  created_at  TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_buzz_kind_id ON buzz_feed(kind, id DESC);
+CREATE INDEX IF NOT EXISTS idx_buzz_id_desc ON buzz_feed(id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, id);
+CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_id);
+CREATE INDEX IF NOT EXISTS idx_members_user ON room_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_friend_pair ON friendships(requester_id, addressee_id);
+CREATE INDEX IF NOT EXISTS idx_friend_addressee ON friendships(addressee_id, status);
+CREATE INDEX IF NOT EXISTS idx_alerts_user ON alerts(user_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_gifts_recipient ON gifts(recipient_id);
+CREATE INDEX IF NOT EXISTS idx_dm_inbox ON dm_inbox(recipient_id, delivered);
+CREATE INDEX IF NOT EXISTS idx_profile_views ON profile_views(profile_user_id, viewed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_game_stats_game ON game_stats(game, wins DESC);
+CREATE INDEX IF NOT EXISTS idx_credit_log_user ON credit_log(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_buyer ON transactions(buyer_id, created_at);
+`);
+
+// --- Lightweight migrations (for databases created before a column existed) --
+function ensureColumn(table, column, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  }
+}
+ensureColumn('users', 'status', "status TEXT DEFAULT 'online'");
+ensureColumn('users', 'status_message', "status_message TEXT DEFAULT ''");
+ensureColumn('users', 'mik_credit', 'mik_credit INTEGER DEFAULT 100');
+ensureColumn('users', 'is_bot', 'is_bot INTEGER DEFAULT 0');
+ensureColumn('rooms', 'capacity', 'capacity INTEGER DEFAULT 25');
+ensureColumn('messages', 'is_action', 'is_action INTEGER DEFAULT 0');
+ensureColumn('users', 'gender', "gender TEXT DEFAULT ''");
+ensureColumn('users', 'dob', "dob TEXT DEFAULT ''");
+ensureColumn('users', 'country', "country TEXT DEFAULT ''");
+ensureColumn('users', 'lat', 'lat REAL');
+ensureColumn('users', 'lng', 'lng REAL');
+ensureColumn('users', 'location_name', "location_name TEXT DEFAULT ''");
+ensureColumn('credit_requests', 'type', "type TEXT DEFAULT 'topup'"); // topup | merchant
+
+// Enforce case-insensitive uniqueness for usernames/emails (guarded in case
+// legacy data already has a case-collision — app-level checks still apply).
+try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_nocase ON users(username COLLATE NOCASE)'); } catch (e) { console.warn('[db] username NOCASE index skipped:', e.message); }
+try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_nocase ON users(email COLLATE NOCASE)'); } catch (e) { console.warn('[db] email NOCASE index skipped:', e.message); }
+// Normalize all existing non-bot usernames to lowercase everywhere safely.
+try {
+  db.exec(`
+    UPDATE users
+    SET display_name = CASE WHEN LOWER(display_name) = LOWER(username) THEN LOWER(username) ELSE display_name END,
+        username = LOWER(username)
+    WHERE is_bot = 0
+      AND username != LOWER(username)
+      AND NOT EXISTS (
+        SELECT 1 FROM users u2 WHERE LOWER(u2.username) = LOWER(users.username) AND u2.id != users.id
+      )
+  `);
+} catch (e) { console.warn('[db] lowercase username normalization skipped:', e.message); }
+ensureColumn('users', 'gifts_received', 'gifts_received INTEGER DEFAULT 0');
+ensureColumn('users', 'gifts_worth', 'gifts_worth INTEGER DEFAULT 0');
+ensureColumn('users', 'transfer_pin', "transfer_pin TEXT DEFAULT ''");
+ensureColumn('users', 'active_frame', "active_frame TEXT DEFAULT ''");
+ensureColumn('users', 'footprints', 'footprints INTEGER DEFAULT 0');
+ensureColumn('users', 'password_changed_at', 'password_changed_at INTEGER DEFAULT 0');
+ensureColumn('rooms', 'is_locked', 'is_locked INTEGER DEFAULT 0');
+ensureColumn('rooms', 'announcement', "announcement TEXT DEFAULT ''");
+ensureColumn('rooms', 'category', "category TEXT DEFAULT 'general'");
+ensureColumn('messages', 'reply_to_id', 'reply_to_id INTEGER');
+ensureColumn('messages', 'reply_to_user', "reply_to_user TEXT DEFAULT ''");
+ensureColumn('messages', 'reply_to_text', "reply_to_text TEXT DEFAULT ''");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS chat_bots (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  username      TEXT UNIQUE NOT NULL,
+  display_name  TEXT NOT NULL,
+  avatar        TEXT DEFAULT '{}',
+  level         INTEGER DEFAULT 1,
+  bio           TEXT DEFAULT '',
+  country       TEXT DEFAULT 'NP',
+  lang          TEXT DEFAULT 'both',
+  personality   TEXT DEFAULT 'friendly',
+  room_id       INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+  is_active     INTEGER DEFAULT 1,
+  messages_sent INTEGER DEFAULT 0,
+  last_spoke_at TEXT,
+  created_at    TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_chat_bots_room_active ON chat_bots(room_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_chat_bots_active ON chat_bots(is_active);
+
+CREATE TABLE IF NOT EXISTS app_releases (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  version       TEXT UNIQUE NOT NULL,
+  build_number  INTEGER NOT NULL DEFAULT 1,
+  channel       TEXT DEFAULT 'beta',
+  notes         TEXT DEFAULT '',
+  apk_filename  TEXT DEFAULT '',
+  apk_size      INTEGER DEFAULT 0,
+  apk_sha256    TEXT DEFAULT '',
+  downloads     INTEGER DEFAULT 0,
+  is_current    INTEGER DEFAULT 1,
+  published_by  TEXT DEFAULT 'system',
+  created_at    TEXT DEFAULT (datetime('now'))
+);
+`);
+
+// LowCard platform commission settings.
+const seedSetting = db.prepare(
+  'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING'
+);
+seedSetting.run('lowcard_default_bet', '10');
+seedSetting.run('lowcard_commission_pct', '10');
+seedSetting.run('lowcard_commission_total', '0');
+seedSetting.run('automod_enabled', '1');
+
+// --- Default platform settings ---------------------------------------------
+const defaultSettings = {
+  platform_name: 'mig33',
+  welcome_message: 'Welcome to mig33 — level up, chat, trade!',
+  registration_open: '1',
+  xp_per_message: '3',
+  coins_per_message: '1',
+  daily_reward_xp: '25',
+  daily_reward_coins: '50',
+  level_to_create_room: '3',
+  level_to_apply_merchant: '10',
+  level_to_private_room: '20',
+  bots_enabled: '1',
+  bots_chatter_interval_ms: '7000',
+  bots_welcome_enabled: '1',
+  bots_reply_enabled: '1',
+  bots_games_enabled: '1',
+  bots_gifts_enabled: '1',
+  bots_language_mode: 'mixed',
+  bots_custom_greetings: '[]',
+  bots_custom_messages: '[]',
+};
+const upsertSetting = db.prepare(
+  'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING'
+);
+for (const [k, v] of Object.entries(defaultSettings)) upsertSetting.run(k, v);
+
+// --- Settings helpers -------------------------------------------------------
+export function getSetting(key, fallback = null) {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  return row ? row.value : fallback;
+}
+export function setSetting(key, value) {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+  ).run(key, String(value));
+}
+export function getAllSettings() {
+  const rows = db.prepare('SELECT key, value FROM settings').all();
+  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+}

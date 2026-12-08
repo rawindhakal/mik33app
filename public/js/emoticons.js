@@ -1,0 +1,290 @@
+// Classic mig33 + MigX Emoticon Packs, Text-Sticker Badges & Inline Renderer.
+import { $, $$, el, esc } from './ui.js';
+
+export const UNICODE_EMOJIS = [
+  '😀','😁','😂','🤣','😊','😇','🥰','😍','😘','😜','🤪','😎','🥳','🤩','🤔','🤭',
+  '🤫','😴','🤤','🤒','🤢','🤮','😵','🤯','😡','🤬','😢','😭','😱','😳','🥺','😈',
+  '👻','💀','🤖','👾','❤️','💔','💘','🔥','⭐','✨','🎉','🏆','👑','💎','🌹','👍',
+];
+
+// Pack definitions: code -> { label, icon, items: [{ code, glyph, pill?, color?, label }] }
+export const EMOTE_PACKS_DATA = {
+  classic: {
+    label: 'Classic',
+    icon: '😎',
+    items: [
+      { code: '(happy)', glyph: '😊', label: 'Happy' },
+      { code: '(veryhappy)', glyph: '😁', label: 'Very Happy' },
+      { code: '(sad)', glyph: '😢', label: 'Sad' },
+      { code: '(cry)', glyph: '😭', label: 'Cry' },
+      { code: '(angry)', glyph: '😡', label: 'Angry' },
+      { code: '(cool)', glyph: '😎', label: 'Cool' },
+      { code: '(blush)', glyph: '☺️', label: 'Blush' },
+      { code: '(inlove)', glyph: '😍', label: 'In Love' },
+      { code: '(kiss)', glyph: '😘', label: 'Kiss' },
+      { code: '(wink)', glyph: '😉', label: 'Wink' },
+      { code: '(cheeky)', glyph: '😜', label: 'Cheeky' },
+      { code: '(shock)', glyph: '😱', label: 'Shock' },
+      { code: '(sleepy)', glyph: '😴', label: 'Sleepy' },
+      { code: '(sick)', glyph: '🤒', label: 'Sick' },
+      { code: '(angel)', glyph: '😇', label: 'Angel' },
+      { code: '(nerd)', glyph: '🤓', label: 'Nerd' },
+      { code: '(drooling)', glyph: '🤤', label: 'Drooling' },
+      { code: '(dizzy)', glyph: '😵', label: 'Dizzy' },
+      { code: '(shhh)', glyph: '🤫', label: 'Shhh' },
+      { code: '(speechless)', glyph: '😶', label: 'Speechless' },
+      { code: '(punch)', glyph: '👊', label: 'Punch' },
+      { code: '(handshake)', glyph: '🤝', label: 'Handshake' },
+      { code: '(ok)', glyph: '👌', label: 'OK' },
+      { code: '(poo)', glyph: '💩', label: 'Poo' },
+      { code: '(vomit)', glyph: '🤮', label: 'Vomit' },
+      { code: '(yuck)', glyph: '🤢', label: 'Yuck' },
+      { code: '(smoking)', glyph: '🚬', label: 'Smoking' },
+      { code: '(cuddle)', glyph: '🤗', label: 'Cuddle' },
+      { code: '(curious)', glyph: '🤔', label: 'Curious' },
+      { code: '(delicious)', glyph: '😋', label: 'Delicious' },
+      { code: '(disgust)', glyph: '😖', label: 'Disgust' },
+      { code: '(hypnotized)', glyph: '😵‍💫', label: 'Hypnotized' },
+      { code: '(insane)', glyph: '🤪', label: 'Insane' },
+      { code: '(silent)', glyph: '🤐', label: 'Silent' },
+      { code: '(uff)', glyph: '😮‍💨', label: 'Uff' },
+      { code: '(yo)', glyph: '🤟', label: 'Yo!' },
+      { code: '(chicken)', glyph: '🐔', label: 'Chicken' },
+      { code: '(bum)', glyph: '🍑', label: 'Bum' },
+      { code: '(vamp)', glyph: '🧛', label: 'Vampire' },
+      { code: '(error)', glyph: '🚫', label: 'Error' },
+    ],
+  },
+  alphabet: {
+    label: 'ABC',
+    icon: '🔤',
+    items: [
+      { code: '(gm)',  pill: 'GM',  color: '#f27416', label: 'Good Morning' },
+      { code: '(gn)',  pill: 'GN',  color: '#0e6288', label: 'Good Night' },
+      { code: '(brb)', pill: 'BRB', color: '#189bd0', label: 'Be Right Back' },
+      { code: '(cya)', pill: 'CYA', color: '#2aa840', label: 'See Ya' },
+      { code: '(cys)', pill: 'CYS', color: '#0d7fa8', label: 'See You Soon' },
+      { code: '(g2g)', pill: 'G2G', color: '#dc3545', label: 'Got To Go' },
+      { code: '(sry)', pill: 'SRY', color: '#8b5cf6', label: 'Sorry' },
+      { code: '(tc)',  pill: 'TC',  color: '#10b981', label: 'Take Care' },
+      { code: '(tq)',  pill: 'TQ',  color: '#ec4899', label: 'Thank You' },
+      { code: '(tx)',  pill: 'TX',  color: '#f59e0b', label: 'Thanks' },
+      { code: '(bcz)', pill: 'BCZ', color: '#6366f1', label: 'Because' },
+      { code: '(gg)',  pill: 'GG',  color: '#f27416', label: 'Good Game' },
+    ],
+  },
+  devil: {
+    label: 'Devil',
+    icon: '😈',
+    items: [
+      { code: '(devil_smile)',   glyph: '😈', label: 'Devil Smile' },
+      { code: '(devil_mad)',     glyph: '👿', label: 'Devil Mad' },
+      { code: '(devil_laugh)',   pill: '😈HA', color: '#b91c1c', label: 'Devil Laugh' },
+      { code: '(devil_love)',    pill: '😈❤️', color: '#db2777', label: 'Devil Love' },
+      { code: '(devil_sad)',     pill: '😈😢', color: '#7c3aed', label: 'Devil Sad' },
+      { code: '(devil_cry)',     pill: '😈😭', color: '#6d28d9', label: 'Devil Cry' },
+      { code: '(devil_happy)',   pill: '😈😁', color: '#dc2626', label: 'Devil Happy' },
+      { code: '(devil_busy)',    pill: '😈🔥', color: '#ea580c', label: 'Devil Busy' },
+      { code: '(devil_offline)', pill: '😈💤', color: '#475569', label: 'Devil Sleep' },
+    ],
+  },
+  love: {
+    label: 'Love',
+    icon: '💘',
+    items: [
+      { code: '(love)',         glyph: '❤️', label: 'Love' },
+      { code: '(broken_heart)', glyph: '💔', label: 'Broken Heart' },
+      { code: '(cupid)',        glyph: '💘', label: 'Cupid' },
+      { code: '(diamond_ring)', glyph: '💍', label: 'Ring' },
+      { code: '(flowers)',      glyph: '💐', label: 'Flowers' },
+      { code: '(kiss_u)',       glyph: '💋', label: 'Kiss U' },
+      { code: '(miss_u)',       pill: 'MISS U', color: '#e11d48', label: 'Miss U' },
+      { code: '(red_lips)',     glyph: '👄', label: 'Red Lips' },
+      { code: '(rose)',         glyph: '🌹', label: 'Rose' },
+      { code: '(love_sms)',     glyph: '💌', label: 'Love Letter' },
+      { code: '(hearts)',       glyph: '💞', label: 'Hearts' },
+      { code: '(hug)',          glyph: '🫂', label: 'Hug' },
+      { code: '(i)',            pill: 'I ❤️', color: '#ec4899', label: 'I Love' },
+      { code: '(u)',            pill: '❤️ U', color: '#ec4899', label: 'Love U' },
+    ],
+  },
+  migbot: {
+    label: 'mig bot',
+    icon: '🤖',
+    items: [
+      { code: '(mig_hi)',    pill: '🤖 HI!',   color: '#189bd0', label: 'mig Hi' },
+      { code: '(mig_lol)',   pill: '🤖 LOL',   color: '#f27416', label: 'mig LOL' },
+      { code: '(mig_cool)',  pill: '🤖 COOL',  color: '#0d6288', label: 'mig Cool' },
+      { code: '(mig_love)',  pill: '🤖 ❤️',    color: '#e11d48', label: 'mig Love' },
+      { code: '(mig_win)',   pill: '🤖 WIN!',  color: '#2aa840', label: 'mig Win' },
+      { code: '(mig_gg)',    pill: '🤖 GG',    color: '#189bd0', label: 'mig GG' },
+      { code: '(mig_cry)',   pill: '🤖 😭',    color: '#64748b', label: 'mig Cry' },
+      { code: '(mig_mad)',   pill: '🤖 GRR!',  color: '#dc2626', label: 'mig Mad' },
+      { code: '(mig_rich)',  pill: '🤖 💳',    color: '#d97706', label: 'mig Rich' },
+      { code: '(mig_party)', pill: '🤖 🎉',    color: '#9333ea', label: 'mig Party' },
+      { code: '(mig_sleep)', pill: '🤖 ZZZ',   color: '#334155', label: 'mig Sleep' },
+      { code: '(mig_vip)',   pill: '🤖 33★',   color: '#f27416', label: 'mig33 Star' },
+    ],
+  },
+  extra: {
+    label: 'Extra',
+    icon: '🎸',
+    items: [
+      { code: '(football)',   glyph: '⚽', label: 'Football' },
+      { code: '(guitar)',     glyph: '🎸', label: 'Guitar' },
+      { code: '(music)',      glyph: '🎵', label: 'Music' },
+      { code: '(dragon)',     glyph: '🐉', label: 'Dragon' },
+      { code: '(tiger)',      glyph: '🐯', label: 'Tiger' },
+      { code: '(dog)',        glyph: '🐶', label: 'Dog' },
+      { code: '(monkey)',     glyph: '🐵', label: 'Monkey' },
+      { code: '(rabbit)',     glyph: '🐰', label: 'Rabbit' },
+      { code: '(redcard)',    glyph: '🟥', label: 'Red Card' },
+      { code: '(yellowcard)', glyph: '🟨', label: 'Yellow Card' },
+      { code: '(drums)',      glyph: '🥁', label: 'Drums' },
+      { code: '(mic)',        glyph: '🎤', label: 'Microphone' },
+      { code: '(bells)',      glyph: '🔔', label: 'Bells' },
+      { code: '(thumbsup)',   glyph: '👍', label: 'Thumbs Up' },
+      { code: '(crown)',      glyph: '👑', label: 'Crown' },
+      { code: '(trophy)',     glyph: '🏆', label: 'Trophy' },
+      { code: '(fire)',       glyph: '🔥', label: 'Fire' },
+      { code: '(star)',       glyph: '⭐', label: 'Star' },
+      { code: '(dice)',       glyph: '🎲', label: 'Dice' },
+      { code: '(cards)',      glyph: '🃏', label: 'Cards' },
+    ],
+  },
+  festive: {
+    label: 'Festive',
+    icon: '🎉',
+    store: 'festive',
+    items: [
+      { code: '(party)', glyph: '🥳', label: 'Party' }, { code: '(confetti)', glyph: '🎊', label: 'Confetti' },
+      { code: '(fireworks)', glyph: '🎆', label: 'Fireworks' }, { code: '(sparkler)', glyph: '🎇', label: 'Sparkler' },
+      { code: '(champagne)', glyph: '🍾', label: 'Champagne' }, { code: '(cake)', glyph: '🎂', label: 'Cake' },
+      { code: '(giftbox)', glyph: '🎁', label: 'Gift' }, { code: '(balloon)', glyph: '🎈', label: 'Balloon' },
+      { code: '(diya)', glyph: '🪔', label: 'Diya' }, { code: '(lantern)', glyph: '🏮', label: 'Lantern' },
+      { code: '(tree)', glyph: '🎄', label: 'Tree' }, { code: '(santa)', glyph: '🎅', label: 'Santa' },
+      { code: '(clink)', glyph: '🥂', label: 'Cheers' }, { code: '(tada)', glyph: '🎉', label: 'Tada' },
+      { code: '(hny)', pill: 'HAPPY NEW YEAR', color: '#e11d48', label: 'New Year' },
+      { code: '(hbd)', pill: 'HBD! 🎂', color: '#f27416', label: 'Birthday' },
+    ],
+  },
+  halloween: {
+    label: 'Spooky',
+    icon: '🎃',
+    store: 'halloween',
+    items: [
+      { code: '(pumpkin)', glyph: '🎃', label: 'Pumpkin' }, { code: '(ghost)', glyph: '👻', label: 'Ghost' },
+      { code: '(skull)', glyph: '💀', label: 'Skull' }, { code: '(bat)', glyph: '🦇', label: 'Bat' },
+      { code: '(spider)', glyph: '🕷️', label: 'Spider' }, { code: '(web)', glyph: '🕸️', label: 'Web' },
+      { code: '(witch)', glyph: '🧙‍♀️', label: 'Witch' }, { code: '(zombie)', glyph: '🧟', label: 'Zombie' },
+      { code: '(fullmoon)', glyph: '🌕', label: 'Full Moon' }, { code: '(candy)', glyph: '🍬', label: 'Candy' },
+      { code: '(boo)', pill: 'BOOO! 👻', color: '#7c3aed', label: 'Boo!' },
+      { code: '(spooky)', pill: 'SPOOKY', color: '#ea580c', label: 'Spooky' },
+    ],
+  },
+};
+
+// Build lookup map of (shortcode) -> item
+const CODE_MAP = new Map();
+for (const pack of Object.values(EMOTE_PACKS_DATA)) {
+  for (const item of pack.items) CODE_MAP.set(item.code.toLowerCase(), item);
+}
+
+// Classic ASCII mig33 shortcodes (operating on HTML-escaped strings!)
+const ASCII_RULES = [
+  [/&lt;3/g, '❤️'],
+  [/(^|\s)O:\)/gi, '$1😇'],
+  [/(^|\s):'\(/g, '$1😢'],
+  [/(^|\s)&gt;:\(/g, '$1😡'],
+  [/(^|\s):-\)|(^|\s):\)/g, '$1$2😊'],
+  [/(^|\s):-D|(^|\s):D/g, '$1$2😁'],
+  [/(^|\s);-\)|(^|\s);\)/g, '$1$2😉'],
+  [/(^|\s):-\(|(^|\s):\(/g, '$1$2😢'],
+  [/(^|\s):-P|(^|\s):P|(^|\s):p/g, '$1$2$3😜'],
+  [/(^|\s)B\)/g, '$1😎'],
+  [/(^|\s):\*/g, '$1😘'],
+];
+
+// Convert escaped message HTML to include classic inline emoticons & glossy pill badges.
+export function renderEmoticonsHtml(escapedHtml) {
+  let out = escapedHtml.replace(/\([a-z0-9_]+\)/gi, (match) => {
+    const it = CODE_MAP.get(match.toLowerCase());
+    if (!it) return match;
+    if (it.pill) {
+      return `<span class="em-pill" style="background:${it.color || '#189bd0'}" title="${esc(it.label)}">${esc(it.pill)}</span>`;
+    }
+    return `<span class="em-glyph" title="${esc(it.label)}">${it.glyph}</span>`;
+  });
+  for (const [re, rep] of ASCII_RULES) out = out.replace(re, rep);
+  return out;
+}
+
+// Popover emoticon & emoji picker anchored above the chat composer.
+export function openEmotePicker(anchor, onPick, ownedPacks = []) {
+  document.querySelector('.emote-pop')?.remove();
+  const ownedSet = new Set(ownedPacks);
+  let activeTab = 'classic';
+
+  const pop = el(`<div class="emote-pop">
+    <div class="emote-tabs" data-etabs></div>
+    <div class="emote-grid" data-egrid></div>
+  </div>`);
+  document.body.appendChild(pop);
+
+  const tabs = [
+    { id: 'unicode', icon: '😀', label: 'Emoji' },
+    ...Object.entries(EMOTE_PACKS_DATA).map(([id, p]) => ({
+      id, icon: p.icon, label: p.label, locked: p.store && !ownedSet.has(p.store),
+    })),
+  ];
+
+  const render = () => {
+    const tHost = $('[data-etabs]', pop);
+    const gHost = $('[data-egrid]', pop);
+    tHost.innerHTML = tabs.map((t) =>
+      `<button class="emote-tab ${t.id === activeTab ? 'active' : ''}" data-et="${t.id}" title="${esc(t.label)}">${t.icon} <span>${esc(t.label)}</span>${t.locked ? '🔒' : ''}</button>`
+    ).join('');
+    $$('[data-et]', tHost).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      activeTab = b.dataset.et;
+      render();
+    }));
+
+    if (activeTab === 'unicode') {
+      gHost.innerHTML = UNICODE_EMOJIS.map((em) => `<button class="emote-cell" data-ins="${em}">${em}</button>`).join('');
+    } else {
+      const pack = EMOTE_PACKS_DATA[activeTab];
+      const locked = pack.store && !ownedSet.has(pack.store);
+      if (locked) {
+        gHost.innerHTML = `<div class="muted" style="grid-column:1/-1;text-align:center;padding:24px">🔒 Unlock the <b>${esc(pack.label)}</b> pack in the <b>Store → Emotes</b> tab!</div>`;
+      } else {
+        gHost.innerHTML = pack.items.map((it) => `
+          <button class="emote-cell ${it.pill ? 'is-pill' : ''}" data-ins="${esc(it.code)}" title="${esc(it.label)} ${esc(it.code)}">
+            ${it.pill ? `<span class="em-pill" style="background:${it.color}">${esc(it.pill)}</span>` : it.glyph}
+          </button>`).join('');
+      }
+    }
+
+    $$('[data-ins]', gHost).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      onPick(b.dataset.ins);
+      pop.remove();
+    }));
+  };
+
+  render();
+
+  // Position neatly above the anchor button
+  const r = anchor.getBoundingClientRect();
+  const w = Math.min(350, window.innerWidth - 16);
+  pop.style.width = `${w}px`;
+  pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+  pop.style.bottom = `${Math.max(12, window.innerHeight - r.top + 8)}px`;
+
+  setTimeout(() => document.addEventListener('click', function h(e) {
+    if (!pop.contains(e.target) && e.target !== anchor) {
+      pop.remove();
+      document.removeEventListener('click', h);
+    }
+  }), 0);
+}

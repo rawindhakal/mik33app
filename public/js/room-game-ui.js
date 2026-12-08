@@ -1,0 +1,730 @@
+// Exact MigX-matched Interactive Chatroom Game GUI for all 4 mig33 games:
+// 1. Royale Battle (20x28px fanned purple cards, 14px beads, 5-across / 3+2 hand tiles, 500..20k+Custom chips)
+// 2. LowCard (emerald green felt table, 40x56px MigX white playing cards & purple M card backs)
+// 3. Teen Patti (oval green felt table with mahogany rail, 22x30.8px fanned 3-card hands)
+// 4. Dice (emerald green felt table)
+// Games start ONLY via chatroom commands; once started, this non-scrollable responsive GUI appears.
+import { State } from './app.js';
+import { $, $$, esc, avatarHtml, toast } from './ui.js';
+
+const RB_CHIPS = [
+  { val: 100, label: '100' },
+  { val: 500, label: '500' },
+  { val: 1000, label: '1k' },
+  { val: 2000, label: '2k' },
+  { val: 5000, label: '5k' },
+  { val: 10000, label: '10k' },
+  { val: 20000, label: '20k' },
+];
+
+const RB_LABELS = {
+  red: { name: 'RED', mult: '1.8×' },
+  blue: { name: 'BLUE', mult: '1.8×' },
+  jutt: { name: 'JUTT', mult: '2.5×' },
+  color: { name: 'COLOR', mult: '10×' },
+  run: { name: 'RUN', mult: '15×' },
+  doublerun: { name: 'DOUBLE RUN', mult: '100×' },
+  tirel: { name: 'TIREL', mult: '150×' },
+};
+
+function fmtK(n) {
+  n = Number(n || 0);
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}m`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(n);
+}
+
+function parseCardText(txt) {
+  if (!txt) return null;
+  const m = String(txt).match(/^(10|[2-9JQKA])([♠♥♦♣])$/);
+  if (!m) return null;
+  return { rank: m[1], suit: m[2], isRed: m[2] === '♥' || m[2] === '♦' };
+}
+
+// Exact MigX purple card back SVG (#6d28d9 -> #4338ca + lattice + M circle)
+function gkCardBack(sizeCls = 'gk-rb') {
+  return `<span class="gk-card back ${sizeCls}" aria-hidden="true">
+    <svg viewBox="0 0 20 28" width="100%" height="100%">
+      <defs>
+        <linearGradient id="gkb" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#6d28d9"/>
+          <stop offset="100%" stop-color="#4338ca"/>
+        </linearGradient>
+      </defs>
+      <rect x="0.5" y="0.5" width="19" height="27" rx="1.6" fill="url(#gkb)" stroke="rgba(255,255,255,0.28)" stroke-width="0.8"/>
+      <rect x="2.2" y="2.2" width="15.6" height="23.6" rx="1" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="0.6"/>
+      <circle cx="10" cy="14" r="3.4" fill="none" stroke="#ffffff" stroke-width="0.9"/>
+      <text x="10" y="16" text-anchor="middle" font-size="4.8" font-weight="900" fill="#ffffff" font-family="system-ui,sans-serif">M</text>
+    </svg>
+  </span>`;
+}
+
+// Exact MigX 3-card purple fan (each 20x28px, -9deg / 0deg / +9deg)
+function gkFanBack(sizeCls = 'gk-rb') {
+  return `<div class="gk-fan ${sizeCls}">
+    <span class="gk-fan-l">${gkCardBack(sizeCls)}</span>
+    <span class="gk-fan-c">${gkCardBack(sizeCls)}</span>
+    <span class="gk-fan-r">${gkCardBack(sizeCls)}</span>
+  </div>`;
+}
+
+function suitClass(suit) {
+  if (suit === '♥') return 'suit-h'; // Pana -> Red
+  if (suit === '♠') return 'suit-s'; // Bhotey -> Black
+  if (suit === '♣') return 'suit-c'; // Chidi -> Yellow
+  if (suit === '♦') return 'suit-d'; // Itta -> Green
+  return 'suit-s';
+}
+
+// Exact MigX face-up playing card (4-color Nepali Taas: Pana red, Bhotey black, Chidi yellow, Itta green)
+function gkFaceCard(card, sizeCls = 'gk-lc', { lowest = false } = {}) {
+  const c = typeof card === 'string' ? parseCardText(card) : card;
+  if (!c) return gkCardBack(sizeCls);
+  return `<span class="gk-card face ${sizeCls} ${suitClass(c.suit)} ${lowest ? 'lowest' : ''}">
+    <span class="gk-rank">${esc(c.rank)}</span>
+    <span class="gk-suit">${esc(c.suit)}</span>
+  </span>`;
+}
+
+// Slow 3D flipping playing card (purple M back -> 4-color face)
+function gkFlipCard(card, sizeCls = 'gk-tp', { delayMs = 0, durationMs = 950, alreadyRevealed = false, lowest = false } = {}) {
+  const c = typeof card === 'string' ? parseCardText(card) : card;
+  if (!c) return gkCardBack(sizeCls);
+  if (alreadyRevealed) return gkFaceCard(c, sizeCls, { lowest });
+  return `<span class="gk-flip ${sizeCls}" style="--flip-delay:${Math.round(delayMs)}ms;--flip-dur:${Math.round(durationMs)}ms">
+    <span class="gk-flip-inner">
+      <span class="gk-flip-side gk-flip-back">${gkCardBack(sizeCls)}</span>
+      <span class="gk-flip-side gk-flip-front">${gkFaceCard(c, sizeCls, { lowest })}</span>
+    </span>
+  </span>`;
+}
+
+const RB_REVEAL_SCHEDULE = {
+  red: [
+    { delay: 200, dur: 950 },
+    { delay: 1350, dur: 950 },
+    { delay: 2600, dur: 1100 },
+  ],
+  blue: [
+    { delay: 700, dur: 950 },
+    { delay: 1850, dur: 950 },
+    { delay: 3150, dur: 1100 },
+  ],
+  totalMs: 4250,
+};
+
+// Exact MigX 28x28px circular countdown ring
+function countdownRing(secs, totalSecs = 30) {
+  const pct = Math.max(0, Math.min(1, secs / Math.max(1, totalSecs)));
+  const r = 12.6;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - pct);
+  const urgent = secs > 0 && secs <= 5;
+  return `<span class="mx-ring ${urgent ? 'urgent' : ''}" data-gring-wrap>
+    <svg viewBox="0 0 28 28" width="28" height="28">
+      <circle cx="14" cy="14" r="${r}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.6"/>
+      <circle cx="14" cy="14" r="${r}" fill="none" stroke="${urgent ? '#ef4444' : '#f45b69'}" stroke-width="2.6"
+        stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+        stroke-linecap="round" transform="rotate(-90 14 14)" data-gring-arc/>
+    </svg>
+    <span class="mx-ring-num" data-gtimer>${secs > 0 ? secs : '•'}</span>
+  </span>`;
+}
+
+export function createGamePanelController(view, sendCmd) {
+  const startBal = Number(State.me?.mikCredit ?? 0);
+  const uiState = {
+    collapsed: false,
+    rbChip: startBal >= 500 ? 500 : (startBal >= 100 ? 100 : Math.max(10, startBal || 100)),
+    rbSelected: null,
+    lastTapOpt: null,
+    lastTapAt: 0,
+    tpHand: null,
+    game: null,
+    localEndsAt: 0,
+    totalSecs: 30,
+    tickTimer: null,
+    pointerActive: false,
+    pendingRender: false,
+    revealKey: null,
+    revealStartedAt: 0,
+    revealDone: false,
+    revealTimer: null,
+    lcSeenCards: new Set(),
+    tpSeenKey: null,
+  };
+
+  function clearRevealTimer() {
+    if (uiState.revealTimer) {
+      clearTimeout(uiState.revealTimer);
+      uiState.revealTimer = null;
+    }
+  }
+
+  // Defer live room:game DOM replacements while user is mid-tap so clicks are NEVER dropped!
+  const onPtrDown = () => { uiState.pointerActive = true; };
+  const onPtrEnd = () => {
+    if (!uiState.pointerActive) return;
+    uiState.pointerActive = false;
+    if (uiState.pendingRender) {
+      uiState.pendingRender = false;
+      setTimeout(() => { if (!uiState.pointerActive && uiState.game) render(); }, 0);
+    }
+  };
+  view.gameBarEl?.addEventListener('pointerdown', onPtrDown, { passive: true });
+  window.addEventListener('pointerup', onPtrEnd, { passive: true });
+  window.addEventListener('pointercancel', onPtrEnd, { passive: true });
+
+  function secsRemaining() {
+    if (!uiState.localEndsAt) return 0;
+    return Math.max(0, Math.ceil((uiState.localEndsAt - Date.now()) / 1000));
+  }
+
+  function updateCountdown() {
+    const g = uiState.game;
+    if (!g || !uiState.localEndsAt) return;
+    const secs = secsRemaining();
+    $$('[data-gtimer]', view.root).forEach((el) => { el.textContent = secs > 0 ? String(secs) : '•'; });
+    const pct = Math.max(0, Math.min(1, secs / Math.max(1, uiState.totalSecs)));
+    const circ = 2 * Math.PI * 12.6;
+    const offset = circ * (1 - pct);
+    $$('[data-gring-arc]', view.root).forEach((arc) => {
+      arc.setAttribute('stroke-dashoffset', offset.toFixed(1));
+      arc.setAttribute('stroke', secs > 0 && secs <= 5 ? '#ef4444' : '#f45b69');
+    });
+  }
+
+  function ensureTicker(on) {
+    if (uiState.tickTimer) { clearInterval(uiState.tickTimer); uiState.tickTimer = null; }
+    if (on) uiState.tickTimer = setInterval(updateCountdown, 250);
+  }
+
+  function syncTick(tick) {
+    if (!tick || !uiState.game || uiState.game.type !== tick.type) {
+      if (tick?.roomId && State.socket?.connected) {
+        State.socket.emit('room:game:sync', { roomId: tick.roomId });
+      }
+      return;
+    }
+    if (tick.round !== uiState.game.round || tick.state !== uiState.game.state) {
+      if (State.socket?.connected) {
+        State.socket.emit('room:game:sync', { roomId: tick.roomId });
+      }
+      return;
+    }
+    if (typeof tick.remainingMs === 'number') {
+      uiState.localEndsAt = Date.now() + Math.max(0, tick.remainingMs);
+      updateCountdown();
+    }
+  }
+
+  function setHand(hand) {
+    uiState.tpHand = hand;
+    if (uiState.game?.type === 'teenpatti') render();
+  }
+
+  function setGame(game) {
+    const stage = $('.mx-stage', view.root);
+    if (!game) {
+      uiState.game = null;
+      uiState.localEndsAt = 0;
+      uiState.tpHand = null;
+      uiState.rbSelected = null;
+      uiState.revealKey = null;
+      uiState.revealDone = false;
+      uiState.lcSeenCards.clear();
+      uiState.tpSeenKey = null;
+      clearRevealTimer();
+      ensureTicker(false);
+      view.gameBarEl.classList.add('hidden');
+      view.gameBarEl.innerHTML = '';
+      view.miniGameEl?.classList.add('hidden');
+      if (view.miniGameEl) view.miniGameEl.innerHTML = '';
+      view.gameSubheadEl?.classList.add('hidden');
+      stage?.classList.remove('has-game');
+      return;
+    }
+    const prevType = uiState.game?.type;
+    const prevState = uiState.game?.state;
+    const prevRound = uiState.game?.round;
+    uiState.game = game;
+    // Use server-computed remainingMs so local clock skew NEVER causes early round transitions!
+    if (typeof game.remainingMs === 'number') {
+      uiState.localEndsAt = Date.now() + Math.max(0, game.remainingMs);
+      if (prevType !== game.type || prevState !== game.state || prevRound !== game.round) {
+        uiState.totalSecs = Math.max(5, Math.ceil(game.remainingMs / 1000));
+      }
+    } else if (game.endsAt) {
+      uiState.localEndsAt = game.endsAt;
+      uiState.totalSecs = 30;
+    } else {
+      uiState.localEndsAt = 0;
+    }
+    if (prevType !== game.type) {
+      uiState.collapsed = false;
+      uiState.lcSeenCards.clear();
+      uiState.tpSeenKey = null;
+    }
+    if (game.type === 'royalebattle') {
+      if (game.state === 'reveal' && game.reveal) {
+        uiState.rbSelected = null;
+        const rKey = `${game.round || 0}:${game.reveal.winSide}:${(game.reveal.redCards || []).map((c) => c.label || `${c.rank}${c.suit}`).join('')}`;
+        if (uiState.revealKey !== rKey) {
+          uiState.revealKey = rKey;
+          clearRevealTimer();
+          const fullDur = Number(game.revealDurationMs || 9000);
+          const rem = typeof game.remainingMs === 'number' ? game.remainingMs : fullDur;
+          const elapsed = Math.max(0, fullDur - rem);
+          uiState.revealStartedAt = Date.now() - elapsed;
+          const leftForFlip = RB_REVEAL_SCHEDULE.totalMs - elapsed;
+          if (leftForFlip <= 100) {
+            uiState.revealDone = true;
+          } else {
+            uiState.revealDone = false;
+            uiState.revealTimer = setTimeout(() => {
+              uiState.revealDone = true;
+              applyRevealFinishDom();
+            }, leftForFlip);
+          }
+        }
+      } else {
+        uiState.revealKey = null;
+        uiState.revealDone = false;
+        clearRevealTimer();
+      }
+    }
+    ensureTicker(!!uiState.localEndsAt);
+    if (uiState.pointerActive) {
+      uiState.pendingRender = true;
+    } else {
+      render();
+    }
+  }
+
+  function render() {
+    const g = uiState.game;
+    const host = view.gameBarEl;
+    const mini = view.miniGameEl;
+    const stage = $('.mx-stage', view.root);
+    if (!g || !host) return;
+
+    const secs = secsRemaining();
+
+    if (uiState.collapsed) {
+      host.classList.add('hidden');
+      host.innerHTML = '';
+      view.gameSubheadEl?.classList.add('hidden');
+      stage?.classList.remove('has-game');
+      if (mini) {
+        const pool = g.pool ?? g.pot ?? 0;
+        mini.classList.remove('hidden');
+        mini.innerHTML = `
+          ${countdownRing(secs, 30)}
+          <span class="mx-mini-title">${esc(g.label)} · ${esc(g.state === 'betting' ? 'Bets open' : g.state)}</span>
+          <span class="spacer"></span>
+          ${pool ? `<span class="mx-mini-pool">🪙 Pool ${fmtK(pool)}</span>` : ''}
+          <button class="mx-mini-up" data-expand title="Open game table">▲</button>`;
+        $('[data-expand]', mini).onclick = () => { uiState.collapsed = false; render(); };
+      }
+      return;
+    }
+
+    mini?.classList.add('hidden');
+    if (mini) mini.innerHTML = '';
+    host.classList.remove('hidden');
+    view.gameSubheadEl?.classList.remove('hidden');
+    stage?.classList.add('has-game');
+
+    if (g.type === 'royalebattle') renderRoyale(host, g, secs);
+    else if (g.type === 'lowcard') renderLowcard(host, g, secs);
+    else if (g.type === 'dice') renderDice(host, g, secs);
+    else if (g.type === 'teenpatti') renderTeenPatti(host, g, secs);
+  }
+
+  function applyRevealFinishDom() {
+    const g = uiState.game;
+    const rev = g?.reveal;
+    const host = view.gameBarEl;
+    if (!g || g.type !== 'royalebattle' || g.state !== 'reveal' || !rev || !host) return;
+    const pill = $('[data-rb-pill]', host);
+    if (pill) {
+      pill.classList.remove('open');
+      pill.classList.add('win');
+      pill.textContent = `${String(rev.winSide || '').toUpperCase()} wins`;
+    }
+    const redTag = $('[data-rb-hand="red"]', host);
+    if (redTag) redTag.textContent = rev.redHand || '';
+    const blueTag = $('[data-rb-hand="blue"]', host);
+    if (blueTag) blueTag.textContent = rev.blueHand || '';
+    const winCard = $(`.rb-side-card.${rev.winSide}`, host);
+    if (winCard) winCard.classList.add('winner');
+    if (rev.winHandKey) {
+      const winCat = $(`.rb-cat-tile[data-rbopt="${rev.winHandKey}"]`, host);
+      if (winCat) winCat.classList.add('winner');
+    }
+    const cta = $('[data-place-bet]', host);
+    if (cta) cta.textContent = `🏆 ${String(rev.winSide || '').toUpperCase()} won (${rev.winHandName || ''})`;
+  }
+
+  // --- 1. EXACT MIGX ROYALE BATTLE GUI -------------------------------------
+  function renderRoyale(host, g, secs) {
+    const t = g.tallies || { red: 0, blue: 0, streakSide: null, streakCount: 0 };
+    const streakTxt = t.streakSide && t.streakCount > 1
+      ? ` · <span class="rb-st-${t.streakSide}">${t.streakSide === 'red' ? 'Red' : 'Blue'} ×${t.streakCount} in a row</span>`
+      : '';
+    const hist = g.history || [];
+    const rev = g.reveal;
+    const isBetting = g.state === 'betting';
+    const revealComplete = !!(rev && uiState.revealDone);
+    const revealElapsed = rev ? Math.max(0, Date.now() - uiState.revealStartedAt) : 0;
+    const totalPool = g.pool ?? (
+      (g.sides?.red?.total || 0) + (g.sides?.blue?.total || 0) +
+      Object.values(g.categories || {}).reduce((s, c) => s + (c?.total || 0), 0)
+    );
+
+    const sideSub = (s) => s?.count
+      ? `<div class="rb-bettors">${(s.bettors || []).map((b) => avatarHtml(b.avatar, b.username, 'xs')).join('')}</div>
+         <div class="rb-in">${fmtK(s.total)} in · ${s.count} bettor${s.count === 1 ? '' : 's'}</div>`
+      : `<div class="rb-nobets">No bets yet</div>`;
+
+    const selInfo = uiState.rbSelected ? RB_LABELS[uiState.rbSelected] : null;
+
+    const renderRevealCards = (side, cards) => {
+      const sched = RB_REVEAL_SCHEDULE[side];
+      return `<div class="gk-reveal">${(cards || []).map((c, idx) => {
+        const s = sched[idx] || { delay: idx * 700, dur: 950 };
+        const already = revealComplete || revealElapsed >= s.delay + s.dur;
+        return gkFlipCard(c, 'gk-tp', {
+          delayMs: s.delay - revealElapsed,
+          durationMs: s.dur,
+          alreadyRevealed: already,
+        });
+      }).join('')}</div>`;
+    };
+
+    host.innerHTML = `
+      <div class="mx-game-shell">
+        <div class="mx-game-capsule">
+          ${countdownRing(secs, 30)}
+          <span class="mx-g-title">Royale Battle</span>
+          <span class="mx-g-pill ${isBetting || !revealComplete ? 'open' : 'win'}" data-rb-pill>${isBetting ? 'Bets open' : revealComplete ? `${esc(rev?.winSide?.toUpperCase())} wins` : 'Revealing…'}</span>
+          <span class="mx-g-meta">${totalPool ? `pool ${fmtK(totalPool)}` : ''}</span>
+          <span class="spacer"></span>
+          <button class="mx-g-ic" data-collapse title="Minimize to chat">▾</button>
+        </div>
+
+        <div class="rb-board">
+          <div class="rb-history-box">
+            <div class="rb-hist-head">
+              <span class="rb-hist-title">Last rounds</span>
+              <span class="rb-hist-tallies"><span class="rb-c-red">Red ${t.red}</span> · <span class="rb-c-blue">Blue ${t.blue}</span>${streakTxt}</span>
+            </div>
+            <div class="rb-beads">
+              ${hist.length
+                ? [...hist].reverse().slice(0, 24).map((h, i) => `<span class="rb-bead ${h.side} ${i === 0 ? 'latest' : ''}">${esc(h.handCode || '')}</span>`).join('')
+                : '<span class="rb-hist-empty">No rounds finished yet</span>'}
+            </div>
+            <div class="rb-hist-note">Past results only — every round is sealed before betting opens, so history can't predict the next one.</div>
+          </div>
+
+          <div class="rb-sides">
+            <button class="rb-side-card red ${uiState.rbSelected === 'red' ? 'selected' : ''} ${revealComplete && rev?.winSide === 'red' ? 'winner' : ''}" data-rbopt="red" ${!isBetting ? 'disabled' : ''}>
+              ${rev ? renderRevealCards('red', rev.redCards) : gkFanBack('gk-rb')}
+              <div class="rb-side-title"><span class="rb-c-red">Red</span> <span class="rb-odds red">1.8×</span></div>
+              ${rev ? `<div class="rb-hand-tag" data-rb-hand="red">${revealComplete ? esc(rev.redHand) : 'Revealing…'}</div>` : sideSub(g.sides?.red)}
+            </button>
+
+            <button class="rb-side-card blue ${uiState.rbSelected === 'blue' ? 'selected' : ''} ${revealComplete && rev?.winSide === 'blue' ? 'winner' : ''}" data-rbopt="blue" ${!isBetting ? 'disabled' : ''}>
+              ${rev ? renderRevealCards('blue', rev.blueCards) : gkFanBack('gk-rb')}
+              <div class="rb-side-title"><span class="rb-c-blue">Blue</span> <span class="rb-odds blue">1.8×</span></div>
+              ${rev ? `<div class="rb-hand-tag" data-rb-hand="blue">${revealComplete ? esc(rev.blueHand) : 'Revealing…'}</div>` : sideSub(g.sides?.blue)}
+            </button>
+          </div>
+
+          <div class="rb-sec-label">…or bet on the winning hand</div>
+          <div class="rb-cats-grid">
+            ${[
+              ['jutt', 'Jutt', '2.5×', 'pair'],
+              ['color', 'Color', '10×', 'flush'],
+              ['run', 'Run', '15×', 'sequence'],
+              ['doublerun', 'Double Run', '100×', 'pure seq.'],
+              ['tirel', 'Tirel', '150×', 'trio'],
+            ].map(([k, title, mult, sub]) => {
+              const c = g.categories?.[k] || { total: 0 };
+              return `<button class="rb-cat-tile ${uiState.rbSelected === k ? 'selected' : ''} ${revealComplete && rev?.winHandKey === k ? 'winner' : ''}" data-rbopt="${k}" ${!isBetting ? 'disabled' : ''}>
+                <div class="rb-cat-name">${title}</div>
+                <span class="rb-cat-mult">${mult}</span>
+                <div class="rb-cat-sub">${sub}${c.total ? ` · ${fmtK(c.total)}` : ''}</div>
+              </button>`;
+            }).join('')}
+          </div>
+          <div class="rb-footnote">Category bets pay only when the winning side has that hand; a category on the losing side does not win.</div>
+
+          <div class="rb-live-bets">
+            ${(g.bettorsSummary && g.bettorsSummary.length)
+              ? `<span class="rb-lb-lbl">🎯 Bids (${g.bettorsSummary.length}):</span>` +
+                g.bettorsSummary.map((b) => `<span class="rb-lb-pill ${b.userId === State.me?.id ? 'mine' : ''}"><b>${esc(b.name)}</b> ${esc(b.parts)}</span>`).join('')
+              : `<span class="rb-lb-empty">🎯 Live bids: No bets placed yet</span>`}
+          </div>
+
+          <div class="rb-chips-row">
+            ${RB_CHIPS.map((ch) => `<button class="rb-chip ${uiState.rbChip === ch.val ? 'active' : ''}" data-chip="${ch.val}">${ch.label}</button>`).join('')}
+            <button class="rb-chip rb-chip-custom" data-chip-custom>Custom</button>
+          </div>
+          <div class="rb-footnote">Any bet amount · double-tap a tile or tap bet repeatedly</div>
+
+          <button class="rb-place-btn ${selInfo && isBetting ? 'ready' : ''}" data-place-bet ${!selInfo || !isBetting ? 'disabled' : ''}>
+            ${selInfo && isBetting
+              ? `🪙 Bet ${uiState.rbChip.toLocaleString()} on ${selInfo.name} (${selInfo.mult})`
+              : isBetting
+                ? '🪙 Tap an option, then bet'
+                : revealComplete
+                  ? `🏆 ${esc(rev?.winSide?.toUpperCase())} won (${esc(rev?.winHandName)})`
+                  : '🃏 Revealing cards…'}
+          </button>
+
+          <div class="rb-footer-line">🃏 Bet on a side or a hand type</div>
+        </div>
+      </div>`;
+
+    $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+
+    $$('[data-chip]', host).forEach((b) => (b.onclick = () => {
+      uiState.rbChip = Number(b.dataset.chip);
+      render();
+    }));
+    $('[data-chip-custom]', host).onclick = () => {
+      const raw = String(prompt('Custom bet amount (1 – 1,000,000, e.g. 500, 50k, 1m):', String(uiState.rbChip)) || '').trim().toLowerCase().replace(/,/g, '');
+      if (!raw) return;
+      const m = raw.match(/^(\d+(?:\.\d+)?)([km])?$/);
+      const val = m ? Math.floor(Number(m[1]) * (m[2] === 'm' ? 1_000_000 : m[2] === 'k' ? 1_000 : 1)) : 0;
+      if (Number.isFinite(val) && val >= 1 && val <= 1_000_000) { uiState.rbChip = val; render(); }
+      else toast('Enter an amount between 1 and 1,000,000 coins', 'err');
+    };
+
+    $$('[data-rbopt]', host).forEach((b) => (b.onclick = () => {
+      if (!isBetting) return;
+      const opt = b.dataset.rbopt;
+      const now = Date.now();
+      if (uiState.lastTapOpt === opt && now - uiState.lastTapAt < 420) {
+        uiState.lastTapOpt = null;
+        sendCmd(`!bet ${opt} ${uiState.rbChip}`);
+        return;
+      }
+      uiState.lastTapOpt = opt;
+      uiState.lastTapAt = now;
+      uiState.rbSelected = opt;
+      render();
+    }));
+
+    $('[data-place-bet]', host).onclick = () => {
+      if (!uiState.rbSelected || !isBetting) return;
+      sendCmd(`!bet ${uiState.rbSelected} ${uiState.rbChip}`);
+    };
+  }
+
+  // --- 2. EXACT MIGX LOWCARD GREEN FELT TABLE (40x56px cards) ---------------
+  function renderLowcard(host, g, secs) {
+    const me = g.players.find((p) => p.id === State.me.id);
+    const canJoin = g.state === 'joining' && !me;
+    const canDraw = g.state === 'drawing' && me && me.alive && !me.drawn;
+    const aliveCount = g.players.filter((p) => p.alive).length;
+    const waitingCount = g.players.filter((p) => p.alive && !p.drawn).length;
+
+    host.innerHTML = `
+      <div class="mx-game-shell">
+        <div class="mx-game-capsule">
+          ${countdownRing(secs, 20)}
+          <span class="mx-g-title">Lowcard</span>
+          <span class="mx-g-pill open">${g.round ? `Round ${g.round}` : 'Joining'}</span>
+          <span class="mx-g-meta">${aliveCount} left${g.state === 'drawing' ? ` · ${waitingCount} waiting` : ''}</span>
+          <span class="spacer"></span>
+          <button class="mx-g-ic" data-collapse title="Minimize">▾</button>
+          <button class="mx-g-ic" data-gcmd="!stop" title="Stop">✕</button>
+        </div>
+
+        <div class="mx-felt-board">
+          <div class="mx-felt-table">
+            <div class="mx-felt-top">
+              <span class="mx-felt-pill">${g.round ? `Round ${g.round}` : 'Open to Join'}</span>
+              <span class="spacer"></span>
+              <span class="mx-felt-pill">👥 ${aliveCount} left</span>
+              <span class="mx-felt-pill">Entry ${g.bet} · Pot 🪙 ${g.pot}</span>
+            </div>
+
+            <div class="mx-lc-seats">
+              ${g.players.map((p) => {
+                const cObj = p.cardObj || parseCardText(p.card);
+                const showBack = g.state === 'drawing' && p.alive && !cObj;
+                let cardHtml = `<span class="gk-card slot gk-lc">${!p.alive ? '💀' : '✓'}</span>`;
+                if (cObj) {
+                  const lcKey = `${g.round || 0}:${p.id}:${cObj.rank}${cObj.suit}`;
+                  const already = uiState.lcSeenCards.has(lcKey);
+                  uiState.lcSeenCards.add(lcKey);
+                  cardHtml = gkFlipCard(cObj, 'gk-lc', { delayMs: 60, durationMs: 850, alreadyRevealed: already, lowest: !!cObj.isLowest });
+                } else if (showBack) {
+                  cardHtml = gkCardBack('gk-lc');
+                }
+                return `<div class="mx-lc-seat ${!p.alive ? 'out' : ''} ${cObj?.isLowest ? 'lowest' : ''}">
+                  ${cardHtml}
+                  <div class="mx-lc-player">
+                    <span class="mx-lc-av">${esc(p.name.slice(0, 1).toUpperCase())}</span>
+                    <span class="mx-lc-name">${esc(p.name)}</span>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+
+            <div class="mx-felt-bottom">
+              <span class="mx-felt-rule">Lowest card is out</span>
+            </div>
+          </div>
+
+          <div class="mx-felt-cta-row">
+            ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">Join LowCard (${g.bet})</button>` : ''}
+            ${canDraw ? `<button class="rb-place-btn ready" data-gcmd="!d">🃏 Draw Card</button>` : ''}
+            ${!canJoin && !canDraw ? `<div class="mx-watch-pill">${
+              g.state === 'joining' && me
+                ? `✓ You joined (${g.players.length} in) — waiting for players…`
+                : g.state === 'drawing' && me && me.drawn
+                  ? `✓ You drew ${esc(me.card || '')} — waiting for others`
+                  : `👁 You're watching — start next game with /lowcard or !start`
+            }</div>` : ''}
+          </div>
+        </div>
+      </div>`;
+
+    $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+  }
+
+  // --- 3. MIGX EMERALD DICE TABLE -------------------------------------------
+  function renderDice(host, g, secs) {
+    const me = g.players.find((p) => p.id === State.me.id);
+    const canJoin = g.state === 'joining' && !me;
+
+    host.innerHTML = `
+      <div class="mx-game-shell">
+        <div class="mx-game-capsule">
+          ${countdownRing(secs, 25)}
+          <span class="mx-g-title">Dice</span>
+          <span class="mx-g-pill open">Entry ${g.bet}</span>
+          <span class="mx-g-meta">pot ${fmtK(g.pot)}</span>
+          <span class="spacer"></span>
+          <button class="mx-g-ic" data-collapse title="Minimize">▾</button>
+          <button class="mx-g-ic" data-gcmd="!stop" title="Stop">✕</button>
+        </div>
+
+        <div class="mx-felt-board">
+          <div class="mx-felt-table">
+            <div class="mx-felt-top">
+              <span class="mx-felt-pill">2d6 Roll-Off</span>
+              <span class="spacer"></span>
+              <span class="mx-felt-pill">Entry ${g.bet} · Pot 🪙 ${g.pot}</span>
+            </div>
+            <div class="mx-lc-seats">
+              ${g.players.map((p) => `
+                <div class="mx-lc-seat">
+                  <div class="mx-dice-box">${p.total ? `🎲 ${p.total}` : '🎲'}</div>
+                  <div class="mx-lc-player">
+                    <span class="mx-lc-av">${esc(p.name.slice(0, 1).toUpperCase())}</span>
+                    <span class="mx-lc-name">${esc(p.name)}</span>
+                  </div>
+                </div>`).join('')}
+            </div>
+            <div class="mx-felt-bottom"><span class="mx-felt-rule">Highest 2d6 total wins the pot</span></div>
+          </div>
+          <div class="mx-felt-cta-row">
+            ${canJoin
+              ? `<button class="rb-place-btn ready" data-gcmd="!j">🎲 Join Dice (${g.bet})</button>`
+              : `<div class="mx-watch-pill">✓ Joined — auto-rolling when timer ends</div>`}
+          </div>
+        </div>
+      </div>`;
+
+    $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+  }
+
+  // --- 4. EXACT MIGX TEEN PATTI OVAL FELT TABLE (22x30.8px cards) -----------
+  function renderTeenPatti(host, g, secs) {
+    const me = g.players.find((p) => p.id === State.me.id);
+    const canJoin = g.state === 'joining' && !me;
+    const myTurn = g.state === 'playing' && g.turnUserId === State.me.id;
+    const hand = uiState.tpHand;
+
+    host.innerHTML = `
+      <div class="mx-game-shell">
+        <div class="mx-game-capsule">
+          ${countdownRing(secs, 25)}
+          <span class="mx-g-title">Teen Patti</span>
+          <span class="mx-g-pill open">Boot ${g.boot}</span>
+          <span class="mx-g-meta">${g.activeCount}/${g.players.length} in · pot ${fmtK(g.pot)}</span>
+          <span class="spacer"></span>
+          <button class="mx-g-ic" data-collapse title="Minimize">▾</button>
+          <button class="mx-g-ic" data-gcmd="!stop" title="Stop">✕</button>
+        </div>
+
+        <div class="mx-felt-board">
+          <div class="mx-tp-oval">
+            <div class="mx-tp-center-pot">
+              <span class="mx-tp-pot-pill">🪙 Pot <b>${Number(g.pot || 0).toLocaleString()}</b></span>
+              <span class="mx-tp-stake">Stake ${g.stake}</span>
+            </div>
+            <div class="mx-tp-seats">
+              ${g.players.map((p) => {
+                const isMe = p.id === State.me.id;
+                const showMyCards = isMe && g.state === 'playing' && !p.packed && hand?.seen && hand?.cards?.length;
+                let tpCardsHtml = gkFanBack('gk-tp');
+                if (showMyCards) {
+                  const tpKey = hand.cards.map((c) => c.label || `${c.rank}${c.suit}`).join('');
+                  const already = uiState.tpSeenKey === tpKey;
+                  uiState.tpSeenKey = tpKey;
+                  tpCardsHtml = `<div class="gk-reveal">${hand.cards.map((c, idx) => gkFlipCard(c, 'gk-tp', {
+                    delayMs: idx * 320,
+                    durationMs: 900,
+                    alreadyRevealed: already,
+                  })).join('')}</div>`;
+                }
+                return `<div class="mx-tp-seat ${p.packed ? 'packed' : ''} ${p.id === g.turnUserId ? 'turn' : ''}">
+                  ${tpCardsHtml}
+                  <div class="mx-tp-name">${esc(p.name)}</div>
+                  <span class="mx-tp-tag ${p.packed ? 'packed' : p.seen ? 'seen' : ''}">
+                    ${p.packed ? '✕ Packed' : p.seen ? '👁 Seen' : 'Blind'}
+                  </span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="mx-felt-cta-row">
+            ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">👑 Join Teen Patti (${g.boot})</button>` : ''}
+            ${g.state === 'playing' && me && !me.packed && hand && !hand.seen
+              ? `<button class="mx-tp-btn cyan" data-gcmd="!see">👁 See</button>` : ''}
+            ${myTurn ? `
+              <button class="mx-tp-btn coral" data-gcmd="!bet">Bet ${g.stake}</button>
+              <button class="mx-tp-btn amber" data-gcmd="!raise">Raise ${(g.stake * 2).toLocaleString()}</button>
+              ${g.activeCount === 2 ? `<button class="mx-tp-btn green" data-gcmd="!show">Show</button>` : ''}
+              <button class="mx-tp-btn dark" data-gcmd="!pack">Pack</button>
+            ` : (!canJoin ? `<div class="mx-watch-pill">${g.state === 'joining' ? `Joined (${g.players.length}) — waiting for table…` : g.turnName ? `⏳ ${esc(g.turnName)}'s turn` : 'Watching table'}</div>` : '')}
+          </div>
+        </div>
+      </div>`;
+
+    $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+  }
+
+  return {
+    setGame,
+    syncTick,
+    setHand,
+    destroy: () => {
+      ensureTicker(false);
+      clearRevealTimer();
+      view.gameBarEl?.removeEventListener('pointerdown', onPtrDown);
+      window.removeEventListener('pointerup', onPtrEnd);
+      window.removeEventListener('pointercancel', onPtrEnd);
+    },
+  };
+}

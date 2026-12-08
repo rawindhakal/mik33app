@@ -1,0 +1,356 @@
+import { api, auth } from './api.js';
+import { $, $$, el, esc, avatarHtml, toast } from './ui.js';
+import { initTheme } from './theme.js';
+import { Tabs } from './tabs.js';
+import { renderHub } from './views/hub.js';
+import { renderHome } from './views/home.js';
+import { renderRooms } from './views/rooms.js';
+import { renderBuzz } from './views/buzz.js';
+import { renderMarket } from './views/market.js';
+import { renderLeaderboard } from './views/leaderboard.js';
+import { renderProfile, promptCompleteProfile } from './views/profile.js';
+import { renderFunZone } from './views/funzone.js';
+import { renderNotifications } from './views/notifications.js';
+import { renderNearby } from './views/nearby.js';
+import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms } from './views/chat.js';
+import { viewUser } from './views/usermodal.js';
+
+// --- Global app state -------------------------------------------------------
+export const State = {
+  me: null,
+  socket: null,
+  online: new Set(),
+  alerts: [],
+  unread: 0,
+  ownedEmotePacks: [],
+  release: null,
+};
+
+async function loadReleaseInfo() {
+  try {
+    const r = await fetch('/api/version', { cache: 'no-store' }).then((x) => x.json());
+    State.release = r;
+    const badge = $('#auth-beta-badge');
+    if (badge && r?.version) {
+      badge.textContent = `${r.isBeta ? '🧪 BETA RELEASE' : '🚀 RELEASE'} · v${r.version}`;
+    }
+    const meta = $('#auth-dl-meta');
+    if (meta && r?.version) {
+      meta.textContent = `v${r.version}${r.apkSizeMb ? ` · ${r.apkSizeMb} MB` : ''} · Direct Android APK`;
+    }
+    const dlBox = $('#auth-dl-box');
+    if (dlBox && r && r.apkAvailable === false) {
+      const btn = $('#auth-apk-dl');
+      if (btn) { btn.textContent = 'Building…'; btn.style.opacity = '0.6'; }
+    }
+  } catch {}
+}
+
+export { openRoomTab };
+
+// --- Boot -------------------------------------------------------------------
+async function boot() {
+  initTheme();
+  loadReleaseInfo();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  wireAuth();
+  if (auth.token) {
+    try { const { user } = await api.get('/auth/me'); await onAuthed(user); return; }
+    catch { auth.token = null; }
+  }
+  $('#app').classList.add('hidden');
+  $('#auth').classList.remove('hidden');
+}
+
+// --- Auth screen ------------------------------------------------------------
+function wireAuth() {
+  $$('.tab').forEach((t) => (t.onclick = () => {
+    $$('.tab').forEach((x) => x.classList.remove('active'));
+    t.classList.add('active');
+    $('#login-form').classList.toggle('hidden', t.dataset.tab !== 'login');
+    $('#register-form').classList.toggle('hidden', t.dataset.tab !== 'register');
+    $('#auth-error').textContent = '';
+  }));
+  const regUserInput = $('#register-form input[name="username"]');
+  if (regUserInput) {
+    regUserInput.addEventListener('input', () => {
+      const lower = regUserInput.value.toLowerCase();
+      if (regUserInput.value !== lower) regUserInput.value = lower;
+    });
+  }
+  $('#login-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    await doAuth('/auth/login', { login: String(f.get('login') || '').trim().toLowerCase(), password: f.get('password') });
+  };
+  $('#register-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    await doAuth('/auth/register', {
+      username: String(f.get('username') || '').trim().toLowerCase(),
+      email: String(f.get('email') || '').trim().toLowerCase(),
+      password: f.get('password'),
+    });
+  };
+}
+
+async function doAuth(path, body) {
+  $('#auth-error').textContent = '';
+  try { const { token, user } = await api.post(path, body); auth.token = token; await onAuthed(user); }
+  catch (err) { $('#auth-error').textContent = err.message; }
+}
+
+// --- After login ------------------------------------------------------------
+async function onAuthed(user) {
+  State.me = user;
+  $('#auth').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+
+  connectSocket();
+
+  Tabs.init();
+  Tabs.renderers = {
+    hub: renderHub,
+    home: renderHome,
+    rooms: renderRooms,
+    buzz: renderBuzz,
+    funzone: renderFunZone,
+    notifications: renderNotifications,
+    market: renderMarket,
+    nearby: renderNearby,
+    leaderboard: renderLeaderboard,
+    profile: renderProfile,
+    room: (elm, tab) => mountRoomView(elm, tab.room),
+  };
+  Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
+
+  // Pinned modern mig33 tabs: Home, Chatrooms, Buzz, and My Friends.
+  Tabs.open({ id: 'hub', type: 'hub', title: 'Home', icon: '🏠', pinned: true });
+  Tabs.open({ id: 'rooms', type: 'rooms', title: 'Chatrooms', icon: '💬', pinned: true });
+  Tabs.open({ id: 'buzz', type: 'buzz', title: 'Buzz', icon: '⚡', pinned: true });
+  Tabs.open({ id: 'home', type: 'home', title: 'My Friends', icon: '👥', pinned: true });
+
+  wireRail();
+  renderRailUser();
+  api.get('/store/catalog').then((c) => { State.ownedEmotePacks = c.owned?.emotePacks || []; }).catch(() => {});
+  await loadAlerts();
+
+  // First sign-in: ask for gender + date of birth to complete the profile.
+  if (!State.me.profileComplete) promptCompleteProfile();
+}
+
+// --- Icon rail (orange mig33 dock) ------------------------------------------
+function wireRail() {
+  $$('[data-open]', $('#rail')).forEach((b) => (b.onclick = () => openTab(b.dataset.open)));
+  $('#rail-user').onclick = () => openTab('profile');
+}
+
+const TAB_META = {
+  hub: ['hub', '🏠', 'Home', true],
+  home: ['home', '👥', 'My Friends', true],
+  rooms: ['rooms', '💬', 'Chatrooms', true],
+  buzz: ['buzz', '⚡', 'Buzz', true],
+  funzone: ['funzone', '🎮', 'Games', false],
+  notifications: ['notifications', '❗', 'migAlerts', false],
+  market: ['market', '🛒', 'Store', false],
+  nearby: ['nearby', '🌍', 'migWorld', false],
+  leaderboard: ['leaderboard', '🏆', 'Leaders', false],
+  profile: ['profile', '😀', 'My Profile', false],
+};
+
+export function openTab(type) {
+  const m = TAB_META[type];
+  if (!m) return;
+  Tabs.open({ id: m[0], type, icon: m[1], title: m[2], pinned: m[3] });
+}
+
+export function renderRailUser() {
+  const u = State.me;
+  $('#rail-user').innerHTML = `<span class="rail-ava">${avatarHtml(u.avatar, u.username, 'sm', u.activeFrame)}</span><span class="st-dot ${u.status}"></span>`;
+}
+
+function logout() { auth.token = null; State.socket?.disconnect(); location.reload(); }
+export { logout };
+
+// --- Alerts (mikAlert) ------------------------------------------------------
+export async function loadAlerts() {
+  try {
+    const { alerts } = await api.get('/friends/alerts');
+    State.alerts = alerts || [];
+    State.unread = State.alerts.filter((a) => !a.isRead).length;
+    renderAlertBadge();
+    emit('alerts-updated');
+  } catch {}
+}
+function renderAlertBadge() {
+  const badge = $('#alert-badge');
+  if (badge) {
+    badge.textContent = State.unread > 99 ? '99+' : String(State.unread);
+    badge.classList.toggle('hidden', State.unread === 0);
+  }
+  document.querySelectorAll('[data-alert-count]').forEach((el) => {
+    el.textContent = State.unread > 99 ? '99+' : String(State.unread);
+    el.classList.toggle('hidden', State.unread === 0);
+  });
+}
+export async function markAlertsRead() {
+  if (State.unread === 0) return;
+  try { await api.post('/friends/alerts/read'); } catch {}
+  State.alerts = State.alerts.map((a) => ({ ...a, isRead: true }));
+  State.unread = 0;
+  renderAlertBadge();
+  emit('alerts-updated');
+}
+export async function markAlertRead(id) {
+  const target = State.alerts.find((a) => a.id === id);
+  if (!target || target.isRead) return;
+  target.isRead = true;
+  State.unread = State.alerts.filter((a) => !a.isRead).length;
+  renderAlertBadge();
+  emit('alerts-updated');
+  try { await api.post(`/friends/alerts/${id}/read`); } catch {}
+}
+export async function deleteAlert(id) {
+  State.alerts = State.alerts.filter((a) => a.id !== id);
+  State.unread = State.alerts.filter((a) => !a.isRead).length;
+  renderAlertBadge();
+  emit('alerts-updated');
+  try { await api.del(`/friends/alerts/${id}`); } catch {}
+}
+export async function clearAlerts(all = false) {
+  try { await api.del(all ? '/friends/alerts?all=1' : '/friends/alerts'); } catch {}
+  State.alerts = all ? [] : State.alerts.filter((a) => !a.isRead);
+  State.unread = State.alerts.filter((a) => !a.isRead).length;
+  renderAlertBadge();
+  emit('alerts-updated');
+}
+
+// --- Socket -----------------------------------------------------------------
+function connectSocket() {
+  const socket = io({
+    auth: { token: auth.token },
+    transports: ['websocket', 'polling'],
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+  });
+  State.socket = socket;
+  let hasConnectedOnce = false;
+  socket.on('connect', () => {
+    if (hasConnectedOnce) rejoinOpenRooms();
+    hasConnectedOnce = true;
+  });
+  socket.on('connect_error', (e) => { if (e.message === 'unauthorized') logout(); });
+
+  // Keep session & rooms alive when minimizing/switching tabs!
+  if (!window.__migKeepAliveBound) {
+    window.__migKeepAliveBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && State.socket) {
+        if (!State.socket.connected) State.socket.connect();
+        else rejoinOpenRooms();
+      }
+    });
+    setInterval(() => {
+      if (State.socket?.connected) State.socket.emit('session:ping');
+    }, 30000);
+  }
+
+  socket.on('friend:status', (d) => {
+    if (d?.userId) d.online ? State.online.add(d.userId) : State.online.delete(d.userId);
+    emit('friend:status', d);
+  });
+  socket.on('friend:update', () => emit('friend:update', {}));
+
+  socket.on('mikAlert', (alert) => {
+    State.alerts.unshift(alert);
+    State.unread++;
+    renderAlertBadge();
+    emit('mikAlert', alert);
+    emit('alerts-updated');
+  });
+
+  socket.on('xp', (p) => { State.me.progress = p; State.me.xp = p.xp; State.me.level = p.level; emit('me-updated'); });
+  socket.on('credit', ({ mikCredit }) => { State.me.mikCredit = mikCredit; emit('me-updated'); });
+  socket.on('gift:received', (g) => {
+    State.me.giftsReceived = (State.me.giftsReceived || 0) + 1;
+    State.me.giftsWorth = (State.me.giftsWorth || 0) + (g.price || 0);
+  });
+  socket.on('dm:offline', (list) => showOfflineDMs(list));
+  socket.on('dm:incoming', (data) => { receiveDmIncoming(data); });
+  socket.on('levelup', ({ level }) => {
+    State.me.level = level;
+    refreshMe();
+  });
+  socket.on('achievement', () => {});
+  socket.on('sale', () => {});
+  socket.on('role-changed', () => { refreshMe(); });
+  socket.on('profile-updated', () => { refreshMe(); });
+  socket.on('banned', ({ reason }) => { alert(`You have been banned. ${reason || ''}`); logout(); });
+
+  socket.on('room:created', () => emit('rooms-changed'));
+  socket.on('room:deleted', ({ roomId }) => { emit('rooms-changed'); Tabs.close('room:' + roomId); });
+  socket.on('room:count', (d) => emit('room:count', d));
+  socket.on('room:kicked', ({ roomId }) => { Tabs.close('room:' + roomId); emit('rooms-changed'); });
+  socket.on('room:muted', () => {});
+  socket.on('buzz:new', (item) => emit('buzz:new', item));
+  socket.on('buzz:like', (d) => emit('buzz:like', d));
+
+  chatSocketHandlers(socket);
+}
+
+// Dispatch a DOM event so whichever view is mounted can react.
+function emit(name, detail = {}) { document.dispatchEvent(new CustomEvent('mik:' + name, { detail })); }
+export { emit };
+
+// Re-fetch self + repaint views that depend on it.
+export async function refreshMe() {
+  try {
+    const { user } = await api.get('/auth/me');
+    State.me = user;
+    renderRailUser();
+    api.get('/store/catalog').then((c) => { State.ownedEmotePacks = c.owned?.emotePacks || []; }).catch(() => {});
+    emit('me-updated');
+  } catch {}
+}
+
+document.addEventListener('mik:me-updated', () => {
+  if (Tabs.active === 'home') Tabs.refresh('home');
+  if (Tabs.active === 'hub') Tabs.refresh('hub');
+});
+
+// Auto-popup messages that arrived while the user was offline.
+function showOfflineDMs(list) {
+  if (!list?.length) return;
+  const root = $('#modal-root');
+  const bg = el(`
+    <div class="modal-bg"><div class="modal">
+      <h3>💬 Messages while you were away</h3>
+      <div class="flex-col" style="max-height:50vh;overflow-y:auto">
+        ${list.map((m) => `
+          <div class="card" style="padding:10px">
+            <div class="row-between"><b>@${esc(m.from || 'someone')}</b>
+              <button class="btn-primary btn-sm" data-open="${m.senderId}">Open chat</button></div>
+            <div style="margin-top:4px">${esc(m.content)}</div>
+          </div>`).join('')}
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn-ghost" data-close style="flex:1">Close</button></div>
+    </div></div>`);
+  root.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelector('[data-close]').onclick = close;
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+  bg.querySelectorAll('[data-open]').forEach((b) => (b.onclick = async () => {
+    try { const { room } = await api.post('/rooms/dm', { userId: Number(b.dataset.open) }); close(); openRoomTab(room); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// Clicking any element marked [data-viewuser="<id>"] opens that user's profile.
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-viewuser]');
+  if (t && t.dataset.viewuser) { e.preventDefault(); viewUser(Number(t.dataset.viewuser)); }
+});
+
+boot();

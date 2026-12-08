@@ -1,0 +1,1028 @@
+import fs from 'fs';
+import { Router } from 'express';
+import { config } from '../config.js';
+import { db, getAllSettings, setSetting, getSetting } from '../db.js';
+import { authRequired, adminOnly, staffOnly } from '../middleware.js';
+import { publicUser, hashPassword } from '../auth.js';
+import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
+import { io, isOnline, onlineUserIds, roomCount } from '../realtime.js';
+import { pushAlert } from '../alerts.js';
+import { botSay } from '../bot.js';
+import { postBuzz } from '../buzz.js';
+import { getActiveGamesSummary, forceStopGame, getRoyaleControl, setRoyaleControl } from '../games.js';
+import { listAdminGifts, createAdminGift, updateAdminGift, deleteAdminGift } from '../gifts.js';
+import {
+  getBotStatsSummary, getBotConfig, updateBotConfig,
+  spawnRandomBots, reloadBotCache, rebalanceBotsAcrossRooms,
+  triggerBotWave, emitBotMessage, emitBotMessageWithTyping, broadcastAllRoomCounts,
+  totalBotsCount, totalActiveBotsCount,
+  enterBotsToRoom, removeBotsFromRoom, floodRoomText, stopRoomFlood,
+  makeBotsPlayGame, makeBotsSendGifts, startConversationInRoom,
+} from '../chatbots.js';
+
+export const adminRouter = Router();
+
+function logAudit(adminUser, action, target = '', detail = '') {
+  try {
+    db.prepare(
+      'INSERT INTO admin_audit_logs (admin_id, admin_name, action, target, detail) VALUES (?, ?, ?, ?, ?)'
+    ).run(adminUser?.id || null, adminUser?.username || 'system', String(action), String(target || ''), String(detail || '').slice(0, 300));
+  } catch {}
+}
+
+// Platform-wide statistics + 7-day analytics + role breakdown for the Super Admin dashboard.
+adminRouter.get('/stats', authRequired, staffOnly, (req, res) => {
+  const count = (sql, ...params) => db.prepare(sql).get(...params)?.c || 0;
+  const users = count('SELECT COUNT(*) c FROM users WHERE is_bot = 0');
+  const online = onlineUserIds().length;
+  const banned = count('SELECT COUNT(*) c FROM users WHERE is_banned = 1');
+  const muted = count("SELECT COUNT(*) c FROM room_members WHERE is_muted = 1 AND (muted_until IS NULL OR muted_until > datetime('now'))");
+  const moderators = count("SELECT COUNT(*) c FROM users WHERE role = 'moderator'");
+  const staff = count("SELECT COUNT(*) c FROM users WHERE role = 'staff'");
+  const admins = count("SELECT COUNT(*) c FROM users WHERE role IN ('admin','platform_admin','super_admin')");
+  const rooms = count("SELECT COUNT(*) c FROM rooms WHERE slug NOT LIKE 'dm-%'");
+  const messages = count('SELECT COUNT(*) c FROM messages WHERE is_deleted = 0');
+  const messagesToday = count("SELECT COUNT(*) c FROM messages WHERE is_deleted = 0 AND date(created_at) = date('now')");
+  const newUsersToday = count("SELECT COUNT(*) c FROM users WHERE is_bot = 0 AND date(created_at) = date('now')");
+  const gifts = count('SELECT COUNT(*) c FROM gifts');
+  const giftsToday = count("SELECT COUNT(*) c FROM gifts WHERE date(created_at) = date('now')");
+  const buzzPosts = count('SELECT COUNT(*) c FROM buzz_feed');
+  const buzzToday = count("SELECT COUNT(*) c FROM buzz_feed WHERE date(created_at) = date('now')");
+  const rewardsToday = count("SELECT COALESCE(SUM(amount),0) c FROM daily_claims WHERE claim_date = date('now')");
+  const rewardsClaimsToday = count("SELECT COUNT(*) c FROM daily_claims WHERE claim_date = date('now')");
+  const storePurchases = count('SELECT COUNT(*) c FROM user_items');
+  const gamesPlayed = count('SELECT COALESCE(SUM(games),0) c FROM game_stats') + count('SELECT COALESCE(SUM(games),0) c FROM lowcard_stats');
+  const circulation = count('SELECT COALESCE(SUM(mik_credit),0) c FROM users WHERE is_bot = 0');
+  const messagesMonth = count("SELECT COUNT(*) c FROM messages WHERE is_deleted = 0 AND created_at >= datetime('now','-30 days')");
+  const signupsMonth = count("SELECT COUNT(*) c FROM users WHERE is_bot = 0 AND created_at >= datetime('now','-30 days')");
+
+  // Build real 7-day engagement chart data
+  const days = [];
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    days.push({
+      date: iso,
+      label: dayNames[d.getUTCDay()],
+      messages: count('SELECT COUNT(*) c FROM messages WHERE is_deleted = 0 AND date(created_at) = ?', iso),
+      signups: count('SELECT COUNT(*) c FROM users WHERE is_bot = 0 AND date(created_at) = ?', iso),
+      gifts: count('SELECT COUNT(*) c FROM gifts WHERE date(created_at) = ?', iso),
+      rewards: count('SELECT COUNT(*) c FROM daily_claims WHERE claim_date = ?', iso),
+      buzz: count('SELECT COUNT(*) c FROM buzz_feed WHERE date(created_at) = ?', iso),
+    });
+  }
+
+  res.json({
+    users,
+    online,
+    banned,
+    muted,
+    moderators,
+    staff,
+    admins,
+    rooms,
+    messages,
+    messagesToday,
+    newUsersToday,
+    gifts,
+    giftsToday,
+    buzzPosts,
+    buzzToday,
+    rewardsToday,
+    rewardsClaimsToday,
+    storePurchases,
+    gamesPlayed,
+    circulation,
+    messagesMonth,
+    signupsMonth,
+    activeGames: getActiveGamesSummary().length,
+    botsTotal: totalBotsCount(),
+    botsActive: totalActiveBotsCount(),
+    series7d: days,
+    roleBreakdown: {
+      regular: Math.max(0, users - moderators - staff - admins),
+      moderators,
+      staff,
+      admins,
+      banned,
+    },
+  });
+});
+
+// Global instant search across users, rooms, and buzz posts.
+adminRouter.get('/search', authRequired, staffOnly, (req, res) => {
+  const raw = String(req.query.q || '').trim();
+  if (!raw) return res.json({ users: [], rooms: [], buzz: [] });
+  const q = `%${raw.replace(/[%_]/g, '')}%`;
+  const users = db.prepare('SELECT id, username, email, role, level, is_banned FROM users WHERE is_bot = 0 AND (username LIKE ? OR email LIKE ? OR display_name LIKE ?) ORDER BY id DESC LIMIT 6').all(q, q, q);
+  const rooms = db.prepare("SELECT id, name, icon, slug, capacity FROM rooms WHERE slug NOT LIKE 'dm-%' AND (name LIKE ? OR description LIKE ?) ORDER BY id ASC LIMIT 6").all(q, q);
+  const buzz = db.prepare('SELECT id, icon, headline, kind, created_at FROM buzz_feed WHERE headline LIKE ? OR detail LIKE ? ORDER BY id DESC LIMIT 5').all(q, q);
+  res.json({ users, rooms, buzz });
+});
+
+// Searchable, filterable user list.
+adminRouter.get('/users', authRequired, staffOnly, (req, res) => {
+  const q = `%${(req.query.q || '').replace(/[%_]/g, '')}%`;
+  const role = req.query.role || '';
+  const banned = req.query.banned || '';
+  let sql = 'SELECT * FROM users WHERE is_bot = 0 AND (username LIKE ? OR email LIKE ? OR display_name LIKE ?)';
+  const params = [q, q, q];
+  if (role) { sql += ' AND role = ?'; params.push(role); }
+  if (banned === '1') sql += ' AND is_banned = 1';
+  sql += ' ORDER BY id DESC LIMIT 150';
+  const rows = db.prepare(sql).all(...params);
+  res.json({
+    users: rows.map((u) => ({ ...publicUser(u, { includePrivate: true }), online: isOnline(u.id) })),
+  });
+});
+
+// Create / Add a new user directly from the Super Admin Panel (any username length, lowercase).
+adminRouter.post('/users', authRequired, adminOnly, (req, res) => {
+  const username = String(req.body?.username || '').trim().toLowerCase();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+  const displayName = String(req.body?.displayName || username).trim().slice(0, 40);
+  const role = String(req.body?.role || 'user');
+  const level = Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(req.body?.level) || 1)));
+  const mikCredit = Math.max(0, Math.floor(Number(req.body?.mikCredit ?? 100) || 0));
+
+  if (!/^[a-z0-9._-]{1,24}$/.test(username)) {
+    return res.status(400).json({ error: 'Username must be lowercase letters/numbers (1–24 chars, a–z, 0–9, ., _, -)' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email address is required' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  }
+  if (!['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(role)) {
+    return res.status(400).json({ error: 'Invalid role' });
+  }
+  if (['admin', 'platform_admin', 'super_admin'].includes(role) && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only a Super Admin can create Admin / Platform Admin / Super Admin accounts' });
+  }
+  const dup = db
+    .prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE')
+    .get(username, email);
+  if (dup) return res.status(409).json({ error: 'Username or email already exists' });
+
+  const palette = ['#0ea5e9', '#f97316', '#10b981', '#8b5cf6', '#ec4899', '#ef4444'];
+  const avatar = JSON.stringify({
+    type: 'initials',
+    value: username.slice(0, 2).toUpperCase(),
+    bg: palette[Math.floor(Math.random() * palette.length)],
+  });
+  const xp = xpForLevel(level);
+  const info = db
+    .prepare(
+      `INSERT INTO users (username, email, password_hash, display_name, role, level, xp, mik_credit, avatar)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(username, email, hashPassword(password), displayName, role, level, xp, mikCredit, avatar);
+
+  const newId = Number(info.lastInsertRowid);
+  const guide = db.prepare("SELECT id FROM users WHERE username = 'mikguide'").get();
+  if (guide) {
+    db.prepare("INSERT OR IGNORE INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')").run(guide.id, newId);
+  }
+  const created = db.prepare('SELECT * FROM users WHERE id = ?').get(newId);
+  logAudit(req.user, 'user:create', `@${username}`, `role=${role}, level=${level}, credit=${mikCredit}`);
+  res.json({ ok: true, user: publicUser(created, { includePrivate: true }) });
+});
+
+// Edit a user's username, profile fields, or clear Transfer PIN (admin only).
+adminRouter.patch('/users/:id', authRequired, adminOnly, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.role === 'super_admin' && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only a Super Admin can edit a Super Admin' });
+  }
+  const { username, displayName, email, country, bio, clearTransferPin } = req.body || {};
+  if (typeof username === 'string' && username.trim()) {
+    const cleanUsername = username.trim().replace(/^@/, '').toLowerCase();
+    if (!/^[a-z0-9._-]{1,24}$/.test(cleanUsername)) {
+      return res.status(400).json({ error: 'Username must be lowercase letters/numbers (1–24 chars, a–z, 0–9, ., _, -)' });
+    }
+    if (cleanUsername !== target.username.toLowerCase()) {
+      const dup = db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE AND id != ?').get(cleanUsername, target.id);
+      if (dup) return res.status(409).json({ error: `Username @${cleanUsername} is already taken` });
+      db.prepare('UPDATE users SET username = ? WHERE id = ?').run(cleanUsername, target.id);
+      if (typeof displayName !== 'string' && String(target.display_name || '').toLowerCase() === target.username.toLowerCase()) {
+        db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(cleanUsername, target.id);
+      }
+      io?.to(`user:${target.id}`).emit('profile-updated', { username: cleanUsername });
+      io?.emit('rooms-changed');
+      pushAlert(target.id, 'system', { text: `Your username was changed to @${cleanUsername} by an admin.` });
+    }
+  }
+  if (typeof displayName === 'string') {
+    db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(displayName.trim().slice(0, 40), target.id);
+  }
+  if (typeof email === 'string' && email.trim()) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return res.status(400).json({ error: 'Invalid email' });
+    const dup = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE AND id != ?').get(cleanEmail, target.id);
+    if (dup) return res.status(409).json({ error: 'Email already in use' });
+    db.prepare('UPDATE users SET email = ? WHERE id = ?').run(cleanEmail, target.id);
+  }
+  if (typeof country === 'string') {
+    db.prepare('UPDATE users SET country = ? WHERE id = ?').run(country.trim().slice(0, 60), target.id);
+  }
+  if (typeof bio === 'string') {
+    db.prepare('UPDATE users SET bio = ? WHERE id = ?').run(bio.trim().slice(0, 280), target.id);
+  }
+  if (clearTransferPin) {
+    db.prepare("UPDATE users SET transfer_pin = '' WHERE id = ?").run(target.id);
+  }
+  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id);
+  logAudit(req.user, 'user:edit', `@${fresh.username}`, `old=@${target.username}${clearTransferPin ? ', cleared PIN' : ''}`);
+  res.json({ ok: true, user: publicUser(fresh, { includePrivate: true }) });
+});
+
+// Ban / unban (staff).
+adminRouter.post('/users/:id/ban', authRequired, staffOnly, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.role === 'super_admin') return res.status(403).json({ error: 'Cannot ban the super admin' });
+  if (target.role === 'admin' && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only the super admin can ban an admin' });
+  }
+  const ban = req.body.banned ? 1 : 0;
+  db.prepare('UPDATE users SET is_banned = ?, ban_reason = ? WHERE id = ?').run(
+    ban,
+    ban ? (req.body.reason || 'Violation of platform rules') : '',
+    target.id
+  );
+  if (ban) io?.to(`user:${target.id}`).emit('banned', { reason: req.body.reason || '' });
+  logAudit(req.user, ban ? 'user:ban' : 'user:unban', `@${target.username}`, ban ? (req.body.reason || '') : 'unbanned');
+  res.json({ ok: true });
+});
+
+// Change global role (admin only).
+adminRouter.post('/users/:id/role', authRequired, adminOnly, (req, res) => {
+  const { role } = req.body || {};
+  if (!['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(role)) {
+    return res.status(400).json({ error: 'Invalid role' });
+  }
+  if (['admin', 'platform_admin', 'super_admin'].includes(role) && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only a Super Admin can assign Admin / Platform Admin / Super Admin roles' });
+  }
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (['platform_admin', 'super_admin'].includes(target.role) && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only a Super Admin can change a Platform Admin or Super Admin' });
+  }
+  db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, target.id);
+  io?.to(`user:${target.id}`).emit('role-changed', { role });
+  logAudit(req.user, 'user:role', `@${target.username}`, `${target.role} -> ${role}`);
+  res.json({ ok: true });
+});
+
+// Reset a user's password (admin only).
+adminRouter.post('/users/:id/password', authRequired, adminOnly, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.role === 'super_admin' && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only a Super Admin can reset a Super Admin password' });
+  }
+  const pw = String(req.body.password || '');
+  if (pw.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?').run(
+    hashPassword(pw),
+    Math.floor(Date.now() / 1000),
+    target.id
+  );
+  res.json({ ok: true });
+});
+
+// Grant / deduct XP.
+adminRouter.post('/users/:id/xp', authRequired, staffOnly, (req, res) => {
+  const amount = Math.floor(Number(req.body.amount) || 0);
+  const progress = awardXp(Number(req.params.id), amount, `admin grant by ${req.user.username}`);
+  if (!progress) return res.status(404).json({ error: 'User not found' });
+  res.json({ ok: true, progress });
+});
+
+// Directly set a level.
+adminRouter.post('/users/:id/level', authRequired, adminOnly, (req, res) => {
+  let level = Math.floor(Number(req.body.level) || 1);
+  level = Math.min(MAX_LEVEL, Math.max(1, level));
+  const xp = xpForLevel(level);
+  db.prepare('UPDATE users SET level = ?, xp = ? WHERE id = ?').run(level, xp, req.params.id);
+  io?.to(`user:${req.params.id}`).emit('levelup', { level, bonusCoins: 0 });
+  res.json({ ok: true, level });
+});
+
+// Grant / deduct migCredit.
+adminRouter.post('/users/:id/credit', authRequired, adminOnly, (req, res) => {
+  const mikCredit = addCredit(
+    Number(req.params.id),
+    Math.floor(Number(req.body.amount) || 0),
+    `admin adjustment by ${req.user.username}`
+  );
+  const tUser = db.prepare('SELECT username FROM users WHERE id = ?').get(req.params.id);
+  logAudit(req.user, 'user:credit', `@${tUser?.username || req.params.id}`, `${Math.floor(Number(req.body.amount) || 0) >= 0 ? '+' : ''}${Math.floor(Number(req.body.amount) || 0)} coins`);
+  res.json({ ok: true, mikCredit });
+});
+
+// Delete a user.
+adminRouter.delete('/users/:id', authRequired, adminOnly, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.id === req.user.id) return res.status(400).json({ error: 'You cannot delete yourself' });
+  if (target.role === 'super_admin') return res.status(403).json({ error: 'Cannot delete the super admin' });
+  if (target.role === 'admin' && req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only the super admin can delete an admin' });
+  }
+  db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
+  logAudit(req.user, 'user:delete', `@${target.username}`, `id=${target.id}`);
+  res.json({ ok: true });
+});
+
+// --- Rooms Management (Super Admin) ----------------------------------------
+adminRouter.get('/rooms', authRequired, staffOnly, (req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT r.*, u.username AS owner_name,
+              (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id) AS member_count
+       FROM rooms r LEFT JOIN users u ON u.id = r.owner_id
+       WHERE r.slug NOT LIKE 'dm-%'
+       ORDER BY r.is_system DESC, r.id ASC`
+    )
+    .all();
+  res.json({ rooms: rows.map((r) => ({ ...r, live: roomCount(r.id) })) });
+});
+
+adminRouter.post('/rooms', authRequired, adminOnly, (req, res) => {
+  const { name, description, icon, capacity, isSystem, category } = req.body || {};
+  if (!name || name.trim().length < 2) return res.status(400).json({ error: 'Room name required' });
+  let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'room';
+  if (db.prepare('SELECT 1 FROM rooms WHERE slug = ?').get(slug)) {
+    slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+  const info = db
+    .prepare(
+      `INSERT INTO rooms (name, slug, description, icon, owner_id, is_system, capacity, category)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      name.trim().slice(0, 40),
+      slug,
+      String(description || '').slice(0, 200),
+      icon || '💬',
+      req.user.id,
+      isSystem ? 1 : 0,
+      Math.max(5, Math.min(500, Number(capacity) || 50)),
+      String(category || 'general')
+    );
+  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(info.lastInsertRowid);
+  io?.emit('room:created', room);
+  res.json({ room });
+});
+
+adminRouter.patch('/rooms/:id', authRequired, staffOnly, (req, res) => {
+  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
+  if (!room) return res.status(404).json({ error: 'Room not found' });
+  const { name, description, capacity, isLocked, announcement, category, ownerUsername } = req.body || {};
+  if (typeof name === 'string' && name.trim().length >= 2) {
+    db.prepare('UPDATE rooms SET name = ? WHERE id = ?').run(name.trim().slice(0, 40), room.id);
+  }
+  if (typeof description === 'string') db.prepare('UPDATE rooms SET description = ? WHERE id = ?').run(description.slice(0, 400), room.id);
+  if (capacity != null) db.prepare('UPDATE rooms SET capacity = ? WHERE id = ?').run(Math.max(5, Math.min(500, Number(capacity) || 50)), room.id);
+  if (typeof isLocked === 'boolean') db.prepare('UPDATE rooms SET is_locked = ? WHERE id = ?').run(isLocked ? 1 : 0, room.id);
+  if (typeof announcement === 'string') {
+    db.prepare('UPDATE rooms SET announcement = ? WHERE id = ?').run(announcement.slice(0, 300), room.id);
+    if (announcement.trim()) botSay(room.id, `📢  (Announcement): ${announcement.trim()}`);
+  }
+  if (typeof category === 'string') db.prepare('UPDATE rooms SET category = ? WHERE id = ?').run(category.slice(0, 30), room.id);
+  if (typeof ownerUsername === 'string' && ownerUsername.trim()) {
+    const cleanOwner = ownerUsername.trim().replace(/^@/, '');
+    const newOwner = db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE AND is_bot = 0').get(cleanOwner);
+    if (!newOwner) return res.status(404).json({ error: `User @${cleanOwner} not found` });
+    db.prepare('UPDATE rooms SET owner_id = ? WHERE id = ?').run(newOwner.id, room.id);
+    db.prepare("INSERT OR REPLACE INTO room_members (room_id, user_id, role) VALUES (?, ?, 'admin')").run(room.id, newOwner.id);
+  }
+  io?.emit('rooms-changed');
+  res.json({ ok: true });
+});
+
+adminRouter.delete('/rooms/:id', authRequired, adminOnly, (req, res) => {
+  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
+  if (!room) return res.status(404).json({ error: 'Room not found' });
+  if (room.slug === 'lobby') return res.status(400).json({ error: 'Cannot delete the main Lobby' });
+  db.prepare('DELETE FROM rooms WHERE id = ?').run(room.id);
+  io?.emit('room:deleted', { roomId: room.id });
+  res.json({ ok: true });
+});
+
+// --- Gifts Catalog Management (Super Admin) ---------------------------------
+adminRouter.get('/gifts', authRequired, staffOnly, (_req, res) => {
+  res.json({ gifts: listAdminGifts() });
+});
+
+adminRouter.post('/gifts', authRequired, adminOnly, (req, res) => {
+  const result = createAdminGift(req.body || {});
+  if (result.error) return res.status(result.status || 400).json({ error: result.error });
+  res.json(result);
+});
+
+adminRouter.patch('/gifts/:code', authRequired, adminOnly, (req, res) => {
+  const result = updateAdminGift(req.params.code, req.body || {});
+  if (result.error) return res.status(result.status || 400).json({ error: result.error });
+  res.json(result);
+});
+
+adminRouter.delete('/gifts/:code', authRequired, adminOnly, (req, res) => {
+  const result = deleteAdminGift(req.params.code);
+  if (result.error) return res.status(result.status || 400).json({ error: result.error });
+  res.json(result);
+});
+
+// --- Active Games Management ------------------------------------------------
+adminRouter.get('/games', authRequired, staffOnly, (req, res) => {
+  const active = getActiveGamesSummary();
+  const totals = db
+    .prepare('SELECT game, SUM(games) AS plays, SUM(wins) AS wins, SUM(won) AS total_won FROM game_stats GROUP BY game ORDER BY plays DESC')
+    .all();
+  res.json({ active, totals, royaleControl: getRoyaleControl() });
+});
+
+adminRouter.post('/games/royale-control', authRequired, adminOnly, (req, res) => {
+  const { side = 'auto', hand = 'auto', mode = 'once' } = req.body || {};
+  const updated = setRoyaleControl({
+    side: String(side),
+    hand: String(hand),
+    mode: String(mode),
+    updatedBy: req.user.username,
+  });
+  logAudit(req.user, 'royale:control', 'Royale Battle', `side=${updated.side}, hand=${updated.hand}, mode=${updated.mode}`);
+  res.json({ ok: true, royaleControl: updated });
+});
+
+adminRouter.post('/games/:roomId/stop', authRequired, staffOnly, (req, res) => {
+  const stopped = forceStopGame(Number(req.params.roomId), req.user);
+  res.json({ ok: true, stopped });
+});
+
+// --- Global Broadcast Announcement -----------------------------------------
+adminRouter.post('/broadcast', authRequired, adminOnly, (req, res) => {
+  const message = String(req.body?.message || '').trim().slice(0, 300);
+  const toRooms = !!req.body?.toRooms;
+  const toAlerts = req.body?.toAlerts !== false;
+  const toBuzz = !!req.body?.toBuzz;
+  if (!message) return res.status(400).json({ error: 'Message required' });
+
+  let alertCount = 0;
+  if (toAlerts) {
+    const users = db.prepare('SELECT id FROM users WHERE is_bot = 0 AND is_banned = 0').all();
+    for (const u of users) {
+      pushAlert(u.id, 'system', { message: `📢 ${message}` });
+      alertCount++;
+    }
+  }
+  let roomBroadcasts = 0;
+  if (toRooms) {
+    const rooms = db.prepare("SELECT id FROM rooms WHERE slug NOT LIKE 'dm-%'").all();
+    for (const r of rooms) {
+      if (roomCount(r.id) > 0) {
+        botSay(r.id, `📢 *Platform Announcement:* ${message}`);
+        roomBroadcasts++;
+      }
+    }
+  }
+  if (toBuzz) {
+    postBuzz({
+      kind: 'post',
+      actor: req.user,
+      icon: '📢',
+      headline: `[Official] ${message}`,
+      detail: `Platform announcement by @${req.user.username}`,
+    });
+  }
+  logAudit(req.user, 'broadcast', toBuzz ? 'Alerts/Rooms/Buzz' : 'Alerts/Rooms', message.slice(0, 120));
+  res.json({ ok: true, alertCount, roomBroadcasts, toBuzz });
+});
+
+// --- Buzz & Social Feed Moderation ------------------------------------------
+adminRouter.get('/buzz', authRequired, staffOnly, (req, res) => {
+  const kind = String(req.query.kind || '').trim();
+  const q = `%${String(req.query.q || '').trim().replace(/[%_]/g, '')}%`;
+  let sql = `SELECT b.*, u.username AS actor_name, u.role AS actor_role
+             FROM buzz_feed b LEFT JOIN users u ON u.id = b.actor_id
+             WHERE (b.headline LIKE ? OR b.detail LIKE ? OR COALESCE(u.username,'') LIKE ?)`;
+  const params = [q, q, q];
+  if (kind && kind !== 'all') { sql += ' AND b.kind = ?'; params.push(kind); }
+  sql += ' ORDER BY b.id DESC LIMIT 100';
+  res.json({ items: db.prepare(sql).all(...params) });
+});
+
+adminRouter.post('/buzz', authRequired, adminOnly, (req, res) => {
+  const headline = String(req.body?.headline || '').trim().slice(0, 200);
+  const detail = String(req.body?.detail || '').trim().slice(0, 280);
+  const icon = String(req.body?.icon || '📢').trim().slice(0, 8) || '📢';
+  if (!headline) return res.status(400).json({ error: 'Headline is required' });
+  const item = postBuzz({ kind: 'post', actor: req.user, icon, headline, detail });
+  logAudit(req.user, 'buzz:post', `#${item?.id || ''}`, headline.slice(0, 100));
+  res.json({ ok: true, item });
+});
+
+adminRouter.delete('/buzz/:id', authRequired, staffOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const row = db.prepare('SELECT id, headline FROM buzz_feed WHERE id = ?').get(id);
+  if (!row) return res.status(404).json({ error: 'Buzz post not found' });
+  db.prepare('DELETE FROM buzz_feed WHERE id = ?').run(id);
+  logAudit(req.user, 'buzz:delete', `#${id}`, row.headline?.slice(0, 100) || '');
+  res.json({ ok: true });
+});
+
+// --- Live Chat Messages Moderation ------------------------------------------
+adminRouter.get('/messages', authRequired, staffOnly, (req, res) => {
+  const q = `%${String(req.query.q || '').trim().replace(/[%_]/g, '')}%`;
+  const roomId = Number(req.query.roomId) || 0;
+  let sql = `SELECT m.id, m.room_id, m.user_id, m.content, m.is_deleted, m.is_action, m.created_at,
+                    u.username, u.role, u.is_bot, r.name AS room_name
+             FROM messages m
+             JOIN rooms r ON r.id = m.room_id
+             LEFT JOIN users u ON u.id = m.user_id
+             WHERE r.slug NOT LIKE 'dm-%' AND m.is_deleted = 0
+               AND (m.content LIKE ? OR COALESCE(u.username,'') LIKE ? OR r.name LIKE ?)`;
+  const params = [q, q, q];
+  if (roomId > 0) { sql += ' AND m.room_id = ?'; params.push(roomId); }
+  sql += ' ORDER BY m.id DESC LIMIT 120';
+  const rooms = db.prepare("SELECT id, name, icon FROM rooms WHERE slug NOT LIKE 'dm-%' ORDER BY is_system DESC, id ASC").all();
+  res.json({ messages: db.prepare(sql).all(...params), rooms });
+});
+
+adminRouter.delete('/messages/:id', authRequired, staffOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const m = db.prepare('SELECT m.id, m.room_id, m.content, u.username FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ?').get(id);
+  if (!m) return res.status(404).json({ error: 'Message not found' });
+  db.prepare('UPDATE messages SET is_deleted = 1, content = "" WHERE id = ?').run(id);
+  io?.to(`room:${m.room_id}`).emit('message:deleted', { id: m.id, roomId: m.room_id });
+  logAudit(req.user, 'msg:delete', `#${id} (@${m.username || 'unknown'})`, String(m.content || '').slice(0, 80));
+  res.json({ ok: true });
+});
+
+adminRouter.post('/messages/purge', authRequired, staffOnly, (req, res) => {
+  const username = String(req.body?.username || '').trim().replace(/^@/, '').toLowerCase();
+  const roomId = Number(req.body?.roomId) || 0;
+  const u = db.prepare('SELECT id, username FROM users WHERE username = ? COLLATE NOCASE').get(username);
+  if (!u) return res.status(404).json({ error: `User @${username} not found` });
+  let info;
+  if (roomId > 0) {
+    info = db.prepare('UPDATE messages SET is_deleted = 1, content = "" WHERE user_id = ? AND room_id = ? AND is_deleted = 0').run(u.id, roomId);
+    io?.to(`room:${roomId}`).emit('room:purge', { roomId, userId: u.id });
+  } else {
+    const affectedRooms = db.prepare('SELECT DISTINCT room_id FROM messages WHERE user_id = ? AND is_deleted = 0').all(u.id);
+    info = db.prepare('UPDATE messages SET is_deleted = 1, content = "" WHERE user_id = ? AND is_deleted = 0').run(u.id);
+    for (const r of affectedRooms) io?.to(`room:${r.room_id}`).emit('room:purge', { roomId: r.room_id, userId: u.id });
+  }
+  logAudit(req.user, 'msg:purge', `@${u.username}`, `${info.changes} messages purged`);
+  res.json({ ok: true, deleted: info.changes });
+});
+
+// --- Moderation Center (Bans, Mutes & AutoMod) ------------------------------
+adminRouter.get('/moderation', authRequired, staffOnly, (_req, res) => {
+  const banned = db.prepare('SELECT id, username, email, role, level, ban_reason, created_at FROM users WHERE is_banned = 1 ORDER BY id DESC LIMIT 100').all();
+  const muted = db.prepare(`
+    SELECT rm.room_id, rm.user_id, rm.muted_until, u.username, u.role, r.name AS room_name
+    FROM room_members rm
+    JOIN users u ON u.id = rm.user_id
+    JOIN rooms r ON r.id = rm.room_id
+    WHERE rm.is_muted = 1 AND (rm.muted_until IS NULL OR rm.muted_until > datetime('now'))
+    ORDER BY rm.muted_until DESC LIMIT 100
+  `).all();
+  res.json({
+    banned,
+    muted,
+    automodEnabled: getSetting('automod_enabled', '1') === '1',
+  });
+});
+
+adminRouter.post('/moderation/unmute', authRequired, staffOnly, (req, res) => {
+  const roomId = Number(req.body?.roomId);
+  const userId = Number(req.body?.userId);
+  if (!roomId || !userId) return res.status(400).json({ error: 'roomId and userId required' });
+  db.prepare('UPDATE room_members SET is_muted = 0, muted_until = NULL WHERE room_id = ? AND user_id = ?').run(roomId, userId);
+  const u = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
+  logAudit(req.user, 'user:unmute', `@${u?.username || userId}`, `room #${roomId}`);
+  res.json({ ok: true });
+});
+
+// --- Rewards Analytics & Bulk Coin Drop -------------------------------------
+adminRouter.get('/rewards-stats', authRequired, staffOnly, (_req, res) => {
+  const todaySum = db.prepare("SELECT COALESCE(SUM(amount),0) s, COUNT(*) c FROM daily_claims WHERE claim_date = date('now')").get();
+  const allTimeSum = db.prepare('SELECT COALESCE(SUM(amount),0) s, COUNT(*) c FROM daily_claims').get();
+  const spinsToday = db.prepare("SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM daily_claims WHERE claim_date = date('now') AND reward_type = 'lucky_spin'").get();
+  const recent = db.prepare(`
+    SELECT dc.id, dc.claim_date, dc.reward_type, dc.amount, dc.created_at, u.username
+    FROM daily_claims dc LEFT JOIN users u ON u.id = dc.user_id
+    ORDER BY dc.id DESC LIMIT 60
+  `).all();
+  res.json({
+    todayCoins: todaySum.s || 0,
+    todayClaims: todaySum.c || 0,
+    allTimeCoins: allTimeSum.s || 0,
+    allTimeClaims: allTimeSum.c || 0,
+    spinsTodayCount: spinsToday.c || 0,
+    spinsTodayCoins: spinsToday.s || 0,
+    recent,
+  });
+});
+
+adminRouter.post('/bulk-credit', authRequired, adminOnly, (req, res) => {
+  const amount = Math.floor(Number(req.body?.amount) || 0);
+  const scope = req.body?.scope === 'all' ? 'all' : 'online';
+  const reason = String(req.body?.reason || 'Special Admin Coin Drop').trim().slice(0, 120);
+  if (amount < 1 || amount > 5_000_000) {
+    return res.status(400).json({ error: 'Amount must be between 1 and 5,000,000 coins' });
+  }
+  const targetIds = scope === 'online'
+    ? onlineUserIds()
+    : db.prepare('SELECT id FROM users WHERE is_bot = 0 AND is_banned = 0').all().map((r) => r.id);
+  let count = 0;
+  for (const uid of targetIds) {
+    addCredit(uid, amount, `admin drop: ${reason}`);
+    pushAlert(uid, 'credit', { message: `🎉 Admin Coin Drop! You received +${amount.toLocaleString()} bonus coins (${reason})!` });
+    count++;
+  }
+  logAudit(req.user, 'economy:bulk-drop', `${scope} (${count} users)`, `+${amount.toLocaleString()} coins — ${reason}`);
+  res.json({ ok: true, count, amount, totalDistributed: count * amount });
+});
+
+// --- Audit Trail ------------------------------------------------------------
+adminRouter.get('/audit', authRequired, staffOnly, (_req, res) => {
+  const logs = db.prepare('SELECT * FROM admin_audit_logs ORDER BY id DESC LIMIT 150').all();
+  res.json({ logs });
+});
+
+// --- System Health & Diagnostics --------------------------------------------
+adminRouter.get('/system', authRequired, staffOnly, (_req, res) => {
+  let dbBytes = 0;
+  try { dbBytes = fs.statSync(config.dbPath).size; } catch {}
+  const mem = process.memoryUsage();
+  const counts = {
+    users: db.prepare('SELECT COUNT(*) c FROM users WHERE is_bot = 0').get().c,
+    rooms: db.prepare("SELECT COUNT(*) c FROM rooms WHERE slug NOT LIKE 'dm-%'").get().c,
+    messages: db.prepare('SELECT COUNT(*) c FROM messages').get().c,
+    buzz: db.prepare('SELECT COUNT(*) c FROM buzz_feed').get().c,
+    gifts: db.prepare('SELECT COUNT(*) c FROM gifts').get().c,
+    dailyClaims: db.prepare('SELECT COUNT(*) c FROM daily_claims').get().c,
+    auditLogs: db.prepare('SELECT COUNT(*) c FROM admin_audit_logs').get().c,
+    chatBots: db.prepare('SELECT COUNT(*) c FROM chat_bots').get().c,
+  };
+  res.json({
+    nodeVersion: process.version,
+    platform: process.platform,
+    uptimeSec: Math.floor(process.uptime()),
+    rssMb: Math.round(mem.rss / 1048576),
+    heapUsedMb: Math.round(mem.heapUsed / 1048576),
+    heapTotalMb: Math.round(mem.heapTotal / 1048576),
+    dbSizeMb: Number((dbBytes / 1048576).toFixed(2)),
+    onlineUsers: onlineUserIds().length,
+    sockets: io?.engine?.clientsCount || 0,
+    activeGames: getActiveGamesSummary().length,
+    counts,
+  });
+});
+
+// --- Platform Settings ------------------------------------------------------
+adminRouter.get('/settings', authRequired, staffOnly, (req, res) => {
+  res.json({ settings: getAllSettings() });
+});
+
+adminRouter.patch('/settings', authRequired, adminOnly, (req, res) => {
+  const allowed = [
+    'platform_name', 'welcome_message', 'registration_open',
+    'xp_per_message', 'daily_reward_xp', 'lowcard_commission_pct', 'lowcard_default_bet',
+    'automod_enabled', 'level_to_create_room', 'level_to_private_room',
+  ];
+  for (const key of allowed) {
+    if (key in (req.body || {})) setSetting(key, req.body[key]);
+  }
+  logAudit(req.user, 'settings:update', 'Platform Settings', Object.keys(req.body || {}).join(', '));
+  res.json({ settings: getAllSettings() });
+});
+
+// --- Full Credit Accounting -------------------------------------------------
+adminRouter.get('/credit-history', authRequired, adminOnly, (req, res) => {
+  const q = `%${(req.query.q || '').replace(/[%_]/g, '')}%`;
+  const ledger = db
+    .prepare(
+      `SELECT l.id, l.amount, l.reason, l.created_at, u.username
+       FROM credit_log l LEFT JOIN users u ON u.id = l.user_id
+       WHERE (? = '%%' OR u.username LIKE ? OR l.reason LIKE ?)
+       ORDER BY l.id DESC LIMIT 200`
+    )
+    .all(q, q, q);
+
+  const sum = (sql) => db.prepare(sql).get().s;
+  const summary = {
+    circulation: sum('SELECT COALESCE(SUM(mik_credit),0) s FROM users WHERE is_bot = 0'),
+    transferred: sum("SELECT COALESCE(SUM(amount),0) s FROM transactions WHERE title = 'mikCredit transfer'"),
+    giftsVolume: sum('SELECT COALESCE(SUM(price),0) s FROM gifts'),
+    gameCommission: Number(getSetting('lowcard_commission_total', 0)),
+    totalLogEntries: db.prepare('SELECT COUNT(*) s FROM credit_log').get().s,
+  };
+  res.json({ ledger, summary });
+});
+
+// --- 24/7 Community Bot Army Manager (5,000 Bots) ---------------------------
+adminRouter.get('/bots', authRequired, staffOnly, (req, res) => {
+  const q = String(req.query.q || '').trim().replace(/[%_]/g, '');
+  const roomId = req.query.roomId ? Number(req.query.roomId) : null;
+  const status = String(req.query.status || 'all');
+  const lang = String(req.query.lang || 'all');
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(10, Number(req.query.limit) || 40));
+  const offset = (page - 1) * limit;
+
+  const where = [];
+  const params = [];
+  if (q) {
+    where.push('(b.username LIKE ? OR b.bio LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`);
+  }
+  if (roomId) {
+    where.push('b.room_id = ?');
+    params.push(roomId);
+  }
+  if (status === 'active') where.push('b.is_active = 1');
+  else if (status === 'paused') where.push('b.is_active = 0');
+  if (['ne', 'en', 'both'].includes(lang)) {
+    where.push('b.lang = ?');
+    params.push(lang);
+  }
+
+  const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const totalFiltered = db.prepare(`SELECT COUNT(*) AS c FROM chat_bots b ${clause}`).get(...params)?.c || 0;
+  const bots = db
+    .prepare(
+      `SELECT b.*, r.name AS room_name, r.icon AS room_icon
+       FROM chat_bots b
+       LEFT JOIN rooms r ON r.id = b.room_id
+       ${clause}
+       ORDER BY b.messages_sent DESC, b.id ASC
+       LIMIT ? OFFSET ?`
+    )
+    .all(...params, limit, offset);
+
+  const rooms = db.prepare(`
+    SELECT r.id, r.name, r.icon, r.slug,
+           (SELECT COUNT(*) FROM chat_bots b WHERE b.room_id = r.id AND b.is_active = 1) AS active_bots,
+           (SELECT COUNT(*) FROM chat_bots b WHERE b.room_id = r.id) AS total_bots
+    FROM rooms r
+    WHERE r.is_private = 0 AND r.slug NOT LIKE 'dm-%'
+    ORDER BY r.is_system DESC, r.id ASC
+  `).all();
+
+  res.json({
+    summary: getBotStatsSummary(),
+    rooms,
+    bots,
+    giftsCatalog: listAdminGifts().filter((g) => g.isActive),
+    pagination: { page, limit, total: totalFiltered, pages: Math.max(1, Math.ceil(totalFiltered / limit)) },
+  });
+});
+
+adminRouter.patch('/bots/config', authRequired, adminOnly, (req, res) => {
+  const cfg = updateBotConfig(req.body || {});
+  broadcastAllRoomCounts();
+  logAudit(req.user, 'bots:config', 'Bot Engine', `enabled=${cfg.enabled}, lang=${cfg.languageMode}, interval=${cfg.intervalMs}ms, welcome=${cfg.welcomeEnabled}, games=${cfg.gamesEnabled}, gifts=${cfg.giftsEnabled}`);
+  res.json({ ok: true, config: cfg, summary: getBotStatsSummary() });
+});
+
+// --- Admin Testing Lab & Fine-Grained Bot Room Controls ---------------------
+adminRouter.post('/bots/room-enter', authRequired, adminOnly, (req, res) => {
+  const { roomId, count = 10, announce = true } = req.body || {};
+  const result = enterBotsToRoom(roomId, count, announce !== false);
+  if (result.error) return res.status(400).json(result);
+  logAudit(req.user, 'bots:room-enter', result.roomName, `+${result.entered} bots entered`);
+  res.json({ ...result, summary: getBotStatsSummary() });
+});
+
+adminRouter.post('/bots/room-remove', authRequired, adminOnly, (req, res) => {
+  const { roomId, count = 10, all = false, announce = true } = req.body || {};
+  const result = removeBotsFromRoom(roomId, count, !!all, announce !== false);
+  if (result.error) return res.status(400).json(result);
+  logAudit(req.user, 'bots:room-remove', result.roomName, `-${result.removed} bots removed`);
+  res.json({ ...result, summary: getBotStatsSummary() });
+});
+
+adminRouter.post('/bots/send-text', authRequired, adminOnly, (req, res) => {
+  const { roomId, text, botId, withTyping = true } = req.body || {};
+  const rid = Number(roomId);
+  const clean = String(text || '').trim().slice(0, 500);
+  if (!rid || !clean) return res.status(400).json({ error: 'Room and message text are required' });
+  const bot = botId
+    ? db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(Number(botId))
+    : db.prepare('SELECT * FROM chat_bots WHERE room_id = ? AND is_active = 1 ORDER BY RANDOM() LIMIT 1').get(rid)
+      || db.prepare('SELECT * FROM chat_bots WHERE is_active = 1 ORDER BY RANDOM() LIMIT 1').get();
+  if (!bot) return res.status(404).json({ error: 'No active bot found' });
+  try { bot._avatarObj = JSON.parse(bot.avatar || '{}'); } catch { bot._avatarObj = {}; }
+  if (withTyping) emitBotMessageWithTyping(bot, rid, clean);
+  else emitBotMessage(bot, rid, clean);
+  logAudit(req.user, 'bots:send-text', `@${bot.username}`, `room #${rid}: ${clean.slice(0, 60)}`);
+  res.json({ ok: true, bot: bot.username });
+});
+
+adminRouter.post('/bots/flood', authRequired, adminOnly, (req, res) => {
+  const { roomId, count = 20, text = '', intervalMs = 200, botId = null } = req.body || {};
+  const result = floodRoomText({ roomId, count, text, intervalMs, botId });
+  if (result.error) return res.status(400).json(result);
+  logAudit(req.user, 'bots:flood', `room #${roomId}`, `${result.scheduled} msgs every ${result.intervalMs}ms`);
+  res.json(result);
+});
+
+adminRouter.post('/bots/flood-stop', authRequired, adminOnly, (req, res) => {
+  const stopped = stopRoomFlood(req.body?.roomId || null);
+  logAudit(req.user, 'bots:flood-stop', req.body?.roomId ? `room #${req.body.roomId}` : 'All rooms', `stopped ${stopped}`);
+  res.json({ ok: true, stopped });
+});
+
+adminRouter.post('/bots/play-game', authRequired, adminOnly, (req, res) => {
+  const { roomId, game = 'lowcard', count = 4, bet = 50 } = req.body || {};
+  const result = makeBotsPlayGame({ roomId, game, count, bet });
+  if (result.error) return res.status(400).json(result);
+  logAudit(req.user, 'bots:play-game', `${game} in room #${roomId}`, `${result.players} bots, bet ${bet}`);
+  res.json(result);
+});
+
+adminRouter.post('/bots/send-gift', authRequired, adminOnly, (req, res) => {
+  const { roomId, count = 3, giftCode = '', targetUsername = '', message = '' } = req.body || {};
+  const result = makeBotsSendGifts({ roomId, count, giftCode, targetUsername, message });
+  if (result.error) return res.status(400).json(result);
+  logAudit(req.user, 'bots:send-gift', `room #${roomId}`, `${result.scheduled} gifts${targetUsername ? ` to @${targetUsername}` : ''}`);
+  res.json(result);
+});
+
+adminRouter.post('/bots/convo', authRequired, adminOnly, (req, res) => {
+  const { roomId, lang = null } = req.body || {};
+  const ok = startConversationInRoom(roomId, lang, true);
+  if (!ok) return res.status(400).json({ error: 'Need at least 2 active bots in an unlocked room (or wait for current thread to finish)' });
+  logAudit(req.user, 'bots:convo', `room #${roomId}`, lang || 'mixed');
+  res.json({ ok: true });
+});
+
+adminRouter.post('/bots/bulk', authRequired, adminOnly, (req, res) => {
+  const { action, count, roomId } = req.body || {};
+  if (action === 'activate_all') {
+    const info = db.prepare('UPDATE chat_bots SET is_active = 1').run();
+    reloadBotCache();
+    broadcastAllRoomCounts();
+    logAudit(req.user, 'bots:activate-all', `${info.changes} bots`, 'Activated all community bots');
+    return res.json({ ok: true, affected: info.changes, summary: getBotStatsSummary() });
+  }
+  if (action === 'pause_all') {
+    const info = db.prepare('UPDATE chat_bots SET is_active = 0').run();
+    reloadBotCache();
+    broadcastAllRoomCounts();
+    logAudit(req.user, 'bots:pause-all', `${info.changes} bots`, 'Paused all community bots');
+    return res.json({ ok: true, affected: info.changes, summary: getBotStatsSummary() });
+  }
+  if (action === 'spawn') {
+    const n = Math.max(1, Math.min(5000, Number(count) || 100));
+    const created = spawnRandomBots(n, roomId || null);
+    broadcastAllRoomCounts();
+    logAudit(req.user, 'bots:spawn', `+${created} bots`, roomId ? `room #${roomId}` : 'distributed across rooms');
+    return res.json({ ok: true, created, summary: getBotStatsSummary() });
+  }
+  if (action === 'rebalance') {
+    const moved = rebalanceBotsAcrossRooms();
+    logAudit(req.user, 'bots:rebalance', `${moved} bots`, 'Redistributed across public rooms');
+    return res.json({ ok: true, moved, summary: getBotStatsSummary() });
+  }
+  if (action === 'move_room') {
+    const rid = Number(roomId);
+    const n = Math.max(1, Math.min(5000, Number(count) || 100));
+    const room = db.prepare("SELECT id, name FROM rooms WHERE id = ? AND is_private = 0 AND slug NOT LIKE 'dm-%'").get(rid);
+    if (!room) return res.status(404).json({ error: 'Public room not found' });
+    const ids = db.prepare('SELECT id FROM chat_bots WHERE room_id IS NULL OR room_id != ? ORDER BY RANDOM() LIMIT ?').all(rid, n).map((r) => r.id);
+    if (ids.length) {
+      const upd = db.prepare('UPDATE chat_bots SET room_id = ?, is_active = 1 WHERE id = ?');
+      const tx = db.transaction(() => { for (const id of ids) upd.run(rid, id); });
+      tx();
+      reloadBotCache();
+      broadcastAllRoomCounts();
+    }
+    logAudit(req.user, 'bots:move-room', room.name, `Moved ${ids.length} bots`);
+    return res.json({ ok: true, moved: ids.length, summary: getBotStatsSummary() });
+  }
+  if (action === 'trigger_wave') {
+    const sent = triggerBotWave(roomId || null, Math.min(10, Number(count) || 4));
+    logAudit(req.user, 'bots:wave', roomId ? `room #${roomId}` : 'All rooms', `${sent} live messages triggered`);
+    return res.json({ ok: true, sent });
+  }
+  if (action === 'delete_paused') {
+    const info = db.prepare('DELETE FROM chat_bots WHERE is_active = 0').run();
+    reloadBotCache();
+    broadcastAllRoomCounts();
+    logAudit(req.user, 'bots:delete-paused', `${info.changes} bots`, 'Removed paused bots');
+    return res.json({ ok: true, deleted: info.changes, summary: getBotStatsSummary() });
+  }
+  return res.status(400).json({ error: 'Unknown bulk action' });
+});
+
+adminRouter.post('/bots', authRequired, adminOnly, (req, res) => {
+  const { username, displayName, roomId, lang = 'both', personality = 'friendly', level = 5, bio = '' } = req.body || {};
+  const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (!/^[a-z0-9_]{4,20}$/.test(clean)) {
+    return res.status(400).json({ error: 'Username must be 4-20 lowercase letters, numbers, or _' });
+  }
+  if (db.prepare('SELECT 1 FROM chat_bots WHERE username = ?').get(clean) || db.prepare('SELECT 1 FROM users WHERE username = ? COLLATE NOCASE').get(clean)) {
+    return res.status(409).json({ error: 'Username already taken' });
+  }
+  const rid = Number(roomId) || db.prepare("SELECT id FROM rooms WHERE is_private = 0 AND slug NOT LIKE 'dm-%' ORDER BY id LIMIT 1").get()?.id || null;
+  const avatar = JSON.stringify({ type: 'initials', value: clean.slice(0, 2).toUpperCase(), bg: '#00a6e8' });
+  const info = db.prepare(`
+    INSERT INTO chat_bots (username, display_name, avatar, level, bio, country, lang, personality, room_id, is_active)
+    VALUES (?, ?, ?, ?, ?, 'NP', ?, ?, ?, 1)
+  `).run(clean, String(displayName || clean).trim().slice(0, 24), avatar, Math.max(1, Math.min(99, Number(level) || 5)), String(bio || '').slice(0, 140), ['ne', 'en', 'both'].includes(lang) ? lang : 'both', String(personality || 'friendly').slice(0, 20), rid);
+  reloadBotCache();
+  broadcastAllRoomCounts();
+  logAudit(req.user, 'bots:create', `@${clean}`, `room #${rid}`);
+  const bot = db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(info.lastInsertRowid);
+  res.json({ ok: true, bot });
+});
+
+adminRouter.patch('/bots/:id', authRequired, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const bot = db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(id);
+  if (!bot) return res.status(404).json({ error: 'Bot not found' });
+  const { username, displayName, roomId, lang, personality, level, bio, isActive } = req.body || {};
+  let nextUsername = bot.username;
+  if (username !== undefined) {
+    const clean = String(username).trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if (!/^[a-z0-9_]{4,20}$/.test(clean)) return res.status(400).json({ error: 'Invalid username' });
+    if (clean !== bot.username && (db.prepare('SELECT 1 FROM chat_bots WHERE username = ? AND id != ?').get(clean, id) || db.prepare('SELECT 1 FROM users WHERE username = ? COLLATE NOCASE').get(clean))) {
+      return res.status(409).json({ error: 'Username already taken' });
+    }
+    nextUsername = clean;
+  }
+  db.prepare(`
+    UPDATE chat_bots
+    SET username = ?, display_name = ?, room_id = ?, lang = ?, personality = ?, level = ?, bio = ?, is_active = ?
+    WHERE id = ?
+  `).run(
+    nextUsername,
+    displayName !== undefined ? String(displayName).trim().slice(0, 24) : bot.display_name,
+    roomId !== undefined ? (Number(roomId) || null) : bot.room_id,
+    ['ne', 'en', 'both'].includes(lang) ? lang : bot.lang,
+    personality !== undefined ? String(personality).slice(0, 20) : bot.personality,
+    level !== undefined ? Math.max(1, Math.min(99, Number(level) || bot.level)) : bot.level,
+    bio !== undefined ? String(bio).slice(0, 140) : bot.bio,
+    isActive !== undefined ? (isActive ? 1 : 0) : bot.is_active,
+    id
+  );
+  reloadBotCache();
+  broadcastAllRoomCounts();
+  logAudit(req.user, 'bots:update', `@${nextUsername}`, `active=${isActive !== undefined ? !!isActive : !!bot.is_active}`);
+  res.json({ ok: true, bot: db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(id) });
+});
+
+adminRouter.post('/bots/:id/say', authRequired, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const bot = db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(id);
+  if (!bot) return res.status(404).json({ error: 'Bot not found' });
+  const text = String(req.body?.text || '').trim().slice(0, 500);
+  const targetRoomId = Number(req.body?.roomId) || bot.room_id;
+  if (!text || !targetRoomId) return res.status(400).json({ error: 'Message and room required' });
+  let avatar = {};
+  try { avatar = JSON.parse(bot.avatar || '{}'); } catch {}
+  bot._avatarObj = avatar;
+  emitBotMessage(bot, targetRoomId, text);
+  logAudit(req.user, 'bots:say', `@${bot.username}`, `room #${targetRoomId}: ${text.slice(0, 60)}`);
+  res.json({ ok: true });
+});
+
+adminRouter.delete('/bots/:id', authRequired, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const bot = db.prepare('SELECT id, username FROM chat_bots WHERE id = ?').get(id);
+  if (!bot) return res.status(404).json({ error: 'Bot not found' });
+  db.prepare('DELETE FROM chat_bots WHERE id = ?').run(id);
+  reloadBotCache();
+  broadcastAllRoomCounts();
+  logAudit(req.user, 'bots:delete', `@${bot.username}`, '');
+  res.json({ ok: true });
+});
+
+// --- Recent Activity --------------------------------------------------------
+adminRouter.get('/activity', authRequired, staffOnly, (req, res) => {
+  const xp = db
+    .prepare(
+      `SELECT x.amount, x.reason, x.created_at, u.username
+       FROM xp_log x JOIN users u ON u.id = x.user_id ORDER BY x.id DESC LIMIT 30`
+    )
+    .all();
+  const gifts = db
+    .prepare(
+      `SELECT g.icon, g.name, g.price, g.created_at, s.username AS sender, r.username AS recipient
+       FROM gifts g
+       LEFT JOIN users s ON s.id = g.sender_id
+       LEFT JOIN users r ON r.id = g.recipient_id
+       ORDER BY g.id DESC LIMIT 30`
+    )
+    .all();
+  res.json({ xp, gifts });
+});

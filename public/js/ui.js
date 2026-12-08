@@ -1,0 +1,222 @@
+// Small DOM/UI helpers shared across views.
+import { renderChibiSvg } from './avatar-maker.js';
+
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+  );
+}
+
+export function el(html) {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+}
+
+export function $(sel, root = document) { return root.querySelector(sel); }
+export function $$(sel, root = document) { return [...root.querySelectorAll(sel)]; }
+
+// Classic mik33 cute robot mascot SVG (head/full variants, matching reference screenshots).
+export function mikbotSvg(cls = 'mig-mascot-svg') {
+  return `<svg viewBox="0 0 84 90" class="${cls}" aria-hidden="true">
+    <defs>
+      <linearGradient id="mb-head" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="100%" stop-color="#d7e4ec"/>
+      </linearGradient>
+      <linearGradient id="mb-org" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ff9b36"/>
+        <stop offset="100%" stop-color="#e35f06"/>
+      </linearGradient>
+    </defs>
+    <!-- shadow -->
+    <ellipse cx="42" cy="84" rx="22" ry="4" fill="rgba(7,52,77,.24)"/>
+    <!-- body -->
+    <rect x="24" y="54" width="36" height="24" rx="11" fill="url(#mb-head)" stroke="#688091" stroke-width="2"/>
+    <circle cx="42" cy="66" r="6" fill="#23aad7" stroke="#0e688e" stroke-width="1.6"/>
+    <!-- arms -->
+    <path d="M24 60 C16 62 15 70 21 73" fill="none" stroke="#c8d8e2" stroke-width="6" stroke-linecap="round"/>
+    <path d="M60 60 C68 62 69 70 63 73" fill="none" stroke="#c8d8e2" stroke-width="6" stroke-linecap="round"/>
+    <!-- feet -->
+    <ellipse cx="32" cy="80" rx="7" ry="4.5" fill="#d3e0e8" stroke="#688091" stroke-width="1.8"/>
+    <ellipse cx="52" cy="80" rx="7" ry="4.5" fill="#d3e0e8" stroke="#688091" stroke-width="1.8"/>
+    <!-- ear muffs -->
+    <rect x="10" y="25" width="8" height="16" rx="4" fill="url(#mb-org)" stroke="#b34903" stroke-width="1.5"/>
+    <rect x="66" y="25" width="8" height="16" rx="4" fill="url(#mb-org)" stroke="#b34903" stroke-width="1.5"/>
+    <!-- head -->
+    <rect x="16" y="10" width="52" height="46" rx="22" fill="url(#mb-head)" stroke="#688091" stroke-width="2"/>
+    <!-- orange 33 badge on forehead -->
+    <circle cx="42" cy="21" r="10.5" fill="url(#mb-org)"/>
+    <text x="42" y="24.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="9.5" fill="#ffffff">33</text>
+    <!-- eyes + smile -->
+    <circle cx="31" cy="37" r="3.1" fill="#243746"/>
+    <circle cx="53" cy="37" r="3.1" fill="#243746"/>
+    <circle cx="32" cy="36" r="1" fill="#fff"/>
+    <circle cx="54" cy="36" r="1" fill="#fff"/>
+    <path d="M36 44 Q42 49 48 44" fill="none" stroke="#243746" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`;
+}
+
+// Classic mig33 level egg icon SVG (from Image 2 orange banner).
+export function eggSvg() {
+  return `<svg viewBox="0 0 22 28" aria-hidden="true">
+    <defs>
+      <radialGradient id="mig-egg" cx="38%" cy="30%" r="65%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="65%" stop-color="#fff4d6"/>
+        <stop offset="100%" stop-color="#f3d48c"/>
+      </radialGradient>
+    </defs>
+    <path d="M11 1.5C6.5 1.5 2 10.5 2 17.5C2 23 6 26.5 11 26.5C16 26.5 20 23 20 17.5C20 10.5 15.5 1.5 11 1.5Z" fill="url(#mig-egg)" stroke="#d99a32" stroke-width="1.3"/>
+  </svg>`;
+}
+
+// Render an avatar object {type, value, bg, ...} into HTML, with optional permanent frame.
+export function avatarHtml(avatar = {}, name = '?', cls = '', frame = '') {
+  const fCls = frame ? ` has-frame frame-${esc(frame)}` : '';
+  if (avatar?.type === 'chibi') {
+    return `<div class="avatar ${cls}${fCls}" style="background:#e8f7fd;padding:0">${renderChibiSvg(avatar)}</div>`;
+  }
+  if (avatar?.type === 'image' && avatar.value) {
+    return `<div class="avatar ${cls}${fCls}"><img src="${esc(avatar.value)}" alt=""/></div>`;
+  }
+  if (avatar?.type === 'mascot') {
+    return `<div class="avatar ${cls}${fCls}" style="background:${esc(avatar.bg || '#ffffff')}">${mikbotSvg('')}</div>`;
+  }
+  if (avatar?.type === 'emoji' && avatar.value) {
+    return `<div class="avatar ${cls}${fCls}" style="background:${esc(avatar.bg || '#189bd0')}">${esc(avatar.value)}</div>`;
+  }
+  const init = (avatar?.value || name || '?').slice(0, 2).toUpperCase();
+  return `<div class="avatar ${cls}${fCls}" style="background:${esc(avatar?.bg || '#189bd0')}">${esc(init)}</div>`;
+}
+
+// Unified role resolution across global role + room moderator status.
+export function resolveRoleTier(user = {}) {
+  if (user.isBot || user.is_bot) return 'bot';
+  const role = user.role || user.global_role || user.authorRole || 'user';
+  if (role === 'super_admin') return 'super_admin';
+  if (role === 'platform_admin') return 'platform_admin';
+  if (role === 'admin') return 'admin';
+  if (role === 'staff') return 'staff';
+  if (role === 'moderator') return 'moderator';
+  const rr = user.roomRole || user.room_role;
+  if (rr === 'admin' || rr === 'mod') return 'room_mod';
+  return 'user';
+}
+
+// Distinct username color class for every tier (both chatrooms & private DMs).
+export function roleColorClass(user = {}, selfId = null) {
+  const tier = resolveRoleTier(user);
+  if (tier === 'bot') return 'un-bot';
+  if (tier === 'super_admin') return 'un-super';
+  if (tier === 'platform_admin') return 'un-padmin';
+  if (tier === 'admin') return 'un-admin';
+  if (tier === 'staff') return 'un-staff';
+  if (tier === 'moderator' || tier === 'room_mod') return 'un-mod';
+  const uid = user.id ?? user.userId;
+  if (selfId != null && uid === selfId) return 'un-self';
+  return 'un-user';
+}
+
+// Bespoke minimal SVG emblems for every role tier.
+const BADGE_META = {
+  super_admin: {
+    cls: 'rb-super', title: 'Super Admin', label: 'Super Admin', short: 'SA',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12L3.2 5.2L6.2 8L8 3.2L9.8 8L12.8 5.2L14 12H2Z" fill="currentColor"/><rect x="2.5" y="13" width="11" height="1.5" rx=".75" fill="currentColor"/></svg>',
+  },
+  platform_admin: {
+    cls: 'rb-padmin', title: 'Platform Admin', label: 'Platform Admin', short: 'PA',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L13.5 4.2V8.2C13.5 11.4 11.1 13.7 8 14.8C4.9 13.7 2.5 11.4 2.5 8.2V4.2L8 1.5Z" fill="currentColor"/><path d="M8 4.4L9.3 7L12 7.4L10 9.2L10.5 11.8L8 10.5L5.5 11.8L6 9.2L4 7.4L6.7 7L8 4.4Z" fill="#fff"/></svg>',
+  },
+  admin: {
+    cls: 'rb-admin', title: 'Admin', label: 'Admin', short: 'ADM',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L13.5 4V8C13.5 11.3 11.1 13.6 8 14.7C4.9 13.6 2.5 11.3 2.5 8V4L8 1.5Z" fill="currentColor"/><path d="M6.2 8.2L7.5 9.5L10.2 6.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  },
+  staff: {
+    cls: 'rb-staff', title: 'Staff', label: 'Staff', short: 'STF',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4L9.9 5.3L14.2 5.9L11.1 8.9L11.8 13.2L8 11.2L4.2 13.2L4.9 8.9L1.8 5.9L6.1 5.3L8 1.4Z" fill="currentColor"/></svg>',
+  },
+  moderator: {
+    cls: 'rb-mod', title: 'Chatroom Moderator', label: 'Moderator', short: 'MOD',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6L13.3 4.2V8.2C13.3 11.2 11 13.5 8 14.6C5 13.5 2.7 11.2 2.7 8.2V4.2L8 1.6Z" fill="currentColor"/><path d="M5.4 9.5L8 6.8L10.6 9.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  },
+  room_mod: {
+    cls: 'rb-mod', title: 'Chatroom Moderator', label: 'Room Mod', short: 'MOD',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6L13.3 4.2V8.2C13.3 11.2 11 13.5 8 14.6C5 13.5 2.7 11.2 2.7 8.2V4.2L8 1.6Z" fill="currentColor"/><path d="M5.4 9.5L8 6.8L10.6 9.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  },
+  user: {
+    cls: 'rb-user', title: 'Member', label: 'Member', short: '',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2L13 8L8 13.8L3 8L8 2.2Z" fill="currentColor"/><circle cx="8" cy="8" r="2" fill="#fff"/></svg>',
+  },
+  bot: {
+    cls: 'rb-bot', title: 'mig33 Bot', label: 'BOT', short: 'BOT',
+    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="4" width="11" height="8.5" rx="3" fill="currentColor"/><circle cx="6.2" cy="8.2" r="1.1" fill="#fff"/><circle cx="9.8" cy="8.2" r="1.1" fill="#fff"/><path d="M8 1.8V4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  },
+};
+
+// Sleek custom vector role badge. Use { full: true } for full labeled pill on profiles/modals.
+export function roleBadge(user = {}, { full = false } = {}) {
+  const tier = resolveRoleTier(user);
+  const m = BADGE_META[tier];
+  if (!m) return '';
+  if (full) {
+    return `<span class="rbadge rbadge-full ${m.cls}" title="${m.title}">${m.svg}<span>${m.label}</span></span>`;
+  }
+  return `<span class="rbadge ${m.cls}" title="${m.title}">${m.svg}</span>`;
+}
+
+export function timeAgo(iso) {
+  const d = new Date(iso + (iso.includes('Z') ? '' : 'Z'));
+  const s = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return d.toLocaleDateString();
+}
+
+export function clockTime(iso) {
+  const d = new Date(iso + (iso.includes('Z') ? '' : 'Z'));
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+// Toasts: notifications live exclusively in migAlerts; only blocking errors surface briefly.
+export function toast(msg, kind = '') {
+  if (kind !== 'err') return;
+  const host = $('#toasts');
+  if (!host) return;
+  const node = el(`<div class="toast ${kind}">${esc(msg)}</div>`);
+  host.appendChild(node);
+  setTimeout(() => {
+    node.style.transition = 'opacity .3s';
+    node.style.opacity = '0';
+    setTimeout(() => node.remove(), 300);
+  }, 3200);
+}
+
+// Modal --------------------------------------------------------------------
+export function modal(title, bodyHtml, { okText = 'Save', onOk, okClass = 'btn-primary' } = {}) {
+  return new Promise((resolve) => {
+    const root = $('#modal-root');
+    const bg = el(`
+      <div class="modal-bg">
+        <div class="modal">
+          <h3>${esc(title)}</h3>
+          <div class="modal-content">${bodyHtml}</div>
+          <div class="row">
+            <button class="btn-ghost" data-cancel style="flex:1">Cancel</button>
+            <button class="${okClass}" data-ok style="flex:1">${esc(okText)}</button>
+          </div>
+        </div>
+      </div>`);
+    root.appendChild(bg);
+    const close = (val) => { bg.remove(); resolve(val); };
+    bg.querySelector('[data-cancel]').onclick = () => close(null);
+    bg.addEventListener('click', (e) => { if (e.target === bg) close(null); });
+    bg.querySelector('[data-ok]').onclick = async () => {
+      const result = onOk ? await onOk(bg.querySelector('.modal-content')) : true;
+      if (result !== false) close(result);
+    };
+    const first = bg.querySelector('input, textarea, select');
+    if (first) first.focus();
+  });
+}

@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0-beta.1",
+  "buildNumber": 1,
+  "channel": "beta",
+  "isBeta": true,
+  "label": "Beta Release",
+  "releasedAt": "2026-12-08T06:26:54.889Z",
+  "notes": "Public Beta 1 — Official mig33 logo, Super Admin Control Center, 5,000 Human-Like 24/7 Bots, Long-Press Chat Actions, @mention Picker & migAlert Tagging",
+  "apkFilename": "mig33-v1.0.0-beta.1.apk",
+  "apkSize": 56692011,
+  "apkSha256": "30857b7b14ffeb0595b36e28fc86fac8516bccebeb1ee9f6b5dab481835f4bce"
+}

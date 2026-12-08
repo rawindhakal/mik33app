@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mig33_app/screens/onboarding_screen.dart';
+import 'package:mig33_app/widgets/room_game_panel.dart';
+
+void main() {
+  testWidgets('Onboarding renders mig33 branding and navigates', (tester) async {
+    var completed = false;
+    await tester.pumpWidget(MaterialApp(
+      home: OnboardingScreen(onComplete: () => completed = true),
+    ));
+    expect(find.text('Welcome to mig33'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(completed, isTrue);
+  });
+
+  testWidgets('Royale Battle native table renders betting options', (tester) async {
+    String? sentCmd;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: RoomGamePanel(
+            game: {
+              'type': 'royalebattle',
+              'label': 'Royale Battle',
+              'icon': '⚔️',
+              'state': 'betting',
+              'tallies': {'red': 3, 'blue': 2},
+              'history': [
+                {'side': 'red', 'handCode': 'J'},
+                {'side': 'blue', 'handCode': ''},
+              ],
+              'sides': {
+                'red': {'count': 2, 'total': 1000},
+                'blue': {'count': 0, 'total': 0},
+              },
+              'categories': {},
+            },
+            onCommand: (c) => sentCmd = c,
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Red'), findsOneWidget);
+    expect(find.text('Blue'), findsOneWidget);
+    expect(find.text('Tirel'), findsOneWidget);
+    await tester.tap(find.text('Red'));
+    await tester.pump();
+    await tester.tap(find.textContaining('Bet 100 on RED'));
+    await tester.pump();
+    expect(sentCmd, '!bet red 100');
+  });
+
+  testWidgets('LowCard renders actual playing cards with rank and suit', (tester) async {
+    String? sentCmd;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: RoomGamePanel(
+          game: {
+            'type': 'lowcard',
+            'label': 'LowCard',
+            'icon': '🃏',
+            'state': 'drawing',
+            'round': 1,
+            'bet': 10,
+            'pot': 20,
+            'players': [
+              {
+                'id': 1,
+                'name': 'alice',
+                'alive': true,
+                'drawn': true,
+                'card': 'K♥',
+                'cardObj': {'rank': 'K', 'suit': '♥', 'value': 13, 'isRed': true, 'isLowest': false},
+              },
+              {
+                'id': 2,
+                'name': 'bob',
+                'alive': true,
+                'drawn': false,
+                'card': null,
+              },
+            ],
+          },
+          onCommand: (c) => sentCmd = c,
+        ),
+      ),
+    ));
+    expect(find.text('K'), findsOneWidget);
+    expect(find.text('♥'), findsOneWidget);
+    await tester.tap(find.text('🃏 Draw Card'));
+    await tester.pump();
+    expect(sentCmd, '!d');
+  });
+
+  testWidgets('Royale Battle slowly reveals cards over time before showing winner', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: RoomGamePanel(
+            game: {
+              'type': 'royalebattle',
+              'label': 'Royale Battle',
+              'icon': '⚔️',
+              'state': 'reveal',
+              'round': 4,
+              'remainingMs': 9000,
+              'revealDurationMs': 9000,
+              'tallies': {'red': 2, 'blue': 2},
+              'history': [],
+              'sides': {'red': {'count': 1, 'total': 500}, 'blue': {'count': 0, 'total': 0}},
+              'categories': {},
+              'reveal': {
+                'redCards': [
+                  {'rank': 'A', 'suit': '♥', 'isRed': true},
+                  {'rank': 'K', 'suit': '♠', 'isRed': false},
+                  {'rank': 'Q', 'suit': '♣', 'isRed': false},
+                ],
+                'blueCards': [
+                  {'rank': '7', 'suit': '♦', 'isRed': true},
+                  {'rank': '4', 'suit': '♠', 'isRed': false},
+                  {'rank': '2', 'suit': '♥', 'isRed': true},
+                ],
+                'redHand': 'High Card',
+                'blueHand': 'High Card',
+                'winSide': 'red',
+                'winHandKey': 'high',
+                'winHandName': 'High Card',
+              },
+            },
+            onCommand: (_) {},
+          ),
+        ),
+      ),
+    ));
+
+    // At t = 0, cards are still face-down and revealing
+    expect(find.text('🃏 Revealing cards…'), findsOneWidget);
+    expect(find.text('A'), findsNothing);
+    expect(find.text('2'), findsNothing);
+
+    // Pump incrementally (like real frames) to t = 1.2s: Red #1 ('A') has flipped while Blue #3 ('2') is still face-down
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('2'), findsNothing);
+    expect(find.text('🃏 Revealing cards…'), findsOneWidget);
+
+    // Advance past full staggered reveal (~4.6s total)
+    for (int i = 0; i < 18; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.textContaining('RED won'), findsOneWidget);
+  });
+}

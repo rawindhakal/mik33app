@@ -1,0 +1,359 @@
+// Virtual gift system (classic mig33 + MigX catalog). Users spend migCredit to send
+// gifts to others; recipients accumulate a gift count + total worth on their profile.
+// Commands: /gift <user> <gift> [-m msg], /g <user> <gift>, /g all <gift>, /gift list.
+import { db } from './db.js';
+import { io, roomParticipants } from './realtime.js';
+import { hydrateMessage } from './routes/messages.routes.js';
+import { getCredit, addCredit, awardXp } from './leveling.js';
+import { botSay, botWhisper } from './bot.js';
+import { pushAlert } from './alerts.js';
+import { postBuzz } from './buzz.js';
+
+// Built-in default gifts seeded into SQLite `gift_catalog` on startup.
+const DEFAULT_GIFTS = {
+  // Popular
+  fly:        { name: 'Fly', icon: '🪰', price: 2, category: 'Popular' },
+  neko:       { name: 'Neko', icon: '🐱', price: 2, category: 'Popular' },
+  butterfly:  { name: 'Butterfly', icon: '🦋', price: 3, category: 'Popular' },
+  turtle:     { name: 'Turtle', icon: '🐢', price: 3, category: 'Popular' },
+  tissue:     { name: 'Tissue Paper', icon: '🧻', price: 4, category: 'Popular' },
+  cockroach:  { name: 'Cockroach', icon: '🪳', price: 5, category: 'Popular' },
+  rose:       { name: 'Rose', icon: '🌹', price: 10, category: 'Popular' },
+  balloon:    { name: 'Balloon', icon: '🎈', price: 10, category: 'Popular' },
+  heart:      { name: 'Heart', icon: '❤️', price: 15, category: 'Popular' },
+  beer:       { name: 'Beer', icon: '🍺', price: 15, category: 'Popular' },
+  kiss:       { name: 'Kiss', icon: '💋', price: 20, category: 'Popular' },
+  chocolate:  { name: 'Chocolate', icon: '🍫', price: 20, category: 'Popular' },
+  donut:      { name: 'Donut', icon: '🍩', price: 25, category: 'Popular' },
+  cake:       { name: 'Cake', icon: '🎂', price: 30, category: 'Popular', reward: 3 },
+  namaste:    { name: 'Namaste', icon: '🙏', price: 35, category: 'Popular' },
+  poop:       { name: 'Poop', icon: '💩', price: 40, category: 'Popular' },
+  slap:       { name: 'Slap', icon: '👋', price: 45, category: 'Popular' },
+
+  // Special & Event
+  bestsis:    { name: 'Best Sis', icon: '👯', price: 30, category: 'Special', reward: 5 },
+  birthday:   { name: 'Happy Birthday', icon: '🎉', price: 30, category: 'Event', reward: 3 },
+  flowers:    { name: 'Bouquet', icon: '💐', price: 35, category: 'Special' },
+  lovebro:    { name: 'Love Brother', icon: '🤜', price: 40, category: 'Special', reward: 5 },
+  youaremine: { name: 'You Are Mine', icon: '💘', price: 40, category: 'Special', reward: 4 },
+  star:       { name: 'Shooting Star', icon: '🌟', price: 45, category: 'Event' },
+  perfume:    { name: 'Perfume', icon: '🧴', price: 50, category: 'Special' },
+  muaaah:     { name: 'Muaaah', icon: '😘', price: 65, category: 'Special' },
+  bemygf:     { name: 'Be My Valentine', icon: '💝', price: 80, category: 'Event', reward: 8 },
+  teddy:      { name: 'Teddy Bear', icon: '🧸', price: 75, category: 'Special', reward: 5 },
+
+  // Premium
+  ring:       { name: 'Ring', icon: '💍', price: 100, category: 'Premium', reward: 10 },
+  guitar:     { name: 'Guitar', icon: '🎸', price: 120, category: 'Premium', reward: 12 },
+  trophy:     { name: 'Trophy', icon: '🏆', price: 150, category: 'Premium', reward: 15 },
+  crown:      { name: 'Royal Crown', icon: '👑', price: 250, category: 'Premium', reward: 25 },
+  diamond:    { name: 'Diamond', icon: '💎', price: 400, category: 'Premium', reward: 40 },
+  zippo:      { name: 'Gold Zippo', icon: '🔥', price: 500, category: 'Premium', reward: 50 },
+  king:       { name: 'King Throne', icon: '⚜️', price: 750, category: 'Premium', reward: 75 },
+  car:        { name: 'Sports Car', icon: '🏎️', price: 1200, category: 'Premium', reward: 120 },
+  yacht:      { name: 'Luxury Yacht', icon: '🛥️', price: 2500, category: 'Premium', reward: 250 },
+  supercar:   { name: 'Super Car', icon: '🚀', price: 5000, category: 'Premium', reward: 500 },
+};
+
+const VALID_GIFT_CATS = new Set(['Popular', 'Special', 'Event', 'Premium']);
+
+// Seed built-in defaults once without overwriting admin edits.
+(() => {
+  const ins = db.prepare(
+    `INSERT OR IGNORE INTO gift_catalog (code, name, icon, price, category, reward, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, 1)`
+  );
+  for (const [code, g] of Object.entries(DEFAULT_GIFTS)) {
+    ins.run(code, g.name, g.icon, g.price, g.category || 'Popular', g.reward || 0);
+  }
+})();
+
+// Live in-memory active gift catalog mutated in-place so all importers see updates immediately!
+export const GIFTS = {};
+
+export function refreshGiftCache() {
+  for (const k of Object.keys(GIFTS)) delete GIFTS[k];
+  const rows = db
+    .prepare('SELECT code, name, icon, price, category, reward FROM gift_catalog WHERE is_active = 1 ORDER BY price ASC, name ASC')
+    .all();
+  for (const r of rows) {
+    GIFTS[r.code] = {
+      name: r.name,
+      icon: r.icon || '🎁',
+      price: r.price,
+      category: r.category || 'Popular',
+      ...(r.reward ? { reward: r.reward } : {}),
+    };
+  }
+  return GIFTS;
+}
+refreshGiftCache();
+
+export function listAdminGifts() {
+  const rows = db
+    .prepare(
+      `SELECT c.*, (SELECT COUNT(*) FROM gifts g WHERE g.code = c.code) AS sent_count
+       FROM gift_catalog c ORDER BY c.price ASC, c.name ASC`
+    )
+    .all();
+  return rows.map((r) => ({
+    code: r.code,
+    name: r.name,
+    icon: r.icon,
+    price: r.price,
+    category: r.category,
+    reward: r.reward || 0,
+    isActive: !!r.is_active,
+    sentCount: r.sent_count || 0,
+    createdAt: r.created_at,
+  }));
+}
+
+export function createAdminGift({ code, name, icon, price, category, reward = 0 }) {
+  const cleanName = String(name || '').trim().slice(0, 40);
+  if (!cleanName) return { error: 'Gift name is required', status: 400 };
+  const rawCode = String(code || cleanName).trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '').slice(0, 24);
+  if (rawCode.length < 2) return { error: 'Gift code must be at least 2 alphanumeric characters', status: 400 };
+  if (db.prepare('SELECT 1 FROM gift_catalog WHERE code = ?').get(rawCode)) {
+    return { error: `Gift code "${rawCode}" already exists`, status: 409 };
+  }
+  const cleanIcon = String(icon || '🎁').trim().slice(0, 8) || '🎁';
+  const cleanPrice = Math.max(1, Math.floor(Number(price) || 0));
+  const cleanReward = Math.max(0, Math.floor(Number(reward) || 0));
+  const cleanCat = VALID_GIFT_CATS.has(category) ? category : 'Popular';
+
+  db.prepare(
+    `INSERT INTO gift_catalog (code, name, icon, price, category, reward, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, 1)`
+  ).run(rawCode, cleanName, cleanIcon, cleanPrice, cleanCat, cleanReward);
+  refreshGiftCache();
+  return { ok: true, gift: { code: rawCode, name: cleanName, icon: cleanIcon, price: cleanPrice, category: cleanCat, reward: cleanReward, isActive: true } };
+}
+
+export function updateAdminGift(code, { name, icon, price, category, reward, isActive } = {}) {
+  const cleanCode = String(code || '').trim().toLowerCase();
+  const row = db.prepare('SELECT * FROM gift_catalog WHERE code = ?').get(cleanCode);
+  if (!row) return { error: 'Gift not found', status: 404 };
+
+  const nextName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : row.name;
+  const nextIcon = typeof icon === 'string' && icon.trim() ? icon.trim().slice(0, 8) : row.icon;
+  const nextPrice = price != null ? Math.max(1, Math.floor(Number(price) || row.price)) : row.price;
+  const nextReward = reward != null ? Math.max(0, Math.floor(Number(reward) || 0)) : row.reward;
+  const nextCat = VALID_GIFT_CATS.has(category) ? category : row.category;
+  const nextActive = typeof isActive === 'boolean' ? (isActive ? 1 : 0) : row.is_active;
+
+  db.prepare(
+    `UPDATE gift_catalog SET name = ?, icon = ?, price = ?, category = ?, reward = ?, is_active = ? WHERE code = ?`
+  ).run(nextName, nextIcon, nextPrice, nextCat, nextReward, nextActive, cleanCode);
+  refreshGiftCache();
+  return { ok: true };
+}
+
+export function deleteAdminGift(code) {
+  const cleanCode = String(code || '').trim().toLowerCase();
+  const res = db.prepare('DELETE FROM gift_catalog WHERE code = ?').run(cleanCode);
+  if (!res.changes) return { error: 'Gift not found', status: 404 };
+  refreshGiftCache();
+  return { ok: true };
+}
+
+function announce(roomId, senderId, text) {
+  const info = db
+    .prepare('INSERT INTO messages (room_id, user_id, content, is_action) VALUES (?, ?, ?, 1)')
+    .run(roomId, senderId, text.slice(0, 500));
+  io?.to(`room:${roomId}`).emit('message:new', hydrateMessage(info.lastInsertRowid));
+}
+
+function findUser(token) {
+  const clean = String(token || '').replace(/^@/, '');
+  return db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE OR display_name = ? COLLATE NOCASE').get(clean, clean);
+}
+
+function recordGift(sender, recipient, gift, code, message, roomId = null) {
+  db.prepare(
+    'INSERT INTO gifts (sender_id, recipient_id, code, name, icon, price, message) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(sender.id, recipient.id, code, gift.name, gift.icon, gift.price, message || '');
+  db.prepare('UPDATE users SET gifts_received = gifts_received + 1, gifts_worth = gifts_worth + ? WHERE id = ?')
+    .run(gift.price, recipient.id);
+  if (gift.reward) addCredit(recipient.id, gift.reward, `gift bonus (${gift.name})`);
+  awardXp(sender.id, Math.max(2, Math.min(50, Math.floor(gift.price / 5))), `sent gift ${gift.name}`);
+  awardXp(recipient.id, Math.max(2, Math.min(30, Math.floor(gift.price / 10))), `received gift ${gift.name}`);
+  const roomName = roomId ? (db.prepare('SELECT name FROM rooms WHERE id = ?').get(roomId)?.name || '') : '';
+  pushAlert(recipient.id, 'gift', {
+    fromId: sender.id,
+    fromName: sender.username,
+    giftCode: code,
+    giftName: gift.name,
+    giftIcon: gift.icon,
+    roomId: roomId || undefined,
+    roomName,
+    message: `🎁 @${sender.username} sent you ${gift.icon} ${gift.name}${message ? `: "${message}"` : ''}`,
+  });
+  io?.to(`user:${recipient.id}`).emit('gift:received', {
+    from: sender.username, icon: gift.icon, name: gift.name, price: gift.price, message,
+  });
+}
+
+// Direct programmatic gift send (used by in-room Gift Picker API).
+export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, message = '' }) {
+  const gift = GIFTS[String(code || '').toLowerCase()];
+  if (!gift) return { error: 'Unknown gift' };
+  const cleanMsg = String(message || '').slice(0, 120);
+
+  if (toAll) {
+    const recipients = roomParticipants(roomId).filter((id) => id !== sender.id);
+    if (!recipients.length) return { error: 'No one else is in the room to gift.' };
+    const recipientUsers = recipients
+      .map((rid) => db.prepare('SELECT * FROM users WHERE id = ? AND is_bot = 0').get(rid))
+      .filter(Boolean);
+    if (!recipientUsers.length) return { error: 'No one else is in the room to gift.' };
+    const total = gift.price * recipientUsers.length;
+    if (getCredit(sender.id) < total) return { error: `You need ${total} migCredit (${recipientUsers.length}× ${gift.price}).` };
+    addCredit(sender.id, -total, `gift shower ${gift.name}`);
+    for (const r of recipientUsers) {
+      recordGift(sender, r, gift, code, cleanMsg, roomId);
+    }
+    const names = recipientUsers.map((r) => r.username);
+    let targetText;
+    if (names.length === 1) targetText = names[0];
+    else if (names.length <= 4) targetText = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    else targetText = `${names.slice(0, 4).join(', ')} and ${names.length - 4} others`;
+    const showerLine = `<<  *GIFT SHOWER*  ${sender.username} [${sender.level}] gives a ${gift.icon} ${gift.name}  to ${targetText}! Hurray! >>${cleanMsg ? ` "${cleanMsg}"` : ''}`;
+    if (roomId) announce(roomId, sender.id, showerLine);
+    postBuzz({
+      kind: 'gift',
+      actor: sender,
+      icon: gift.icon,
+      headline: `@${sender.username} showered the room with ${gift.icon} ${gift.name}s!`,
+      detail: cleanMsg || `${recipientUsers.length} lucky members received a ${gift.name}`,
+      amount: total,
+      roomId,
+    });
+    return { ok: true, mikCredit: getCredit(sender.id) };
+  }
+
+  const recipient = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(recipientId));
+  if (!recipient) return { error: 'Recipient not found' };
+  if (recipient.id === sender.id) return { error: "You can't gift yourself" };
+  if (recipient.is_bot) return { error: "You can't gift a bot" };
+  if (getCredit(sender.id) < gift.price) return { error: `You need ${gift.price} migCredit for ${gift.name}.` };
+
+  addCredit(sender.id, -gift.price, `gift ${gift.name} to ${recipient.username}`);
+  recordGift(sender, recipient, gift, code, cleanMsg, roomId);
+  if (roomId) announce(roomId, sender.id, `🎁 ${sender.username} sent a ${gift.icon} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
+  postBuzz({
+    kind: 'gift',
+    actor: sender,
+    target: recipient,
+    icon: gift.icon,
+    headline: `@${sender.username} gifted @${recipient.username} a ${gift.icon} ${gift.name}!`,
+    detail: cleanMsg,
+    amount: gift.price,
+    roomId,
+  });
+  return { ok: true, mikCredit: getCredit(sender.id) };
+}
+
+// Entry point from the chat command router. `parts` excludes the leading "/gift" or "/g".
+export function handleGift({ roomId, user, parts }) {
+  const sub = (parts[0] || '').toLowerCase();
+
+  if (!sub || sub === 'list' || sub === 'help') {
+    const list = Object.entries(GIFTS).slice(0, 20).map(([c, g]) => `${g.icon} ${c} (${g.price})`).join('  ');
+    botSay(roomId, `🎁 *Gifts* — /gift <username> <gift> [-m msg] or /g all <gift>\n${list}\nOpen the 🎁 button or Store for all ${Object.keys(GIFTS).length} gifts!`);
+    return true;
+  }
+
+  if (sub === 'gifts') {
+    const target = parts[1] ? findUser(parts[1]) : user;
+    if (!target) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
+    const top = db.prepare('SELECT icon, COUNT(*) c FROM gifts WHERE recipient_id = ? GROUP BY code ORDER BY c DESC LIMIT 8').all(target.id);
+    const icons = top.map((t) => `${t.icon}×${t.c}`).join(' ') || 'none yet';
+    botSay(roomId, `🎁 ${target.username} has received ${target.gifts_received} gifts (worth ${target.gifts_worth} 💳): ${icons}`);
+    return true;
+  }
+
+  if (sub === 'all') {
+    const code = (parts[1] || '').toLowerCase();
+    let message = '';
+    const mIdx = parts.findIndex((p) => p === '-m' || p === '–m');
+    if (mIdx >= 0) message = parts.slice(mIdx + 1).join(' ').slice(0, 120);
+    const res = sendGiftDirect({ roomId, sender: user, toAll: true, code, message });
+    if (res.error) botWhisper(roomId, user.id, `❌ ${res.error}`);
+    return true;
+  }
+
+  const recipient = findUser(parts[0]);
+  const code = (parts[1] || '').toLowerCase();
+  if (!recipient || !GIFTS[code]) {
+    botWhisper(roomId, user.id, `Usage: /gift <username> <gift> [-m message] — e.g. /gift ${recipient ? recipient.username : 'alice'} rose. See /gift list`);
+    return true;
+  }
+  let message = '';
+  const mIdx = parts.findIndex((p) => p === '-m' || p === '–m');
+  if (mIdx >= 0) message = parts.slice(mIdx + 1).join(' ').slice(0, 120);
+  const res = sendGiftDirect({ roomId, sender: user, recipientId: recipient.id, code, message });
+  if (res.error) botSay(roomId, `❌ ${res.error}`);
+  return true;
+}
+
+// Programmatic gift sending for community bots (supports gifting real users OR other bots,
+// emitting authentic mig33 gift action lines & alerts without FK violations).
+export function sendBotGift({ roomId, botUser, recipient, code = null, message = '' }) {
+  const codes = Object.keys(GIFTS);
+  if (!codes.length || !botUser || !recipient) return { error: 'No gifts available' };
+  const chosenCode = code && GIFTS[String(code).toLowerCase()]
+    ? String(code).toLowerCase()
+    : codes[Math.floor(Math.random() * Math.min(18, codes.length))];
+  const gift = GIFTS[chosenCode];
+  if (!gift) return { error: 'Unknown gift' };
+  const cleanMsg = String(message || '').trim().slice(0, 120);
+
+  // If recipient is a real user (id > 0), record real gift, XP & migAlert!
+  if (Number(recipient.id) > 0) {
+    db.prepare(
+      'INSERT INTO gifts (sender_id, recipient_id, code, name, icon, price, message) VALUES (NULL, ?, ?, ?, ?, ?, ?)'
+    ).run(recipient.id, chosenCode, gift.name, gift.icon, gift.price, cleanMsg);
+    db.prepare('UPDATE users SET gifts_received = gifts_received + 1, gifts_worth = gifts_worth + ? WHERE id = ?')
+      .run(gift.price, recipient.id);
+    awardXp(recipient.id, Math.max(2, Math.min(20, Math.floor(gift.price / 10))), `received gift ${gift.name}`);
+    const roomName = roomId ? (db.prepare('SELECT name FROM rooms WHERE id = ?').get(roomId)?.name || '') : '';
+    pushAlert(recipient.id, 'gift', {
+      fromId: botUser.id,
+      fromName: botUser.username,
+      giftCode: chosenCode,
+      giftName: gift.name,
+      giftIcon: gift.icon,
+      roomId: roomId || undefined,
+      roomName,
+      message: `🎁 @${botUser.username} sent you ${gift.icon} ${gift.name}${cleanMsg ? `: "${cleanMsg}"` : ''}`,
+    });
+    io?.to(`user:${recipient.id}`).emit('gift:received', {
+      from: botUser.username, icon: gift.icon, name: gift.name, price: gift.price, message: cleanMsg,
+    });
+  }
+
+  const line = `🎁 ${botUser.username} sent a ${gift.icon} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`;
+  if (roomId && io) {
+    const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    io.to(`room:${roomId}`).emit('message:new', {
+      id: -Math.floor(Date.now() % 1000000000) - Math.floor(Math.random() * 9999),
+      roomId: Number(roomId),
+      userId: botUser.id,
+      username: botUser.username,
+      displayName: botUser.displayName || botUser.username,
+      avatar: botUser.avatar || {},
+      level: botUser.level || 1,
+      authorRole: 'user',
+      roomRole: 'member',
+      isBot: false,
+      isAction: true,
+      content: line,
+      isDeleted: false,
+      isEdited: false,
+      createdAt: nowIso,
+      reactions: [],
+    });
+  }
+  return { ok: true, gift: { code: chosenCode, ...gift }, line };
+}

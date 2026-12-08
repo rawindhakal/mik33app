@@ -1,0 +1,308 @@
+// LowCard bot — a mig33-style elimination card game played inside a chatroom.
+// Flow: !start [bet] -> players !j to join (30s) -> each round players !d to
+// draw (20s, auto-draw on timeout). Ace is high, 2 is low, suits don't matter.
+// The lowest card each round is eliminated (ties redraw) until one remains.
+// The winner takes the pot minus a platform commission.
+import { db, getSetting, setSetting } from './db.js';
+import { addCredit, getCredit } from './leveling.js';
+import { isStaff } from './perms.js';
+import { botSay, botWhisper } from './bot.js';
+import { setGame, clearGame, gameActive, emitRoomGame } from './games.js';
+import { postBuzz } from './buzz.js';
+
+const JOIN_MS = Number(process.env.LOWCARD_JOIN_MS) || 30000;
+const DRAW_MS = Number(process.env.LOWCARD_DRAW_MS) || 20000;
+const ROUND_GAP_MS = Number(process.env.LOWCARD_GAP_MS) || 2500;
+
+const games = new Map(); // roomId -> game
+
+// --- Cards ------------------------------------------------------------------
+const SUITS = ['♠', '♥', '♦', '♣'];
+const RANK_LABEL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+function freshDeck() {
+  const deck = [];
+  for (let r = 2; r <= 14; r++) for (const s of SUITS) deck.push({ rank: r, suit: s });
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+function cardLabel(c) {
+  return `${RANK_LABEL[c.rank] || c.rank}${c.suit}`;
+}
+
+// --- Public entry: parse a chat command -------------------------------------
+// Returns true if the text was a LowCard command (handled), else false.
+export function handleLowcardCommand({ roomId, user, text }) {
+  const raw = String(text || '').trim();
+  const lower = raw.toLowerCase();
+  const parts = raw.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+
+  if (cmd === '/lowcard' || cmd === '!start' || cmd === '/start') {
+    if ((parts[1] || '').toLowerCase() === 'help') { showHelp(roomId); return true; }
+    startGame(roomId, user, Number(parts[1]));
+    return true;
+  }
+  if (cmd === '!bal' || cmd === '!credits' || cmd === '!balance') { showBalance(roomId, user); return true; }
+  if (cmd === '!stat' || cmd === '!stats') { showStats(roomId, user); return true; }
+  if (cmd === '!top') { showTop(roomId); return true; }
+  if (cmd === '!help' || cmd === '!lc' || lower === '/lowcard help') { showHelp(roomId); return true; }
+  return false;
+}
+
+// Exposed for the shared game controller (!j / !d / !stop).
+export const lowcardJoin = (roomId, user) => joinGame(roomId, user);
+export const lowcardDraw = (roomId, user) => drawCard(roomId, user);
+export const lowcardStop = (roomId, user) => stopGame(roomId, user);
+
+export function getLowcardPayload(roomId) {
+  const g = games.get(roomId);
+  if (!g) return null;
+  const drawnRanks = [...g.players.values()].filter((p) => p.card).map((p) => p.card.rank);
+  const minRank = drawnRanks.length > 1 ? Math.min(...drawnRanks) : null;
+  const now = Date.now();
+  return {
+    type: 'lowcard', label: 'LowCard', icon: '🃏',
+    state: g.state, round: g.round, bet: g.bet, pot: g.pot, endsAt: g.endsAt,
+    serverNow: now, remainingMs: Math.max(0, (g.endsAt || now) - now),
+    players: [...g.players.values()].map((p) => ({
+      id: p.id, name: p.name, alive: p.alive, drawn: p.drawn,
+      card: p.card ? cardLabel(p.card) : null,
+      cardObj: p.card ? {
+        rank: String(RANK_LABEL[p.card.rank] || p.card.rank),
+        suit: p.card.suit,
+        value: p.card.rank,
+        isRed: p.card.suit === '♥' || p.card.suit === '♦',
+        isLowest: minRank !== null && p.card.rank === minRank,
+      } : null,
+    })),
+  };
+}
+function pushLowcard(roomId) { emitRoomGame(roomId, getLowcardPayload(roomId)); }
+
+// --- Game lifecycle ---------------------------------------------------------
+function startGame(roomId, user, betArg) {
+  if (gameActive(roomId)) {
+    botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`);
+    return;
+  }
+  const def = Number(getSetting('lowcard_default_bet', 10));
+  let bet = Number.isFinite(betArg) && betArg > 0 ? Math.floor(betArg) : def;
+  if (bet < 1) bet = def;
+
+  if (getCredit(user.id) < bet) {
+    botWhisper(roomId, user.id, `❌ You need ${bet} migCredit to start LowCard (you have ${getCredit(user.id)}).`);
+    return;
+  }
+
+  const game = {
+    roomId, state: 'joining', bet, pot: 0, starterId: user.id,
+    players: new Map(), round: 0, timer: null, endsAt: Date.now() + JOIN_MS,
+  };
+  games.set(roomId, game);
+  setGame(roomId, 'lowcard');
+  addPlayer(game, user); // starter auto-joins
+
+  botSay(roomId,
+    `🃏 *LowCard* started by ${name(user)}! Entry: ${bet} migCredit.\n` +
+    `Click *Join* or type *!j* in the next ${JOIN_MS / 1000}s. (min 2 players)`);
+  pushLowcard(roomId);
+  game.timer = setTimeout(() => beginRounds(roomId), JOIN_MS);
+}
+
+function addPlayer(game, user) {
+  addCredit(user.id, -game.bet, 'lowcard entry');
+  game.pot += game.bet;
+  game.players.set(user.id, { id: user.id, name: name(user), alive: true, card: null, drawn: false });
+}
+
+function joinGame(roomId, user) {
+  const game = games.get(roomId);
+  if (!game) { botWhisper(roomId, user.id, `⚠️ No game running. Type /lowcard or !start to begin one.`); return; }
+  if (game.state !== 'joining') { botWhisper(roomId, user.id, `⏳ Joining is closed for this round.`); return; }
+  if (game.players.has(user.id)) return;
+  if (getCredit(user.id) < game.bet) {
+    botWhisper(roomId, user.id, `❌ You need ${game.bet} migCredit to join LowCard.`);
+    return;
+  }
+  addPlayer(game, user);
+  botSay(roomId, `✅ ${name(user)} joined! Players: ${game.players.size}. Pot: ${game.pot} migCredit.`);
+  pushLowcard(roomId);
+}
+
+function beginRounds(roomId) {
+  const game = games.get(roomId);
+  if (!game) return;
+  clearTimeout(game.timer);
+  if (game.players.size < 2) {
+    for (const p of game.players.values()) addCredit(p.id, game.bet, 'lowcard refund');
+    botSay(roomId, `😴 Not enough players joined. Entries refunded.`);
+    games.delete(roomId);
+  clearGame(roomId);
+    return;
+  }
+  game.state = 'drawing';
+  botSay(roomId, `🎮 ${game.players.size} players in! Pot: ${game.pot} migCredit. Let's play!`);
+  startRound(roomId);
+}
+
+function startRound(roomId) {
+  const game = games.get(roomId);
+  if (!game) return;
+  const alive = [...game.players.values()].filter((p) => p.alive);
+  if (alive.length <= 1) return finish(roomId);
+
+  game.round++;
+  game.deck = freshDeck();
+  game.endsAt = Date.now() + DRAW_MS;
+  for (const p of alive) { p.card = null; p.drawn = false; }
+  botSay(roomId,
+    `— *Round ${game.round}* — click *Draw Card* or type *!d* (${DRAW_MS / 1000}s).\n` +
+    `Still in: ${alive.map((p) => p.name).join(', ')}`);
+  pushLowcard(roomId);
+  game.timer = setTimeout(() => autoDrawAndResolve(roomId), DRAW_MS);
+}
+
+function drawCard(roomId, user) {
+  const game = games.get(roomId);
+  if (!game || game.state !== 'drawing') return;
+  const p = game.players.get(user.id);
+  if (!p || !p.alive || p.drawn) return;
+  p.card = game.deck.pop();
+  p.drawn = true;
+  botSay(roomId, `🂠 ${p.name} drew *${cardLabel(p.card)}*`);
+  pushLowcard(roomId);
+  const alive = [...game.players.values()].filter((x) => x.alive);
+  if (alive.every((x) => x.drawn)) {
+    clearTimeout(game.timer);
+    resolveRound(roomId);
+  }
+}
+
+function autoDrawAndResolve(roomId) {
+  const game = games.get(roomId);
+  if (!game) return;
+  for (const p of game.players.values()) {
+    if (p.alive && !p.drawn) {
+      p.card = game.deck.pop();
+      p.drawn = true;
+      botSay(roomId, `⌛ ${p.name} auto-drew *${cardLabel(p.card)}*`);
+    }
+  }
+  resolveRound(roomId);
+}
+
+function resolveRound(roomId) {
+  const game = games.get(roomId);
+  if (!game) return;
+  let contenders = [...game.players.values()].filter((p) => p.alive);
+
+  // Find the single lowest; tied lowest cards redraw among themselves.
+  let lowest = lowestOf(contenders);
+  while (lowest.length > 1) {
+    botSay(roomId, `🔁 Tie at ${cardLabel(lowest[0].card)} between ${lowest.map((p) => p.name).join(', ')} — redraw!`);
+    const deck = freshDeck();
+    for (const p of lowest) { p.card = deck.pop(); botSay(roomId, `🂠 ${p.name} redrew *${cardLabel(p.card)}*`); }
+    lowest = lowestOf(lowest);
+  }
+
+  const loser = lowest[0];
+  loser.alive = false;
+  pushLowcard(roomId);
+  const summary = [...game.players.values()].filter((p) => p.card).map((p) => `${p.name} ${cardLabel(p.card)}`).join(' · ');
+  botSay(roomId, `💀 ${loser.name} had the lowest (*${cardLabel(loser.card)}*) and is eliminated.\n${summary}`);
+
+  const remaining = [...game.players.values()].filter((p) => p.alive);
+  if (remaining.length <= 1) finish(roomId);
+  else game.timer = setTimeout(() => startRound(roomId), ROUND_GAP_MS);
+}
+
+// Players holding the minimum rank among a set.
+function lowestOf(players) {
+  const min = Math.min(...players.map((p) => p.card.rank));
+  return players.filter((p) => p.card.rank === min);
+}
+
+function finish(roomId) {
+  const game = games.get(roomId);
+  if (!game) return;
+  clearTimeout(game.timer);
+  const winner = [...game.players.values()].find((p) => p.alive) || [...game.players.values()][0];
+
+  const pct = Number(getSetting('lowcard_commission_pct', 10));
+  const take = Math.floor(game.pot * (1 - pct / 100));
+  const commission = game.pot - take;
+
+  addCredit(winner.id, take, 'lowcard win');
+  setSetting('lowcard_commission_total', Number(getSetting('lowcard_commission_total', 0)) + commission);
+
+  // Stats: every real player +1 game; winner +1 win and += winnings.
+  for (const p of game.players.values()) {
+    if (p.id > 0) {
+      db.prepare(`INSERT INTO lowcard_stats (user_id, games, wins, won) VALUES (?, 1, 0, 0)
+        ON CONFLICT(user_id) DO UPDATE SET games = games + 1`).run(p.id);
+    }
+  }
+  if (winner.id > 0) {
+    db.prepare(`UPDATE lowcard_stats SET wins = wins + 1, won = won + ? WHERE user_id = ?`).run(take, winner.id);
+  }
+
+  botSay(roomId,
+    `🏆 *${winner.name}* wins LowCard and takes *${take} migCredit*!\n` +
+    `Pot ${game.pot} · ${pct}% platform commission ${commission}. GG!`);
+  postBuzz({
+    kind: 'game',
+    actorId: winner.id,
+    icon: '🃏',
+    headline: `@${winner.name} won ${take.toLocaleString()} migCredit in LowCard!`,
+    detail: `Outlasted ${game.players.size} players in Round ${game.round}`,
+    amount: take,
+    roomId,
+  });
+  games.delete(roomId);
+  clearGame(roomId);
+}
+
+function stopGame(roomId, user) {
+  const game = games.get(roomId);
+  if (!game) return;
+  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
+  const isMod = isStaff(user) || room?.owner_id === user.id;
+  if (game.starterId !== user.id && !isMod) {
+    botWhisper(roomId, user.id, `⚠️ Only the starter or a room moderator can stop the game.`);
+    return;
+  }
+  clearTimeout(game.timer);
+  for (const p of game.players.values()) addCredit(p.id, game.bet, 'lowcard refund');
+  botSay(roomId, `🛑 Game stopped by ${name(user)}. Entries refunded.`);
+  games.delete(roomId);
+  clearGame(roomId);
+}
+
+// --- Utility commands -------------------------------------------------------
+function showBalance(roomId, user) {
+  botSay(roomId, `💰 ${name(user)}, you have *${getCredit(user.id)} migCredit*.`);
+}
+function showStats(roomId, user) {
+  const s = db.prepare('SELECT * FROM lowcard_stats WHERE user_id = ?').get(user.id) || { games: 0, wins: 0, won: 0 };
+  botSay(roomId, `📊 ${name(user)} — ${s.games} games, ${s.wins} wins, ${s.won} migCredit won.`);
+}
+function showTop(roomId) {
+  const rows = db.prepare(`SELECT u.display_name, u.username, s.wins, s.won FROM lowcard_stats s
+    JOIN users u ON u.id = s.user_id ORDER BY s.wins DESC, s.won DESC LIMIT 5`).all();
+  if (!rows.length) return botSay(roomId, `No LowCard champions yet — be the first!`);
+  botSay(roomId, `🏅 *Top LowCard players:*\n` +
+    rows.map((r, i) => `${i + 1}. ${r.username} — ${r.wins} wins (${r.won} credit)`).join('\n'));
+}
+function showHelp(roomId) {
+  botSay(roomId,
+    `🃏 *LowCard* — /lowcard [bet] to start\n` +
+    `!j — join · !d — draw your card · !stop — cancel\n` +
+    `!bal — balance · !stat — your stats · !top — leaders`);
+}
+
+function name(user) {
+  return user.username || 'player';
+}

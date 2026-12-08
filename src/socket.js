@@ -1,0 +1,539 @@
+import { db, getSetting } from './db.js';
+import { verifyToken, getUserById, isTokenRevoked } from './auth.js';
+import { allowSocketEvent, clearSocketBuckets } from './security.js';
+import { awardXp, addCoins, grantAchievement } from './leveling.js';
+import { hydrateMessage } from './routes/messages.routes.js';
+import { memberRole } from './routes/rooms.routes.js';
+import { friendIdsOf } from './routes/friends.routes.js';
+import { handleLowcardCommand } from './lowcard.js';
+import { handleEmote } from './emotes.js';
+import { handleGift } from './gifts.js';
+import { handleDiceCommand } from './dice.js';
+import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames } from './games.js';
+import { handleRoomCommand } from './roomcmd.js';
+import { botSay, botWhisper } from './bot.js';
+import { moderate } from './moderation.js';
+import { helpReply } from './helpbot.js';
+import { pushAlert } from './alerts.js';
+import {
+  markOnline, markOffline, isOnline,
+  joinRoomPresence, leaveRoomPresence, roomParticipants, roomCount,
+} from './realtime.js';
+import {
+  roomBotCount, sampleRoomBotParticipants,
+  onUserEnteredRoom, onRealUserMessage,
+} from './chatbots.js';
+
+// Per-user cooldown so XP/coins can't be farmed by spamming (bounded & pruned).
+const lastReward = new Map();
+const REWARD_COOLDOWN_MS = 8000;
+const firstMsgChecked = new Set();
+// In-memory reactions for synthetic/bot messages (id < 0), bounded to 1000 entries.
+const ephemeralReactions = new Map(); // messageId -> Map<emoji, Set<userId>>
+
+setInterval(() => {
+  const cutoff = Date.now() - 60000;
+  for (const [uid, ts] of lastReward.entries()) {
+    if (ts < cutoff) lastReward.delete(uid);
+  }
+  if (firstMsgChecked.size > 50000) firstMsgChecked.clear();
+}, 5 * 60 * 1000).unref();
+
+// Coalesced room count broadcaster — avoids O(N) broadcast storms during mass joins/leaves,
+// and never broadcasts counts for private/DM rooms.
+const pendingRoomCounts = new Map();
+function displayRoomCount(roomId, isPrivateOrDm = false) {
+  return roomCount(roomId) + (isPrivateOrDm ? 0 : roomBotCount(roomId));
+}
+
+function broadcastRoomCount(io, roomId, isPrivate) {
+  if (isPrivate) return;
+  if (pendingRoomCounts.has(roomId)) return;
+  const timer = setTimeout(() => {
+    pendingRoomCounts.delete(roomId);
+    io.emit('room:count', { roomId, live: displayRoomCount(roomId, false) });
+  }, 1500);
+  timer.unref?.();
+  pendingRoomCounts.set(roomId, timer);
+}
+
+// Build the live participant list for a room (single batched JOIN, zero N+1) + active room bots.
+function participantList(roomId) {
+  const ids = roomParticipants(roomId);
+  const room = db.prepare('SELECT owner_id, is_private, slug FROM rooms WHERE id = ?').get(roomId);
+  const isDmOrPriv = !!(room?.is_private || room?.slug?.startsWith('dm-'));
+  const humans = ids.length
+    ? db
+        .prepare(
+          `SELECT u.id, u.username, u.display_name, u.avatar, u.active_frame, u.level, u.role, u.status,
+                  rm.role AS room_role
+           FROM users u
+           LEFT JOIN room_members rm ON rm.room_id = ? AND rm.user_id = u.id
+           WHERE u.id IN (${ids.map(() => '?').join(',')})`
+        )
+        .all(roomId, ...ids)
+        .map((u) => {
+          let avatar = {};
+          try { avatar = JSON.parse(u.avatar || '{}'); } catch {}
+          return {
+            id: u.id, username: u.username, displayName: u.display_name || u.username,
+            avatar, activeFrame: u.active_frame || '', level: u.level, role: u.role, status: u.status || 'online',
+            isMerchant: false,
+            roomRole: u.room_role || (room?.owner_id === u.id ? 'admin' : 'member'),
+          };
+        })
+    : [];
+  const bots = isDmOrPriv ? [] : sampleRoomBotParticipants(roomId, 35);
+  return [...humans, ...bots];
+}
+
+// Per-user reconnect grace timers so minimizing the app or backgrounding a mobile
+// tab never auto-kicks the user out of their rooms.
+const ROOM_RECONNECT_GRACE_MS = 180000; // 3 minutes
+const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
+
+// Remove a user from a room: purge ephemeral messages (public rooms ONLY — DM history is preserved!), update presence.
+function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
+  if (socket && !socket.roomIds?.has(roomId)) return;
+  leaveRoomPresence(roomId, userId);
+  if (socket) {
+    socket.leave(`room:${roomId}`);
+    socket.roomIds.delete(roomId);
+  }
+
+  const room = db.prepare('SELECT is_private, slug FROM rooms WHERE id = ?').get(roomId);
+  const isDm = !!room?.slug?.startsWith('dm-');
+  const isPrivate = !!(room?.is_private || isDm);
+
+  // Ephemeral ONLY for public chatrooms; private DMs preserve full chat history!
+  if (!isDm) {
+    db.prepare('DELETE FROM messages WHERE room_id = ? AND user_id = ?').run(roomId, userId);
+    io.to(`room:${roomId}`).emit('room:purge', { roomId, userId });
+    io.to(`room:${roomId}`).emit('room:system', { roomId, text: `${usernameOverride || socket?.username || 'user'} left`, kind: 'leave' });
+  }
+
+  io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: participantList(roomId), count: displayRoomCount(roomId, isPrivate) });
+  broadcastRoomCount(io, roomId, isPrivate);
+}
+
+function loadDmHistory(roomId, limit = 80) {
+  const rows = db
+    .prepare('SELECT id FROM messages WHERE room_id = ? ORDER BY id DESC LIMIT ?')
+    .all(roomId, limit)
+    .reverse();
+  return rows.map((r) => hydrateMessage(r.id)).filter(Boolean);
+}
+
+function buildRoomWelcomeInfo(room) {
+  const owner = db.prepare('SELECT username FROM users WHERE id = ?').get(room.owner_id);
+  return {
+    id: room.id,
+    name: room.name,
+    icon: room.icon || '💬',
+    description: room.description || '',
+    ownerName: owner?.username || 'admin',
+    announcement: room.announcement || '',
+    isDm: !!room.slug?.startsWith('dm-'),
+  };
+}
+
+export function registerSocketHandlers(io) {
+  io.use((socket, next) => {
+    const token = socket.handshake.auth?.token || socket.handshake.query?.token;
+    const payload = token && verifyToken(token);
+    if (!payload) return next(new Error('unauthorized'));
+    const user = getUserById(payload.id);
+    if (!user || user.is_banned || isTokenRevoked(payload, user)) return next(new Error('unauthorized'));
+    socket.userId = user.id;
+    socket.username = user.username;
+    next();
+  });
+
+  io.on('connection', (socket) => {
+    const userId = socket.userId;
+    socket.roomIds = new Set();
+
+    // Cancel any pending background-disconnect grace timer & silently restore room sockets!
+    const pendingGrace = pendingDisconnects.get(userId);
+    if (pendingGrace) {
+      clearTimeout(pendingGrace.timer);
+      pendingDisconnects.delete(userId);
+      for (const rid of pendingGrace.rooms) {
+        joinRoomPresence(rid, userId);
+        socket.join(`room:${rid}`);
+        socket.roomIds.add(rid);
+        const liveGame = getRoomGameState(rid);
+        if (liveGame) socket.emit('room:game', { roomId: rid, game: liveGame });
+      }
+    }
+
+    const wasOffline = !isOnline(userId);
+    markOnline(userId, socket.id);
+    socket.join(`user:${userId}`);
+    if (wasOffline && !pendingGrace) {
+      const status = db.prepare('SELECT status FROM users WHERE id = ?').get(userId)?.status || 'online';
+      for (const fid of friendIdsOf(userId)) {
+        io.to(`user:${fid}`).emit('friend:status', { userId, status, online: true });
+      }
+    }
+
+    // Keep-alive heartbeat (no-op pong) for backgrounded mobile & browser tabs.
+    socket.on('session:ping', (_d, ack) => ack?.({ ok: true, serverNow: Date.now() }));
+
+    // Silent rejoin after reconnect / resume from background (no duplicate join spam!).
+    socket.on('room:rejoin', ({ roomIds } = {}, ack) => {
+      const list = Array.isArray(roomIds) ? roomIds.map(Number).filter(Boolean).slice(0, 20) : [];
+      const games = {};
+      const histories = {};
+      for (const rid of list) {
+        const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(rid);
+        if (!room) continue;
+        const isDm = !!room.slug?.startsWith('dm-');
+        joinRoomPresence(rid, userId);
+        socket.join(`room:${rid}`);
+        socket.roomIds.add(rid);
+        const liveGame = getRoomGameState(rid);
+        if (liveGame) games[rid] = liveGame;
+        if (isDm) histories[rid] = loadDmHistory(rid, 80);
+      }
+      ack?.({ ok: true, games, histories });
+    });
+
+    // Deliver any DMs received while offline as auto-popups, then clear them.
+    const pending = db.prepare('SELECT * FROM dm_inbox WHERE recipient_id = ? AND delivered = 0 ORDER BY id').all(userId);
+    if (pending.length) {
+      setTimeout(() => {
+        socket.emit('dm:offline', pending.map((p) => ({ senderId: p.sender_id, from: p.sender_name, content: p.content, at: p.created_at })));
+      }, 1200);
+      db.prepare('UPDATE dm_inbox SET delivered = 1 WHERE recipient_id = ? AND delivered = 0').run(userId);
+    }
+
+    // --- Join a room (capacity-enforced, ephemeral) -----------------------
+    socket.on('room:join', ({ roomId } = {}, ack) => {
+      if (!allowSocketEvent(socket.id, 'join', 15, 30000)) return ack?.({ error: 'Joining rooms too quickly — slow down.' });
+      roomId = Number(roomId);
+      const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
+      if (!room) return ack?.({ error: 'Room not found' });
+
+      // Private or locked rooms require membership/staff.
+      const user = getUserById(userId);
+      const rRole = memberRole(roomId, userId);
+      if (room.is_private && !rRole && user.role === 'user') {
+        return ack?.({ error: 'This room is invite-only' });
+      }
+      if (room.is_locked && room.owner_id !== userId && !['admin', 'mod'].includes(rRole) && user.role === 'user') {
+        return ack?.({ error: '🔒 This room is currently locked by the room admin' });
+      }
+
+      // Capacity check (only counts users not already inside).
+      const already = roomParticipants(roomId).includes(userId);
+      if (!already && roomCount(roomId) >= room.capacity) {
+        return ack?.({ error: `Room is full (${room.capacity} max)` });
+      }
+
+      joinRoomPresence(roomId, userId);
+      socket.join(`room:${roomId}`);
+      socket.roomIds.add(roomId);
+      db.prepare('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)').run(roomId, userId);
+
+      const isDm = !!room.slug?.startsWith('dm-');
+      const isPriv = !!(room.is_private || isDm);
+      const dispCount = displayRoomCount(roomId, isPriv);
+      io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: participantList(roomId), count: dispCount });
+      // Never emit "joined" system lines in private DMs, and don't double-announce if already present.
+      if (!isDm && !already) {
+        io.to(`room:${roomId}`).emit('room:system', { roomId, text: `${socket.username} joined`, kind: 'join' });
+        if (!room.is_private) {
+          onUserEnteredRoom({ roomId, roomName: room.name, isDm: false, username: socket.username });
+        }
+      }
+      broadcastRoomCount(io, roomId, isPriv);
+      if (room.slug === 'royale-battle' && !getRoomGameState(roomId)) bootContinuousGames();
+      const liveGame = getRoomGameState(roomId);
+      if (liveGame) socket.emit('room:game', { roomId, game: liveGame });
+      const history = isDm ? loadDmHistory(roomId, 80) : [];
+      const roomInfo = buildRoomWelcomeInfo(room);
+      ack?.({ ok: true, capacity: room.capacity, count: dispCount, game: liveGame || null, history, roomInfo });
+    });
+
+    // Instant client-requested resync for realtime server-driven games (e.g. after background wake or phase mismatch).
+    socket.on('room:game:sync', ({ roomId } = {}) => {
+      const rid = Number(roomId);
+      if (!rid || !socket.roomIds.has(rid)) return;
+      const room = db.prepare('SELECT slug FROM rooms WHERE id = ?').get(rid);
+      if (room?.slug === 'royale-battle' && !getRoomGameState(rid)) bootContinuousGames();
+      const liveGame = getRoomGameState(rid);
+      socket.emit('room:game', { roomId: rid, game: liveGame || null });
+    });
+
+    socket.on('room:leave', ({ roomId } = {}) => {
+      const rid = Number(roomId);
+      pendingDisconnects.get(userId)?.rooms.delete(rid);
+      exitRoom(io, rid, userId, socket);
+    });
+
+    // --- Typing indicator --------------------------------------------------
+    socket.on('typing', ({ roomId, isTyping } = {}) => {
+      roomId = Number(roomId);
+      if (!socket.roomIds.has(roomId)) return;
+      if (!allowSocketEvent(socket.id, 'typing', 12, 10000)) return;
+      socket.to(`room:${roomId}`).emit('typing', { roomId, userId, username: socket.username, isTyping: !!isTyping });
+    });
+
+    // --- Send a message (live only; not loaded as history later) -----------
+    socket.on('message:send', ({ roomId, content, replyTo } = {}, ack) => {
+      content = String(content || '').trim().slice(0, 2000);
+      if (!content) return ack?.({ error: 'Empty message' });
+      roomId = Number(roomId);
+
+      const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
+      if (!room) return ack?.({ error: 'Room not found' });
+      if (!roomParticipants(roomId).includes(userId)) return ack?.({ error: 'Join the room first' });
+
+      const membership = db.prepare('SELECT * FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, userId);
+      if (membership?.is_muted) {
+        const stillMuted = !membership.muted_until || membership.muted_until > new Date().toISOString();
+        if (stillMuted) return ack?.({ error: 'You are muted in this room' });
+        db.prepare('UPDATE room_members SET is_muted = 0, muted_until = NULL WHERE id = ?').run(membership.id);
+      }
+
+      const isDm = !!room.slug?.startsWith('dm-');
+      const cmd0 = content.trim().split(/\s+/)[0].toLowerCase();
+      const GAME_CMDS = [
+        '/lowcard', '/dice', '/teenpatti', '/royalebattle', '/games',
+        '!start', '/start', '!j', '!join', '!d', '!draw', '!stop', '!end', '!dice', '!dj',
+        '!see', '!bet', '!bt', '!raise', '!pack', '!fold', '!show', '!games',
+      ];
+
+      // Consumed commands (not shown publicly in chat): gifts, room management, emotes, Royale Battle restrictions/bets.
+      const u = getUserById(userId);
+      if (u) {
+        if (/^(\/gift|\/g|!gift)(\s|$)/i.test(content) && handleGift({ roomId, user: u, parts: content.trim().split(/\s+/).slice(1) })) return ack?.({ ok: true });
+        if (cmd0 === '/royalebattle') {
+          const isRbRoom = !isDm && (room.slug === 'royale-battle' || String(room.name || '').trim().toLowerCase() === 'royale battle');
+          if (!isRbRoom) {
+            botWhisper(roomId, userId, `⚔️ Royale Battle runs 24/7 on the server exclusively in the official Royale Battle room and cannot be started in other rooms.`);
+          } else {
+            if (!getRoomGameState(roomId)) bootContinuousGames();
+            const live = getRoomGameState(roomId);
+            if (live) socket.emit('room:game', { roomId, game: live });
+          }
+          return ack?.({ ok: true });
+        }
+        if (!isDm && (cmd0 === '!stop' || cmd0 === '!end') && gameActive(roomId) === 'royalebattle') {
+          botWhisper(roomId, userId, `⚔️ Royale Battle runs continuously 24/7 from the server and cannot be stopped.`);
+          return ack?.({ ok: true });
+        }
+        if (!isDm && (cmd0 === '!bet' || cmd0 === '!bt') && gameActive(roomId) === 'royalebattle') {
+          handleGameControl({ roomId, user: u, text: content });
+          return ack?.({ ok: true });
+        }
+        if (!isDm && content.startsWith('/') && handleRoomCommand({ roomId, user: u, text: content })) return ack?.({ ok: true });
+        if (content.startsWith('/') && handleEmote({ roomId, user: u, text: content })) return ack?.({ ok: true });
+      }
+
+      // Private chats can't host games (private notice to sender only).
+      if (isDm && GAME_CMDS.includes(cmd0)) {
+        botWhisper(roomId, userId, `🚫 Games can't be played in private chats — start them in a chatroom.`);
+        return ack?.({ ok: true });
+      }
+
+      // AutoMod scans normal chatroom messages (commands & DMs are exempt).
+      if (!isDm && u && !/^[/!]/.test(content) && moderate({ roomId, user: u, content, room })) {
+        return ack?.({ ok: false, blocked: true });
+      }
+
+      const repId = replyTo && Number.isFinite(Number(replyTo.id)) ? Number(replyTo.id) : null;
+      const repUser = replyTo?.username ? String(replyTo.username).trim().replace(/^@/, '').toLowerCase().slice(0, 32) : '';
+      const repText = replyTo?.text ? String(replyTo.text).trim().slice(0, 140) : '';
+
+      const info = db
+        .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(roomId, userId, content, repId, repUser, repText);
+      io.to(`room:${roomId}`).emit('message:new', hydrateMessage(info.lastInsertRowid));
+      ack?.({ ok: true, id: info.lastInsertRowid });
+
+      // Friendly Nepali/English community bot replies to greetings & chatter in public rooms
+      if (!isDm && !room.is_private && u && !/^[/!]/.test(content)) {
+        onRealUserMessage({ roomId, isDm: false, username: u.username, content });
+      }
+
+      // Game commands for the 4 active games (LowCard, Dice, Teen Patti, Royale Battle)
+      if (!isDm && u && /^[/!]/.test(content)) {
+        handleLowcardCommand({ roomId, user: u, text: content }) ||
+          handleDiceCommand({ roomId, user: u, text: content }) ||
+          handleGameControl({ roomId, user: u, text: content });
+      }
+
+      // @username tagging & reply alerts inside public chatrooms (notifies tagged/replied users on migAlert).
+      if (!isDm && u && !/^[/!]/.test(content)) {
+        const notifiedIds = new Set();
+        if (content.includes('@')) {
+          const mentioned = [...new Set([...content.matchAll(/@([A-Za-z0-9_]{2,24})/g)].map((m) => m[1].toLowerCase()))].slice(0, 5);
+          for (const handle of mentioned) {
+            const target = db.prepare('SELECT id, username, is_bot FROM users WHERE username = ? COLLATE NOCASE').get(handle);
+            if (target && target.id !== userId && !target.is_bot && !notifiedIds.has(target.id)) {
+              notifiedIds.add(target.id);
+              pushAlert(target.id, 'mention', {
+                fromId: userId,
+                fromName: u.username,
+                roomId,
+                roomName: room.name,
+                snippet: content.slice(0, 80),
+                message: `🏷️ @${u.username} tagged you in ${room.name}: "${content.slice(0, 70)}"`,
+              });
+            }
+          }
+        }
+        // Also notify the author of a replied-to message on migAlert (if real user and not already tagged).
+        if (repUser && repUser !== u.username.toLowerCase()) {
+          const repTarget = db.prepare('SELECT id, username, is_bot FROM users WHERE username = ? COLLATE NOCASE').get(repUser);
+          if (repTarget && repTarget.id !== userId && !repTarget.is_bot && !notifiedIds.has(repTarget.id)) {
+            notifiedIds.add(repTarget.id);
+            pushAlert(repTarget.id, 'mention', {
+              fromId: userId,
+              fromName: u.username,
+              roomId,
+              roomName: room.name,
+              snippet: content.slice(0, 80),
+              message: `↩️ @${u.username} replied to you in ${room.name}: "${content.slice(0, 70)}"`,
+            });
+          }
+        }
+      }
+
+      // Direct-message delivery to the other participant.
+      if (isDm) {
+        const otherId = room.slug.split('-').map(Number).filter((n) => n && n !== userId)[0];
+        const other = otherId ? getUserById(otherId) : null;
+        if (other && other.id !== userId && other.is_bot) {
+          // Help bot: reply in the DM after a short, human-ish delay.
+          const reply = helpReply(content);
+          setTimeout(() => {
+            const r = db.prepare('INSERT INTO messages (room_id, user_id, content) VALUES (?, ?, ?)').run(roomId, other.id, reply);
+            io.to(`room:${roomId}`).emit('message:new', hydrateMessage(r.lastInsertRowid));
+          }, 700);
+        } else if (otherId && otherId !== userId) {
+          if (roomParticipants(roomId).includes(otherId)) {
+            // Already viewing the DM — received via the room broadcast above.
+          } else if (isOnline(otherId)) {
+            // Online but not in the DM: auto-open a blinking tab on their side + push migAlert.
+            io.to(`user:${otherId}`).emit('dm:incoming', {
+              room: { id: roomId, name: u?.username || 'someone', icon: '✉️', isDm: true, slug: room.slug },
+              message: hydrateMessage(info.lastInsertRowid),
+            });
+            pushAlert(otherId, 'dm', {
+              fromId: userId,
+              fromName: u?.username || 'someone',
+              roomId,
+              snippet: content.slice(0, 80),
+              message: `✉️ @${u?.username || 'someone'} sent you a DM: "${content.slice(0, 60)}"`,
+            });
+          } else {
+            // Offline — queue a popup for next login + persistent migAlert.
+            db.prepare('INSERT INTO dm_inbox (recipient_id, sender_id, sender_name, content) VALUES (?, ?, ?, ?)')
+              .run(otherId, userId, u?.username || 'someone', content);
+            pushAlert(otherId, 'dm', {
+              fromId: userId,
+              fromName: u?.username || 'someone',
+              roomId,
+              snippet: content.slice(0, 80),
+              message: `✉️ @${u?.username || 'someone'} sent you a DM: "${content.slice(0, 60)}"`,
+            });
+          }
+        }
+      }
+
+      if (!firstMsgChecked.has(userId)) {
+        firstMsgChecked.add(userId);
+        grantAchievement(userId, 'first_message');
+      }
+
+      const now = Date.now();
+      if (now - (lastReward.get(userId) || 0) > REWARD_COOLDOWN_MS) {
+        lastReward.set(userId, now);
+        awardXp(userId, Number(getSetting('xp_per_message', 3)), 'message');
+      }
+    });
+
+    // --- Reactions (supports both persisted DB messages and ephemeral bot messages) ---
+    socket.on('message:react', ({ messageId, roomId, emoji } = {}) => {
+      if (!allowSocketEvent(socket.id, 'react', 20, 10000)) return;
+      emoji = String(emoji || '').slice(0, 8);
+      const mid = Number(messageId);
+      if (!mid || !emoji) return;
+
+      // Synthetic/bot message (negative ID) — track reactions in memory & broadcast live!
+      if (mid < 0) {
+        const rid = Number(roomId);
+        if (!rid || !socket.roomIds.has(rid)) return;
+        let emMap = ephemeralReactions.get(mid);
+        if (!emMap) {
+          if (ephemeralReactions.size > 1000) {
+            const firstKey = ephemeralReactions.keys().next().value;
+            ephemeralReactions.delete(firstKey);
+          }
+          emMap = new Map();
+          ephemeralReactions.set(mid, emMap);
+        }
+        let uSet = emMap.get(emoji);
+        if (!uSet) { uSet = new Set(); emMap.set(emoji, uSet); }
+        if (uSet.has(userId)) {
+          uSet.delete(userId);
+          if (uSet.size === 0) emMap.delete(emoji);
+        } else {
+          uSet.add(userId);
+        }
+        const reactions = [...emMap.entries()].map(([em, set]) => ({ emoji: em, count: set.size, users: [...set] }));
+        io.to(`room:${rid}`).emit('message:reactions', { id: mid, roomId: rid, reactions });
+        return;
+      }
+
+      const msg = db.prepare('SELECT room_id, user_id FROM messages WHERE id = ?').get(mid);
+      if (!msg) return;
+      // Security: only allow reacting to messages in rooms the user is currently in.
+      if (!socket.roomIds.has(msg.room_id)) return;
+      const existing = db.prepare('SELECT id FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').get(mid, userId, emoji);
+      if (existing) {
+        db.prepare('DELETE FROM reactions WHERE id = ?').run(existing.id);
+      } else {
+        db.prepare('INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)').run(mid, userId, emoji);
+        if (msg.user_id && msg.user_id !== userId) awardXp(msg.user_id, 1, 'reaction received');
+      }
+      io.to(`room:${msg.room_id}`).emit('message:reactions', hydrateMessage(mid));
+    });
+
+    socket.on('disconnect', () => {
+      clearSocketBuckets(socket.id);
+      const heldRooms = [...socket.roomIds];
+      const nowOffline = markOffline(userId, socket.id);
+
+      if (!nowOffline) {
+        // User still has another active tab/socket connected; keep presence intact.
+        return;
+      }
+
+      if (heldRooms.length > 0) {
+        // Hold rooms during background/minimize grace period instead of immediately auto-leaving!
+        const existing = pendingDisconnects.get(userId);
+        if (existing) clearTimeout(existing.timer);
+        const roomSet = new Set([...(existing?.rooms || []), ...heldRooms]);
+        const uname = socket.username;
+        const timer = setTimeout(() => {
+          pendingDisconnects.delete(userId);
+          if (isOnline(userId)) return; // Reconnected before grace window expired!
+          for (const rid of roomSet) exitRoom(io, rid, userId, null, uname);
+          for (const fid of friendIdsOf(userId)) {
+            io.to(`user:${fid}`).emit('friend:status', { userId, status: 'offline', online: false });
+          }
+        }, ROOM_RECONNECT_GRACE_MS);
+        timer.unref?.();
+        pendingDisconnects.set(userId, { rooms: roomSet, username: uname, timer });
+      } else {
+        for (const fid of friendIdsOf(userId)) {
+          io.to(`user:${fid}`).emit('friend:status', { userId, status: 'offline', online: false });
+        }
+      }
+    });
+  });
+}

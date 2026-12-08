@@ -1,0 +1,2117 @@
+// Standalone mig33 Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
+// Supports Dark / Light / Auto themes, real-time analytics charts, and 14 full social media modules.
+
+const TOKEN_KEY = 'mik33_admin_token';
+const THEME_KEY = 'mig33_admin_theme';
+
+const api = {
+  get token() { return localStorage.getItem(TOKEN_KEY) || localStorage.getItem('mik33_token'); },
+  set token(v) { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); },
+  async req(method, path, body) {
+    const h = { 'Content-Type': 'application/json' };
+    if (this.token) h.Authorization = 'Bearer ' + this.token;
+    const r = await fetch('/api' + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Request failed');
+    return d;
+  },
+  get: (p) => api.req('GET', p),
+  post: (p, b) => api.req('POST', p, b),
+  patch: (p, b) => api.req('PATCH', p, b),
+  del: (p) => api.req('DELETE', p),
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtCompact = (n) => {
+  n = Number(n || 0);
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return n.toLocaleString();
+};
+
+function toast(msg, kind = '') {
+  const t = document.createElement('div');
+  t.className = 'adm-toast ' + kind;
+  t.textContent = msg;
+  $('#adm-toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3400);
+}
+
+// --- Light / Dark / Auto Theme Engine ---------------------------------------
+const mediaDark = window.matchMedia?.('(prefers-color-scheme: dark)');
+
+function resolveTheme(pref) {
+  if (pref === 'light') return 'light';
+  if (pref === 'dark') return 'dark';
+  return mediaDark?.matches ? 'dark' : 'light';
+}
+
+function applyAdminTheme(pref = localStorage.getItem(THEME_KEY) || 'dark') {
+  const mode = ['light', 'dark', 'auto'].includes(pref) ? pref : 'dark';
+  localStorage.setItem(THEME_KEY, mode);
+  const resolved = resolveTheme(mode);
+  document.documentElement.dataset.theme = resolved;
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1219' : '#f1f5fa');
+  $$('[data-adm-theme]').forEach((b) => b.classList.toggle('active', b.dataset.admTheme === mode));
+}
+
+function initAdminTheme() {
+  applyAdminTheme(localStorage.getItem(THEME_KEY) || 'dark');
+  $$('[data-adm-theme]').forEach((b) => (b.onclick = () => applyAdminTheme(b.dataset.admTheme)));
+  mediaDark?.addEventListener?.('change', () => {
+    if ((localStorage.getItem(THEME_KEY) || 'dark') === 'auto') applyAdminTheme('auto');
+  });
+}
+
+// --- Global State & Boot ----------------------------------------------------
+let ME = null;
+let TAB = 'overview';
+const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.role);
+const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
+
+const TAB_META = {
+  overview:   { title: 'Dashboard',    sub: 'Analytics & Platform Overview' },
+  users:      { title: 'Community',    sub: 'Users, Usernames & Role Permissions' },
+  rooms:      { title: 'Community',    sub: 'Chatrooms, Topics & Live Occupancy' },
+  bots:       { title: 'Bot Army',     sub: '5,000 Autonomous 24/7 Nepali & English Community Bots' },
+  buzz:       { title: 'Social Feed',  sub: 'Buzz Posts & Official Announcements' },
+  messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
+  games:      { title: 'Games',        sub: 'Royale Battle Control & Room Games' },
+  gifts:      { title: 'Economy',      sub: 'Virtual Gifts Store Catalog' },
+  rewards:    { title: 'Economy',      sub: 'Daily Rewards, Spins & Coin Drops' },
+  accounting: { title: 'Economy',      sub: 'Full Credit Accounting & Ledger' },
+  moderation: { title: 'Safety',       sub: 'Banned Users, Mutes & AutoMod' },
+  broadcast:  { title: 'Operations',   sub: 'Platform-Wide Broadcast Center' },
+  audit:      { title: 'Operations',   sub: 'Admin Audit Trail & Recent Activity' },
+  releases:   { title: 'Releases',     sub: 'Beta Version Control, APK Uploads & Downloads' },
+  settings:   { title: 'System',       sub: 'Platform Configuration & Rules' },
+  system:     { title: 'System',       sub: 'Server Health, Memory & SQLite Diagnostics' },
+};
+
+async function boot() {
+  initAdminTheme();
+  wireLogin();
+  if (api.token) {
+    try {
+      const { user } = await api.get('/auth/me');
+      if (['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role)) {
+        ME = user;
+        return showShell();
+      }
+    } catch {}
+  }
+  $('#admin-auth').classList.remove('hidden');
+}
+
+function wireLogin() {
+  $('#adm-login-form').onsubmit = async (e) => {
+    e.preventDefault();
+    $('#adm-auth-err').textContent = '';
+    const f = new FormData(e.target);
+    try {
+      const { token, user } = await api.post('/auth/login', {
+        login: String(f.get('login') || '').trim().toLowerCase(),
+        password: f.get('password'),
+      });
+      if (!['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role)) {
+        throw new Error('This account does not have admin or moderator access.');
+      }
+      api.token = token;
+      ME = user;
+      showShell();
+    } catch (err) {
+      $('#adm-auth-err').textContent = err.message;
+    }
+  };
+}
+
+function roleLabel(r) {
+  return r === 'super_admin' ? 'Super Admin'
+    : r === 'platform_admin' ? 'Platform Admin'
+    : r === 'admin' ? 'Admin'
+    : r === 'staff' ? 'Staff'
+    : r === 'moderator' ? 'Moderator'
+    : 'User';
+}
+
+function rolePill(r) {
+  return r === 'super_admin' ? '<span class="pill super">Super Admin</span>'
+    : r === 'platform_admin' ? '<span class="pill padmin">Platform Admin</span>'
+    : r === 'admin' ? '<span class="pill admin">Admin</span>'
+    : r === 'staff' ? '<span class="pill staff">Staff</span>'
+    : r === 'moderator' ? '<span class="pill mod">Moderator</span>'
+    : '<span class="pill user">User</span>';
+}
+
+function showShell() {
+  $('#admin-auth').classList.add('hidden');
+  $('#admin-shell').classList.remove('hidden');
+  $('#adm-me').textContent = '@' + ME.username;
+  $('#adm-me-role').textContent = roleLabel(ME.role);
+  $('#adm-ava').textContent = (ME.username || 'A').slice(0, 1).toUpperCase();
+
+  const side = $('#adm-side');
+  const backdrop = $('#adm-backdrop');
+  const closeDrawer = () => { side.classList.remove('open'); backdrop.classList.add('hidden'); };
+
+  $('#adm-menu-toggle').onclick = () => {
+    if (window.innerWidth <= 960) {
+      const open = side.classList.toggle('open');
+      backdrop.classList.toggle('hidden', !open);
+    } else {
+      $('#admin-shell').classList.toggle('collapsed');
+    }
+  };
+  $('#adm-side-close').onclick = closeDrawer;
+  backdrop.onclick = closeDrawer;
+
+  $$('[data-tab]').forEach((b) => (b.onclick = () => {
+    TAB = b.dataset.tab;
+    closeDrawer();
+    route();
+  }));
+  $('#adm-refresh').onclick = () => route();
+  $('#adm-quick-broadcast').onclick = () => { TAB = 'broadcast'; route(); };
+  $('#adm-quick-settings').onclick = () => { TAB = 'settings'; route(); };
+  $('#adm-logout').onclick = () => { api.token = null; location.reload(); };
+
+  wireGlobalSearch();
+  route();
+}
+
+function wireGlobalSearch() {
+  const inp = $('#adm-global-search');
+  const drop = $('#adm-search-drop');
+  let timer;
+  inp.oninput = () => {
+    clearTimeout(timer);
+    const q = inp.value.trim();
+    if (!q) { drop.classList.add('hidden'); drop.innerHTML = ''; return; }
+    timer = setTimeout(async () => {
+      try {
+        const res = await api.get(`/admin/search?q=${encodeURIComponent(q)}`);
+        const hasAny = res.users.length || res.rooms.length || res.buzz.length;
+        if (!hasAny) {
+          drop.innerHTML = '<div class="muted" style="padding:10px;text-align:center">No matches found</div>';
+          drop.classList.remove('hidden');
+          return;
+        }
+        drop.innerHTML = `
+          ${res.users.length ? `<div class="sd-sec">Users</div>${res.users.map((u) => `
+            <button class="sd-item" data-sd-user="${esc(u.username)}">
+              <span><b>@${esc(u.username)}</b> <span class="muted">Lvl ${u.level}</span></span>
+              ${rolePill(u.role)}
+            </button>`).join('')}` : ''}
+          ${res.rooms.length ? `<div class="sd-sec">Chatrooms</div>${res.rooms.map((r) => `
+            <button class="sd-item" data-sd-tab="rooms">
+              <span>${esc(r.icon)} <b>${esc(r.name)}</b></span>
+              <span class="muted">Cap ${r.capacity}</span>
+            </button>`).join('')}` : ''}
+          ${res.buzz.length ? `<div class="sd-sec">Buzz Feed</div>${res.buzz.map((b) => `
+            <button class="sd-item" data-sd-tab="buzz">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.icon)} ${esc(b.headline)}</span>
+              <span class="pill user">${esc(b.kind)}</span>
+            </button>`).join('')}` : ''}`;
+        drop.classList.remove('hidden');
+        $$('[data-sd-user]', drop).forEach((b) => (b.onclick = () => {
+          drop.classList.add('hidden');
+          TAB = 'users';
+          route().then(() => {
+            const uq = $('#u-q');
+            if (uq) { uq.value = b.dataset.sdUser; loadUsers(); }
+          });
+        }));
+        $$('[data-sd-tab]', drop).forEach((b) => (b.onclick = () => {
+          drop.classList.add('hidden');
+          TAB = b.dataset.sdTab;
+          route();
+        }));
+      } catch {}
+    }, 220);
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.adm-search-wrap')) drop.classList.add('hidden');
+  });
+}
+
+async function route() {
+  $$('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === TAB));
+  const meta = TAB_META[TAB] || { title: 'Dashboard', sub: '' };
+  $('#adm-page-title').textContent = meta.title;
+  $('#adm-page-sub').textContent = meta.sub;
+  const views = {
+    overview, users, rooms, bots, buzz, messages, games, gifts, rewards,
+    accounting, moderation, broadcast, audit, releases, settings, system,
+  };
+  await (views[TAB] || overview)();
+}
+
+// --- SVG Sparklines & Donut Builders (Maxton Aesthetic) ---------------------
+function svgAreaSpark(values, stroke, fillId, fillCol) {
+  const vals = values.length ? values : [2, 5, 3, 7, 4, 8, 6];
+  const max = Math.max(1, ...vals);
+  const W = 180, H = 44, pad = 4;
+  const pts = vals.map((v, i) => {
+    const x = pad + (i / Math.max(1, vals.length - 1)) * (W - pad * 2);
+    const y = H - pad - (v / max) * (H - pad * 2.4);
+    return [x, y];
+  });
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const cx = ((x0 + x1) / 2).toFixed(1);
+    d += ` C ${cx} ${y0.toFixed(1)}, ${cx} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  }
+  const area = `${d} L ${pts[pts.length - 1][0].toFixed(1)} ${H} L ${pts[0][0].toFixed(1)} ${H} Z`;
+  return `<svg class="mx-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <defs><linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${fillCol}" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="${fillCol}" stop-opacity="0.0"/>
+    </linearGradient></defs>
+    <path d="${area}" fill="url(#${fillId})"/>
+    <path d="${d}" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function svgMiniBars(values) {
+  const vals = values.length ? values : [3, 6, 4, 8, 5, 9, 7, 5, 6, 8];
+  const max = Math.max(1, ...vals);
+  return `<svg class="mx-spark" viewBox="0 0 180 44" preserveAspectRatio="none">
+    <defs><linearGradient id="mxb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#f97316"/>
+    </linearGradient></defs>
+    ${vals.map((v, i) => {
+      const h = Math.max(6, (v / max) * 36);
+      const x = 4 + i * (172 / vals.length);
+      return `<rect x="${x.toFixed(1)}" y="${(42 - h).toFixed(1)}" width="8" height="${h.toFixed(1)}" rx="4" fill="url(#mxb)"/>`;
+    }).join('')}
+  </svg>`;
+}
+
+function svgMiniGauge(pct, color) {
+  const r = 22, c = 2 * Math.PI * r;
+  const off = c * (1 - Math.max(0.06, Math.min(1, pct / 100)));
+  return `<svg width="56" height="56" viewBox="0 0 56 56" style="flex-shrink:0">
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="5.5"/>
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="${color}" stroke-width="5.5"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"
+      stroke-linecap="round" transform="rotate(-90 28 28)"/>
+  </svg>`;
+}
+
+function svgMultiDonut(segments, centerBig, centerSub) {
+  const r = 68, c = 2 * Math.PI * r;
+  const total = Math.max(1, segments.reduce((s, x) => s + x.val, 0));
+  let acc = 0;
+  const circles = segments.map((seg) => {
+    const frac = Math.max(0.03, seg.val / total);
+    const len = frac * c - 3;
+    const off = -acc * c;
+    acc += frac;
+    return `<circle cx="90" cy="90" r="${r}" fill="none" stroke="${seg.color}" stroke-width="11"
+      stroke-dasharray="${Math.max(2, len).toFixed(1)} ${c.toFixed(1)}"
+      stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 90 90)"/>`;
+  }).join('');
+  return `<div class="mx-donut-wrap">
+    <svg width="180" height="180" viewBox="0 0 180 180">
+      <circle cx="90" cy="90" r="${r}" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="11"/>
+      ${circles}
+    </svg>
+    <div class="mx-donut-center">
+      <div class="mx-donut-pct">${esc(centerBig)}</div>
+      <div class="mx-donut-sub">${esc(centerSub)}</div>
+    </div>
+  </div>`;
+}
+
+// ============================================================================
+// 1. FUTURISTIC MAXTON OVERVIEW & ANALYTICS DASHBOARD
+// ============================================================================
+async function overview() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading platform telemetry…</div>';
+  const s = await api.get('/admin/stats');
+
+  // Update topbar online chip, moderation badge & bot army badge
+  $('#adm-online-txt').textContent = `${s.online} users · ${fmtCompact(s.botsActive || 0)} bots`;
+  const banBadge = $('#nav-ban-cnt');
+  if (banBadge) {
+    const modCnt = (s.banned || 0) + (s.muted || 0);
+    banBadge.textContent = String(modCnt);
+    banBadge.classList.toggle('hidden', modCnt === 0);
+  }
+  const botBadge = $('#nav-bot-cnt');
+  if (botBadge && s.botsActive !== undefined) {
+    botBadge.textContent = fmtCompact(s.botsActive);
+  }
+
+  const days = s.series7d || [];
+  const msgSeries = days.map((d) => d.messages);
+  const usrSeries = days.map((d) => d.signups + 1);
+  const socialSeries = days.map((d) => d.gifts + d.rewards + d.buzz);
+  const barSeries10 = [...days.map((d) => d.messages + d.rewards + 1), s.online + 2, s.giftsToday + 3, s.rewardsClaimsToday + 2].slice(0, 10);
+
+  const activePct = s.users > 0 ? Math.min(100, Math.round(((s.users - s.banned) / s.users) * 100)) : 100;
+  const maxBar = Math.max(1, ...days.map((d) => Math.max(d.messages, (d.gifts + d.rewards + d.buzz) * 3)));
+
+  const donutSegs = [
+    { label: 'Active Members', val: Math.max(1, s.roleBreakdown?.regular || 0), color: '#3b82f6' },
+    { label: 'Staff & Admins', val: Math.max(1, (s.admins || 0) + (s.staff || 0) + (s.moderators || 0)), color: '#f97316' },
+    { label: 'Buzz & Gifts',   val: Math.max(1, (s.buzzPosts || 0) + (s.gifts || 0)), color: '#ec4899' },
+    { label: 'Games Played',   val: Math.max(1, s.gamesPlayed || 0), color: '#22c55e' },
+  ];
+
+  host.innerHTML = `
+    <!-- Top Row: Welcome Hero + 4 Sparkline KPI Cards -->
+    <div class="mx-dash-top">
+      <div class="mx-card mx-welcome-card">
+        <div>
+          <div class="mx-w-title">Welcome back, @${esc(ME.username)} 🎉</div>
+          <div class="mx-w-sub">mig33 Social Platform · Live Control Center</div>
+          <div class="mx-w-big">💳 ${fmtCompact(s.circulation)}</div>
+          <div class="mx-w-meta">Total coins in circulation · ${s.activeGames} live game${s.activeGames === 1 ? '' : 's'} running</div>
+          <button class="btn-grad" id="ov-go-users">Manage Community →</button>
+        </div>
+        <div class="mx-w-art">🎁</div>
+      </div>
+
+      <div class="mx-card mx-kpi-card">
+        <div class="mx-kpi-top">
+          <span class="mx-kpi-ic blue">👥</span>
+          <span class="mx-delta up">+${s.newUsersToday} today ↑</span>
+        </div>
+        <div>
+          <div class="mx-kpi-val">${fmtCompact(s.users)}</div>
+          <div class="mx-kpi-lbl">Total Members</div>
+        </div>
+        ${svgAreaSpark(usrSeries, '#3b82f6', 'sp-blue', '#3b82f6')}
+      </div>
+
+      <div class="mx-card mx-kpi-card">
+        <div class="mx-kpi-top">
+          <span class="mx-kpi-ic green">💬</span>
+          <span class="mx-delta up">+${s.messagesToday} today ↑</span>
+        </div>
+        <div>
+          <div class="mx-kpi-val">${fmtCompact(s.messages)}</div>
+          <div class="mx-kpi-lbl">Total Messages</div>
+        </div>
+        ${svgAreaSpark(msgSeries, '#22c55e', 'sp-green', '#22c55e')}
+      </div>
+
+      <div class="mx-card mx-kpi-card">
+        <div class="mx-kpi-top">
+          <span class="mx-kpi-ic cyan">🌐</span>
+          <span class="mx-delta up">${s.rooms} rooms</span>
+        </div>
+        <div>
+          <div class="mx-kpi-val">${s.online}</div>
+          <div class="mx-kpi-lbl">Online Right Now</div>
+        </div>
+        ${svgAreaSpark(socialSeries.map((v) => v + s.online), '#06b6d4', 'sp-cyan', '#06b6d4')}
+      </div>
+
+      <div class="mx-card mx-kpi-card">
+        <div class="mx-kpi-top">
+          <span class="mx-kpi-ic amber">☀️</span>
+          <span class="mx-delta warn">${s.rewardsClaimsToday} claims ↑</span>
+        </div>
+        <div>
+          <div class="mx-kpi-val">${fmtCompact(s.rewardsToday)}</div>
+          <div class="mx-kpi-lbl">Daily Rewards Paid</div>
+        </div>
+        ${svgMiniBars(barSeries10)}
+      </div>
+    </div>
+
+    <!-- Bottom Row: Community Breakdown Donut + 7-Day Activity Bar Chart & Dual Gauges -->
+    <div class="mx-dash-bot">
+      <div class="mx-card">
+        <div class="row-between">
+          <h3 style="margin:0">Community Status</h3>
+          <span class="pill ok">${activePct}% healthy</span>
+        </div>
+        ${svgMultiDonut(donutSegs, `${activePct}%`, 'Active Health')}
+        <div class="mx-legend">
+          <div class="mx-leg-row">
+            <span class="mx-leg-l"><span class="mx-leg-dot" style="border-color:#3b82f6"></span>Regular Members</span>
+            <span class="mx-leg-val">${(s.roleBreakdown?.regular || 0).toLocaleString()}</span>
+          </div>
+          <div class="mx-leg-row">
+            <span class="mx-leg-l"><span class="mx-leg-dot" style="border-color:#f97316"></span>Mods, Staff &amp; Admins</span>
+            <span class="mx-leg-val">${((s.admins || 0) + (s.staff || 0) + (s.moderators || 0)).toLocaleString()}</span>
+          </div>
+          <div class="mx-leg-row">
+            <span class="mx-leg-l"><span class="mx-leg-dot" style="border-color:#ec4899"></span>Buzz Posts &amp; Gifts</span>
+            <span class="mx-leg-val">${((s.buzzPosts || 0) + (s.gifts || 0)).toLocaleString()}</span>
+          </div>
+          <div class="mx-leg-row">
+            <span class="mx-leg-l"><span class="mx-leg-dot" style="border-color:#22c55e"></span>Games Played</span>
+            <span class="mx-leg-val">${(s.gamesPlayed || 0).toLocaleString()}</span>
+          </div>
+          <div class="mx-leg-row">
+            <span class="mx-leg-l"><span class="mx-leg-dot" style="border-color:#ef4444"></span>Banned / Muted</span>
+            <span class="mx-leg-val">${s.banned || 0} / ${s.muted || 0}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mx-card">
+        <div class="row-between" style="margin-bottom:4px">
+          <h3 style="margin:0">7-Day Engagement &amp; Social Activity</h3>
+          <div class="flex" style="gap:6px">
+            <button class="btn-ghost btn-sm" id="ov-go-buzz">⚡ Buzz (${s.buzzPosts})</button>
+            <button class="btn-ghost btn-sm" id="ov-go-games">⚔️ Royale Control</button>
+          </div>
+        </div>
+
+        <div class="mx-bar-chart">
+          ${days.map((d) => {
+            const hA = Math.max(6, Math.round((d.messages / maxBar) * 144));
+            const hB = Math.max(6, Math.round((((d.gifts + d.rewards + d.buzz) * 3) / maxBar) * 144));
+            return `<div class="mx-bar-col" title="${d.date}: ${d.messages} msgs, ${d.gifts} gifts, ${d.rewards} rewards, ${d.buzz} buzz">
+              <div class="mx-bar-pair">
+                <div class="mx-bar a" style="height:${hA}px"></div>
+                <div class="mx-bar b" style="height:${hB}px"></div>
+              </div>
+              <span class="mx-bar-lbl">${esc(d.label)}</span>
+            </div>`;
+          }).join('')}
+        </div>
+
+        <div class="mx-chart-legend">
+          <span><span class="mx-cl-sw" style="background:linear-gradient(180deg,#fbbf24,#f97316)"></span>Chat Messages</span>
+          <span><span class="mx-cl-sw" style="background:linear-gradient(180deg,#38bdf8,#2563eb)"></span>Gifts, Buzz &amp; Rewards</span>
+        </div>
+
+        <div class="mx-gauge-strip">
+          <div class="mx-gauge-item">
+            ${svgMiniGauge(Math.min(100, Math.round((s.messagesMonth / Math.max(1, s.messages)) * 100)), '#38bdf8')}
+            <div>
+              <div class="mx-gauge-lbl">30-Day Messages</div>
+              <div class="mx-gauge-val">${Number(s.messagesMonth || 0).toLocaleString()}</div>
+              <div class="mx-gauge-sub">+${s.signupsMonth} new members this month</div>
+            </div>
+          </div>
+          <div class="mx-gauge-item">
+            ${svgMiniGauge(Math.min(100, Math.round(((s.gifts + s.buzzPosts) / Math.max(1, s.gifts + s.buzzPosts + 10)) * 100)), '#fbbf24')}
+            <div>
+              <div class="mx-gauge-lbl">All-Time Social Actions</div>
+              <div class="mx-gauge-val">${Number((s.gifts || 0) + (s.buzzPosts || 0) + (s.gamesPlayed || 0)).toLocaleString()}</div>
+              <div class="mx-gauge-sub">${s.gifts} gifts · ${s.buzzPosts} buzz · ${s.gamesPlayed} games</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Action Shortcuts -->
+    <div class="card">
+      <div class="row-between">
+        <div>
+          <h3 style="margin:0">Quick Operations</h3>
+          <div class="muted">Jump straight into everyday social media moderation &amp; community tools</div>
+        </div>
+        <div class="flex">
+          <button class="btn-orange btn-sm" id="qa-add-user">＋ Add User</button>
+          <button class="btn-primary btn-sm" id="qa-drop">🎉 Coin Drop</button>
+          <button class="btn-ghost btn-sm" id="qa-bc">📢 Broadcast</button>
+          <button class="btn-ghost btn-sm" id="qa-msgs">🗨️ Chat Logs</button>
+          <button class="btn-ghost btn-sm" id="qa-sys">🖥️ Health</button>
+        </div>
+      </div>
+    </div>`;
+
+  $('#ov-go-users').onclick = () => { TAB = 'users'; route(); };
+  $('#ov-go-buzz').onclick = () => { TAB = 'buzz'; route(); };
+  $('#ov-go-games').onclick = () => { TAB = 'games'; route(); };
+  $('#qa-add-user').onclick = () => { TAB = 'users'; route().then(() => { if (isAdmin()) openAddUserModal(); }); };
+  $('#qa-drop').onclick = () => { TAB = 'rewards'; route(); };
+  $('#qa-bc').onclick = () => { TAB = 'broadcast'; route(); };
+  $('#qa-msgs').onclick = () => { TAB = 'messages'; route(); };
+  $('#qa-sys').onclick = () => { TAB = 'system'; route(); };
+}
+
+// ============================================================================
+// 2. USERS & ROLES MANAGEMENT
+// ============================================================================
+async function users() {
+  const host = $('#adm-content');
+  host.innerHTML = `
+    <div class="card flex" style="margin-bottom:14px">
+      <input id="u-q" placeholder="Search username, display name, or email…" style="flex:2;min-width:220px"/>
+      <select id="u-role" style="width:170px">
+        <option value="">All roles</option>
+        <option value="user">User</option>
+        <option value="moderator">Moderator</option>
+        <option value="staff">Staff</option>
+        <option value="admin">Admin</option>
+        <option value="platform_admin">Platform Admin</option>
+        <option value="super_admin">Super Admin</option>
+      </select>
+      <label class="flex" style="font-size:13px;font-weight:700"><input type="checkbox" id="u-ban" style="width:auto"/> Banned only</label>
+      <span style="flex:1"></span>
+      ${isAdmin() ? '<button class="btn-grad btn-sm" id="u-add-btn">＋ Add User</button>' : ''}
+    </div>
+    <div id="u-table" class="tbl-wrap"></div>`;
+  let t;
+  const go = () => loadUsers();
+  $('#u-q').oninput = () => { clearTimeout(t); t = setTimeout(go, 220); };
+  $('#u-role').onchange = go;
+  $('#u-ban').onchange = go;
+  if ($('#u-add-btn')) $('#u-add-btn').onclick = openAddUserModal;
+  go();
+}
+
+function openAddUserModal() {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal">
+    <h3>＋ Add New User</h3>
+    <div class="field"><label>Username (any length, lowercase)</label><input id="nu-user" placeholder="e.g. x, etf, kaley" autocomplete="off"/></div>
+    <div class="field"><label>Email</label><input id="nu-email" type="email" placeholder="user@example.com"/></div>
+    <div class="field"><label>Password (min 6 chars)</label><input id="nu-pw" type="password" placeholder="Set initial password"/></div>
+    <div class="field"><label>Display Name (optional)</label><input id="nu-name" placeholder="Defaults to username"/></div>
+    <div class="flex" style="gap:8px">
+      <div class="field" style="flex:1"><label>Role</label>
+        <select id="nu-role">
+          <option value="user">User</option>
+          <option value="moderator">Chatroom Moderator</option>
+          <option value="staff">Staff</option>
+          <option value="admin">Admin</option>
+          <option value="platform_admin">Platform Admin</option>
+          <option value="super_admin">Super Admin</option>
+        </select>
+      </div>
+      <div class="field" style="width:90px"><label>Level</label><input id="nu-lvl" type="number" min="1" max="1000" value="1"/></div>
+      <div class="field" style="width:130px"><label>Coins</label><input id="nu-cr" type="number" min="0" value="1000000"/></div>
+    </div>
+    <div class="flex" style="gap:8px;margin-top:12px">
+      <button class="btn-ghost" id="nu-cancel" style="flex:1">Cancel</button>
+      <button class="btn-grad" id="nu-create" style="flex:1">✓ Create User</button>
+    </div>
+  </div>`;
+  $('#adm-modal').appendChild(bg);
+  const close = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  $('#nu-cancel', bg).onclick = close;
+  const nuInput = $('#nu-user', bg);
+  if (nuInput) nuInput.oninput = () => { nuInput.value = nuInput.value.toLowerCase(); };
+  $('#nu-create', bg).onclick = async () => {
+    try {
+      await api.post('/admin/users', {
+        username: $('#nu-user', bg).value.trim().toLowerCase(),
+        email: $('#nu-email', bg).value.trim(),
+        password: $('#nu-pw', bg).value,
+        displayName: $('#nu-name', bg).value.trim(),
+        role: $('#nu-role', bg).value,
+        level: Number($('#nu-lvl', bg).value) || 1,
+        mikCredit: Number($('#nu-cr', bg).value) || 0,
+      });
+      toast('User created!', 'ok');
+      close();
+      loadUsers();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+async function loadUsers() {
+  const q = $('#u-q')?.value || '';
+  const role = $('#u-role')?.value || '';
+  const banned = $('#u-ban')?.checked ? '1' : '';
+  const { users: list } = await api.get(`/admin/users?q=${encodeURIComponent(q)}&role=${encodeURIComponent(role)}&banned=${banned}`);
+  $('#u-table').innerHTML = `<table>
+    <thead><tr><th>Member</th><th>Level</th><th>migCredit</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>${list.map((u) => `<tr>
+      <td><b>@${esc(u.username)}</b> ${u.online ? '<span class="pill ok">online</span>' : ''}<div class="muted" style="font-size:11px">${esc(u.email)}</div></td>
+      <td>Lvl <b>${u.level}</b> <span class="muted">(${(u.xp || 0).toLocaleString()} XP)</span></td>
+      <td><b>💳 ${(u.mikCredit ?? 0).toLocaleString()}</b></td>
+      <td>${rolePill(u.role)}</td>
+      <td>${u.isBanned ? '<span class="pill bad">banned</span>' : '<span class="pill ok">active</span>'}</td>
+      <td><button class="btn-primary btn-sm" data-m='${esc(JSON.stringify(u))}'>Manage</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">No users found.</td></tr>'}</tbody></table>`;
+  $$('[data-m]', $('#u-table')).forEach((b) => (b.onclick = () => manageUser(JSON.parse(b.dataset.m))));
+}
+
+function manageUser(u) {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal">
+    <h3 id="m-title">Manage @${esc(u.username)}</h3>
+    ${isAdmin() ? `
+    <div class="field"><label>Change Username (any length, lowercase)</label>
+      <div class="flex"><input id="m-uname" value="${esc(u.username)}" placeholder="new username" autocomplete="off" style="flex:1"/><button class="btn-orange btn-sm" id="m-uname-go">Rename</button></div></div>` : ''}
+    <div class="field"><label>Grant / Deduct XP</label>
+      <div class="flex"><input id="m-xp" type="number" value="100" style="flex:1"/><button class="btn-ghost btn-sm" id="m-xp-go">Apply XP</button></div></div>
+    ${isAdmin() ? `
+    <div class="field"><label>Grant / Deduct Coins (migCredit)</label>
+      <div class="flex"><input id="m-cr" type="number" value="50000" style="flex:1"/><button class="btn-orange btn-sm" id="m-cr-go">Apply Coins</button></div></div>
+    <div class="field"><label>Set Level (1–1000)</label>
+      <div class="flex"><input id="m-lv" type="number" min="1" max="1000" value="${u.level}" style="flex:1"/><button class="btn-ghost btn-sm" id="m-lv-go">Set Level</button></div></div>
+    <div class="field"><label>Global Role</label>
+      <div class="flex">
+        <select id="m-role" style="flex:1">
+          <option value="user" ${u.role === 'user' ? 'selected' : ''}>User</option>
+          <option value="moderator" ${u.role === 'moderator' ? 'selected' : ''}>Chatroom Moderator</option>
+          <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>Staff</option>
+          <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+          <option value="platform_admin" ${u.role === 'platform_admin' ? 'selected' : ''}>Platform Admin</option>
+          <option value="super_admin" ${u.role === 'super_admin' ? 'selected' : ''}>Super Admin</option>
+        </select>
+        <button class="btn-primary btn-sm" id="m-role-go">Save Role</button>
+      </div></div>
+    <div class="field"><label>Reset Password (min 6 chars)</label>
+      <div class="flex"><input id="m-pw" type="password" placeholder="New password" style="flex:1"/><button class="btn-ghost btn-sm" id="m-pw-go">Reset</button></div></div>
+    <div class="field"><label>Edit Profile (Display Name / Email / Country)</label>
+      <div class="flex" style="gap:6px;margin-bottom:6px">
+        <input id="m-dname" value="${esc(u.displayName || u.username)}" placeholder="Display name" style="flex:1"/>
+        <input id="m-country" value="${esc(u.country || '')}" placeholder="Country" style="width:110px"/>
+      </div>
+      <div class="flex" style="gap:6px">
+        <input id="m-email" value="${esc(u.email || '')}" placeholder="Email" style="flex:1"/>
+        <button class="btn-primary btn-sm" id="m-prof-go">Save Info</button>
+      </div>
+    </div>
+    ${u.hasTransferPin ? `<div class="field"><button class="btn-ghost btn-sm" id="m-pin-clr" style="width:100%">🔓 Clear User's Transfer PIN</button></div>` : ''}
+    ` : ''}
+    <hr style="border:none;border-top:1px solid var(--border);margin:12px 0"/>
+    <div class="flex">
+      <button class="${u.isBanned ? 'btn-ok' : 'btn-danger'}" id="m-ban" style="flex:1">${u.isBanned ? '✓ Unban' : '🚫 Ban User'}</button>
+      ${isAdmin() ? '<button class="btn-danger" id="m-del">🗑 Delete</button>' : ''}
+    </div>
+    <div style="margin-top:10px"><button class="btn-ghost" id="m-close" style="width:100%">Close</button></div>
+  </div>`;
+  $('#adm-modal').appendChild(bg);
+  const close = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  $('#m-close', bg).onclick = close;
+
+  const run = (fn) => async () => { try { await fn(); toast('Updated', 'ok'); loadUsers(); } catch (e) { toast(e.message, 'err'); } };
+  $('#m-xp-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/xp`, { amount: $('#m-xp', bg).value }));
+  if (isAdmin()) {
+    const muInput = $('#m-uname', bg);
+    if (muInput) muInput.oninput = () => { muInput.value = muInput.value.toLowerCase(); };
+    $('#m-uname-go', bg).onclick = async () => {
+      const nextName = $('#m-uname', bg).value.trim().replace(/^@/, '').toLowerCase();
+      if (!nextName) return toast('Enter a username', 'err');
+      try {
+        const res = await api.patch(`/admin/users/${u.id}`, { username: nextName });
+        const updated = res.user?.username || nextName;
+        u.username = updated;
+        $('#m-uname', bg).value = updated;
+        const h = $('#m-title', bg);
+        if (h) h.textContent = `Manage @${updated}`;
+        toast(`Username changed to @${updated}`, 'ok');
+        loadUsers();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+    $('#m-cr-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/credit`, { amount: $('#m-cr', bg).value }));
+    $('#m-lv-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/level`, { level: $('#m-lv', bg).value }));
+    $('#m-role-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/role`, { role: $('#m-role', bg).value }));
+    $('#m-pw-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/password`, { password: $('#m-pw', bg).value }));
+    $('#m-prof-go', bg).onclick = run(() => api.patch(`/admin/users/${u.id}`, {
+      displayName: $('#m-dname', bg).value,
+      email: $('#m-email', bg).value,
+      country: $('#m-country', bg).value,
+    }));
+    if ($('#m-pin-clr', bg)) {
+      $('#m-pin-clr', bg).onclick = run(() => api.patch(`/admin/users/${u.id}`, { clearTransferPin: true }));
+    }
+    $('#m-del', bg).onclick = async () => {
+      if (!confirm(`Delete @${u.username}?`)) return;
+      try { await api.del(`/admin/users/${u.id}`); toast('Deleted', 'ok'); close(); loadUsers(); } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  $('#m-ban', bg).onclick = async () => {
+    try {
+      if (u.isBanned) await api.post(`/admin/users/${u.id}/ban`, { banned: false });
+      else {
+        const reason = prompt('Ban reason:', 'Violation of platform rules');
+        if (reason === null) return;
+        await api.post(`/admin/users/${u.id}/ban`, { banned: true, reason });
+      }
+      toast('Done', 'ok'); close(); loadUsers();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+// ============================================================================
+// 3. CHATROOMS MANAGEMENT
+// ============================================================================
+async function rooms() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading rooms…</div>';
+  const { rooms: list } = await api.get('/admin/rooms');
+  host.innerHTML = `
+    ${isAdmin() ? `
+    <div class="card">
+      <h3>＋ Create Official Chatroom</h3>
+      <div class="flex">
+        <input id="r-name" placeholder="Room name (e.g. LowCard Arena)" style="flex:2;min-width:160px"/>
+        <input id="r-icon" value="🎮" style="width:66px"/>
+        <input id="r-cap" type="number" value="50" style="width:90px" title="Capacity"/>
+        <input id="r-desc" placeholder="Topic / welcome description" style="flex:2;min-width:180px"/>
+        <button class="btn-grad btn-sm" id="r-create">Create Room</button>
+      </div>
+    </div>` : ''}
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Room</th><th>Manager</th><th>Live / Cap</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>${list.map((r) => `<tr>
+        <td><b>${esc(r.icon)} ${esc(r.name)}</b> ${r.is_system ? '<span class="pill mod">official</span>' : ''}<div class="muted" style="font-size:11px">${esc(r.description || '')}</div></td>
+        <td>@${esc(r.owner_name || 'admin')}</td>
+        <td><b>${r.live}</b> / ${r.capacity}</td>
+        <td>${r.is_locked ? '<span class="pill bad">locked</span>' : '<span class="pill ok">open</span>'}</td>
+        <td class="flex" style="gap:6px">
+          <button class="btn-primary btn-sm" data-redit='${esc(JSON.stringify(r))}'>✏️ Edit</button>
+          <button class="btn-ghost btn-sm" data-lock="${r.id}" data-cur="${r.is_locked ? 1 : 0}">${r.is_locked ? '🔓 Unlock' : '🔒 Lock'}</button>
+          <button class="btn-ghost btn-sm" data-ann="${r.id}">📢 Announce</button>
+          ${isAdmin() && r.slug !== 'lobby' ? `<button class="btn-danger btn-sm" data-rdel="${r.id}">🗑</button>` : ''}
+        </td>
+      </tr>`).join('')}</tbody></table></div>`;
+
+  if ($('#r-create')) {
+    $('#r-create').onclick = async () => {
+      try {
+        await api.post('/admin/rooms', {
+          name: $('#r-name').value, icon: $('#r-icon').value,
+          capacity: $('#r-cap').value, description: $('#r-desc').value, isSystem: true,
+        });
+        toast('Room created', 'ok'); rooms();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  $$('[data-redit]', host).forEach((b) => (b.onclick = () => openEditRoomModal(JSON.parse(b.dataset.redit))));
+  $$('[data-lock]', host).forEach((b) => (b.onclick = async () => {
+    try { await api.patch(`/admin/rooms/${b.dataset.lock}`, { isLocked: b.dataset.cur !== '1' }); toast('Updated', 'ok'); rooms(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-ann]', host).forEach((b) => (b.onclick = async () => {
+    const msg = prompt('Room announcement message:');
+    if (!msg) return;
+    try { await api.patch(`/admin/rooms/${b.dataset.ann}`, { announcement: msg }); toast('Announced', 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-rdel]', host).forEach((b) => (b.onclick = async () => {
+    if (!confirm('Delete this room?')) return;
+    try { await api.del(`/admin/rooms/${b.dataset.rdel}`); toast('Deleted', 'ok'); rooms(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+function openEditRoomModal(r) {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal">
+    <h3>✏️ Manage Room: ${esc(r.name)}</h3>
+    <div class="field"><label>Room Name</label><input id="er-name" value="${esc(r.name)}"/></div>
+    <div class="field"><label>Description / Welcome Message</label><textarea id="er-desc" rows="3">${esc(r.description || '')}</textarea></div>
+    <div class="field"><label>Announcement (📢 shown on join)</label><textarea id="er-ann" rows="2">${esc(r.announcement || '')}</textarea></div>
+    <div class="flex" style="gap:8px">
+      <div class="field" style="flex:1"><label>Managed by (username)</label><input id="er-owner" value="${esc(r.owner_name || 'admin')}"/></div>
+      <div class="field" style="width:110px"><label>Capacity</label><input id="er-cap" type="number" min="5" max="500" value="${r.capacity || 50}"/></div>
+    </div>
+    <div class="flex" style="gap:8px;margin-top:12px">
+      <button class="btn-ghost" id="er-cancel" style="flex:1">Cancel</button>
+      <button class="btn-grad" id="er-save" style="flex:1">✓ Save Room</button>
+    </div>
+  </div>`;
+  $('#adm-modal').appendChild(bg);
+  const close = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  $('#er-cancel', bg).onclick = close;
+  $('#er-save', bg).onclick = async () => {
+    try {
+      await api.patch(`/admin/rooms/${r.id}`, {
+        name: $('#er-name', bg).value.trim(),
+        description: $('#er-desc', bg).value,
+        announcement: $('#er-ann', bg).value,
+        ownerUsername: $('#er-owner', bg).value.trim(),
+        capacity: Number($('#er-cap', bg).value) || 50,
+      });
+      toast('Room updated!', 'ok'); close(); rooms();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+// ============================================================================
+// 4. BUZZ & SOCIAL FEED MODERATION
+// ============================================================================
+async function buzz(kind = 'all', q = '') {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading Buzz feed…</div>';
+  const { items } = await api.get(`/admin/buzz?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`);
+  host.innerHTML = `
+    ${isAdmin() ? `
+    <div class="card">
+      <h3>⚡ Post Official Buzz Announcement</h3>
+      <div class="flex">
+        <input id="bz-ic" value="📢" style="width:66px"/>
+        <input id="bz-hl" placeholder="Headline (e.g. Weekend 2× Coin Event is LIVE!)" style="flex:2;min-width:200px"/>
+        <input id="bz-dt" placeholder="Optional detail…" style="flex:2;min-width:180px"/>
+        <button class="btn-grad btn-sm" id="bz-post">Post to Buzz</button>
+      </div>
+    </div>` : ''}
+    <div class="card flex" style="margin-bottom:14px">
+      <input id="bz-q" value="${esc(q)}" placeholder="Search Buzz headlines or @username…" style="flex:2;min-width:200px"/>
+      <select id="bz-kind" style="width:160px">
+        ${['all', 'post', 'gift', 'game', 'level'].map((k) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${k.toUpperCase()}</option>`).join('')}
+      </select>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Post</th><th>Type</th><th>User</th><th>Likes</th><th>When</th><th>Action</th></tr></thead>
+      <tbody>${items.map((b) => `<tr>
+        <td><b>${esc(b.icon)} ${esc(b.headline)}</b><div class="muted" style="font-size:11px">${esc(b.detail || '')}</div></td>
+        <td><span class="pill user">${esc(b.kind)}</span></td>
+        <td>@${esc(b.actor_name || 'system')}</td>
+        <td>❤️ ${b.likes || 0}</td>
+        <td class="muted">${esc((b.created_at || '').slice(0, 16))}</td>
+        <td><button class="btn-danger btn-sm" data-bdel="${b.id}">🗑 Delete</button></td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">No Buzz items match.</td></tr>'}</tbody></table></div>`;
+
+  if ($('#bz-post')) {
+    $('#bz-post').onclick = async () => {
+      try {
+        await api.post('/admin/buzz', { icon: $('#bz-ic').value, headline: $('#bz-hl').value, detail: $('#bz-dt').value });
+        toast('Posted to Live Buzz!', 'ok');
+        buzz(kind, q);
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  let t;
+  $('#bz-q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => buzz($('#bz-kind').value, e.target.value), 250); };
+  $('#bz-kind').onchange = (e) => buzz(e.target.value, $('#bz-q').value);
+  $$('[data-bdel]', host).forEach((b) => (b.onclick = async () => {
+    if (!confirm('Delete this Buzz post?')) return;
+    try { await api.del(`/admin/buzz/${b.dataset.bdel}`); toast('Deleted', 'ok'); buzz(kind, q); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// ============================================================================
+// 5. LIVE CHAT MESSAGES & CONTENT MODERATION
+// ============================================================================
+async function messages(q = '', roomId = 0) {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading chat logs…</div>';
+  const { messages: list, rooms: roomList } = await api.get(`/admin/messages?q=${encodeURIComponent(q)}&roomId=${roomId}`);
+  host.innerHTML = `
+    <div class="card flex" style="margin-bottom:14px">
+      <input id="mg-q" value="${esc(q)}" placeholder="Filter messages by text, @username, or room…" style="flex:2;min-width:200px"/>
+      <select id="mg-room" style="width:180px">
+        <option value="0">All Public Rooms</option>
+        ${roomList.map((r) => `<option value="${r.id}" ${Number(roomId) === r.id ? 'selected' : ''}>${esc(r.icon)} ${esc(r.name)}</option>`).join('')}
+      </select>
+      <input id="mg-purge-u" placeholder="Purge @username" style="width:160px"/>
+      <button class="btn-danger btn-sm" id="mg-purge-btn">🧹 Purge User Msgs</button>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Room</th><th>Author</th><th>Message</th><th>When</th><th>Action</th></tr></thead>
+      <tbody>${list.map((m) => `<tr>
+        <td><span class="pill user">${esc(m.room_name)}</span></td>
+        <td><b>@${esc(m.username || 'bot')}</b> ${m.is_bot ? '<span class="pill ok">BOT</span>' : ''}</td>
+        <td style="max-width:440px;white-space:pre-wrap;word-break:break-word">${esc(m.content)}</td>
+        <td class="muted" style="white-space:nowrap">${esc((m.created_at || '').slice(0, 16))}</td>
+        <td><button class="btn-danger btn-sm" data-mdel="${m.id}">🗑</button></td>
+      </tr>`).join('') || '<tr><td colspan="5" class="muted">No messages found.</td></tr>'}</tbody></table></div>`;
+
+  let t;
+  $('#mg-q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => messages(e.target.value, Number($('#mg-room').value)), 280); };
+  $('#mg-room').onchange = (e) => messages($('#mg-q').value, Number(e.target.value));
+  $('#mg-purge-btn').onclick = async () => {
+    const uname = $('#mg-purge-u').value.trim().replace(/^@/, '');
+    if (!uname) return toast('Enter a username to purge', 'err');
+    if (!confirm(`Purge all messages by @${uname}?`)) return;
+    try {
+      const r = await api.post('/admin/messages/purge', { username: uname, roomId: Number($('#mg-room').value) || 0 });
+      toast(`Purged ${r.deleted} messages`, 'ok');
+      messages($('#mg-q').value, Number($('#mg-room').value));
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $$('[data-mdel]', host).forEach((b) => (b.onclick = async () => {
+    try { await api.del(`/admin/messages/${b.dataset.mdel}`); toast('Message removed', 'ok'); messages(q, roomId); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// ============================================================================
+// 6. VIRTUAL GIFTS CATALOG
+// ============================================================================
+async function gifts() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading gifts…</div>';
+  const { gifts: list } = await api.get('/admin/gifts');
+
+  host.innerHTML = `
+    ${isAdmin() ? `
+    <div class="card">
+      <h3>＋ Add New Virtual Gift</h3>
+      <div class="flex" style="align-items:flex-end">
+        <div class="field" style="width:74px;margin:0"><label>Icon</label><input id="g-icon" value="🎁" maxlength="8"/></div>
+        <div class="field" style="flex:2;min-width:140px;margin:0"><label>Gift Name</label><input id="g-name" placeholder="e.g. Dragon, Momo, Pizza"/></div>
+        <div class="field" style="flex:1;min-width:110px;margin:0"><label>Code</label><input id="g-code" placeholder="auto-slug"/></div>
+        <div class="field" style="width:105px;margin:0"><label>Price (💳)</label><input id="g-price" type="number" min="1" value="25"/></div>
+        <div class="field" style="width:105px;margin:0"><label>Bonus (💳)</label><input id="g-rew" type="number" min="0" value="0"/></div>
+        <div class="field" style="width:125px;margin:0"><label>Category</label>
+          <select id="g-cat"><option>Popular</option><option>Special</option><option>Event</option><option>Premium</option></select>
+        </div>
+        <button class="btn-grad btn-sm" id="g-create">＋ Add Gift</button>
+      </div>
+    </div>` : ''}
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Gift</th><th>Command</th><th>Category</th><th>Price</th><th>Bonus</th><th>Sent</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>${list.map((g) => `<tr>
+        <td><span style="font-size:20px;vertical-align:middle;margin-right:6px">${esc(g.icon)}</span><b>${esc(g.name)}</b></td>
+        <td><code>/gift @user ${esc(g.code)}</code></td>
+        <td><span class="pill user">${esc(g.category)}</span></td>
+        <td><b>💳 ${Number(g.price || 0).toLocaleString()}</b></td>
+        <td>${g.reward ? `+${g.reward} 💳` : '<span class="muted">—</span>'}</td>
+        <td>${g.sentCount || 0}</td>
+        <td>${g.isActive ? '<span class="pill ok">active</span>' : '<span class="pill bad">hidden</span>'}</td>
+        <td class="flex" style="gap:6px">
+          ${isAdmin() ? `
+            <button class="btn-primary btn-sm" data-gedit='${esc(JSON.stringify(g))}'>✏️ Edit</button>
+            <button class="btn-ghost btn-sm" data-gtog="${esc(g.code)}" data-cur="${g.isActive ? 1 : 0}">${g.isActive ? 'Hide' : 'Show'}</button>
+            <button class="btn-danger btn-sm" data-gdel="${esc(g.code)}">🗑</button>
+          ` : ''}
+        </td>
+      </tr>`).join('')}</tbody></table></div>`;
+
+  if ($('#g-create')) {
+    $('#g-create').onclick = async () => {
+      try {
+        await api.post('/admin/gifts', {
+          icon: $('#g-icon').value.trim(), name: $('#g-name').value.trim(), code: $('#g-code').value.trim(),
+          price: Number($('#g-price').value), reward: Number($('#g-rew').value) || 0, category: $('#g-cat').value,
+        });
+        toast('Gift added!', 'ok'); gifts();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  $$('[data-gedit]', host).forEach((b) => (b.onclick = () => openEditGiftModal(JSON.parse(b.dataset.gedit))));
+  $$('[data-gtog]', host).forEach((b) => (b.onclick = async () => {
+    try { await api.patch(`/admin/gifts/${encodeURIComponent(b.dataset.gtog)}`, { isActive: b.dataset.cur !== '1' }); toast('Updated', 'ok'); gifts(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-gdel]', host).forEach((b) => (b.onclick = async () => {
+    if (!confirm(`Delete gift "${b.dataset.gdel}"?`)) return;
+    try { await api.del(`/admin/gifts/${encodeURIComponent(b.dataset.gdel)}`); toast('Deleted', 'ok'); gifts(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+function openEditGiftModal(g) {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal">
+    <h3>✏️ Edit Gift: ${esc(g.icon)} ${esc(g.name)}</h3>
+    <div class="flex"><div class="field" style="width:80px"><label>Icon</label><input id="eg-icon" value="${esc(g.icon)}"/></div>
+      <div class="field" style="flex:1"><label>Name</label><input id="eg-name" value="${esc(g.name)}"/></div></div>
+    <div class="flex"><div class="field" style="flex:1"><label>Price</label><input id="eg-price" type="number" min="1" value="${g.price}"/></div>
+      <div class="field" style="flex:1"><label>Bonus</label><input id="eg-rew" type="number" min="0" value="${g.reward || 0}"/></div></div>
+    <div class="field"><label>Category</label><select id="eg-cat">${['Popular', 'Special', 'Event', 'Premium'].map((c) => `<option ${g.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="flex" style="margin-top:12px"><button class="btn-ghost" id="eg-cancel" style="flex:1">Cancel</button><button class="btn-grad" id="eg-save" style="flex:1">✓ Save Gift</button></div>
+  </div>`;
+  $('#adm-modal').appendChild(bg);
+  const close = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  $('#eg-cancel', bg).onclick = close;
+  $('#eg-save', bg).onclick = async () => {
+    try {
+      await api.patch(`/admin/gifts/${encodeURIComponent(g.code)}`, {
+        icon: $('#eg-icon', bg).value.trim(), name: $('#eg-name', bg).value.trim(),
+        price: Number($('#eg-price', bg).value), reward: Number($('#eg-rew', bg).value) || 0, category: $('#eg-cat', bg).value,
+      });
+      toast('Gift saved!', 'ok'); close(); gifts();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+// ============================================================================
+// 7. GAMES & ROYALE BATTLE OUTCOME CONTROL
+// ============================================================================
+async function games() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading games…</div>';
+  const { active, totals, royaleControl } = await api.get('/admin/games');
+  const rc = royaleControl || { side: 'auto', hand: 'auto', mode: 'once' };
+  const isOverride = rc.side !== 'auto' || rc.hand !== 'auto';
+
+  host.innerHTML = `
+    ${isAdmin() ? `
+    <div class="card" style="border-color:${isOverride ? '#f59e0b' : 'var(--border)'}">
+      <div class="row-between" style="margin-bottom:10px">
+        <h3 style="margin:0">⚔️ Royale Battle — Manual Outcome Control</h3>
+        <span class="pill ${isOverride ? 'bad' : 'ok'}">${isOverride ? `OVERRIDE ACTIVE (${rc.side.toUpperCase()} / ${rc.hand.toUpperCase()} · ${rc.mode})` : 'AUTO (RANDOM)'}</span>
+      </div>
+      <div class="muted" style="margin-bottom:12px">Pick the winning side and/or 3-card hand for Royale Battle. Takes effect on the resolving round.</div>
+      <div class="flex" style="margin-bottom:12px">
+        <div class="field" style="flex:1;min-width:160px;margin:0"><label>Winning Side</label>
+          <select id="rb-side">
+            <option value="auto" ${rc.side === 'auto' ? 'selected' : ''}>Auto (Random)</option>
+            <option value="red" ${rc.side === 'red' ? 'selected' : ''}>🔴 Red (1.8×)</option>
+            <option value="blue" ${rc.side === 'blue' ? 'selected' : ''}>🔵 Blue (1.8×)</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1;min-width:180px;margin:0"><label>Winning Hand</label>
+          <select id="rb-hand">
+            <option value="auto" ${rc.hand === 'auto' ? 'selected' : ''}>Auto (Random)</option>
+            <option value="high" ${rc.hand === 'high' ? 'selected' : ''}>High Card (Side Only)</option>
+            <option value="jutt" ${rc.hand === 'jutt' ? 'selected' : ''}>Jutt — Pair (2.5×)</option>
+            <option value="color" ${rc.hand === 'color' ? 'selected' : ''}>Color — Flush (10×)</option>
+            <option value="run" ${rc.hand === 'run' ? 'selected' : ''}>Run — Sequence (15×)</option>
+            <option value="doublerun" ${rc.hand === 'doublerun' ? 'selected' : ''}>Double Run (100×)</option>
+            <option value="tirel" ${rc.hand === 'tirel' ? 'selected' : ''}>Tirel — Trio (150×)</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1;min-width:170px;margin:0"><label>Mode</label>
+          <select id="rb-mode">
+            <option value="once" ${rc.mode === 'once' ? 'selected' : ''}>Next Round Only</option>
+            <option value="sticky" ${rc.mode === 'sticky' ? 'selected' : ''}>Every Round (Sticky)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex">
+        <button class="btn-orange" id="rb-apply">Apply Royale Control</button>
+        <button class="btn-ghost" id="rb-reset">Reset to Auto</button>
+        ${rc.updatedBy ? `<span class="muted" style="margin-left:auto">Last updated by @${esc(rc.updatedBy)}</span>` : ''}
+      </div>
+    </div>` : ''}
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Live Running Room Games (${active.length})</h3>
+        ${active.length ? `<div class="tbl-wrap"><table><thead><tr><th>Room</th><th>Game</th><th>State</th><th></th></tr></thead><tbody>
+          ${active.map((g) => `<tr><td>#${g.roomId}</td><td><b>${esc(g.type)}</b></td><td><span class="pill ok">${esc(g.state || 'running')}</span></td>
+            <td><button class="btn-danger btn-sm" data-stop="${g.roomId}">Force Stop</button></td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="muted">No active games right now.</div>'}
+      </div>
+      <div class="card">
+        <h3>All-Time Game Stats</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>Game</th><th>Plays</th><th>Wins</th><th>Total Paid</th></tr></thead><tbody>
+          ${totals.length ? totals.map((t) => `<tr><td><b>${esc(t.game)}</b></td><td>${t.plays}</td><td>${t.wins}</td><td>💳 ${Number(t.total_won || 0).toLocaleString()}</td></tr>`).join('')
+            : '<tr><td colspan="4" class="muted">No recorded games yet.</td></tr>'}
+        </tbody></table></div>
+      </div>
+    </div>`;
+
+  if ($('#rb-apply')) {
+    $('#rb-apply').onclick = async () => {
+      try {
+        await api.post('/admin/games/royale-control', { side: $('#rb-side').value, hand: $('#rb-hand').value, mode: $('#rb-mode').value });
+        toast('Royale Battle outcome saved', 'ok'); games();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  if ($('#rb-reset')) {
+    $('#rb-reset').onclick = async () => {
+      try { await api.post('/admin/games/royale-control', { side: 'auto', hand: 'auto', mode: 'once' }); toast('Reset to Auto', 'ok'); games(); }
+      catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  $$('[data-stop]', host).forEach((b) => (b.onclick = async () => {
+    try { await api.post(`/admin/games/${b.dataset.stop}/stop`); toast('Stopped', 'ok'); games(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// ============================================================================
+// 8. DAILY REWARDS, LUCKY SPIN & BULK COIN DROP
+// ============================================================================
+async function rewards() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading rewards analytics…</div>';
+  const r = await api.get('/admin/rewards-stats');
+  const st = (n, l, c = '') => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  host.innerHTML = `
+    <div class="stat-grid">
+      ${st(`💳 ${fmtCompact(r.todayCoins)}`, 'Rewards Paid Today', 'org')}
+      ${st(r.todayClaims.toLocaleString(), 'Claims Today')}
+      ${st(`${r.spinsTodayCount} (${fmtCompact(r.spinsTodayCoins)})`, '🎡 Lucky Spins Today', 'pink')}
+      ${st(`💳 ${fmtCompact(r.allTimeCoins)}`, 'All-Time Rewards Paid')}
+    </div>
+    ${isAdmin() ? `
+    <div class="card">
+      <h3>🎉 Community Bulk Coin Drop</h3>
+      <div class="muted" style="margin-bottom:10px">Instantly reward online users or the entire active community with bonus coins + a migAlert!</div>
+      <div class="flex" style="align-items:flex-end">
+        <div class="field" style="width:160px;margin:0"><label>Coins per User</label><input id="bd-amt" type="number" min="1" max="5000000" value="50000"/></div>
+        <div class="field" style="width:170px;margin:0"><label>Target Audience</label>
+          <select id="bd-scope"><option value="online">Online Users Now</option><option value="all">All Active Members</option></select>
+        </div>
+        <div class="field" style="flex:1;min-width:180px;margin:0"><label>Event Reason</label><input id="bd-reason" value="Community Bonus Drop 🎉"/></div>
+        <button class="btn-grad btn-sm" id="bd-go">🎁 Send Coin Drop</button>
+      </div>
+    </div>` : ''}
+    <div class="card">
+      <h3>Recent Daily Reward &amp; Spin Claims</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>User</th><th>Reward Type</th><th>Date</th><th>Amount</th><th>Claimed At</th></tr></thead>
+        <tbody>${(r.recent || []).map((c) => `<tr>
+          <td><b>@${esc(c.username || 'user')}</b></td>
+          <td><span class="pill user">${esc(c.reward_type)}</span></td>
+          <td class="muted">${esc(c.claim_date)}</td>
+          <td style="font-weight:800;color:var(--green)">+${Number(c.amount || 0).toLocaleString()} 💳</td>
+          <td class="muted">${esc((c.created_at || '').slice(0, 16))}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">No reward claims yet.</td></tr>'}</tbody></table></div>
+    </div>`;
+
+  if ($('#bd-go')) {
+    $('#bd-go').onclick = async () => {
+      const scope = $('#bd-scope').value;
+      const amt = Number($('#bd-amt').value);
+      if (!confirm(`Drop +${amt.toLocaleString()} coins to ${scope === 'online' ? 'all ONLINE users' : 'ALL active users'}?`)) return;
+      try {
+        const res = await api.post('/admin/bulk-credit', { amount: amt, scope, reason: $('#bd-reason').value });
+        toast(`Dropped ${res.totalDistributed.toLocaleString()} coins to ${res.count} user(s)!`, 'ok');
+        rewards();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+}
+
+// ============================================================================
+// 9. CREDIT ACCOUNTING & LEDGER
+// ============================================================================
+async function accounting(q = '') {
+  const host = $('#adm-content');
+  if (!isAdmin()) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
+  const { ledger, summary } = await api.get(`/admin/credit-history?q=${encodeURIComponent(q)}`);
+  const c = (n, l, cls = '') => `<div class="stat ${cls}"><div class="n">${Number(n || 0).toLocaleString()}</div><div class="l">${l}</div></div>`;
+  host.innerHTML = `
+    <div class="stat-grid">
+      ${c(summary.circulation, '💳 In Circulation', 'org')}
+      ${c(summary.transferred, '💸 P2P Transferred')}
+      ${c(summary.giftsVolume, '🎁 Gift Volume', 'pink')}
+      ${c(summary.gameCommission, '🎮 House Commission')}
+      ${c(summary.totalLogEntries, '📒 Ledger Entries')}
+    </div>
+    <div class="card">
+      <div class="field"><input id="ac-q" placeholder="Filter ledger by username or reason…" value="${esc(q)}"/></div>
+      <div class="tbl-wrap"><table><thead><tr><th>User</th><th>Amount</th><th>Reason</th><th>When</th></tr></thead><tbody>
+        ${ledger.map((l) => `<tr>
+          <td><b>@${esc(l.username || 'system')}</b></td>
+          <td style="font-weight:800;color:${l.amount >= 0 ? 'var(--green)' : 'var(--danger)'}">${l.amount >= 0 ? '+' : ''}${Number(l.amount || 0).toLocaleString()}</td>
+          <td class="muted">${esc(l.reason || '')}</td>
+          <td class="muted">${esc((l.created_at || '').slice(0, 16))}</td>
+        </tr>`).join('') || '<tr><td colspan="4" class="muted">No entries.</td></tr>'}
+      </tbody></table></div>
+    </div>`;
+  let t;
+  $('#ac-q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => accounting(e.target.value), 280); };
+}
+
+// ============================================================================
+// 10. MODERATION CENTER (BANS, MUTES & AUTOMOD)
+// ============================================================================
+async function moderation() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading moderation queue…</div>';
+  const m = await api.get('/admin/moderation');
+  host.innerHTML = `
+    <div class="card row-between">
+      <div>
+        <h3 style="margin:0">🤖 AutoMod Anti-Abuse &amp; Spam Shield</h3>
+        <div class="muted">Automatically warns privately, mutes, and protects chatrooms from abuse &amp; spam.</div>
+      </div>
+      ${isAdmin() ? `<button class="${m.automodEnabled ? 'btn-ok' : 'btn-danger'} btn-sm" id="mod-am-tog">${m.automodEnabled ? '✓ AutoMod ACTIVE' : '✕ AutoMod OFF'}</button>` : `<span class="pill ${m.automodEnabled ? 'ok' : 'bad'}">${m.automodEnabled ? 'ACTIVE' : 'OFF'}</span>`}
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <h3>🚫 Banned Accounts (${m.banned.length})</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>User</th><th>Reason</th><th></th></tr></thead><tbody>
+          ${m.banned.map((u) => `<tr>
+            <td><b>@${esc(u.username)}</b><div class="muted" style="font-size:11px">${esc(u.email)}</div></td>
+            <td class="muted">${esc(u.ban_reason || 'Rule violation')}</td>
+            <td><button class="btn-ok btn-sm" data-unban="${u.id}">Unban</button></td>
+          </tr>`).join('') || '<tr><td colspan="3" class="muted">No banned users.</td></tr>'}
+        </tbody></table></div>
+      </div>
+      <div class="card">
+        <h3>🔇 Active Room Mutes (${m.muted.length})</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>User</th><th>Room</th><th>Until</th><th></th></tr></thead><tbody>
+          ${m.muted.map((u) => `<tr>
+            <td><b>@${esc(u.username)}</b></td>
+            <td><span class="pill user">${esc(u.room_name)}</span></td>
+            <td class="muted">${esc((u.muted_until || 'Permanent').slice(0, 16))}</td>
+            <td><button class="btn-primary btn-sm" data-unmute-r="${u.room_id}" data-unmute-u="${u.user_id}">Unmute</button></td>
+          </tr>`).join('') || '<tr><td colspan="4" class="muted">No muted room members.</td></tr>'}
+        </tbody></table></div>
+      </div>
+    </div>`;
+
+  if ($('#mod-am-tog')) {
+    $('#mod-am-tog').onclick = async () => {
+      try {
+        await api.patch('/admin/settings', { automod_enabled: m.automodEnabled ? '0' : '1' });
+        toast(`AutoMod ${m.automodEnabled ? 'disabled' : 'enabled'}`, 'ok');
+        moderation();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  $$('[data-unban]', host).forEach((b) => (b.onclick = async () => {
+    try { await api.post(`/admin/users/${b.dataset.unban}/ban`, { banned: false }); toast('User unbanned', 'ok'); moderation(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-unmute-u]', host).forEach((b) => (b.onclick = async () => {
+    try {
+      await api.post('/admin/moderation/unmute', { roomId: Number(b.dataset.unmuteR), userId: Number(b.dataset.unmuteU) });
+      toast('User unmuted', 'ok'); moderation();
+    } catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// ============================================================================
+// 11. BROADCAST CENTER
+// ============================================================================
+async function broadcast() {
+  const host = $('#adm-content');
+  if (!isAdmin()) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
+  host.innerHTML = `
+    <div class="card" style="max-width:600px">
+      <h3>📢 Platform-Wide Broadcast Center</h3>
+      <div class="muted" style="margin-bottom:12px">Reach every member simultaneously via migAlerts, live chatrooms, and the Live Buzz feed.</div>
+      <div class="field"><label>Announcement Message</label><textarea id="bc-msg" rows="4" maxlength="300" placeholder="Write an official platform announcement…"></textarea></div>
+      <div class="flex" style="margin-bottom:16px;gap:14px">
+        <label class="flex"><input type="checkbox" id="bc-alerts" checked style="width:auto"/> Push migAlert to all users</label>
+        <label class="flex"><input type="checkbox" id="bc-rooms" checked style="width:auto"/> Post in active chatrooms</label>
+        <label class="flex"><input type="checkbox" id="bc-buzz" checked style="width:auto"/> Pin to Live Buzz feed</label>
+      </div>
+      <button class="btn-grad" id="bc-send">🚀 Send Broadcast Now</button>
+    </div>`;
+  $('#bc-send').onclick = async () => {
+    try {
+      const r = await api.post('/admin/broadcast', {
+        message: $('#bc-msg').value,
+        toAlerts: $('#bc-alerts').checked,
+        toRooms: $('#bc-rooms').checked,
+        toBuzz: $('#bc-buzz').checked,
+      });
+      toast(`Broadcast sent (${r.alertCount} alerts, ${r.roomBroadcasts} rooms${r.toBuzz ? ', Buzz' : ''})`, 'ok');
+      $('#bc-msg').value = '';
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+// ============================================================================
+// 12. AUDIT TRAIL & LIVE ACTIVITY
+// ============================================================================
+async function audit() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading audit trail…</div>';
+  const [{ logs }, act] = await Promise.all([api.get('/admin/audit'), api.get('/admin/activity')]);
+  host.innerHTML = `
+    <div class="card">
+      <h3>📜 Admin Audit Trail (${logs.length})</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Admin</th><th>Action</th><th>Target</th><th>Details</th><th>When</th></tr></thead>
+        <tbody>${logs.map((l) => `<tr>
+          <td><b>@${esc(l.admin_name)}</b></td>
+          <td><code>${esc(l.action)}</code></td>
+          <td>${esc(l.target)}</td>
+          <td class="muted">${esc(l.detail)}</td>
+          <td class="muted" style="white-space:nowrap">${esc((l.created_at || '').slice(0, 16))}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">No admin actions logged yet.</td></tr>'}</tbody></table></div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <h3>⭐ Recent XP Grants</h3>
+        <div class="tbl-wrap"><table><tbody>
+          ${act.xp.map((x) => `<tr><td><b>@${esc(x.username)}</b></td><td style="color:var(--green);font-weight:800">${x.amount >= 0 ? '+' : ''}${x.amount} XP</td><td class="muted">${esc(x.reason)}</td></tr>`).join('') || '<tr><td class="muted">None</td></tr>'}
+        </tbody></table></div>
+      </div>
+      <div class="card">
+        <h3>🎁 Recent Virtual Gifts</h3>
+        <div class="tbl-wrap"><table><tbody>
+          ${act.gifts.map((g) => `<tr><td>${esc(g.icon)} <b>${esc(g.name)}</b></td><td>@${esc(g.sender || '?')} → @${esc(g.recipient || '?')}</td><td class="muted">💳 ${g.price}</td></tr>`).join('') || '<tr><td class="muted">None</td></tr>'}
+        </tbody></table></div>
+      </div>
+    </div>`;
+}
+
+// ============================================================================
+// 13. PLATFORM SETTINGS
+// ============================================================================
+async function settings() {
+  const host = $('#adm-content');
+  if (!isAdmin()) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
+  const { settings: s } = await api.get('/admin/settings');
+  const fields = [
+    ['platform_name', 'Platform Name', 'text'],
+    ['welcome_message', 'Welcome Tagline', 'text'],
+    ['registration_open', 'Open Registration (1 = yes, 0 = closed)', 'text'],
+    ['automod_enabled', 'AutoMod Protection (1 = on, 0 = off)', 'text'],
+    ['xp_per_message', 'XP per Message', 'number'],
+    ['daily_reward_xp', 'Daily Login XP', 'number'],
+    ['lowcard_default_bet', 'Default Room Game Bet (coins)', 'number'],
+    ['lowcard_commission_pct', 'House Commission %', 'number'],
+    ['level_to_create_room', 'Min Level to Create Room', 'number'],
+    ['level_to_private_room', 'Min Level for Private Room', 'number'],
+  ];
+  host.innerHTML = `<div class="card" style="max-width:620px">
+    <h3>⚙️ Platform Configuration</h3>
+    <div class="two-col">
+      ${fields.map(([k, l, t]) => `<div class="field"><label>${l}</label><input data-k="${k}" type="${t}" value="${esc(s[k] ?? '')}"/></div>`).join('')}
+    </div>
+    <button class="btn-grad" id="st-save" style="width:100%;margin-top:6px">✓ Save Platform Settings</button>
+  </div>`;
+  $('#st-save').onclick = async () => {
+    const payload = {};
+    $$('[data-k]', host).forEach((i) => (payload[i.dataset.k] = i.value));
+    try { await api.patch('/admin/settings', payload); toast('Settings saved!', 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+// ============================================================================
+// 14. SYSTEM HEALTH & DIAGNOSTICS
+// ============================================================================
+async function system() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Reading system metrics…</div>';
+  const sys = await api.get('/admin/system');
+  const hrs = Math.floor(sys.uptimeSec / 3600);
+  const mins = Math.floor((sys.uptimeSec % 3600) / 60);
+  const st = (n, l, c = '') => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  host.innerHTML = `
+    <div class="stat-grid">
+      ${st(`${hrs}h ${mins}m`, '⏱ Server Uptime', 'org')}
+      ${st(`${sys.rssMb} MB`, `RAM RSS (Heap ${sys.heapUsedMb}/${sys.heapTotalMb} MB)`)}
+      ${st(`${sys.dbSizeMb} MB`, '🗄️ SQLite Database Size', 'pink')}
+      ${st(`${sys.sockets}`, `🔌 WebSockets (${sys.onlineUsers} users)`)}
+      ${st(`${sys.activeGames}`, '⚔️ Running Games')}
+      ${st(esc(sys.nodeVersion), `Node.js (${esc(sys.platform)})`)}
+    </div>
+    <div class="card">
+      <h3>🗄️ Database Table Counts</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Table</th><th>Rows</th><th>Status</th></tr></thead>
+        <tbody>
+          ${Object.entries(sys.counts || {}).map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td><b>${Number(v).toLocaleString()}</b></td><td><span class="pill ok">Healthy</span></td></tr>`).join('')}
+        </tbody></table></div>
+    </div>`;
+}
+
+// ============================================================================
+// 15. BOT ARMY MANAGER (5,000 AUTONOMOUS 24/7 NEPALI & ENGLISH BOTS)
+// ============================================================================
+const botFilterState = { q: '', roomId: '', status: 'all', lang: 'all', page: 1 };
+
+async function bots() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading 24/7 Bot Army…</div>';
+  const qs = new URLSearchParams({
+    q: botFilterState.q,
+    roomId: botFilterState.roomId,
+    status: botFilterState.status,
+    lang: botFilterState.lang,
+    page: String(botFilterState.page),
+    limit: '40',
+  });
+  const data = await api.get(`/admin/bots?${qs.toString()}`);
+  const { summary, rooms: roomList, bots: rows, giftsCatalog = [], pagination } = data;
+  const cfg = summary.config || {};
+  const botBadge = $('#nav-bot-cnt');
+  if (botBadge) botBadge.textContent = fmtCompact(summary.liveOnline);
+
+  const st = (n, l, c = '') => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  const roomOpts = (sel = '', includeAll = true) =>
+    (includeAll ? `<option value="">All Public Rooms</option>` : '') +
+    roomList.map((r) => `<option value="${r.id}" ${String(r.id) === String(sel) ? 'selected' : ''}>${esc(r.icon || '💬')} ${esc(r.name)} (${r.active_bots.toLocaleString()})</option>`).join('');
+  const giftOpts = `<option value="">🎁 Random Gift</option>` +
+    giftsCatalog.map((g) => `<option value="${esc(g.code)}">${esc(g.icon || '🎁')} ${esc(g.name)} (${g.price})</option>`).join('');
+
+  host.innerHTML = `
+    <div class="stat-grid">
+      ${st(summary.total.toLocaleString(), '🤖 Total Bots Created')}
+      ${st(summary.liveOnline.toLocaleString(), cfg.enabled ? '🟢 Active 24/7 in Rooms' : '⏸ Engine Paused', cfg.enabled ? 'ok' : 'org')}
+      ${st((summary.runtimeGamesPlayed || 0).toLocaleString(), '🎮 Games Played (Session)')}
+      ${st((summary.runtimeGiftsSent || 0).toLocaleString(), '🎁 Gifts Sent (Session)', 'pink')}
+      ${st(summary.totalMessagesSent.toLocaleString(), '💬 Total Human-Like Msgs', 'org')}
+    </div>
+
+    ${isAdmin() ? `
+    <div class="card" style="border:1px solid rgba(0,166,232,0.35)">
+      <h3>🧪 Live Bot Testing Lab &amp; Room Control Console</h3>
+      <div class="muted" style="margin-bottom:14px">Enter or remove bots from any room, trigger natural multi-turn Nepali/English conversations, send custom text, run stress-test text floods, play room games, or send virtual gifts live.</div>
+
+      <div class="two-col" style="margin-bottom:14px">
+        <!-- 1. Room Entry & Removal -->
+        <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
+          <div style="font-weight:900;margin-bottom:10px">🚪 Enter / Remove Bots from Room</div>
+          <div class="two-col" style="margin-bottom:8px">
+            <div class="field" style="margin:0"><label>Target Room</label><select id="lab-rm-room">${roomOpts('', false)}</select></div>
+            <div class="field" style="margin:0"><label>Number of Bots</label><input id="lab-rm-cnt" type="number" min="1" max="2000" value="25"/></div>
+          </div>
+          <div class="flex" style="margin-top:10px">
+            <button class="btn-grad btn-sm" id="lab-enter-go">➕ Enter Room</button>
+            <button class="btn-orange btn-sm" id="lab-remove-go">➖ Remove from Room</button>
+            <button class="btn-danger btn-sm" id="lab-empty-go">🚫 Empty All Bots</button>
+          </div>
+        </div>
+
+        <!-- 2. Send Custom Text & Multi-Turn Convo -->
+        <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
+          <div style="font-weight:900;margin-bottom:10px">💬 Send Bot Text &amp; Start Human Convo</div>
+          <div class="two-col" style="margin-bottom:8px">
+            <div class="field" style="margin:0"><label>Target Room</label><select id="lab-txt-room">${roomOpts('', false)}</select></div>
+            <div class="field" style="margin:0"><label>Message Text (with live typing)</label><input id="lab-txt-val" placeholder="Namaste sabai lai! K xa halkhabar? 😊"/></div>
+          </div>
+          <div class="flex" style="margin-top:10px">
+            <button class="btn-grad btn-sm" id="lab-txt-go">💬 Send as Bot</button>
+            <button class="btn-ghost btn-sm" id="lab-convo-ne">🗣️ Nepali Convo</button>
+            <button class="btn-ghost btn-sm" id="lab-convo-en">🗣️ English Convo</button>
+          </div>
+        </div>
+
+        <!-- 3. Flood / Stress Tester -->
+        <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
+          <div style="font-weight:900;margin-bottom:10px">🌊 Text Flood / Load Stress Tester</div>
+          <div class="two-col" style="margin-bottom:8px">
+            <div class="field" style="margin:0"><label>Target Room</label><select id="lab-fl-room">${roomOpts('', false)}</select></div>
+            <div class="field" style="margin:0"><label>Message Count (1–200)</label><input id="lab-fl-cnt" type="number" min="1" max="200" value="30"/></div>
+            <div class="field" style="margin:0"><label>Interval (ms)</label>
+              <select id="lab-fl-ms">
+                <option value="60">⚡ Extreme (60ms)</option>
+                <option value="150" selected>🔥 Fast (150ms)</option>
+                <option value="350">💬 Medium (350ms)</option>
+                <option value="800">🌿 Slow (800ms)</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0"><label>Custom Flood Text (optional, {n})</label><input id="lab-fl-txt" placeholder="Leave blank for mixed test lines"/></div>
+          </div>
+          <div class="flex" style="margin-top:10px">
+            <button class="btn-orange btn-sm" id="lab-fl-go">🌊 Start Text Flood</button>
+            <button class="btn-danger btn-sm" id="lab-fl-stop">🛑 Stop All Floods${(summary.activeFloodRooms || []).length ? ` (${summary.activeFloodRooms.length})` : ''}</button>
+          </div>
+        </div>
+
+        <!-- 4. Force Bot Gameplay & Gift Rain -->
+        <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
+          <div style="font-weight:900;margin-bottom:10px">🎮 Force Bots to Play Games</div>
+          <div class="two-col" style="margin-bottom:8px">
+            <div class="field" style="margin:0"><label>Room</label><select id="lab-gm-room">${roomOpts('', false)}</select></div>
+            <div class="field" style="margin:0"><label>Game</label>
+              <select id="lab-gm-type">
+                <option value="lowcard">🃏 LowCard</option>
+                <option value="dice">🎲 Dice</option>
+                <option value="teenpatti">👑 Teen Patti</option>
+                <option value="royalebattle">⚔️ Royale Battle (Bets)</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0"><label>Bots Joining (1–12)</label><input id="lab-gm-cnt" type="number" min="1" max="12" value="4"/></div>
+            <div class="field" style="margin:0"><label>Bet Amount (coins)</label><input id="lab-gm-bet" type="number" min="10" max="500000" value="100"/></div>
+          </div>
+          <button class="btn-grad btn-sm" id="lab-gm-go" style="width:100%">🎮 Start / Join Game with Bots</button>
+        </div>
+      </div>
+
+      <!-- 5. Gift Rain Tester -->
+      <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
+        <div style="font-weight:900;margin-bottom:10px">🎁 Bot Gift Sender &amp; Gift Rain Tester</div>
+        <div class="flex" style="align-items:flex-end">
+          <div class="field" style="min-width:160px;flex:1;margin:0"><label>Room</label><select id="lab-gf-room">${roomOpts('', false)}</select></div>
+          <div class="field" style="min-width:160px;flex:1;margin:0"><label>Virtual Gift</label><select id="lab-gf-code">${giftOpts}</select></div>
+          <div class="field" style="width:100px;margin:0"><label>Count</label><input id="lab-gf-cnt" type="number" min="1" max="25" value="3"/></div>
+          <div class="field" style="min-width:140px;flex:1;margin:0"><label>Target @user (blank = room)</label><input id="lab-gf-user" placeholder="optional username"/></div>
+          <div class="field" style="min-width:160px;flex:1;margin:0"><label>Gift Note</label><input id="lab-gf-msg" placeholder="Enjoy! 😊"/></div>
+          <button class="btn-grad btn-sm" id="lab-gf-go">🎁 Send Gifts</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>⚙️ 24/7 Autonomous Human-Like Engine</h3>
+        <div class="two-col" style="margin-bottom:10px">
+          <div class="field"><label>24/7 Bot Engine</label>
+            <select id="bt-enabled">
+              <option value="1" ${cfg.enabled ? 'selected' : ''}>🟢 Running 24/7 (Active)</option>
+              <option value="0" ${!cfg.enabled ? 'selected' : ''}>⏸ Paused / Offline</option>
+            </select>
+          </div>
+          <div class="field"><label>Language Mode</label>
+            <select id="bt-lang-mode">
+              <option value="mixed" ${cfg.languageMode === 'mixed' ? 'selected' : ''}>🇳🇵🇬🇧 Nepali + English (Mixed)</option>
+              <option value="nepali" ${cfg.languageMode === 'nepali' ? 'selected' : ''}>🇳🇵 Nepali Only</option>
+              <option value="english" ${cfg.languageMode === 'english' ? 'selected' : ''}>🇬🇧 English Only</option>
+            </select>
+          </div>
+          <div class="field"><label>Auto-Welcome Entering Users</label>
+            <select id="bt-welcome">
+              <option value="1" ${cfg.welcomeEnabled ? 'selected' : ''}>✅ Enabled (Greet on Join)</option>
+              <option value="0" ${!cfg.welcomeEnabled ? 'selected' : ''}>❌ Disabled</option>
+            </select>
+          </div>
+          <div class="field"><label>Smart Human Replies</label>
+            <select id="bt-reply">
+              <option value="1" ${cfg.replyEnabled ? 'selected' : ''}>✅ Enabled (Contextual Replies)</option>
+              <option value="0" ${!cfg.replyEnabled ? 'selected' : ''}>❌ Disabled</option>
+            </select>
+          </div>
+          <div class="field"><label>Auto-Play Room Games</label>
+            <select id="bt-games">
+              <option value="1" ${cfg.gamesEnabled !== false ? 'selected' : ''}>🎮 Enabled (RB, LowCard, Dice, TP)</option>
+              <option value="0" ${cfg.gamesEnabled === false ? 'selected' : ''}>❌ Disabled</option>
+            </select>
+          </div>
+          <div class="field"><label>Auto-Send Virtual Gifts</label>
+            <select id="bt-gifts">
+              <option value="1" ${cfg.giftsEnabled !== false ? 'selected' : ''}>🎁 Enabled (Friendly Gifting)</option>
+              <option value="0" ${cfg.giftsEnabled === false ? 'selected' : ''}>❌ Disabled</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Conversation Pacing (Interval between natural human threads)</label>
+          <select id="bt-speed">
+            <option value="4000" ${cfg.intervalMs <= 4500 ? 'selected' : ''}>⚡ Fast (every 4s)</option>
+            <option value="7000" ${cfg.intervalMs > 4500 && cfg.intervalMs <= 8000 ? 'selected' : ''}>🔥 Lively (every 7s)</option>
+            <option value="10000" ${cfg.intervalMs > 8000 && cfg.intervalMs <= 12000 ? 'selected' : ''}>💬 Natural Human Pace (every 10s)</option>
+            <option value="18000" ${cfg.intervalMs > 12000 && cfg.intervalMs <= 22000 ? 'selected' : ''}>🌿 Relaxed (every 18s)</option>
+            <option value="30000" ${cfg.intervalMs > 22000 ? 'selected' : ''}>🌙 Calm (every 30s)</option>
+          </select>
+        </div>
+        <button class="btn-grad" id="bt-save-cfg" style="width:100%">✓ Save &amp; Apply Engine Settings</button>
+      </div>
+
+      <div class="card">
+        <h3>🚀 Fleet Bulk Actions &amp; Custom Scripts</h3>
+        <div class="muted" style="margin-bottom:12px">Control all ${summary.total.toLocaleString()} bots in one click (${(summary.unassigned || 0).toLocaleString()} currently outside rooms).</div>
+        <div class="flex" style="margin-bottom:10px">
+          <button class="btn-grad btn-sm" id="bt-act-all">▶ Activate All</button>
+          <button class="btn-orange btn-sm" id="bt-pause-all">⏸ Pause All</button>
+          <button class="btn-ghost btn-sm" id="bt-rebal">⚖️ Rebalance All Rooms</button>
+          <button class="btn-ghost btn-sm" id="bt-wave-all">🗣️ Start Convos All Rooms</button>
+        </div>
+        <div class="flex" style="margin-bottom:12px">
+          <button class="btn-ghost btn-sm" id="bt-new-one">+ Create Custom Bot</button>
+          <button class="btn-ghost btn-sm" id="bt-spawn-500">+ Spawn 500 Bots</button>
+          <button class="btn-danger btn-sm" id="bt-del-paused">🗑 Delete Paused</button>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:10px">
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px">Custom Welcome &amp; Conversation Scripts (1 per line)</div>
+          <div class="two-col">
+            <div class="field" style="margin:0"><label>Custom Welcomes ({user}, {room})</label>
+              <textarea id="bt-custom-wel" rows="3" placeholder="Namaste @{user}! Swagat xa {room} ma 🙏">${esc((cfg.customGreetings || []).join('\n'))}</textarea>
+            </div>
+            <div class="field" style="margin:0"><label>Custom Conversation Lines</label>
+              <textarea id="bt-custom-msg" rows="3" placeholder="Chiya khanu bhayo sabai le? ☕">${esc((cfg.customMessages || []).join('\n'))}</textarea>
+            </div>
+          </div>
+          <button class="btn-ghost btn-sm" id="bt-save-scripts" style="margin-top:8px">💾 Save Custom Scripts</button>
+        </div>
+      </div>
+    </div>` : ''}
+
+    <div class="card">
+      <h3>💬 Live Bot Distribution by Room</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Room</th><th>Active Bots</th><th>Total Assigned</th><th>Share</th><th>Quick Room Controls</th></tr></thead>
+        <tbody>${roomList.map((r) => {
+          const share = summary.total ? Math.round((r.active_bots / Math.max(1, summary.total)) * 100) : 0;
+          return `<tr>
+            <td><b>${esc(r.icon || '💬')} ${esc(r.name)}</b> <span class="muted">/${esc(r.slug)}</span></td>
+            <td><span class="pill ok">🟢 ${r.active_bots.toLocaleString()}</span></td>
+            <td>${r.total_bots.toLocaleString()}</td>
+            <td><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;max-width:110px;height:6px;background:var(--border);border-radius:99px;overflow:hidden"><div style="width:${share}%;height:100%;background:linear-gradient(90deg,#00a6e8,#10b981)"></div></div><span class="muted">${share}%</span></div></td>
+            <td class="flex">
+              <button class="btn-ghost btn-sm" data-bt-filter-room="${r.id}">Roster</button>
+              ${isAdmin() ? `
+                <button class="btn-grad btn-sm" data-bt-enter50="${r.id}" data-rname="${esc(r.name)}">+50 In</button>
+                <button class="btn-orange btn-sm" data-bt-rem50="${r.id}" data-rname="${esc(r.name)}">-50 Out</button>
+                <button class="btn-danger btn-sm" data-bt-clear="${r.id}" data-rname="${esc(r.name)}">Clear</button>
+                <button class="btn-ghost btn-sm" data-bt-wave="${r.id}">🗣️ Convo</button>
+              ` : ''}
+            </td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>🤖 Bot Roster (${pagination.total.toLocaleString()} matching · Page ${pagination.page} of ${pagination.pages})</h3>
+      <div class="toolbar">
+        <input id="bt-q" placeholder="Search bot username or bio…" value="${esc(botFilterState.q)}" style="flex:1;min-width:180px"/>
+        <select id="bt-f-room">${roomOpts(botFilterState.roomId)}</select>
+        <select id="bt-f-status">
+          <option value="all" ${botFilterState.status === 'all' ? 'selected' : ''}>All Status</option>
+          <option value="active" ${botFilterState.status === 'active' ? 'selected' : ''}>Active Only</option>
+          <option value="paused" ${botFilterState.status === 'paused' ? 'selected' : ''}>Paused Only</option>
+        </select>
+        <select id="bt-f-lang">
+          <option value="all" ${botFilterState.lang === 'all' ? 'selected' : ''}>All Languages</option>
+          <option value="both" ${botFilterState.lang === 'both' ? 'selected' : ''}>Nepali + English</option>
+          <option value="ne" ${botFilterState.lang === 'ne' ? 'selected' : ''}>Nepali</option>
+          <option value="en" ${botFilterState.lang === 'en' ? 'selected' : ''}>English</option>
+        </select>
+        <button class="btn-grad btn-sm" id="bt-search-go">Filter</button>
+      </div>
+
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Bot Username</th><th>Room</th><th>Lang</th><th>Personality</th><th>Level</th><th>Msgs</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>${rows.map((b) => `<tr>
+          <td><b>@${esc(b.username)}</b><div class="muted" style="font-size:11px">${esc(b.bio || '')}</div></td>
+          <td>${b.room_id ? `${esc(b.room_icon || '💬')} ${esc(b.room_name || 'Room')}` : '<span class="muted">Outside room</span>'}</td>
+          <td><span class="pill user">${b.lang === 'ne' ? '🇳🇵 NE' : b.lang === 'en' ? '🇬🇧 EN' : '🇳🇵🇬🇧 Both'}</span></td>
+          <td class="muted">${esc(b.personality || 'friendly')}</td>
+          <td>Lv.${b.level || 1}</td>
+          <td><b>${Number(b.messages_sent || 0).toLocaleString()}</b></td>
+          <td>${b.is_active && b.room_id ? '<span class="pill ok">Active</span>' : '<span class="pill ban">Paused/Out</span>'}</td>
+          <td class="flex">
+            ${isAdmin() ? `
+              <button class="btn-grad btn-sm" data-bt-say="${b.id}" data-bname="${esc(b.username)}" data-broom="${b.room_id || ''}">💬 Say</button>
+              <button class="btn-ghost btn-sm" data-bt-toggle="${b.id}" data-active="${b.is_active ? 1 : 0}">${b.is_active ? '⏸ Pause' : '▶ Resume'}</button>
+              <button class="btn-ghost btn-sm" data-bt-edit="${b.id}">Edit</button>
+              <button class="btn-danger btn-sm" data-bt-del="${b.id}" data-bname="${esc(b.username)}">✕</button>
+            ` : '<span class="muted">View only</span>'}
+          </td>
+        </tr>`).join('') || '<tr><td colspan="8" class="muted">No bots match this filter.</td></tr>'}</tbody>
+      </table></div>
+
+      <div class="flex" style="justify-content:space-between;margin-top:12px">
+        <span class="muted">Showing ${rows.length} of ${pagination.total.toLocaleString()} bots</span>
+        <div class="flex">
+          <button class="btn-ghost btn-sm" id="bt-prev" ${pagination.page <= 1 ? 'disabled' : ''}>← Prev</button>
+          <span class="muted" style="padding:0 6px">Page ${pagination.page} / ${pagination.pages}</span>
+          <button class="btn-ghost btn-sm" id="bt-next" ${pagination.page >= pagination.pages ? 'disabled' : ''}>Next →</button>
+        </div>
+      </div>
+    </div>`;
+
+  // Wire filters & pagination
+  const applyFilters = () => {
+    botFilterState.q = $('#bt-q').value.trim();
+    botFilterState.roomId = $('#bt-f-room').value;
+    botFilterState.status = $('#bt-f-status').value;
+    botFilterState.lang = $('#bt-f-lang').value;
+    botFilterState.page = 1;
+    bots();
+  };
+  $('#bt-search-go').onclick = applyFilters;
+  $('#bt-q').onkeydown = (e) => { if (e.key === 'Enter') applyFilters(); };
+  $('#bt-f-room').onchange = applyFilters;
+  $('#bt-f-status').onchange = applyFilters;
+  $('#bt-f-lang').onchange = applyFilters;
+  $('#bt-prev').onclick = () => { if (botFilterState.page > 1) { botFilterState.page--; bots(); } };
+  $('#bt-next').onclick = () => { if (botFilterState.page < pagination.pages) { botFilterState.page++; bots(); } };
+
+  $$('[data-bt-filter-room]', host).forEach((btn) => (btn.onclick = () => {
+    botFilterState.roomId = btn.dataset.btFilterRoom;
+    botFilterState.page = 1;
+    bots();
+  }));
+
+  if (!isAdmin()) return;
+
+  // --- Wire Testing Lab Controls ---
+  $('#lab-enter-go').onclick = async () => {
+    try {
+      const r = await api.post('/admin/bots/room-enter', { roomId: Number($('#lab-rm-room').value), count: Number($('#lab-rm-cnt').value) });
+      toast(`➕ ${r.entered} bots entered ${r.roomName}!`, 'ok'); bots();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#lab-remove-go').onclick = async () => {
+    try {
+      const r = await api.post('/admin/bots/room-remove', { roomId: Number($('#lab-rm-room').value), count: Number($('#lab-rm-cnt').value) });
+      toast(`➖ ${r.removed} bots removed from ${r.roomName}`, 'ok'); bots();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#lab-empty-go').onclick = async () => {
+    if (!confirm('Remove ALL bots from the selected room?')) return;
+    try {
+      const r = await api.post('/admin/bots/room-remove', { roomId: Number($('#lab-rm-room').value), all: true });
+      toast(`🚫 Removed all ${r.removed} bots from ${r.roomName}`, 'ok'); bots();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('#lab-txt-go').onclick = async () => {
+    const text = $('#lab-txt-val').value.trim();
+    if (!text) return toast('Enter a message first', 'err');
+    try {
+      const r = await api.post('/admin/bots/send-text', { roomId: Number($('#lab-txt-room').value), text, withTyping: true });
+      toast(`💬 @${r.bot} is typing & sending live!`, 'ok');
+      $('#lab-txt-val').value = '';
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#lab-convo-ne').onclick = async () => {
+    try { await api.post('/admin/bots/convo', { roomId: Number($('#lab-txt-room').value), lang: 'nepali' }); toast('🗣️ Nepali multi-turn conversation started!', 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#lab-convo-en').onclick = async () => {
+    try { await api.post('/admin/bots/convo', { roomId: Number($('#lab-txt-room').value), lang: 'english' }); toast('🗣️ English multi-turn conversation started!', 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('#lab-fl-go').onclick = async () => {
+    try {
+      const r = await api.post('/admin/bots/flood', {
+        roomId: Number($('#lab-fl-room').value),
+        count: Number($('#lab-fl-cnt').value),
+        intervalMs: Number($('#lab-fl-ms').value),
+        text: $('#lab-fl-txt').value.trim(),
+      });
+      toast(`🌊 Flooding ${r.scheduled} messages (every ${r.intervalMs}ms)!`, 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#lab-fl-stop').onclick = async () => {
+    try { const r = await api.post('/admin/bots/flood-stop', {}); toast(`🛑 Stopped ${r.stopped} active flood(s)`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('#lab-gm-go').onclick = async () => {
+    try {
+      const r = await api.post('/admin/bots/play-game', {
+        roomId: Number($('#lab-gm-room').value),
+        game: $('#lab-gm-type').value,
+        count: Number($('#lab-gm-cnt').value),
+        bet: Number($('#lab-gm-bet').value),
+      });
+      toast(`🎮 ${r.players} bots playing ${r.game || r.action}!`, 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('#lab-gf-go').onclick = async () => {
+    try {
+      const r = await api.post('/admin/bots/send-gift', {
+        roomId: Number($('#lab-gf-room').value),
+        giftCode: $('#lab-gf-code').value,
+        count: Number($('#lab-gf-cnt').value),
+        targetUsername: $('#lab-gf-user').value.trim(),
+        message: $('#lab-gf-msg').value.trim(),
+      });
+      toast(`🎁 Sending ${r.scheduled} bot gifts live!`, 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  // --- Engine Settings & Bulk Actions ---
+  $('#bt-save-cfg').onclick = async () => {
+    try {
+      await api.patch('/admin/bots/config', {
+        enabled: $('#bt-enabled').value === '1',
+        languageMode: $('#bt-lang-mode').value,
+        welcomeEnabled: $('#bt-welcome').value === '1',
+        replyEnabled: $('#bt-reply').value === '1',
+        gamesEnabled: $('#bt-games').value === '1',
+        giftsEnabled: $('#bt-gifts').value === '1',
+        intervalMs: Number($('#bt-speed').value),
+      });
+      toast('Bot engine settings saved & live!', 'ok');
+      bots();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('#bt-save-scripts').onclick = async () => {
+    const customGreetings = $('#bt-custom-wel').value.split('\n').map((s) => s.trim()).filter(Boolean);
+    const customMessages = $('#bt-custom-msg').value.split('\n').map((s) => s.trim()).filter(Boolean);
+    try {
+      await api.patch('/admin/bots/config', { customGreetings, customMessages });
+      toast(`Saved ${customGreetings.length} welcomes & ${customMessages.length} chat lines!`, 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('#bt-act-all').onclick = async () => {
+    try { const r = await api.post('/admin/bots/bulk', { action: 'activate_all' }); toast(`Activated ${r.affected.toLocaleString()} bots!`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#bt-pause-all').onclick = async () => {
+    if (!confirm('Pause all community bots?')) return;
+    try { const r = await api.post('/admin/bots/bulk', { action: 'pause_all' }); toast(`Paused ${r.affected.toLocaleString()} bots`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#bt-rebal').onclick = async () => {
+    try { const r = await api.post('/admin/bots/bulk', { action: 'rebalance' }); toast(`Rebalanced ${r.moved.toLocaleString()} bots across all public rooms!`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#bt-wave-all').onclick = async () => {
+    try { const r = await api.post('/admin/bots/bulk', { action: 'trigger_wave' }); toast(`Started human conversations in ${r.sent} rooms!`, 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#bt-spawn-500').onclick = async () => {
+    if (!confirm('Spawn 500 additional random Nepali & English bots across public rooms?')) return;
+    try { const r = await api.post('/admin/bots/bulk', { action: 'spawn', count: 500 }); toast(`Spawned +${r.created} new bots!`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#bt-del-paused').onclick = async () => {
+    if (!confirm('Permanently delete all paused bots?')) return;
+    try { const r = await api.post('/admin/bots/bulk', { action: 'delete_paused' }); toast(`Deleted ${r.deleted} paused bots`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  $$('[data-bt-enter50]', host).forEach((btn) => (btn.onclick = async () => {
+    try { const r = await api.post('/admin/bots/room-enter', { roomId: Number(btn.dataset.btEnter50), count: 50 }); toast(`➕ ${r.entered} bots entered ${btn.dataset.rname}`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-bt-rem50]', host).forEach((btn) => (btn.onclick = async () => {
+    try { const r = await api.post('/admin/bots/room-remove', { roomId: Number(btn.dataset.btRem50), count: 50 }); toast(`➖ ${r.removed} bots removed from ${btn.dataset.rname}`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-bt-clear]', host).forEach((btn) => (btn.onclick = async () => {
+    if (!confirm(`Remove ALL bots from ${btn.dataset.rname}?`)) return;
+    try { const r = await api.post('/admin/bots/room-remove', { roomId: Number(btn.dataset.btClear), all: true }); toast(`🚫 Cleared ${r.removed} bots from ${btn.dataset.rname}`, 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-bt-wave]', host).forEach((btn) => (btn.onclick = async () => {
+    try { await api.post('/admin/bots/convo', { roomId: Number(btn.dataset.btWave) }); toast('🗣️ Multi-turn human convo started!', 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+
+  $('#bt-new-one').onclick = () => {
+    openModal('Create Custom Community Bot', `
+      <div class="two-col">
+        <div class="field"><label>Username (lowercase)</label><input id="nb-u" placeholder="sabin_ktm99"/></div>
+        <div class="field"><label>Level</label><input id="nb-lv" type="number" min="1" max="99" value="12"/></div>
+      </div>
+      <div class="two-col">
+        <div class="field"><label>Room</label><select id="nb-r">${roomList.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Language</label>
+          <select id="nb-l"><option value="both">Nepali + English</option><option value="ne">Nepali Only</option><option value="en">English Only</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Bio</label><input id="nb-bio" value="Chiya ra guff lover from Kathmandu ☕"/></div>
+      <button class="btn-grad" id="nb-go" style="width:100%">+ Create Bot</button>`, (m) => {
+      $('#nb-go', m).onclick = async () => {
+        try {
+          await api.post('/admin/bots', {
+            username: $('#nb-u', m).value.trim().toLowerCase(),
+            roomId: Number($('#nb-r', m).value),
+            lang: $('#nb-l', m).value,
+            level: Number($('#nb-lv', m).value),
+            bio: $('#nb-bio', m).value.trim(),
+          });
+          toast('Custom bot created & active!', 'ok'); closeModal(); bots();
+        } catch (e) { toast(e.message, 'err'); }
+      };
+    });
+  };
+
+  $$('[data-bt-say]', host).forEach((btn) => (btn.onclick = () => {
+    openModal(`Make @${btn.dataset.bname} Speak Live`, `
+      <div class="field"><label>Target Room</label>
+        <select id="bs-room">${roomList.map((r) => `<option value="${r.id}" ${String(r.id) === String(btn.dataset.broom) ? 'selected' : ''}>${esc(r.icon || '💬')} ${esc(r.name)}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>Message (Nepali or English)</label>
+        <input id="bs-txt" placeholder="Namaste sabai lai! K xa halkhabar? 😊"/>
+      </div>
+      <button class="btn-grad" id="bs-go" style="width:100%">💬 Send Live Message</button>`, (m) => {
+      $('#bs-go', m).onclick = async () => {
+        try {
+          await api.post(`/admin/bots/${btn.dataset.btSay}/say`, {
+            roomId: Number($('#bs-room', m).value),
+            text: $('#bs-txt', m).value.trim(),
+          });
+          toast(`@${btn.dataset.bname} spoke live!`, 'ok'); closeModal();
+        } catch (e) { toast(e.message, 'err'); }
+      };
+    });
+  }));
+
+  $$('[data-bt-toggle]', host).forEach((btn) => (btn.onclick = async () => {
+    const next = btn.dataset.active !== '1';
+    try { await api.patch(`/admin/bots/${btn.dataset.btToggle}`, { isActive: next }); toast(next ? 'Bot activated' : 'Bot paused', 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+
+  $$('[data-bt-edit]', host).forEach((btn) => (btn.onclick = () => {
+    const b = rows.find((x) => String(x.id) === String(btn.dataset.btEdit));
+    if (!b) return;
+    openModal(`Edit Bot @${b.username}`, `
+      <div class="two-col">
+        <div class="field"><label>Username</label><input id="eb-u" value="${esc(b.username)}"/></div>
+        <div class="field"><label>Level</label><input id="eb-lv" type="number" min="1" max="99" value="${b.level || 1}"/></div>
+      </div>
+      <div class="two-col">
+        <div class="field"><label>Assigned Room</label>
+          <select id="eb-r"><option value="">Outside room (unassigned)</option>${roomList.map((r) => `<option value="${r.id}" ${r.id === b.room_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label>Language</label>
+          <select id="eb-l">
+            <option value="both" ${b.lang === 'both' ? 'selected' : ''}>Nepali + English</option>
+            <option value="ne" ${b.lang === 'ne' ? 'selected' : ''}>Nepali</option>
+            <option value="en" ${b.lang === 'en' ? 'selected' : ''}>English</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Bio</label><input id="eb-bio" value="${esc(b.bio || '')}"/></div>
+      <button class="btn-grad" id="eb-go" style="width:100%">✓ Save Bot</button>`, (m) => {
+      $('#eb-go', m).onclick = async () => {
+        try {
+          await api.patch(`/admin/bots/${b.id}`, {
+            username: $('#eb-u', m).value.trim().toLowerCase(),
+            level: Number($('#eb-lv', m).value),
+            roomId: $('#eb-r', m).value ? Number($('#eb-r', m).value) : null,
+            lang: $('#eb-l', m).value,
+            bio: $('#eb-bio', m).value.trim(),
+          });
+          toast('Bot updated!', 'ok'); closeModal(); bots();
+        } catch (e) { toast(e.message, 'err'); }
+      };
+    });
+  }));
+
+  $$('[data-bt-del]', host).forEach((btn) => (btn.onclick = async () => {
+    if (!confirm(`Delete bot @${btn.dataset.bname}?`)) return;
+    try { await api.del(`/admin/bots/${btn.dataset.btDel}`); toast('Bot deleted', 'ok'); bots(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// ============================================================================
+// 16. BETA RELEASES, VERSION CONTROL & APK UPLOAD MANAGER
+// ============================================================================
+async function releases() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading release history…</div>';
+  const r = await api.get('/admin/releases');
+  const nextBeta = (() => {
+    const m = String(r.version || '1.0.0-beta.1').match(/^(\d+\.\d+\.\d+)-beta\.(\d+)$/);
+    return m ? `${m[1]}-beta.${Number(m[2]) + 1}` : '1.0.0-beta.2';
+  })();
+  const subEl = $('#adm-ver-sub');
+  if (subEl) subEl.textContent = `Super Admin · v${r.version}`;
+  const navPill = $('#nav-rel-ver');
+  if (navPill) navPill.textContent = `v${r.version}`;
+
+  const st = (n, l, c = '') => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  host.innerHTML = `
+    <div class="stat-grid">
+      ${st(`v${esc(r.version)}`, r.isBeta ? '🧪 Current Beta Version' : '🚀 Current Release', 'org')}
+      ${st(`#${r.buildNumber}`, '🔨 Build Number')}
+      ${st(r.apkAvailable ? `${r.apkSizeMb} MB` : 'Not uploaded', '📱 Active Android APK', r.apkAvailable ? 'ok' : 'pink')}
+      ${st(Number(r.totalDownloads || 0).toLocaleString(), '⬇️ Total APK Downloads')}
+    </div>
+
+    <div class="card">
+      <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:8px">
+        <div>
+          <h3 style="margin:0">📱 Current Public Beta Download</h3>
+          <div class="muted" style="margin-top:4px">${esc(r.notes || 'Beta Release')}</div>
+          ${r.apkSha256 ? `<div class="muted" style="font-size:11px;margin-top:4px">SHA-256: <code>${esc(r.apkSha256.slice(0, 32))}…</code></div>` : ''}
+        </div>
+        <div class="flex">
+          <a class="btn-grad btn-sm" href="/api/releases/download/latest" download style="text-decoration:none">⬇️ Download Latest APK</a>
+          <button class="btn-ghost btn-sm" id="rel-copy-url">📋 Copy Download URL</button>
+        </div>
+      </div>
+    </div>
+
+    ${isAdmin() ? `
+    <div class="card">
+      <h3>⬆️ Upload New Android Beta APK Release</h3>
+      <div class="muted" style="margin-bottom:12px">Upload a freshly built <code>.apk</code> directly here (or run <code>npm run release</code> from terminal to auto-bump version, git tag, build APK, and upload to production).</div>
+      <div class="two-col" style="margin-bottom:10px">
+        <div class="field"><label>Version Tag</label><input id="rel-ver" value="${esc(nextBeta)}" placeholder="1.0.0-beta.2"/></div>
+        <div class="field"><label>Build Number</label><input id="rel-build" type="number" min="1" value="${(r.buildNumber || 1) + 1}"/></div>
+        <div class="field"><label>Release Channel</label>
+          <select id="rel-chan">
+            <option value="beta" selected>🧪 Beta Release</option>
+            <option value="stable">🚀 Stable Release</option>
+          </select>
+        </div>
+        <div class="field"><label>Select APK File (.apk)</label><input id="rel-file" type="file" accept=".apk,application/vnd.android.package-archive"/></div>
+      </div>
+      <div class="field"><label>Release Notes / Changelog</label>
+        <textarea id="rel-notes" rows="2" placeholder="What changed in this beta build…"></textarea>
+      </div>
+      <div id="rel-prog-wrap" class="hidden" style="margin-bottom:10px">
+        <div style="height:8px;background:var(--border);border-radius:99px;overflow:hidden">
+          <div id="rel-prog-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#00a6e8,#4cbb17);transition:width .15s"></div>
+        </div>
+        <div id="rel-prog-txt" class="muted" style="font-size:11.5px;margin-top:4px">Uploading…</div>
+      </div>
+      <button class="btn-grad" id="rel-upload-go" style="width:100%">🚀 Upload &amp; Publish Beta Release</button>
+    </div>` : ''}
+
+    <div class="card">
+      <h3>📜 Release History (${(r.history || []).length})</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Version</th><th>Channel</th><th>Size</th><th>Downloads</th><th>Notes</th><th>Published</th><th>Actions</th></tr></thead>
+        <tbody>${(r.history || []).map((h) => `<tr>
+          <td><b>v${esc(h.version)}</b> <span class="muted">#${h.buildNumber}</span> ${h.isCurrent ? '<span class="pill ok">Active</span>' : ''}</td>
+          <td><span class="pill ${h.isBeta ? 'mod' : 'ok'}">${h.isBeta ? 'BETA' : 'STABLE'}</span></td>
+          <td>${h.apkSizeMb ? `${h.apkSizeMb} MB` : '—'}</td>
+          <td><b>${Number(h.downloads || 0).toLocaleString()}</b></td>
+          <td class="muted" style="max-width:260px">${esc(h.notes || '')}</td>
+          <td class="muted">${esc((h.releasedAt || '').slice(0, 16))}</td>
+          <td class="flex">
+            ${h.apkAvailable ? `<a class="btn-ghost btn-sm" href="${esc(h.downloadUrl)}" download style="text-decoration:none">⬇️ APK</a>` : ''}
+            ${isAdmin() && !h.isCurrent ? `<button class="btn-grad btn-sm" data-rel-act="${h.id}">Set Active</button>` : ''}
+            ${isAdmin() && !h.isCurrent ? `<button class="btn-danger btn-sm" data-rel-del="${h.id}" data-rver="${esc(h.version)}">✕</button>` : ''}
+          </td>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">No releases yet.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+
+  $('#rel-copy-url').onclick = async () => {
+    const url = `${location.origin}/api/releases/download/latest`;
+    try { await navigator.clipboard.writeText(url); toast(`Copied ${url}`, 'ok'); } catch {}
+  };
+
+  if (!isAdmin()) return;
+
+  $('#rel-upload-go').onclick = () => {
+    const file = $('#rel-file').files?.[0];
+    const ver = $('#rel-ver').value.trim();
+    const build = $('#rel-build').value.trim();
+    const chan = $('#rel-chan').value;
+    const notes = $('#rel-notes').value.trim();
+    if (!ver) return toast('Enter a version tag (e.g. 1.0.0-beta.2)', 'err');
+    if (!file) return toast('Choose a .apk file to upload', 'err');
+
+    const wrap = $('#rel-prog-wrap');
+    const bar = $('#rel-prog-bar');
+    const txt = $('#rel-prog-txt');
+    wrap.classList.remove('hidden');
+    $('#rel-upload-go').disabled = true;
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/releases/upload');
+    xhr.setRequestHeader('Authorization', `Bearer ${api.token}`);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.setRequestHeader('x-release-version', ver);
+    xhr.setRequestHeader('x-release-build', build);
+    xhr.setRequestHeader('x-release-channel', chan);
+    xhr.setRequestHeader('x-release-notes', encodeURIComponent(notes));
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) {
+        const pct = Math.round((ev.loaded / ev.total) * 100);
+        bar.style.width = `${pct}%`;
+        txt.textContent = `Uploading ${file.name}… ${pct}% (${(ev.loaded / 1048576).toFixed(1)} / ${(ev.total / 1048576).toFixed(1)} MB)`;
+      }
+    };
+    xhr.onload = () => {
+      $('#rel-upload-go').disabled = false;
+      try {
+        const resp = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300) {
+          toast(`Published Beta v${ver} live!`, 'ok');
+          releases();
+        } else {
+          toast(resp.error || `Upload failed (${xhr.status})`, 'err');
+        }
+      } catch {
+        toast(`Upload failed (${xhr.status})`, 'err');
+      }
+    };
+    xhr.onerror = () => {
+      $('#rel-upload-go').disabled = false;
+      toast('Network error during APK upload', 'err');
+    };
+    xhr.send(file);
+  };
+
+  $$('[data-rel-act]', host).forEach((b) => (b.onclick = async () => {
+    try { await api.patch(`/admin/releases/${b.dataset.relAct}/activate`); toast('Active release switched!', 'ok'); releases(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+  $$('[data-rel-del]', host).forEach((b) => (b.onclick = async () => {
+    if (!confirm(`Delete release v${b.dataset.rver} and its APK file?`)) return;
+    try { await api.del(`/admin/releases/${b.dataset.relDel}`); toast('Release deleted', 'ok'); releases(); }
+    catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+boot();

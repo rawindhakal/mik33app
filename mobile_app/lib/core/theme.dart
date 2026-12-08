@@ -1,0 +1,335 @@
+import 'package:flutter/material.dart';
+
+/// Authentic classic mig33 color palette & role styling.
+class MigColors {
+  // Sky-cyan primary
+  static const brand = Color(0xFF189BD0);
+  static const brandDark = Color(0xFF0B5D84);
+  static const brandDeep = Color(0xFF063D57);
+  static const brandLight = Color(0xFF3BC7F0);
+  static const skyTop = Color(0xFF34BEEA);
+  static const skyBottom = Color(0xFF138BC2);
+
+  // Vivid mig33 orange accent
+  static const orange = Color(0xFFF37714);
+  static const orangeTop = Color(0xFFFA8F28);
+  static const orangeBottom = Color(0xFFDE5E06);
+
+  // Pale ice-blue surfaces
+  static const iceTop = Color(0xFFEAFAFE);
+  static const iceBottom = Color(0xFFD5F1FB);
+  static const iceBorder = Color(0xFFA5D9EC);
+  static const bg = Color(0xFFF2F8FB);
+  static const white = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF152935);
+  static const muted = Color(0xFF5D7686);
+  static const divider = Color(0xFFD8E8F0);
+
+  // Presence dots
+  static const online = Color(0xFF3BB54A);
+  static const away = Color(0xFFF5A623);
+  static const busy = Color(0xFFE74C3C);
+  static const dnd = Color(0xFF9B2C2C);
+  static const offline = Color(0xFFA7BAC6);
+
+  // Royale Battle dark casino table
+  static const rbBg = Color(0xFF111827);
+  static const rbCard = Color(0xFF1B2436);
+  static const rbBorder = Color(0xFF2B3750);
+  static const rbRed = Color(0xFFEF4444);
+  static const rbBlue = Color(0xFF3B82F6);
+  static const rbGold = Color(0xFFF59E0B);
+
+  // 6 Distinct Role Username Colors (matching web app exactly)
+  static const roleSuperAdmin = Color(0xFF4CBB17); // Kelly Green
+  static const rolePlatformAdmin = Color(0xFF6D28D9); // Royal Violet
+  static const roleAdmin = Color(0xFFBE185D); // Rose Magenta
+  static const roleStaff = Color(0xFF0F766E); // Emerald Teal
+  static const roleMod = Color(0xFFB45309); // Warm Amber
+  static const roleSelf = Color(0xFF15803D); // Fresh Green
+  static const roleUser = Color(0xFF1269B0); // Classic mig33 Blue
+  static const roleBot = Color(0xFF0284C7); // Cyan Bot
+
+  static Color presenceColor(String status, {bool isOnline = true}) {
+    if (!isOnline) return offline;
+    switch (status) {
+      case 'away':
+        return away;
+      case 'busy':
+        return busy;
+      case 'dnd':
+        return dnd;
+      default:
+        return online;
+    }
+  }
+
+  static String resolveRoleTier({
+    String? role,
+    String? roomRole,
+    bool isBot = false,
+  }) {
+    if (isBot) return 'bot';
+    switch (role) {
+      case 'super_admin':
+        return 'super_admin';
+      case 'platform_admin':
+        return 'platform_admin';
+      case 'admin':
+        return 'admin';
+      case 'staff':
+        return 'staff';
+      case 'moderator':
+        return 'moderator';
+    }
+    if (roomRole == 'admin' || roomRole == 'mod') return 'room_mod';
+    return 'user';
+  }
+
+  static Color usernameColor({
+    String? role,
+    String? roomRole,
+    bool isBot = false,
+    bool isSelf = false,
+  }) {
+    final tier = resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
+    switch (tier) {
+      case 'bot':
+        return roleBot;
+      case 'super_admin':
+        return roleSuperAdmin;
+      case 'platform_admin':
+        return rolePlatformAdmin;
+      case 'admin':
+        return roleAdmin;
+      case 'staff':
+        return roleStaff;
+      case 'moderator':
+      case 'room_mod':
+        return roleMod;
+      default:
+        return isSelf ? roleSelf : roleUser;
+    }
+  }
+
+  static List<Color> roleBadgeGradient(String tier) {
+    switch (tier) {
+      case 'super_admin':
+        return const [Color(0xFF5CD622), Color(0xFF4CBB17)];
+      case 'platform_admin':
+        return const [Color(0xFF8B5CF6), Color(0xFF5B21B6)];
+      case 'admin':
+        return const [Color(0xFFEC4899), Color(0xFF9D174D)];
+      case 'staff':
+        return const [Color(0xFF14B8A6), Color(0xFF0F766E)];
+      case 'moderator':
+      case 'room_mod':
+        return const [Color(0xFFF59E0B), Color(0xFFC2410C)];
+      case 'bot':
+        return const [Color(0xFF0EA5E9), Color(0xFF0369A1)];
+      default:
+        return const [Color(0xFF38BDF8), Color(0xFF0284C7)];
+    }
+  }
+
+  static String roleLabel(String tier) {
+    switch (tier) {
+      case 'super_admin':
+        return 'Super Admin';
+      case 'platform_admin':
+        return 'Platform Admin';
+      case 'admin':
+        return 'Admin';
+      case 'staff':
+        return 'Staff';
+      case 'moderator':
+        return 'Moderator';
+      case 'room_mod':
+        return 'Room Mod';
+      case 'bot':
+        return 'BOT';
+      default:
+        return 'Member';
+    }
+  }
+
+  static List<Color> frameColors(String frame) {
+    switch (frame) {
+      case 'gold':
+        return const [Color(0xFFFDE68A), Color(0xFFD97706), Color(0xFFF59E0B)];
+      case 'silver':
+        return const [Color(0xFFF1F5F9), Color(0xFF94A3B8), Color(0xFFE2E8F0)];
+      case 'rosegold':
+        return const [Color(0xFFFBCFE8), Color(0xFFEC4899), Color(0xFFFDA4AF)];
+      case 'emerald':
+        return const [Color(0xFF6EE7B7), Color(0xFF059669), Color(0xFF34D399)];
+      case 'sapphire':
+        return const [Color(0xFF93C5FD), Color(0xFF1D4ED8), Color(0xFF3B82F6)];
+      case 'ruby':
+        return const [Color(0xFFFCA5A5), Color(0xFFB91C1C), Color(0xFFEF4444)];
+      case 'laurel':
+        return const [Color(0xFFBEF264), Color(0xFF15803D), Color(0xFF84CC16)];
+      case 'hearts':
+        return const [Color(0xFFF9A8D4), Color(0xFFDB2777), Color(0xFFF43F5E)];
+      case 'neon_cyan':
+        return const [Color(0xFF67E8F9), Color(0xFF06B6D4), Color(0xFF22D3EE)];
+      case 'neon_pink':
+        return const [Color(0xFFF0ABFC), Color(0xFFD946EF), Color(0xFFEC4899)];
+      case 'starlight':
+        return const [Color(0xFFFEF08A), Color(0xFF6366F1), Color(0xFF38BDF8)];
+      case 'galaxy':
+        return const [Color(0xFFC084FC), Color(0xFF312E81), Color(0xFFEC4899)];
+      case 'frost':
+        return const [Color(0xFFE0F2FE), Color(0xFF0284C7), Color(0xFF7DD3FC)];
+      case 'rainbow':
+        return const [
+          Color(0xFFEF4444),
+          Color(0xFFF59E0B),
+          Color(0xFF10B981),
+          Color(0xFF3B82F6),
+          Color(0xFF8B5CF6),
+        ];
+      case 'blaze':
+        return const [Color(0xFFFDE047), Color(0xFFEA580C), Color(0xFFDC2626)];
+      case 'wings':
+        return const [Color(0xFFFFFFFF), Color(0xFF7DD3FC), Color(0xFF38BDF8)];
+      case 'royal_crown':
+        return const [Color(0xFFFEF08A), Color(0xFFEA580C), Color(0xFF9333EA)];
+      default:
+        return const [Colors.transparent, Colors.transparent];
+    }
+  }
+}
+
+/// Adaptive color tokens resolved from current Theme brightness (Light vs Night Slate — never full black).
+class MigPalette {
+  final bool isDark;
+  final Color bg;
+  final Color card;
+  final Color raised;
+  final Color ink;
+  final Color muted;
+  final Color border;
+  final Color capsule;
+
+  Color get surfaceSoft => raised;
+  Color get divider => border;
+  Color get brandText => isDark ? const Color(0xFF38BDF8) : MigColors.brandDark;
+
+  const MigPalette._({
+    required this.isDark,
+    required this.bg,
+    required this.card,
+    required this.raised,
+    required this.ink,
+    required this.muted,
+    required this.border,
+    required this.capsule,
+  });
+
+  static MigPalette of(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (dark) {
+      return const MigPalette._(
+        isDark: true,
+        bg: Color(0xFF131824),
+        card: Color(0xFF1B2232),
+        raised: Color(0xFF242D42),
+        ink: Color(0xFFE8EEF7),
+        muted: Color(0xFF9AA9BF),
+        border: Color(0xFF2B364D),
+        capsule: Color(0xFF1D2536),
+      );
+    }
+    return const MigPalette._(
+      isDark: false,
+      bg: Color(0xFFF4F8FC),
+      card: Color(0xFFFFFFFF),
+      raised: Color(0xFFEDF4FA),
+      ink: Color(0xFF152935),
+      muted: Color(0xFF5D7686),
+      border: Color(0xFFD6E5F0),
+      capsule: Color(0xFFFFFFFF),
+    );
+  }
+}
+
+ThemeData buildMigLightTheme() {
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: MigColors.brand,
+      brightness: Brightness.light,
+      primary: MigColors.brand,
+      secondary: MigColors.orange,
+      surface: MigColors.white,
+    ),
+    scaffoldBackgroundColor: const Color(0xFFF4F8FC),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: MigColors.brand,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white),
+    ),
+    cardTheme: CardThemeData(
+      color: MigColors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFD6E5F0)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: MigColors.iceBorder)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: MigColors.iceBorder)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: MigColors.brand, width: 1.8)),
+    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+  );
+}
+
+ThemeData buildMigDarkTheme() {
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: MigColors.brand,
+      brightness: Brightness.dark,
+      primary: const Color(0xFF38BDF8),
+      secondary: MigColors.orangeTop,
+      surface: const Color(0xFF1B2232),
+    ),
+    scaffoldBackgroundColor: const Color(0xFF131824),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF1B2232),
+      foregroundColor: Color(0xFFE8EEF7),
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFFE8EEF7)),
+    ),
+    cardTheme: CardThemeData(
+      color: const Color(0xFF1B2232),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFF2B364D)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFF131824),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF2E3A52))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF2E3A52))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.8)),
+    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+  );
+}
+
+ThemeData buildMigTheme() => buildMigLightTheme();

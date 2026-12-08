@@ -1,0 +1,111 @@
+// Unified Room Game Manager for the 4 active mig33 games:
+// LowCard, Dice, Teen Patti, and Royale Battle.
+import { botSay, botWhisper } from './bot.js';
+import { lowcardJoin, lowcardDraw, lowcardStop, getLowcardPayload } from './lowcard.js';
+import { diceJoin, diceStop, getDicePayload } from './dice.js';
+import {
+  GAME_CATALOG,
+  startSuiteGame,
+  handleSuiteAction,
+  stopSuiteGame,
+  listSuiteGames,
+  emitRoomGame,
+  getSuiteGamePayload,
+  getRoyaleControl,
+  setRoyaleControl,
+  ensureRoyaleBattleRunning,
+} from './games-suite.js';
+
+export { GAME_CATALOG, emitRoomGame, getRoyaleControl, setRoyaleControl };
+
+const activeGame = new Map(); // roomId -> 'lowcard' | 'dice' | 'teenpatti' | 'royalebattle'
+
+export function bootContinuousGames() {
+  ensureRoyaleBattleRunning((rid) => activeGame.set(rid, 'royalebattle'));
+}
+
+export const gameActive = (roomId) => activeGame.get(roomId);
+export const setGame = (roomId, type) => activeGame.set(roomId, type);
+export const clearGame = (roomId) => {
+  activeGame.delete(roomId);
+  emitRoomGame(roomId, null);
+};
+
+// Returns the live structured GUI payload for a room (sent immediately on room:join).
+export function getRoomGameState(roomId) {
+  const g = activeGame.get(roomId);
+  if (!g) return null;
+  if (g === 'lowcard') return getLowcardPayload(roomId);
+  if (g === 'dice') return getDicePayload(roomId);
+  return getSuiteGamePayload(roomId);
+}
+
+export function getActiveGamesSummary() {
+  const list = [];
+  for (const [roomId, type] of activeGame.entries()) list.push({ roomId, type, state: 'running' });
+  for (const sg of listSuiteGames()) if (!list.some((x) => x.roomId === sg.roomId)) list.push(sg);
+  return list;
+}
+
+export function forceStopGame(roomId, user) {
+  const g = activeGame.get(roomId);
+  if (!g) return false;
+  if (g === 'lowcard') lowcardStop(roomId, user);
+  else if (g === 'dice') diceStop(roomId, user);
+  else stopSuiteGame(roomId, user, true);
+  clearGame(roomId);
+  return true;
+}
+
+export function handleGameControl({ roomId, user, text }) {
+  const parts = text.trim().split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const args = parts.slice(1);
+  const g = activeGame.get(roomId);
+
+  if (cmd === '/games' || cmd === '!games') {
+    const list = GAME_CATALOG.map((x) => `${x.icon} *${x.cmd}* (${x.name})`).join(' · ');
+    botWhisper(roomId, user.id, `🎮 Games: ${list} (Royale Battle runs 24/7 in the official Royale Battle room only)`);
+    return true;
+  }
+
+  if (cmd === '/royalebattle' || cmd === '/teenpatti') {
+    if (g) {
+      if (cmd === '/royalebattle' && g === 'royalebattle') {
+        // Already running 24/7 — re-sync the live table directly to this user!
+        const live = getRoomGameState(roomId);
+        if (live) emitRoomGame(roomId, live);
+        return true;
+      }
+      botWhisper(roomId, user.id, `⚠️ ${g} is already running in this room. Wait for it to finish.`);
+      return true;
+    }
+    const ok = startSuiteGame({ roomId, user, cmd, args, onClear: (rid) => activeGame.delete(rid) });
+    if (ok) activeGame.set(roomId, cmd.slice(1));
+    return true;
+  }
+
+  if (cmd === '!stop' || cmd === '!end') {
+    if (g === 'lowcard') lowcardStop(roomId, user);
+    else if (g === 'dice') diceStop(roomId, user);
+    else if (g) stopSuiteGame(roomId, user);
+    else botWhisper(roomId, user.id, `⚠️ No game is running to stop.`);
+    return true;
+  }
+
+  if (cmd === '!j' || cmd === '!join') {
+    if (g === 'lowcard') { lowcardJoin(roomId, user); return true; }
+    if (g === 'dice') { diceJoin(roomId, user); return true; }
+    if (g && handleSuiteAction({ roomId, user, cmd, args })) return true;
+    botWhisper(roomId, user.id, `⚠️ No joinable game is currently running in this room.`);
+    return true;
+  }
+  if (cmd === '!d' || cmd === '!draw') {
+    if (g === 'lowcard') { lowcardDraw(roomId, user); return true; }
+    return false;
+  }
+  if (g && cmd.startsWith('!')) {
+    return handleSuiteAction({ roomId, user, cmd, args });
+  }
+  return false;
+}

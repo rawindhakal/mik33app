@@ -1,0 +1,154 @@
+import { db, getSetting } from './db.js';
+import { io } from './realtime.js';
+import { postBuzz } from './buzz.js';
+import { pushAlert } from './alerts.js';
+
+export const MAX_LEVEL = 1000;
+
+// Total XP needed to *reach* a given level. Smooth quadratic curve so the
+// climb to 1000 stays meaningful but the first levels feel quick.
+export function xpForLevel(level) {
+  if (level <= 1) return 0;
+  return Math.floor(40 * Math.pow(level - 1, 2) + 60 * (level - 1));
+}
+
+// Resolve a level from a total XP amount (capped at MAX_LEVEL).
+export function levelFromXp(xp) {
+  let lvl = 1;
+  while (lvl < MAX_LEVEL && xp >= xpForLevel(lvl + 1)) lvl++;
+  return lvl;
+}
+
+// Progress info for the UI.
+export function levelProgress(xp) {
+  const level = levelFromXp(xp);
+  const curBase = xpForLevel(level);
+  const nextBase = level >= MAX_LEVEL ? curBase : xpForLevel(level + 1);
+  const span = Math.max(1, nextBase - curBase);
+  return {
+    level,
+    xp,
+    intoLevel: xp - curBase,
+    neededForNext: nextBase - curBase,
+    percent: level >= MAX_LEVEL ? 100 : Math.floor(((xp - curBase) / span) * 100),
+  };
+}
+
+// A room's concurrent-member capacity, derived from its creator's level.
+// Higher-level creators can host bigger rooms (5 slots per level, 10–1000).
+export function capacityForLevel(level) {
+  return Math.max(10, Math.min(1000, 10 + level * 5));
+}
+
+// Feature unlocks derived purely from level + role + flags.
+export function unlocksFor(user) {
+  const lvl = user.level;
+  return {
+    canCreateRoom: lvl >= Number(getSetting('level_to_create_room', 3)),
+    canApplyMerchant: lvl >= Number(getSetting('level_to_apply_merchant', 10)),
+    canCreatePrivateRoom: lvl >= Number(getSetting('level_to_private_room', 20)),
+    canUseCustomAvatar: lvl >= 5,
+    canSendImages: lvl >= 8,
+    isMerchant: false,
+    isModerator: ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role),
+    isStaff: ['staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role),
+    isAdmin: ['admin', 'platform_admin', 'super_admin'].includes(user.role),
+    isPlatformAdmin: ['platform_admin', 'super_admin'].includes(user.role),
+    isSuperAdmin: user.role === 'super_admin',
+  };
+}
+
+const ACHIEVEMENTS = {
+  first_message: { name: 'First Words', icon: '🗨️' },
+  level_10: { name: 'Getting Started', icon: '🌱' },
+  level_50: { name: 'Veteran', icon: '⚔️' },
+  level_100: { name: 'Centurion', icon: '💯' },
+  level_500: { name: 'Legend', icon: '🏆' },
+  level_1000: { name: 'Ascended', icon: '👑' },
+  streak_7: { name: 'Weekly Devotion', icon: '🔥' },
+  merchant: { name: 'Open for Business', icon: '🏪' },
+  first_room: { name: 'Community Builder', icon: '🏛️' },
+};
+
+export function grantAchievement(userId, code) {
+  if (Number(userId) <= 0) return false;
+  const a = ACHIEVEMENTS[code];
+  if (!a) return false;
+  const res = db
+    .prepare(
+      'INSERT OR IGNORE INTO achievements (user_id, code, name, icon) VALUES (?, ?, ?, ?)'
+    )
+    .run(userId, code, a.name, a.icon);
+  if (res.changes > 0) {
+    io?.to(`user:${userId}`).emit('achievement', { code, ...a });
+    pushAlert(userId, 'system', { message: `${a.icon} Achievement unlocked: ${a.name}!` });
+    return true;
+  }
+  return false;
+}
+
+// Award XP (and optionally coins), recompute level, fire events on level-up.
+export function awardXp(userId, amount, reason = '') {
+  if (Number(userId) <= 0) return null;
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  if (!user) return null;
+
+  const oldLevel = user.level;
+  const newXp = Math.max(0, user.xp + amount);
+  const newLevel = levelFromXp(newXp);
+
+  db.prepare('UPDATE users SET xp = ?, level = ? WHERE id = ?').run(newXp, newLevel, userId);
+  db.prepare('INSERT INTO xp_log (user_id, amount, reason) VALUES (?, ?, ?)').run(
+    userId,
+    amount,
+    reason
+  );
+
+  if (newLevel > oldLevel) {
+    for (const milestone of [10, 50, 100, 500, 1000]) {
+      if (oldLevel < milestone && newLevel >= milestone) grantAchievement(userId, `level_${milestone}`);
+    }
+    const bonusCoins = Math.min(500_000, newLevel * 10_000);
+    addCredit(userId, bonusCoins, `level ${newLevel} bonus`);
+    io?.to(`user:${userId}`).emit('levelup', { level: newLevel, bonusCoins });
+    pushAlert(userId, 'level_up', {
+      level: newLevel,
+      bonusCoins,
+      message: `⭐ Congrats! You reached mig33 Level ${newLevel} and earned +${bonusCoins.toLocaleString()} bonus coins!`,
+    });
+    postBuzz({
+      kind: 'level',
+      actor: user,
+      icon: '⭐',
+      headline: `@${user.username} leveled up to mig33 Level ${newLevel}!`,
+      detail: `Earned +${bonusCoins.toLocaleString()} level-up bonus coins`,
+      amount: bonusCoins,
+    });
+  }
+
+  io?.to(`user:${userId}`).emit('xp', levelProgress(newXp));
+  return { ...levelProgress(newXp), leveledUp: newLevel > oldLevel };
+}
+
+export function addCoins(userId, amount, _reason = '') {
+  if (Number(userId) <= 0) return 5000000;
+  db.prepare('UPDATE users SET coins = MAX(0, coins + ?) WHERE id = ?').run(amount, userId);
+  const row = db.prepare('SELECT coins FROM users WHERE id = ?').get(userId);
+  io?.to(`user:${userId}`).emit('coins', { coins: row?.coins ?? 0 });
+  return row?.coins ?? 0;
+}
+
+// mikCredit — the gambling currency (LowCard pots, merchant credit sales).
+export function addCredit(userId, amount, reason = '') {
+  if (Number(userId) <= 0) return 5000000;
+  db.prepare('UPDATE users SET mik_credit = MAX(0, mik_credit + ?) WHERE id = ?').run(amount, userId);
+  db.prepare('INSERT INTO credit_log (user_id, amount, reason) VALUES (?, ?, ?)').run(userId, amount, reason);
+  const row = db.prepare('SELECT mik_credit FROM users WHERE id = ?').get(userId);
+  io?.to(`user:${userId}`).emit('credit', { mikCredit: row?.mik_credit ?? 0 });
+  return row?.mik_credit ?? 0;
+}
+
+export function getCredit(userId) {
+  if (Number(userId) <= 0) return 5000000;
+  return db.prepare('SELECT mik_credit FROM users WHERE id = ?').get(userId)?.mik_credit ?? 0;
+}

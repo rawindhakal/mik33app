@@ -1,0 +1,90 @@
+// Idempotent bootstrap: ensures the default admin, system lobby, and a couple
+// of starter rooms exist. Safe to call on every server start.
+import { db } from './db.js';
+import { config } from './config.js';
+import { hashPassword } from './auth.js';
+
+export function seed() {
+  // Default platform administrator (Super Admin — the top role).
+  let admin = db.prepare("SELECT * FROM users WHERE role IN ('admin','super_admin')").get();
+  if (!admin) {
+    const a = config.defaultAdmin;
+    const info = db
+      .prepare(
+        `INSERT INTO users (username, email, password_hash, display_name, role, level, xp, coins, mik_credit, avatar)
+         VALUES (?, ?, ?, ?, 'super_admin', 1000, 99999999, 0, 1000000, ?)`
+      )
+      .run(
+        a.username,
+        a.email,
+        hashPassword(a.password),
+        'Platform Admin',
+        JSON.stringify({ type: 'initials', value: 'AD', bg: '#ef4444' })
+      );
+    admin = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+    console.log(`[seed] created admin user "${a.username}" (set ADMIN_PASS env to change the default)`);
+  }
+
+  // One-time upgrade: promote the original platform admin to super_admin.
+  db.prepare("UPDATE users SET role = 'super_admin' WHERE username = ? AND role = 'admin'")
+    .run(config.defaultAdmin.username);
+
+  // Platform game BOT (posts game / command messages into rooms).
+  let bot = db.prepare("SELECT * FROM users WHERE username IN ('mikbot','lowcard')").get();
+  if (!bot) {
+    db.prepare(
+      `INSERT INTO users (username, email, password_hash, display_name, role, level, is_bot, avatar)
+       VALUES ('mikbot', 'bot@mik33.local', '!', 'BOT', 'user', 1, 1, ?)`
+    ).run(JSON.stringify({ type: 'emoji', value: '🤖', bg: '#111827' }));
+    console.log('[seed] created BOT');
+  }
+  db.prepare("UPDATE users SET display_name = 'BOT' WHERE username IN ('mikbot','lowcard')").run();
+
+  // Help bot — "Mik Guide" — auto-added to everyone's friend list.
+  let help = db.prepare("SELECT * FROM users WHERE username = 'mikguide'").get();
+  if (!help) {
+    const info = db.prepare(
+      `INSERT INTO users (username, email, password_hash, display_name, role, level, is_bot, avatar)
+       VALUES ('mikguide', 'guide@mik33.local', '!', 'Mik Guide', 'user', 1, 1, ?)`
+    ).run(JSON.stringify({ type: 'emoji', value: '🧭', bg: '#0ea5e9' }));
+    help = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+    console.log('[seed] created Help Bot (Mik Guide)');
+  }
+  // Backfill: make Mik Guide a friend of every real user.
+  const real = db.prepare('SELECT id FROM users WHERE is_bot = 0').all();
+  const addFriend = db.prepare(
+    "INSERT OR IGNORE INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')"
+  );
+  for (const u of real) addFriend.run(help.id, u.id);
+
+  // System lobby + starter rooms.
+  const starters = [
+    { name: 'Lobby', slug: 'lobby', icon: '🏠', desc: 'The main hall — say hello!', system: 1, capacity: 25, category: 'general' },
+    { name: 'Royale Battle', slug: 'royale-battle', icon: '⚔️', desc: 'Official 24/7 Royale Battle Arena — continuous non-stop rounds! Type /royalebattle to launch.', system: 1, capacity: 100, category: 'games' },
+    { name: 'Off Topic', slug: 'off-topic', icon: '🎲', desc: 'Anything goes.', system: 0, capacity: 25, category: 'general' },
+    { name: 'Marketplace Chat', slug: 'market-chat', icon: '🛒', desc: 'Talk shop with merchants.', system: 0, capacity: 25, category: 'general' },
+  ];
+  for (const r of starters) {
+    const exists = db.prepare('SELECT id FROM rooms WHERE slug = ?').get(r.slug);
+    if (!exists) {
+      db.prepare(
+        `INSERT INTO rooms (name, slug, description, icon, owner_id, is_system, capacity, category)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(r.name, r.slug, r.desc, r.icon, admin.id, r.system, r.capacity || 25, r.category || 'general');
+    }
+  }
+
+  // Make sure the admin is a member of every room.
+  const rooms = db.prepare('SELECT id FROM rooms').all();
+  for (const room of rooms) {
+    db.prepare(
+      "INSERT OR IGNORE INTO room_members (room_id, user_id, role) VALUES (?, ?, 'admin')"
+    ).run(room.id, admin.id);
+  }
+}
+
+// Allow running directly: `npm run seed`
+if (import.meta.url === `file://${process.argv[1]}`) {
+  seed();
+  console.log('[seed] done');
+}

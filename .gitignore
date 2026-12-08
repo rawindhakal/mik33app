@@ -1,0 +1,14 @@
+node_modules/
+mik33.db
+mik33.db-shm
+mik33.db-wal
+*.log
+.env
+.env.*
+.DS_Store
+*.apk
+public/downloads/*.apk
+public/uploads/
+mobile_app/build/
+mobile_app/.dart_tool/
+mobile_app/.flutter-plugins*

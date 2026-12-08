@@ -1,0 +1,863 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:socket_io_client/socket_io_client.dart' as sio;
+import 'api_service.dart';
+import 'models.dart';
+
+class OpenChatSession {
+  final MigRoom room;
+  final List<MigMessage> messages = [];
+  final List<MigUser> participants = [];
+  final Set<String> typingUsers = {};
+  Map<String, dynamic> roomInfo = const {};
+  Map<String, dynamic>? gameState;
+  Map<String, dynamic>? teenPattiHand;
+  int liveCount;
+  int unread = 0;
+
+  OpenChatSession(this.room) : liveCount = room.live;
+}
+
+class AppState extends ChangeNotifier {
+  final ApiService api = ApiService();
+  sio.Socket? _socket;
+
+  bool initialized = false;
+  bool onboardingSeen = false;
+  ThemeMode themeMode = ThemeMode.system; // Light, Night, or Auto
+  MigUser? me;
+
+  // Navigation state: 0: Home, 1: Friends, 2: Buzz, 3: Rooms, 4: Games, 5: Store, 6: Profile
+  int bottomTab = 0;
+  int storeInitialTab = 3; // Defaults to Daily Rewards tab when opening Store
+  int? activeChatRoomId; // non-null when viewing an open room/DM tab
+  Map<String, dynamic>? rewardsSummary;
+
+  // Friends, Alerts & Public Buzz Feed
+  List<MigUser> friends = [];
+  List<Map<String, dynamic>> incomingRequests = [];
+  List<MigAlert> alerts = [];
+  int unreadAlerts = 0;
+  List<MigBuzzItem> buzzItems = [];
+
+  // Rooms directory & open multi-tabbed chat sessions
+  List<MigRoom> rooms = [];
+  final Map<int, OpenChatSession> openChats = {};
+
+  // Live toast/banner stream for UI feedback
+  final _toastController = StreamController<({String text, bool isError})>.broadcast();
+  Stream<({String text, bool isError})> get toasts => _toastController.stream;
+
+  Timer? _friendsDebounce;
+  Timer? _keepAliveTimer;
+  String gameChatFilter = 'all'; // 'all' | 'results'
+
+  void showToast(String text, {bool isError = false}) {
+    _toastController.add((text: text, isError: isError));
+  }
+
+  Future<void> bootstrap() async {
+    final prefs = await SharedPreferences.getInstance();
+    onboardingSeen = prefs.getBool('mig33_onboarding_done') ?? false;
+    final savedTheme = prefs.getString('mig33_theme_mode') ?? 'auto';
+    gameChatFilter = prefs.getString('mig33_game_chat_filter') == 'results' ? 'results' : 'all';
+    themeMode = savedTheme == 'light'
+        ? ThemeMode.light
+        : savedTheme == 'dark'
+            ? ThemeMode.dark
+            : ThemeMode.system;
+    await api.init();
+
+    if (api.token != null && api.token!.isNotEmpty) {
+      try {
+        final res = await api.get('/auth/me');
+        me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
+        await _afterAuth();
+      } catch (_) {
+        await api.setToken(null);
+        me = null;
+      }
+    }
+    initialized = true;
+    notifyListeners();
+  }
+
+  Future<void> completeOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('mig33_onboarding_done', true);
+    onboardingSeen = true;
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    final v = mode == ThemeMode.light ? 'light' : mode == ThemeMode.dark ? 'dark' : 'auto';
+    await prefs.setString('mig33_theme_mode', v);
+  }
+
+  Future<void> setGameChatFilter(String mode) async {
+    gameChatFilter = mode == 'results' ? 'results' : 'all';
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('mig33_game_chat_filter', gameChatFilter);
+  }
+
+  void onLifecycleChanged(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && me != null) {
+      if (_socket == null) {
+        _connectSocket();
+      } else if (!_socket!.connected) {
+        _socket!.connect();
+      } else {
+        _rejoinOpenRoomsSilently();
+      }
+    }
+  }
+
+  void _rejoinOpenRoomsSilently() {
+    if (_socket == null || !_socket!.connected || openChats.isEmpty) return;
+    final ids = openChats.keys.toList();
+    _socket!.emitWithAck('room:rejoin', {'roomIds': ids}, ack: (resp) {
+      if (resp is! Map) return;
+      final games = resp['games'];
+      if (games is Map) {
+        for (final entry in games.entries) {
+          final rid = int.tryParse(entry.key.toString());
+          if (rid != null && openChats.containsKey(rid) && entry.value is Map) {
+            openChats[rid]!.gameState = Map<String, dynamic>.from(entry.value as Map);
+          }
+        }
+      }
+      final histories = resp['histories'];
+      if (histories is Map) {
+        for (final entry in histories.entries) {
+          final rid = int.tryParse(entry.key.toString());
+          final sess = rid != null ? openChats[rid] : null;
+          if (sess != null && entry.value is List) {
+            for (final raw in entry.value as List) {
+              if (raw is Map) {
+                final m = MigMessage.fromJson(Map<String, dynamic>.from(raw));
+                if (!sess.messages.any((x) => x.id == m.id)) sess.messages.add(m);
+              }
+            }
+          }
+        }
+      }
+      notifyListeners();
+    });
+  }
+
+  Future<void> uploadAvatarBytes(List<int> bytes, {String mime = 'image/jpeg'}) async {
+    final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
+    final res = await api.post('/users/me/avatar-upload', {'image': dataUrl});
+    if (res['user'] is Map) {
+      me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
+      notifyListeners();
+    } else {
+      await refreshMe();
+    }
+  }
+
+  Future<void> login(String loginStr, String password) async {
+    final res = await api.post('/auth/login', {'login': loginStr.trim(), 'password': password});
+    await api.setToken((res['token'] ?? '').toString());
+    me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
+    await _afterAuth();
+    notifyListeners();
+  }
+
+  Future<void> register(String username, String email, String password) async {
+    final res = await api.post('/auth/register', {
+      'username': username.trim(),
+      'email': email.trim(),
+      'password': password,
+    });
+    await api.setToken((res['token'] ?? '').toString());
+    me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
+    await _afterAuth();
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    _disconnectSocket();
+    openChats.clear();
+    activeChatRoomId = null;
+    friends = [];
+    incomingRequests = [];
+    alerts = [];
+    unreadAlerts = 0;
+    rooms = [];
+    me = null;
+    bottomTab = 0;
+    await api.setToken(null);
+    notifyListeners();
+  }
+
+  Future<void> _afterAuth() async {
+    _connectSocket();
+    await Future.wait([
+      refreshFriends(),
+      refreshRooms(),
+      refreshAlerts(),
+      refreshBuzz(),
+      refreshRewards(),
+    ]);
+  }
+
+  Future<void> refreshRewards() async {
+    if (me == null) return;
+    try {
+      rewardsSummary = await api.get('/store/rewards');
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void openStoreRewards() {
+    storeInitialTab = 3;
+    selectBottomTab(5);
+  }
+
+  Future<void> refreshBuzz({String filter = 'all'}) async {
+    if (me == null) return;
+    try {
+      final res = await api.get('/buzz?filter=$filter&limit=60');
+      buzzItems = ((res['items'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => MigBuzzItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> toggleBuzzLike(int id) async {
+    try {
+      final res = await api.post('/buzz/$id/like');
+      final likes = (res['likes'] is num) ? (res['likes'] as num).toInt() : 0;
+      final liked = res['likedByMe'] == true;
+      buzzItems = buzzItems.map((b) => b.id == id ? b.copyWith(likes: likes, likedByMe: liked) : b).toList();
+      notifyListeners();
+    } catch (e) {
+      showToast(e.toString(), isError: true);
+    }
+  }
+
+  Future<void> refreshMe() async {
+    if (me == null) return;
+    try {
+      final res = await api.get('/auth/me');
+      me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshFriends() async {
+    if (me == null) return;
+    try {
+      final res = await api.get('/friends');
+      friends = ((res['friends'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => MigUser.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      incomingRequests = ((res['incoming'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshRooms() async {
+    if (me == null) return;
+    try {
+      final res = await api.get('/rooms');
+      rooms = ((res['rooms'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => MigRoom.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshAlerts() async {
+    if (me == null) return;
+    try {
+      final res = await api.get('/friends/alerts');
+      alerts = ((res['alerts'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => MigAlert.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      unreadAlerts = alerts.where((a) => !a.isRead).length;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> markAlertsRead() async {
+    if (unreadAlerts == 0) return;
+    try {
+      await api.post('/friends/alerts/read');
+      unreadAlerts = 0;
+      alerts = alerts
+          .map((a) => MigAlert(
+                id: a.id,
+                type: a.type,
+                body: a.body,
+                isRead: true,
+                createdAt: a.createdAt,
+              ))
+          .toList();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> markAlertRead(int alertId) async {
+    final idx = alerts.indexWhere((a) => a.id == alertId);
+    if (idx < 0 || alerts[idx].isRead) return;
+    final a = alerts[idx];
+    alerts[idx] = MigAlert(id: a.id, type: a.type, body: a.body, isRead: true, createdAt: a.createdAt);
+    unreadAlerts = alerts.where((x) => !x.isRead).length;
+    notifyListeners();
+    try {
+      await api.post('/friends/alerts/$alertId/read');
+    } catch (_) {}
+  }
+
+  Future<void> deleteAlert(int alertId) async {
+    alerts.removeWhere((a) => a.id == alertId);
+    unreadAlerts = alerts.where((x) => !x.isRead).length;
+    notifyListeners();
+    try {
+      await api.delete('/friends/alerts/$alertId');
+    } catch (_) {}
+  }
+
+  Future<void> clearAlerts({bool all = false}) async {
+    try {
+      await api.delete(all ? '/friends/alerts?all=1' : '/friends/alerts');
+      if (all) {
+        alerts = [];
+      } else {
+        alerts.removeWhere((a) => a.isRead);
+      }
+      unreadAlerts = alerts.where((x) => !x.isRead).length;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> openRoomById(int roomId) async {
+    await refreshRooms();
+    final match = rooms.where((r) => r.id == roomId).firstOrNull;
+    if (match != null) {
+      await openRoom(match);
+    } else {
+      showToast('Room is no longer available', isError: true);
+    }
+  }
+
+  // --- Navigation helpers ---------------------------------------------------
+  void selectBottomTab(int idx) {
+    activeChatRoomId = null;
+    bottomTab = idx;
+    notifyListeners();
+  }
+
+  void switchToChat(int roomId) {
+    if (!openChats.containsKey(roomId)) return;
+    activeChatRoomId = roomId;
+    openChats[roomId]!.unread = 0;
+    notifyListeners();
+  }
+
+  Future<bool> openRoom(MigRoom room) async {
+    if (openChats.containsKey(room.id)) {
+      switchToChat(room.id);
+      return true;
+    }
+
+    final completer = Completer<Map<String, dynamic>>();
+    if (_socket == null || !_socket!.connected) {
+      showToast('Reconnecting to mig33...', isError: true);
+      _connectSocket();
+      return false;
+    }
+
+    _socket!.emitWithAck('room:join', {'roomId': room.id}, ack: (resp) {
+      if (!completer.isCompleted) {
+        completer.complete(resp is Map ? Map<String, dynamic>.from(resp) : {'ok': true});
+      }
+    });
+
+    final ack = await completer.future.timeout(
+      const Duration(seconds: 6),
+      onTimeout: () => {'error': 'Room join timed out'},
+    );
+
+    if (ack['error'] != null) {
+      showToast(ack['error'].toString(), isError: true);
+      return false;
+    }
+
+    final session = OpenChatSession(room.copyWith(
+      capacity: (ack['capacity'] is num) ? (ack['capacity'] as num).toInt() : room.capacity,
+      live: (ack['count'] is num) ? (ack['count'] as num).toInt() : room.live,
+    ));
+    if (ack['game'] is Map) {
+      session.gameState = Map<String, dynamic>.from(ack['game'] as Map);
+    }
+    if (!room.isDm && ack['roomInfo'] is Map) {
+      session.roomInfo = Map<String, dynamic>.from(ack['roomInfo'] as Map);
+    }
+    final hist = ack['history'];
+    if (hist is List) {
+      for (final raw in hist) {
+        if (raw is Map) {
+          session.messages.add(MigMessage.fromJson(Map<String, dynamic>.from(raw)));
+        }
+      }
+    }
+    openChats[room.id] = session;
+    activeChatRoomId = room.id;
+    notifyListeners();
+    if (!room.isDm) {
+      _loadParticipants(room.id);
+    }
+    return true;
+  }
+
+  Future<void> _loadParticipants(int roomId) async {
+    try {
+      final data = await api.get('/rooms/$roomId/participants');
+      final sess = openChats[roomId];
+      if (sess == null) return;
+      sess.participants
+        ..clear()
+        ..addAll(((data['participants'] as List?) ?? [])
+            .whereType<Map>()
+            .map((p) => MigUser.fromJson(Map<String, dynamic>.from(p))));
+      if (data['count'] is num) sess.liveCount = (data['count'] as num).toInt();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<bool> openDmWith(int userId) async {
+    try {
+      final res = await api.post('/rooms/dm', {'userId': userId});
+      final room = MigRoom.fromJson(Map<String, dynamic>.from(res['room'] as Map));
+      return await openRoom(room);
+    } catch (e) {
+      showToast(e.toString(), isError: true);
+      return false;
+    }
+  }
+
+  void closeRoom(int roomId) {
+    _socket?.emit('room:leave', {'roomId': roomId});
+    openChats.remove(roomId);
+    if (activeChatRoomId == roomId) {
+      activeChatRoomId = openChats.isNotEmpty ? openChats.keys.last : null;
+    }
+    notifyListeners();
+  }
+
+  void sendMessage(
+    int roomId,
+    String content, {
+    Map<String, dynamic>? replyTo,
+    void Function(String? err)? onDone,
+  }) {
+    final trimmed = content.trim();
+    if (trimmed.isEmpty) return;
+    final payload = <String, dynamic>{'roomId': roomId, 'content': trimmed};
+    if (replyTo != null && (replyTo['username'] ?? '').toString().isNotEmpty) {
+      payload['replyTo'] = replyTo;
+    }
+    _socket?.emitWithAck('message:send', payload, ack: (resp) {
+      if (resp is Map && resp['error'] != null) {
+        final err = resp['error'].toString();
+        showToast(err, isError: true);
+        onDone?.call(err);
+      } else {
+        onDone?.call(null);
+      }
+    });
+  }
+
+  void sendTyping(int roomId, bool isTyping) {
+    _socket?.emit('typing', {'roomId': roomId, 'isTyping': isTyping});
+  }
+
+  void reactMessage(int messageId, String emoji, {int? roomId}) {
+    final payload = <String, dynamic>{'messageId': messageId, 'emoji': emoji};
+    if (roomId != null) payload['roomId'] = roomId;
+    _socket?.emit('message:react', payload);
+  }
+
+  Future<void> quickPlayInLobby(String command) async {
+    await refreshRooms();
+    final lobby = rooms.firstWhere(
+      (r) => r.slug == 'lobby',
+      orElse: () => rooms.firstWhere((r) => !r.isDm, orElse: () => rooms.first),
+    );
+    final ok = await openRoom(lobby);
+    if (ok) {
+      Future.delayed(const Duration(milliseconds: 350), () {
+        sendMessage(lobby.id, command);
+      });
+    }
+  }
+
+  // --- Socket.IO lifecycle --------------------------------------------------
+  void _connectSocket() {
+    _disconnectSocket();
+    final token = api.token;
+    if (token == null || token.isEmpty) return;
+
+    final socket = sio.io(
+      api.baseUrl,
+      sio.OptionBuilder()
+          .setTransports(['websocket', 'polling'])
+          .setAuth({'token': token})
+          .enableReconnection()
+          .setReconnectionAttempts(999999)
+          .setReconnectionDelay(1000)
+          .setReconnectionDelayMax(5000)
+          .build(),
+    );
+
+    _keepAliveTimer?.cancel();
+    _keepAliveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_socket?.connected == true) _socket!.emit('session:ping');
+    });
+
+    socket.onConnect((_) {
+      // Silently re-attach any open rooms after reconnect / resume from background!
+      _rejoinOpenRoomsSilently();
+    });
+
+    socket.onConnectError((err) {
+      if (err.toString().contains('unauthorized')) {
+        logout();
+      }
+    });
+
+    socket.on('friend:status', (_) {
+      _friendsDebounce?.cancel();
+      _friendsDebounce = Timer(const Duration(milliseconds: 350), refreshFriends);
+    });
+
+    socket.on('friend:update', (_) => refreshFriends());
+
+    socket.on('mikAlert', (data) {
+      if (data is Map) {
+        final a = MigAlert.fromJson(Map<String, dynamic>.from(data));
+        alerts.insert(0, a);
+        unreadAlerts++;
+        notifyListeners();
+      }
+    });
+
+    socket.on('xp', (data) {
+      if (data is Map && me != null) {
+        final m = Map<String, dynamic>.from(data);
+        me = me!.copyWith(
+          xp: (m['xp'] is num) ? (m['xp'] as num).toInt() : me!.xp,
+          level: (m['level'] is num) ? (m['level'] as num).toInt() : me!.level,
+          progress: m,
+        );
+        notifyListeners();
+      }
+    });
+
+    socket.on('credit', (data) {
+      if (data is Map && me != null && data['mikCredit'] is num) {
+        me = me!.copyWith(mikCredit: (data['mikCredit'] as num).toInt());
+        notifyListeners();
+      }
+    });
+
+    socket.on('levelup', (data) {
+      if (data is Map && me != null) {
+        final lvl = (data['level'] is num) ? (data['level'] as num).toInt() : me!.level;
+        me = me!.copyWith(level: lvl);
+        refreshMe();
+      }
+    });
+
+    socket.on('achievement', (_) {});
+
+    socket.on('gift:received', (_) => refreshMe());
+    socket.on('profile-updated', (_) => refreshMe());
+
+    socket.on('dm:incoming', (data) {
+      if (data is Map && data['room'] is Map) {
+        final room = MigRoom.fromJson(Map<String, dynamic>.from(data['room'] as Map));
+        if (!openChats.containsKey(room.id)) {
+          openRoom(room).then((ok) {
+            if (ok && data['message'] is Map) {
+              final msg = MigMessage.fromJson(Map<String, dynamic>.from(data['message'] as Map));
+              final sess = openChats[room.id];
+              if (sess != null && !sess.messages.any((x) => x.id == msg.id)) {
+                sess.messages.add(msg);
+              }
+              activeChatRoomId = room.id;
+              notifyListeners();
+            }
+          });
+        } else {
+          if (data['message'] is Map) {
+            final msg = MigMessage.fromJson(Map<String, dynamic>.from(data['message'] as Map));
+            final sess = openChats[room.id]!;
+            if (!sess.messages.any((x) => x.id == msg.id)) sess.messages.add(msg);
+          }
+          activeChatRoomId = room.id;
+          notifyListeners();
+        }
+      }
+    });
+
+    socket.on('dm:offline', (_) {});
+
+    socket.on('room:created', (_) => refreshRooms());
+
+    socket.on('room:deleted', (data) {
+      if (data is Map && data['roomId'] is num) {
+        closeRoom((data['roomId'] as num).toInt());
+      }
+      refreshRooms();
+    });
+
+    socket.on('room:count', (data) {
+      if (data is Map && data['roomId'] is num) {
+        final rid = (data['roomId'] as num).toInt();
+        final live = (data['live'] is num) ? (data['live'] as num).toInt() : 0;
+        rooms = rooms.map((r) => r.id == rid ? r.copyWith(live: live) : r).toList();
+        if (openChats.containsKey(rid)) openChats[rid]!.liveCount = live;
+        notifyListeners();
+      }
+    });
+
+    socket.on('room:participants', (data) {
+      if (data is Map && data['roomId'] is num) {
+        final rid = (data['roomId'] as num).toInt();
+        final sess = openChats[rid];
+        if (sess != null) {
+          sess.participants
+            ..clear()
+            ..addAll(((data['participants'] as List?) ?? [])
+                .whereType<Map>()
+                .map((p) => MigUser.fromJson(Map<String, dynamic>.from(p))));
+          if (data['count'] is num) sess.liveCount = (data['count'] as num).toInt();
+          notifyListeners();
+        }
+      }
+    });
+
+    socket.on('room:system', (data) {
+      if (data is Map && data['roomId'] is num) {
+        final rid = (data['roomId'] as num).toInt();
+        final sess = openChats[rid];
+        if (sess != null) {
+          final isPriv = data['private'] == true;
+          final rawTxt = (data['text'] ?? '').toString();
+          sess.messages.add(MigMessage(
+            id: -DateTime.now().microsecondsSinceEpoch,
+            roomId: rid,
+            isSystem: true,
+            gameTag: isPriv ? 'private_warn' : '',
+            content: rawTxt,
+          ));
+          _trimMessages(sess);
+          notifyListeners();
+        }
+      }
+    });
+
+    socket.on('room:purge', (data) {
+      if (data is Map && data['roomId'] is num && data['userId'] is num) {
+        final rid = (data['roomId'] as num).toInt();
+        final uid = (data['userId'] as num).toInt();
+        final sess = openChats[rid];
+        if (sess != null) {
+          sess.messages.removeWhere((m) => !m.isSystem && m.userId == uid);
+          notifyListeners();
+        }
+      }
+    });
+
+    socket.on('message:new', (data) {
+      if (data is Map) {
+        final msg = MigMessage.fromJson(Map<String, dynamic>.from(data));
+        final sess = openChats[msg.roomId];
+        if (sess != null) {
+          if (!sess.messages.any((m) => m.id == msg.id)) {
+            sess.messages.add(msg);
+            _trimMessages(sess);
+            if (activeChatRoomId != msg.roomId) sess.unread++;
+            notifyListeners();
+          }
+        }
+      }
+    });
+
+    socket.on('message:reactions', (data) {
+      if (data is Map) {
+        final map = Map<String, dynamic>.from(data);
+        final rid = map['roomId'] is num ? (map['roomId'] as num).toInt() : 0;
+        final mid = map['id'] is num ? (map['id'] as num).toInt() : 0;
+        final sess = openChats[rid];
+        if (sess != null && mid != 0) {
+          final idx = sess.messages.indexWhere((m) => m.id == mid);
+          if (idx >= 0) {
+            final reacts = <Map<String, dynamic>>[];
+            if (map['reactions'] is List) {
+              for (final r in map['reactions'] as List) {
+                if (r is Map) reacts.add(Map<String, dynamic>.from(r));
+              }
+            }
+            sess.messages[idx] = sess.messages[idx].copyWith(reactions: reacts);
+            notifyListeners();
+          }
+        }
+      }
+    });
+
+    socket.on('message:deleted', (data) {
+      if (data is Map && data['roomId'] is num && data['id'] is num) {
+        final sess = openChats[(data['roomId'] as num).toInt()];
+        final mid = (data['id'] as num).toInt();
+        if (sess != null) {
+          final idx = sess.messages.indexWhere((m) => m.id == mid);
+          if (idx >= 0) {
+            sess.messages[idx] = sess.messages[idx].copyWith(isDeleted: true, content: '');
+            notifyListeners();
+          }
+        }
+      }
+    });
+
+    socket.on('typing', (data) {
+      if (data is Map && data['roomId'] is num) {
+        final sess = openChats[(data['roomId'] as num).toInt()];
+        final uname = (data['username'] ?? '').toString();
+        if (sess != null && uname.isNotEmpty) {
+          if (data['isTyping'] == true) {
+            sess.typingUsers.add(uname);
+          } else {
+            sess.typingUsers.remove(uname);
+          }
+          notifyListeners();
+        }
+      }
+    });
+
+    socket.on('room:game', (data) {
+      if (data is Map && data['roomId'] is num) {
+        final sess = openChats[(data['roomId'] as num).toInt()];
+        if (sess != null) {
+          sess.gameState =
+              data['game'] is Map ? Map<String, dynamic>.from(data['game'] as Map) : null;
+          if (sess.gameState == null) sess.teenPattiHand = null;
+          notifyListeners();
+        }
+      }
+    });
+
+    // Server-authoritative 1s realtime clock & phase sync across all platforms.
+    socket.on('room:game:tick', (data) {
+      if (data is Map && data['roomId'] is num) {
+        final rid = (data['roomId'] as num).toInt();
+        final sess = openChats[rid];
+        if (sess == null) return;
+        final cur = sess.gameState;
+        if (cur == null ||
+            cur['type'] != data['type'] ||
+            cur['round'] != data['round'] ||
+            cur['state'] != data['state']) {
+          _socket?.emit('room:game:sync', {'roomId': rid});
+          return;
+        }
+        if (data['remainingMs'] is num) {
+          sess.gameState = {
+            ...cur,
+            'remainingMs': data['remainingMs'],
+            'serverNow': data['serverNow'],
+          };
+          notifyListeners();
+        }
+      }
+    });
+
+    void handleTpHand(dynamic data) {
+      if (data is Map && data['roomId'] is num) {
+        final sess = openChats[(data['roomId'] as num).toInt()];
+        if (sess != null) {
+          sess.teenPattiHand = Map<String, dynamic>.from(data);
+          notifyListeners();
+        }
+      }
+    }
+    socket.on('room:game:hand', handleTpHand);
+    socket.on('teenpatti:hand', handleTpHand);
+
+    socket.on('room:kicked', (data) {
+      if (data is Map && data['roomId'] is num) {
+        closeRoom((data['roomId'] as num).toInt());
+      }
+      showToast('You were removed from the room', isError: true);
+    });
+
+    socket.on('room:muted', (_) => showToast('You have been muted in this room', isError: true));
+
+    socket.on('banned', (data) {
+      final reason = (data is Map ? data['reason'] : '') ?? '';
+      showToast('Account banned. $reason', isError: true);
+      logout();
+    });
+
+    socket.on('buzz:new', (data) {
+      if (data is Map) {
+        final item = MigBuzzItem.fromJson(Map<String, dynamic>.from(data));
+        if (!buzzItems.any((b) => b.id == item.id)) {
+          buzzItems.insert(0, item);
+          if (buzzItems.length > 80) buzzItems.removeLast();
+          notifyListeners();
+        }
+      }
+    });
+
+    socket.on('buzz:like', (data) {
+      if (data is Map && data['id'] is num) {
+        final id = (data['id'] as num).toInt();
+        final likes = (data['likes'] is num) ? (data['likes'] as num).toInt() : 0;
+        buzzItems = buzzItems.map((b) => b.id == id ? b.copyWith(likes: likes) : b).toList();
+        notifyListeners();
+      }
+    });
+
+    _socket = socket;
+  }
+
+  void _trimMessages(OpenChatSession sess) {
+    if (sess.messages.length > 250) {
+      sess.messages.removeRange(0, sess.messages.length - 250);
+    }
+  }
+
+  void _disconnectSocket() {
+    _keepAliveTimer?.cancel();
+    _keepAliveTimer = null;
+    _socket?.dispose();
+    _socket = null;
+  }
+
+  @override
+  void dispose() {
+    _friendsDebounce?.cancel();
+    _disconnectSocket();
+    _toastController.close();
+    super.dispose();
+  }
+}

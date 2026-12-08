@@ -1,0 +1,147 @@
+# ⚡ Mik33 — PWA Chat Platform
+
+**Live:** https://mik33.s3vya.tech
+
+A full-stack, installable **Progressive Web App** chat platform with a gamified
+leveling economy, multi-tier moderation, and a coin-based merchant marketplace.
+Built with vanilla JS on the frontend and Node + Express + Socket.IO + SQLite on
+the backend — no build step required.
+
+The UI is **tab-based**: a Home tab (status + friends + alerts) and a Rooms tab
+are pinned; joining a room or messaging a friend opens its own closable tab.
+Rooms are **ephemeral** — no history is loaded, and leaving a room wipes your
+messages from it.
+
+## Quick start
+
+```bash
+npm install
+npm start
+# open http://localhost:3100
+```
+
+Sign up a fresh account (register with **username + email + password**, log in
+with either username *or* email).
+
+On first boot a platform admin user is seeded. **Set its password via the
+`ADMIN_PASS` env var** before first run for production — the built-in fallback is
+intended only for local development and should be changed immediately. Override
+defaults with env vars: `PORT`, `JWT_SECRET`, `ADMIN_USER`, `ADMIN_EMAIL`,
+`ADMIN_PASS`, `DB_FILE`.
+
+## Features
+
+### Home, status & friends
+- Home tab shows your username, **status** (online / busy / away / DND) with an
+  editable **status message**, your level/XP bar, and your **friend list** with
+  each friend's live status.
+- **Friends system**: search users, send/accept/decline requests, remove friends.
+  Friend requests and accepts arrive as **mikAlert** notifications (live toast +
+  a bell badge + a list on Home).
+- **Direct messages**: "Message" a friend to open a private 1:1 chat in its own tab.
+
+### Accounts & profiles
+- Register with username + email; log in with username **or** email (JWT auth).
+- Editable profile: display name, bio, and an **avatar system** — initials,
+  emoji, or a custom image URL (image avatars unlock at level 5).
+- Achievements/badges, daily-login streaks, and a personal coin wallet.
+
+### Ephemeral rooms with XP-based capacity
+- Each room's **member capacity scales with its creator's level** (10 + level×5).
+- Joining opens a new tab; you see **live participants** (not stale membership)
+  and join/leave system notices.
+- **Ephemeral by design:** no message history is loaded on join, and when you
+  leave (close the tab) your messages are purged from the room.
+
+### Leveling economy (1 → 1000)
+- Earn **XP** from sending messages, daily logins (with streak bonuses),
+  reactions received, and selling items. Smooth quadratic curve to level 1000.
+- Levels unlock features:
+  | Level | Unlock |
+  |-------|--------|
+  | 3  | Create chatrooms |
+  | 5  | Custom image avatar |
+  | 10 | Become a merchant |
+  | 20 | Create private rooms |
+- **Coins** are earned alongside XP and spent in the marketplace.
+
+### Real-time chat
+- Socket.IO rooms with live messages, **typing indicators**, **online presence**,
+  emoji **reactions**, and message deletion.
+- Public + private (invite-only) rooms, starter system rooms seeded on boot.
+
+### Roles & moderation (multi-tier)
+- **Platform admin** — full control: manage users, grant XP/coins/levels, set
+  roles, ban/unban, toggle merchants, edit platform settings.
+- **Moderators** — promoted by admins; can ban users and moderate any room.
+- **Room owner / room admin / room mod** — manage their own chatroom: assign room
+  roles, mute, and kick members.
+
+### LowCard bot game (mig33-style)
+- Type **`/lowcard`** (or `!start [bet]`) in any room to start an elimination
+  card game run by the **LowCard** bot.
+- Players **`!j`** to join (30s window, min 2). Each round everyone **`!d`** to
+  draw (20s, auto-draw on timeout). **Ace high, 2 low, suits don't matter** — the
+  lowest card each round is eliminated (ties redraw) until one player remains.
+- Entries and the pot are paid in **mikCredit**. The winner takes the pot minus a
+  **10% platform commission**.
+- Commands: `!j` join · `!d` draw · `!bal` balance · `!stat` stats · `!top`
+  leaders · `!gift <user> <amt>` · `!stop` cancel (starter/mod) · `!help`.
+
+### mikCredit & merchants
+- **mikCredit** is the games/gambling currency, shown on your profile and Home.
+- Users **sign up as a merchant** (Market → "Become a merchant", level 10+) and
+  can **sell mikCredit packages for coins** — buyers pay coins, receive mikCredit.
+
+### Merchant marketplace
+- Merchants also list items for coins.
+- Buyers spend coins; sellers receive them (atomic transaction) and earn XP.
+
+### Admin console
+- Live stats dashboard, searchable user table with inline management, editable
+  platform settings (XP/coin rates, level gates, registration toggle), and a
+  recent-activity feed (XP grants + sales).
+
+### PWA
+- Installable with a web app manifest, theme color, and an offline app-shell
+  service worker. Fully responsive with a mobile bottom-nav and slide-out sidebar.
+
+## Project layout
+
+```
+server.js              # Express + Socket.IO entry
+src/
+  config.js            # env-driven config
+  db.js                # SQLite schema + settings helpers
+  auth.js              # hashing, JWT, user serialization
+  middleware.js        # auth + role guards
+  leveling.js          # XP curve, level-ups, achievements, coins
+  realtime.js          # io instance + presence registry
+  socket.js            # real-time message/reaction/typing handlers
+  seed.js              # default admin + starter rooms
+  routes/              # auth, users, rooms, messages, merchant, admin
+public/                # PWA: index.html, manifest, sw.js, css, js (+ js/views)
+```
+
+> SQLite stores everything in `mik33.db` (created on first run).
+
+## Production deployment
+
+Deployed to `mik33.s3vya.tech` on an Ubuntu 24.04 host, served by **pm2**
+(app `mik33`, port **3210**) behind **nginx** with a Let's Encrypt certificate
+and websocket upgrade headers for Socket.IO.
+
+```bash
+# from the project root — push code, then restart on the server
+rsync -az --delete --exclude node_modules --exclude .git --exclude 'mik33.db*' \
+  ./ root@<server>:/var/www/mik33/
+ssh root@<server> 'cd /var/www/mik33 && npm install --omit=dev && pm2 restart mik33'
+```
+
+Notes:
+- `better-sqlite3` has no prebuilt binary for Node 24, so the server needs
+  `build-essential` (`apt install build-essential`) to compile it.
+- Production env lives in `/var/www/mik33/.env.production` (PORT, JWT_SECRET, DB_FILE)
+  and `ecosystem.config.cjs`.
+- nginx vhost proxies `/` to `127.0.0.1:3210` with a `$connection_upgrade` map so
+  websockets upgrade correctly.

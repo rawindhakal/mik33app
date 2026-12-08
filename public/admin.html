@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f1219" />
+  <title>mig33 — Super Admin Control Center</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body>
+  <!-- Futuristic Login Gate -->
+  <div id="admin-auth" class="adm-auth hidden">
+    <div class="adm-auth-glow"></div>
+    <div class="adm-auth-card">
+      <div class="adm-brand">
+        <img src="/icons/logo.png" alt="mig33" class="adm-brand-logo-img" />
+        <span class="adm-badge">🛡️ SUPER ADMIN CONTROL CENTER</span>
+        <h1>mig33 Social OS</h1>
+        <p>Sign in with an administrator or moderator account.</p>
+      </div>
+      <form id="adm-login-form" class="adm-form">
+        <label>Username or Email<input name="login" placeholder="admin" autocomplete="username" required /></label>
+        <label>Password<input name="password" type="password" placeholder="••••••••" autocomplete="current-password" required /></label>
+        <button type="submit" class="btn-grad">Launch Control Center →</button>
+      </form>
+      <p id="adm-auth-err" class="adm-err"></p>
+      <div class="adm-auth-foot">
+        <a href="/" class="adm-back">← Return to mig33 App</a>
+        <div class="adm-theme-seg compact" data-theme-seg>
+          <button type="button" data-adm-theme="light" title="Light Mode">☀️</button>
+          <button type="button" data-adm-theme="dark" title="Dark Mode">🌙</button>
+          <button type="button" data-adm-theme="auto" title="Auto">Auto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Futuristic Maxton-Style Admin Shell -->
+  <div id="admin-shell" class="adm-shell hidden">
+    <div id="adm-backdrop" class="adm-backdrop hidden"></div>
+
+    <aside class="adm-side" id="adm-side">
+      <div class="adm-side-head">
+        <div class="adm-brand-mark">
+          <img src="/icons/logo.png" alt="mig33" class="adm-side-logo-img" />
+          <div class="adm-brand-text">
+            <div class="adm-title">mig33 <span class="adm-ver">BETA</span></div>
+            <div class="adm-sub" id="adm-ver-sub">Super Admin · v1.0.0-beta.1</div>
+          </div>
+        </div>
+        <button class="adm-side-close" id="adm-side-close" title="Close menu">✕</button>
+      </div>
+
+      <nav class="adm-nav" id="adm-nav">
+        <div class="adm-nav-group">Dashboard</div>
+        <button class="adm-nav-btn active" data-tab="overview"><span class="ni">📊</span><span>Analytics &amp; Overview</span></button>
+
+        <div class="adm-nav-group">Social &amp; Community</div>
+        <button class="adm-nav-btn" data-tab="users"><span class="ni">👥</span><span>Users &amp; Roles</span></button>
+        <button class="adm-nav-btn" data-tab="rooms"><span class="ni">💬</span><span>Chatrooms</span></button>
+        <button class="adm-nav-btn" data-tab="bots"><span class="ni">🤖</span><span>Bot Army (24/7)</span><span class="nav-pill" id="nav-bot-cnt" style="background:rgba(16,185,129,.22);color:var(--green)">5k</span></button>
+        <button class="adm-nav-btn" data-tab="buzz"><span class="ni">⚡</span><span>Buzz &amp; Social Feed</span></button>
+        <button class="adm-nav-btn" data-tab="messages"><span class="ni">🗨️</span><span>Live Chat Logs</span></button>
+
+        <div class="adm-nav-group">Economy &amp; Games</div>
+        <button class="adm-nav-btn" data-tab="games"><span class="ni">⚔️</span><span>Games &amp; Royale Control</span></button>
+        <button class="adm-nav-btn" data-tab="gifts"><span class="ni">🎁</span><span>Virtual Gifts Catalog</span></button>
+        <button class="adm-nav-btn" data-tab="rewards"><span class="ni">☀️</span><span>Rewards &amp; Coin Drops</span></button>
+        <button class="adm-nav-btn" data-tab="accounting"><span class="ni">📒</span><span>Credit Ledger</span></button>
+
+        <div class="adm-nav-group">Moderation &amp; Ops</div>
+        <button class="adm-nav-btn" data-tab="moderation"><span class="ni">🛡️</span><span>Bans &amp; Mutes</span><span class="nav-pill hidden" id="nav-ban-cnt">0</span></button>
+        <button class="adm-nav-btn" data-tab="broadcast"><span class="ni">📢</span><span>Broadcast Center</span></button>
+        <button class="adm-nav-btn" data-tab="audit"><span class="ni">📜</span><span>Audit &amp; Activity</span></button>
+
+        <div class="adm-nav-group">System</div>
+        <button class="adm-nav-btn" data-tab="releases"><span class="ni">📦</span><span>Releases &amp; APK Builds</span><span class="nav-pill" id="nav-rel-ver" style="background:rgba(245,158,11,.2);color:var(--amber)">BETA</span></button>
+        <button class="adm-nav-btn" data-tab="settings"><span class="ni">⚙️</span><span>Platform Settings</span></button>
+        <button class="adm-nav-btn" data-tab="system"><span class="ni">🖥️</span><span>System Health</span></button>
+      </nav>
+
+      <div class="adm-side-foot">
+        <a href="/" class="adm-foot-btn">⚡ Open mig33 App</a>
+        <button class="adm-foot-btn danger" id="adm-logout">⏏ Sign out</button>
+      </div>
+    </aside>
+
+    <main class="adm-main">
+      <header class="adm-topbar">
+        <div class="adm-top-left">
+          <button class="adm-ic-btn" id="adm-menu-toggle" title="Toggle sidebar">☰</button>
+          <div class="adm-search-wrap">
+            <span class="adm-search-ic">🔍</span>
+            <input id="adm-global-search" type="search" placeholder="Search users, rooms, buzz…" autocomplete="off" />
+            <div id="adm-search-drop" class="adm-search-drop hidden"></div>
+          </div>
+        </div>
+
+        <div class="adm-top-actions">
+          <div class="adm-live-chip" id="adm-live-chip" title="Online users right now">
+            <span class="live-dot"></span>
+            <span id="adm-online-txt">0 online</span>
+          </div>
+
+          <div class="adm-theme-seg" data-theme-seg title="Appearance mode">
+            <button type="button" data-adm-theme="light">☀️ Light</button>
+            <button type="button" data-adm-theme="dark">🌙 Dark</button>
+            <button type="button" data-adm-theme="auto">Auto</button>
+          </div>
+
+          <button class="adm-ic-btn" id="adm-refresh" title="Refresh data">🔄</button>
+          <button class="adm-ic-btn" id="adm-quick-broadcast" title="Quick Broadcast">📢</button>
+
+          <div class="adm-profile-pill" id="adm-me-pill">
+            <span class="adm-ava" id="adm-ava">A</span>
+            <div class="adm-me-meta">
+              <div class="adm-me-name" id="adm-me">@admin</div>
+              <div class="adm-me-role" id="adm-me-role">Super Admin</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="adm-subbar">
+        <div class="adm-crumb">
+          <h2 id="adm-page-title">Dashboard</h2>
+          <span class="crumb-sep">›</span>
+          <span class="crumb-sub" id="adm-page-sub">Analytics &amp; Overview</span>
+        </div>
+        <div class="adm-sub-actions">
+          <button class="btn-primary btn-sm" id="adm-quick-settings">⚙️ Settings</button>
+        </div>
+      </div>
+
+      <div class="adm-content" id="adm-content"></div>
+    </main>
+  </div>
+
+  <div id="adm-toasts" class="adm-toasts"></div>
+  <div id="adm-modal"></div>
+
+  <script type="module" src="/js/admin-app.js"></script>
+</body>
+</html>
