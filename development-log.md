@@ -1,0 +1,66 @@
+# mig33 (`mik33`) — Development Log & Handoff Guide
+
+> **Rule for all AI agents / collaborators:** Append a new timestamped entry under **Chronological Development Log** at the bottom of this file on every user request, feature change, bug fix, or release so any agent resuming work has accurate, up-to-date context.
+
+---
+
+## 1. Current Stage & Production Info
+- **Current Version:** `v1.0.0-beta.9` (build `#9`, channel `beta`)
+- **Production URL:** `https://mik33.s3vya.tech`
+- **Production Server:** `root@147.93.19.1:/var/www/mik33` (PM2 process: `mik33`)
+- **APK Download Endpoint:** `https://mik33.s3vya.tech/api/releases/download/latest` (`mig33-v1.0.0-beta.9.apk`, ~55.4 MB)
+- **Local Dev URL:** `http://localhost:3000` (Super Admin Panel at `/admin`)
+
+### Tech Stack
+- **Backend:** Node.js + Express + `better-sqlite3` (`data/mik33.db`) + Socket.IO (`server.js`, `src/`)
+- **Web SPA & Admin Panel:** Vanilla ES Modules + CSS (`public/index.html`, `public/admin.html`, `public/js/`, `public/css/style.css`)
+- **Mobile App:** Flutter Android app (`mobile_app/`, Gradle `assembleRelease`)
+
+### Critical Deployment & Dependency Rules
+- Always deploy full releases via `./scripts/release.sh "<release notes>"` (it lints JS, builds the Flutter APK, bumps `version.json` / `package.json` / `mobile_app/pubspec.yaml` / `mobile_app/lib/core/version.dart`, commits & tags Git, rsyncs safely to `root@147.93.19.1:/var/www/mik33`, restarts PM2, and registers the APK release).
+- **Never** overwrite production `mik33.db*`, `.env*`, `public/uploads/`, or `public/downloads/`.
+- **Do NOT** upgrade `flutter_local_notifications` above `^20.1.0` in `mobile_app/pubspec.yaml` (newer major versions fail against Android `compileSdk 36`).
+
+---
+
+## 2. Architecture Map
+- **Backend (`src/`):**
+  - `src/db.js`, `src/seed.js` — SQLite schema, migrations (`alerts.is_archived`, `busy`→`dnd`), seeded official rooms (`Game Arena`, `Big Game` cap 80, `Lowcard 1..5` cap 80, `Cricket 1..10` cap 80, etc.).
+  - `src/realtime.js`, `src/socket.js` — Socket.IO rooms, join/leave broadcasts (`username [level] has entered.` / `has left.`), single-session enforcement, DM-only typing, 160-event ring buffer (`room:rejoin`, `room:sync`).
+  - `src/game-rates.js` — Per-game win-rate fairness controls (`royalebattle`, `lowcard`, `dice`, `teenpatti`, `cricket`).
+  - `src/games.js`, `src/games-suite.js`, `src/lowcard.js`, `src/dice.js`, `src/cricket.js` — Continuous 24/7 Game Arena & Big Game (20K min LowCard), Dice, Teen Patti, Cricket (6 balls + Super Over).
+  - `src/routes/credits.routes.js` — Unlimited user-to-user transfers protected by mandatory 4–6 digit MPIN.
+  - `src/routes/friends.routes.js`, `src/alerts.js` — Alerts list (`?includeArchived=1`), `POST /alerts/:id/archive`, `POST /alerts/:id/unarchive`.
+  - `src/routes/community.routes.js`, `src/routes/admin.routes.js` — `GET /api/community/legal`, `PATCH /api/admin/legal`, `PATCH /api/admin/games/win-rates`, admin user dossier & ads/location export.
+- **Web (`public/js/`):**
+  - Shell & Drawer: `app.js`, `tabs.js`, `drawer.js`, `ui.js`, `theme.js`, `api.js`
+  - Views (`public/js/views/`): `hub.js`, `home.js`, `rooms.js`, `chats.js`, `chat.js`, `notifications.js`, `market.js`, `profile.js`, `usermodal.js`, `settings.js`, `legal.js`, `transfer.js`, `about.js`, `peoples.js`, `leaderboard.js`, `announcements.js`, `help.js`, `avatar-screen.js`
+  - Game UI: `room-game-ui.js` (Game Arena + `⋯` menu + LowCard + Dice + Teen Patti + Cricket)
+- **Admin Panel:** `public/admin.html`, `public/js/admin-app.js`
+- **Flutter Android (`mobile_app/lib/`):**
+  - Core: `core/app_state.dart`, `core/models.dart`, `core/api_service.dart`, `core/notification_service.dart`, `core/theme.dart`, `core/version.dart`
+  - Screens: `screens/main_shell.dart` (unified shell + horizontal pill bar + `MigDrawer`), `screens/hub_screen.dart`, `screens/friends_screen.dart`, `screens/rooms_screen.dart`, `screens/chats_screen.dart`, `screens/chat_screen.dart`, `screens/community_screens.dart` (`NotificationsV2Screen`, `SettingsV2Screen`, `AboutV2Screen`, `LegalDocScreen`, `TransferCreditsScreen`, etc.), `screens/store_screen.dart`, `screens/profile_screen.dart`, `screens/games_screen.dart`
+  - Widgets: `widgets/room_game_panel.dart`, `widgets/user_profile_sheet.dart`, `widgets/mig_widgets.dart`
+
+---
+
+## 3. Completed Release Summary (`beta.1` → `beta.9`)
+- `v1.0.0-beta.1`–`beta.4`: Core chat/games launch, custom gift image uploads in Admin, spoiler-free reveal rounds, countdown ring timer sync.
+- `v1.0.0-beta.5`–`beta.6`: Full v2 UI across Web & Android, slide-out drawer, 6-subtab chatrooms discovery, swipe room switching, exact peer `@username` in private DMs.
+- `v1.0.0-beta.7`–`beta.8`: Announcements manager, Android local push notifications, removed Contests/Fun Zone/Become Merchant, strict single-device login enforcement, structured Admin user dossier + location/ad export.
+- `v1.0.0-beta.9`: Toast removal, `username [level] has entered./left.` broadcasts, welcome card participants list, live discovery room counts, unified horizontal shell + global `☰` menu + Daily Rewards progress bar in drawer, **Game Arena** rename + cumulative bet table chat + `⋯` menu + `"No one wins"`, **Big Game** 24/7 LowCard (20K min), **Lowcard 1–5** & **Cricket 1–10** (cap 80) + **Cricket** game engine, swipe-to-archive notifications, `Busy`→`DND`, removed Verify profile & Buzz game wins, Admin-editable Terms & Privacy screens, DM-only typing, 5-game Admin win rates, continuous minimize/background chat sync, unlimited user transfers with mandatory MPIN.
+
+---
+
+## 4. Chronological Development Log
+
+### 2026-12-09 23:38 (+05:45) — Web `fmtDate` / `modal()` Hotfix & `development-log.md` Created
+- **Request:** Fix `Uncaught SyntaxError: The requested module '../ui.js' does not provide an export named 'fmtDate' (at transfer.js:5:25)` and create `development-log.md` to track development stage continuously.
+- **Changes:**
+  - `public/js/ui.js`: Exported `fmtDate(iso)` (used by `views/transfer.js` and `views/legal.js`) and updated `modal(title, bodyHtml, optsOrOnMount)` to support both `{ okText, onOk, okClass }` options and `(bg, close) => ...` callback + `data-close` custom-button modals.
+  - `development-log.md`: Created project log & handoff guide.
+- **Status:** Verified locally & synced hotfix to production.
+
+### 2026-12-09 23:31 (+05:45) — Released `v1.0.0-beta.9`
+- **Request:** Execute full Beta 9 20-feature overhaul across Backend, Super Admin Panel, Web SPA, and Flutter Android app, verify, and deploy to production.
+- **Changes:** All 20 features implemented across `src/`, `public/`, and `mobile_app/`, verified via `node --check`, `flutter analyze` (0 issues), E2E suite (`ALL_E2E_BETA9_PASSED`), and released via `./scripts/release.sh` (`HTTP/2 200` on `/api/releases/download/latest`).

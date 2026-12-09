@@ -198,32 +198,59 @@ export function clockTime(iso) {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+export function fmtDate(iso) {
+  if (!iso) return '';
+  const raw = String(iso);
+  const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + (raw.endsWith('Z') ? '' : 'Z'));
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
 // Toasts removed: notifications live in migAlerts and forms use inline status banners.
 export function toast() {}
 
 // Modal --------------------------------------------------------------------
-export function modal(title, bodyHtml, { okText = 'Save', onOk, okClass = 'btn-primary' } = {}) {
+// Supports both modal(title, bodyHtml, { okText, onOk, okClass }) AND modal(title, bodyHtml, (bg, close) => ...)
+export function modal(title, bodyHtml, optsOrOnMount) {
   return new Promise((resolve) => {
     const root = $('#modal-root');
+    const isCallback = typeof optsOrOnMount === 'function';
+    const hasCustomButtons = isCallback || (!optsOrOnMount && String(bodyHtml || '').includes('data-close'));
+    const opts = (!isCallback && optsOrOnMount && typeof optsOrOnMount === 'object') ? optsOrOnMount : {};
+    const { okText = 'Save', onOk, okClass = 'btn-primary' } = opts;
+
     const bg = el(`
       <div class="modal-bg">
         <div class="modal">
           <h3>${esc(title)}</h3>
           <div class="modal-content">${bodyHtml}</div>
+          ${hasCustomButtons ? '' : `
           <div class="row">
             <button class="btn-ghost" data-cancel style="flex:1">Cancel</button>
             <button class="${okClass}" data-ok style="flex:1">${esc(okText)}</button>
-          </div>
+          </div>`}
         </div>
       </div>`);
     root.appendChild(bg);
-    const close = (val) => { bg.remove(); resolve(val); };
-    bg.querySelector('[data-cancel]').onclick = () => close(null);
+    const close = (val = null) => { bg.remove(); resolve(val); };
+
+    bg.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => close(null); });
+    const cancelBtn = bg.querySelector('[data-cancel]');
+    if (cancelBtn) cancelBtn.onclick = () => close(null);
     bg.addEventListener('click', (e) => { if (e.target === bg) close(null); });
-    bg.querySelector('[data-ok]').onclick = async () => {
-      const result = onOk ? await onOk(bg.querySelector('.modal-content')) : true;
-      if (result !== false) close(result);
-    };
+
+    const okBtn = bg.querySelector('[data-ok]');
+    if (okBtn) {
+      okBtn.onclick = async () => {
+        const result = onOk ? await onOk(bg.querySelector('.modal-content')) : true;
+        if (result !== false) close(result);
+      };
+    }
+
+    if (isCallback) {
+      try { optsOrOnMount(bg, close); } catch (e) { console.error(e); }
+    }
+
     const first = bg.querySelector('input, textarea, select');
     if (first) first.focus();
   });
