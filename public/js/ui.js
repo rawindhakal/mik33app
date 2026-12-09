@@ -185,7 +185,10 @@ export function roleBadge(user = {}, { full = false } = {}) {
 }
 
 export function timeAgo(iso) {
-  const d = new Date(iso + (iso.includes('Z') ? '' : 'Z'));
+  if (!iso) return '';
+  const raw = String(iso);
+  const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + (raw.endsWith('Z') ? '' : 'Z'));
+  if (Number.isNaN(d.getTime())) return '';
   const s = Math.floor((Date.now() - d.getTime()) / 1000);
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
@@ -194,7 +197,10 @@ export function timeAgo(iso) {
 }
 
 export function clockTime(iso) {
-  const d = new Date(iso + (iso.includes('Z') ? '' : 'Z'));
+  if (!iso) return '';
+  const raw = String(iso);
+  const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + (raw.endsWith('Z') ? '' : 'Z'));
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 

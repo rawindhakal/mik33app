@@ -61,25 +61,28 @@ export function setGameChatFilter(mode) {
 
 function bumpSyncCursors(view, ev) {
   if (!view || !ev) return;
-  const seq = Number(ev.syncSeq || 0);
+  const seq = Number(ev.syncSeq || ev.message?.syncSeq || ev.system?.syncSeq || 0);
   if (seq > (view.lastSyncSeq || 0)) view.lastSyncSeq = seq;
-  const id = Number(ev.id || 0);
+  const id = Number(ev.id || ev.message?.id || 0);
   if (id > (view.lastMsgId || 0)) view.lastMsgId = id;
 }
 
-function applySyncEvent(view, ev) {
+function applySyncEvent(view, ev, isReplay = false) {
   if (!view || !ev) return;
   bumpSyncCursors(view, ev);
-  const seq = Number(ev.syncSeq || 0);
+  const seq = Number(ev.syncSeq || ev.message?.syncSeq || ev.system?.syncSeq || 0);
   if (seq && view.seenSeqs.has(seq)) return;
   if (seq) view.seenSeqs.add(seq);
-  const kind = ev.kind || (ev.content !== undefined ? 'message' : '');
+  const kind = ev.kind || (ev.content !== undefined || ev.message ? 'message' : ev.system ? 'system' : '');
   if (kind === 'message') {
-    appendMessage(view, ev);
+    const msg = ev.message || ev;
+    if (msg && (msg.id != null || msg.content !== undefined)) appendMessage(view, msg, isReplay);
   } else if (kind === 'system') {
-    sysLine(view, ev.text || '', !!ev.private);
+    const sys = ev.system || ev;
+    if (sys?.text) sysLine(view, sys.text, !!sys.private);
   } else if (kind === 'joined' || kind === 'left') {
-    if (ev.text) sysLine(view, ev.text, false);
+    const txt = ev.text || ev.system?.text || '';
+    if (txt) sysLine(view, txt, false);
   }
 }
 
@@ -88,9 +91,9 @@ function applySyncPayload(roomId, payload = {}) {
   if (!v) return;
   if (payload.game) v.gamePanel?.setGame(payload.game);
   if (Array.isArray(payload.events) && payload.events.length) {
-    payload.events.forEach((ev) => applySyncEvent(v, ev));
+    payload.events.forEach((ev) => applySyncEvent(v, ev, false));
   } else if (Array.isArray(payload.history) && payload.history.length) {
-    payload.history.forEach((m) => appendMessage(v, m));
+    payload.history.forEach((m) => applySyncEvent(v, m, false));
   }
   if (Array.isArray(payload.participants)) {
     paintParticipants(v, payload.participants, payload.capacity || null, payload.count ?? payload.participants.length);
@@ -328,7 +331,7 @@ export function mountRoomView(root, room) {
     room.history.forEach((m) => appendMessage(view, m, true));
   }
   if (Array.isArray(room.recentEvents) && room.recentEvents.length) {
-    room.recentEvents.forEach((ev) => applySyncEvent(view, ev));
+    room.recentEvents.forEach((ev) => applySyncEvent(view, ev, true));
   }
   if (Array.isArray(room.initialParticipants) && room.initialParticipants.length) {
     paintParticipants(view, room.initialParticipants, room.capacity, room.initialCount ?? room.initialParticipants.length);

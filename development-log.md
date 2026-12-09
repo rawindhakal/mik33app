@@ -54,6 +54,15 @@
 
 ## 4. Chronological Development Log
 
+### 2026-12-09 23:50 (+05:45) — Fix Sync Ring-Buffer Unwrapping (`clockTime` TypeError)
+- **Request:** Fix `ui.js:197 Uncaught TypeError: Cannot read properties of undefined (reading 'includes')` at `clockTime` <- `messageNode` <- `applySyncEvent` <- `mountRoomView`.
+- **Root Cause:** `src/realtime.js` stores ring-buffer entries wrapped as `{ kind: 'message', message, syncSeq }` and `{ kind: 'system', system, syncSeq }`, whereas Web `chat.js` (`applySyncEvent` / `applySyncPayload`) and Flutter `app_state.dart` (`_applySyncEvent` / `_rejoinOpenRoomsSilently`) passed the outer wrapper straight to message rendering (`createdAt === undefined`).
+- **Changes:**
+  - `public/js/ui.js`: Hardened `timeAgo(iso)` and `clockTime(iso)` against undefined/invalid timestamps.
+  - `public/js/views/chat.js`: Updated `bumpSyncCursors`, `applySyncEvent`, and `applySyncPayload` to unwrap `ev.message` / `ev.system` cleanly (including `room:rejoin` `histories` for public rooms) and replay `room.recentEvents` with `isReplay = true`.
+  - `mobile_app/lib/core/app_state.dart`: Updated `_bumpSync`, `_applySyncEvent`, and `_rejoinOpenRoomsSilently` to unwrap nested `ev['message']` / `ev['system']` ring-buffer entries cleanly.
+- **Status:** Verified (`node --check`, `flutter analyze`, Web sync replay) & synced Web hotfix to production.
+
 ### 2026-12-09 23:38 (+05:45) — Web `fmtDate` / `modal()` Hotfix & `development-log.md` Created
 - **Request:** Fix `Uncaught SyntaxError: The requested module '../ui.js' does not provide an export named 'fmtDate' (at transfer.js:5:25)` and create `development-log.md` to track development stage continuously.
 - **Changes:**

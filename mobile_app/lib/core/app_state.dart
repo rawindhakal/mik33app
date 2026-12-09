@@ -185,28 +185,38 @@ class AppState extends ChangeNotifier {
   }
 
   void _bumpSync(OpenChatSession sess, Map<String, dynamic> raw) {
-    final seq = raw['syncSeq'] is num ? (raw['syncSeq'] as num).toInt() : 0;
-    if (seq > sess.lastSyncSeq) sess.lastSyncSeq = seq;
-    final id = raw['id'] is num ? (raw['id'] as num).toInt() : 0;
-    if (id > sess.lastMsgId) sess.lastMsgId = id;
+    final msgMap = raw['message'] is Map ? Map<String, dynamic>.from(raw['message'] as Map) : null;
+    final sysMap = raw['system'] is Map ? Map<String, dynamic>.from(raw['system'] as Map) : null;
+    for (final s in [raw['syncSeq'], msgMap?['syncSeq'], sysMap?['syncSeq']]) {
+      final seq = s is num ? s.toInt() : 0;
+      if (seq > sess.lastSyncSeq) sess.lastSyncSeq = seq;
+    }
+    for (final i in [raw['id'], msgMap?['id']]) {
+      final id = i is num ? i.toInt() : 0;
+      if (id > sess.lastMsgId) sess.lastMsgId = id;
+    }
   }
 
   void _applySyncEvent(OpenChatSession sess, Map<String, dynamic> ev) {
     _bumpSync(sess, ev);
-    final seq = ev['syncSeq'] is num ? (ev['syncSeq'] as num).toInt() : 0;
+    final seqRaw = ev['syncSeq'] ?? (ev['message'] is Map ? (ev['message'] as Map)['syncSeq'] : null) ?? (ev['system'] is Map ? (ev['system'] as Map)['syncSeq'] : null);
+    final seq = seqRaw is num ? seqRaw.toInt() : 0;
     if (seq > 0 && sess.seenSyncSeqs.contains(seq)) return;
     if (seq > 0) sess.seenSyncSeqs.add(seq);
-    final kind = (ev['kind'] ?? (ev.containsKey('content') ? 'message' : '')).toString();
+    final kind = (ev['kind'] ?? (ev.containsKey('content') || ev['message'] is Map ? 'message' : (ev['system'] is Map ? 'system' : ''))).toString();
     if (kind == 'message') {
-      final m = MigMessage.fromJson(ev);
+      final msgMap = ev['message'] is Map ? Map<String, dynamic>.from(ev['message'] as Map) : ev;
+      if (msgMap['id'] == null && msgMap['content'] == null) return;
+      final m = MigMessage.fromJson(msgMap);
       if (!sess.messages.any((x) => x.id == m.id)) {
         sess.messages.add(m);
         _trimMessages(sess);
       }
     } else if (kind == 'system' || kind == 'joined' || kind == 'left') {
-      final txt = (ev['text'] ?? '').toString();
+      final sysMap = ev['system'] is Map ? Map<String, dynamic>.from(ev['system'] as Map) : ev;
+      final txt = (sysMap['text'] ?? ev['text'] ?? '').toString();
       if (txt.isEmpty) return;
-      final isPriv = ev['private'] == true;
+      final isPriv = sysMap['private'] == true || ev['private'] == true;
       sess.messages.add(MigMessage(
         id: -(seq > 0 ? seq : DateTime.now().microsecondsSinceEpoch),
         roomId: sess.room.id,
@@ -263,10 +273,7 @@ class AppState extends ChangeNotifier {
           if (sess != null && entry.value is List) {
             for (final raw in entry.value as List) {
               if (raw is Map) {
-                final map = Map<String, dynamic>.from(raw);
-                _bumpSync(sess, map);
-                final m = MigMessage.fromJson(map);
-                if (!sess.messages.any((x) => x.id == m.id)) sess.messages.add(m);
+                _applySyncEvent(sess, Map<String, dynamic>.from(raw));
               }
             }
           }
