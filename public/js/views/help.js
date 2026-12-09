@@ -111,7 +111,10 @@ function paint() {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="hp-back">←</button>
           <h2>Help &amp; Support</h2>
-          <button class="v2-sh-act" id="hp-contact" title="Contact Support">🎧</button>
+          <div class="flex" style="gap:4px">
+            <button class="v2-sh-act" id="hp-contact" title="Contact Support">🎧</button>
+            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
+          </div>
         </div>
         <div class="v2-float-tabs three">
           ${[['help', 'Help'], ['guides', 'Game guides'], ['commands', 'Commands']].map(([k, lbl]) => `

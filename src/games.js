@@ -1,8 +1,9 @@
-// Unified Room Game Manager for the 4 active mig33 games:
-// LowCard, Dice, Teen Patti, and Royale Battle.
-import { botSay, botWhisper } from './bot.js';
-import { lowcardJoin, lowcardDraw, lowcardStop, getLowcardPayload } from './lowcard.js';
+// Unified Room Game Manager for the 5 active mig33 games:
+// LowCard, Dice, Teen Patti, Cricket, and Game Arena (royalebattle).
+import { botWhisper } from './bot.js';
+import { lowcardJoin, lowcardDraw, lowcardStop, getLowcardPayload, ensureBigGameRunning } from './lowcard.js';
 import { diceJoin, diceStop, getDicePayload } from './dice.js';
+import { cricketJoin, cricketBat, cricketStop, getCricketPayload } from './cricket.js';
 import {
   GAME_CATALOG,
   startSuiteGame,
@@ -18,10 +19,11 @@ import {
 
 export { GAME_CATALOG, emitRoomGame, getRoyaleControl, setRoyaleControl };
 
-const activeGame = new Map(); // roomId -> 'lowcard' | 'dice' | 'teenpatti' | 'royalebattle'
+const activeGame = new Map(); // roomId -> 'lowcard' | 'dice' | 'teenpatti' | 'cricket' | 'royalebattle'
 
 export function bootContinuousGames() {
   ensureRoyaleBattleRunning((rid) => activeGame.set(rid, 'royalebattle'));
+  ensureBigGameRunning((rid) => activeGame.set(rid, 'lowcard'));
 }
 
 export const gameActive = (roomId) => activeGame.get(roomId);
@@ -37,6 +39,7 @@ export function getRoomGameState(roomId) {
   if (!g) return null;
   if (g === 'lowcard') return getLowcardPayload(roomId);
   if (g === 'dice') return getDicePayload(roomId);
+  if (g === 'cricket') return getCricketPayload(roomId);
   return getSuiteGamePayload(roomId);
 }
 
@@ -52,6 +55,7 @@ export function forceStopGame(roomId, user) {
   if (!g) return false;
   if (g === 'lowcard') lowcardStop(roomId, user);
   else if (g === 'dice') diceStop(roomId, user);
+  else if (g === 'cricket') cricketStop(roomId, user);
   else stopSuiteGame(roomId, user, true);
   clearGame(roomId);
   return true;
@@ -65,14 +69,13 @@ export function handleGameControl({ roomId, user, text }) {
 
   if (cmd === '/games' || cmd === '!games') {
     const list = GAME_CATALOG.map((x) => `${x.icon} *${x.cmd}* (${x.name})`).join(' · ');
-    botWhisper(roomId, user.id, `🎮 Games: ${list} (Royale Battle runs 24/7 in the official Royale Battle room only)`);
+    botWhisper(roomId, user.id, `🎮 Games: ${list} (Game Arena runs 24/7 in the official Game Arena room)`);
     return true;
   }
 
-  if (cmd === '/royalebattle' || cmd === '/teenpatti') {
+  if (cmd === '/royalebattle' || cmd === '/gamearena' || cmd === '/teenpatti') {
     if (g) {
-      if (cmd === '/royalebattle' && g === 'royalebattle') {
-        // Already running 24/7 — re-sync the live table directly to this user!
+      if ((cmd === '/royalebattle' || cmd === '/gamearena') && g === 'royalebattle') {
         const live = getRoomGameState(roomId);
         if (live) emitRoomGame(roomId, live);
         return true;
@@ -81,13 +84,14 @@ export function handleGameControl({ roomId, user, text }) {
       return true;
     }
     const ok = startSuiteGame({ roomId, user, cmd, args, onClear: (rid) => activeGame.delete(rid) });
-    if (ok) activeGame.set(roomId, cmd.slice(1));
+    if (ok) activeGame.set(roomId, cmd === '/teenpatti' ? 'teenpatti' : 'royalebattle');
     return true;
   }
 
   if (cmd === '!stop' || cmd === '!end') {
     if (g === 'lowcard') lowcardStop(roomId, user);
     else if (g === 'dice') diceStop(roomId, user);
+    else if (g === 'cricket') cricketStop(roomId, user);
     else if (g) stopSuiteGame(roomId, user);
     else botWhisper(roomId, user.id, `⚠️ No game is running to stop.`);
     return true;
@@ -96,12 +100,17 @@ export function handleGameControl({ roomId, user, text }) {
   if (cmd === '!j' || cmd === '!join') {
     if (g === 'lowcard') { lowcardJoin(roomId, user); return true; }
     if (g === 'dice') { diceJoin(roomId, user); return true; }
+    if (g === 'cricket') { cricketJoin(roomId, user); return true; }
     if (g && handleSuiteAction({ roomId, user, cmd, args })) return true;
     botWhisper(roomId, user.id, `⚠️ No joinable game is currently running in this room.`);
     return true;
   }
   if (cmd === '!d' || cmd === '!draw') {
     if (g === 'lowcard') { lowcardDraw(roomId, user); return true; }
+    return false;
+  }
+  if (cmd === '!bat' || cmd === '!hit' || cmd === '!b') {
+    if (g === 'cricket') { cricketBat(roomId, user); return true; }
     return false;
   }
   if (g && cmd.startsWith('!')) {

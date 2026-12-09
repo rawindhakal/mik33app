@@ -5,10 +5,11 @@ import { awardXp, addCoins, grantAchievement } from './leveling.js';
 import { hydrateMessage } from './routes/messages.routes.js';
 import { memberRole } from './routes/rooms.routes.js';
 import { friendIdsOf } from './routes/friends.routes.js';
-import { handleLowcardCommand } from './lowcard.js';
+import { handleLowcardCommand, ensureBigGameRunning } from './lowcard.js';
 import { handleEmote } from './emotes.js';
 import { handleGift } from './gifts.js';
 import { handleDiceCommand } from './dice.js';
+import { handleCricketCommand } from './cricket.js';
 import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames } from './games.js';
 import { handleRoomCommand } from './roomcmd.js';
 import { botSay, botWhisper } from './bot.js';
@@ -18,6 +19,7 @@ import { pushAlert } from './alerts.js';
 import {
   markOnline, markOffline, isOnline, kickUserOtherSessions,
   joinRoomPresence, leaveRoomPresence, roomParticipants, roomCount,
+  nextSyncSeq, latestRoomSeq, recordRoomEvent, getRoomEventsSince,
 } from './realtime.js';
 import {
   roomBotCount, sampleRoomBotParticipants,
@@ -39,22 +41,52 @@ setInterval(() => {
   if (firstMsgChecked.size > 50000) firstMsgChecked.clear();
 }, 5 * 60 * 1000).unref();
 
-// Coalesced room count broadcaster — avoids O(N) broadcast storms during mass joins/leaves,
+// Coalesced room count broadcaster — fast updates so Chatrooms main list stays live on enter & leave,
 // and never broadcasts counts for private/DM rooms.
 const pendingRoomCounts = new Map();
 function displayRoomCount(roomId, isPrivateOrDm = false) {
   return roomCount(roomId) + (isPrivateOrDm ? 0 : roomBotCount(roomId));
 }
 
-function broadcastRoomCount(io, roomId, isPrivate) {
+function broadcastRoomCount(io, roomId, isPrivate, immediate = false) {
   if (isPrivate) return;
-  if (pendingRoomCounts.has(roomId)) return;
-  const timer = setTimeout(() => {
+  const emitNow = () => {
     pendingRoomCounts.delete(roomId);
-    io.emit('room:count', { roomId, live: displayRoomCount(roomId, false) });
-  }, 1500);
+    io.emit('room:count', {
+      roomId,
+      live: displayRoomCount(roomId, false),
+      liveHumans: roomCount(roomId),
+    });
+  };
+  if (immediate) {
+    const prev = pendingRoomCounts.get(roomId);
+    if (prev) clearTimeout(prev);
+    emitNow();
+    return;
+  }
+  if (pendingRoomCounts.has(roomId)) return;
+  const timer = setTimeout(emitNow, 180);
   timer.unref?.();
   pendingRoomCounts.set(roomId, timer);
+}
+
+// Track active DM typing timers so stuck typing indicators NEVER linger
+const dmTypingTimers = new Map(); // `${roomId}:${userId}` -> Timeout
+function clearDmTyping(io, roomId, userId) {
+  const key = `${roomId}:${userId}`;
+  const prev = dmTypingTimers.get(key);
+  if (prev) {
+    clearTimeout(prev);
+    dmTypingTimers.delete(key);
+    io.to(`room:${roomId}`).emit('typing', { roomId, userId, username: getUserById(userId)?.username || '', isTyping: false });
+  }
+}
+
+function emitPublicRoomSystem(io, roomId, text, kind = 'sys') {
+  const syncSeq = nextSyncSeq();
+  const payload = { roomId, text, kind, syncSeq };
+  recordRoomEvent(roomId, { kind: 'system', system: payload, syncSeq });
+  io.to(`room:${roomId}`).emit('room:system', payload);
 }
 
 // Build the live participant list for a room (single batched JOIN, zero N+1) + active room bots.
@@ -106,22 +138,34 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
   const room = db.prepare('SELECT is_private, slug FROM rooms WHERE id = ?').get(roomId);
   const isDm = !!room?.slug?.startsWith('dm-');
   const isPrivate = !!(room?.is_private || isDm);
-  const uRole = socket?.userRole || getUserById(userId)?.role || 'user';
+  const uRow = getUserById(userId);
+  const uRole = socket?.userRole || uRow?.role || 'user';
+  const uLevel = uRow?.level || 1;
+  const uName = usernameOverride || socket?.username || uRow?.username || 'user';
+
+  if (isDm) clearDmTyping(io, roomId, userId);
 
   // Ephemeral ONLY for public chatrooms; private DMs preserve full chat history!
   if (!isDm) {
     db.prepare('DELETE FROM messages WHERE room_id = ? AND user_id = ?').run(roomId, userId);
     io.to(`room:${roomId}`).emit('room:purge', { roomId, userId });
     if (!isSilentAdminRole(uRole)) {
-      io.to(`room:${roomId}`).emit('room:system', { roomId, text: `${usernameOverride || socket?.username || 'user'} left`, kind: 'leave' });
+      emitPublicRoomSystem(io, roomId, `${uName} [${uLevel}] has left.`, 'leave');
     }
   }
 
   io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: participantList(roomId), count: displayRoomCount(roomId, isPrivate) });
-  broadcastRoomCount(io, roomId, isPrivate);
+  broadcastRoomCount(io, roomId, isPrivate, true);
 }
 
-function loadDmHistory(roomId, limit = 80) {
+function loadDmHistory(roomId, limit = 80, sinceId = 0) {
+  const s = Number(sinceId) || 0;
+  if (s > 0) {
+    const rows = db
+      .prepare('SELECT id FROM messages WHERE room_id = ? AND id > ? ORDER BY id ASC LIMIT ?')
+      .all(roomId, s, limit);
+    return rows.map((r) => hydrateMessage(r.id)).filter(Boolean);
+  }
   const rows = db
     .prepare('SELECT id FROM messages WHERE room_id = ? ORDER BY id DESC LIMIT ?')
     .all(roomId, limit)
@@ -209,23 +253,54 @@ export function registerSocketHandlers(io) {
     // Keep-alive heartbeat (no-op pong) for backgrounded mobile & browser tabs.
     socket.on('session:ping', (_d, ack) => ack?.({ ok: true, serverNow: Date.now() }));
 
-    // Silent rejoin after reconnect / resume from background (no duplicate join spam!).
-    socket.on('room:rejoin', ({ roomIds } = {}, ack) => {
+    // Silent rejoin & continuous sync after reconnect / resume from background (BOTH public chatrooms AND DMs!).
+    socket.on('room:rejoin', ({ roomIds, sinceSeqs = {}, sinceIds = {} } = {}, ack) => {
       const list = Array.isArray(roomIds) ? roomIds.map(Number).filter(Boolean).slice(0, 20) : [];
       const games = {};
       const histories = {};
+      const participants = {};
+      const counts = {};
+      const latestSyncSeqs = {};
       for (const rid of list) {
         const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(rid);
         if (!room) continue;
         const isDm = !!room.slug?.startsWith('dm-');
+        const isPriv = !!(room.is_private || isDm);
         joinRoomPresence(rid, userId);
         socket.join(`room:${rid}`);
         socket.roomIds.add(rid);
         const liveGame = getRoomGameState(rid);
         if (liveGame) games[rid] = liveGame;
-        if (isDm) histories[rid] = loadDmHistory(rid, 80);
+        if (isDm) {
+          histories[rid] = loadDmHistory(rid, 80, Number(sinceIds[rid] || 0));
+        } else {
+          histories[rid] = getRoomEventsSince(rid, Number(sinceSeqs[rid] || 0), 80);
+          latestSyncSeqs[rid] = latestRoomSeq(rid);
+        }
+        participants[rid] = participantList(rid);
+        counts[rid] = displayRoomCount(rid, isPriv);
       }
-      ack?.({ ok: true, games, histories });
+      ack?.({ ok: true, games, histories, participants, counts, latestSyncSeqs });
+    });
+
+    // Incremental sync endpoint while minimized/backgrounded or checking for missed messages
+    socket.on('room:sync', ({ roomId, sinceSeq = 0, sinceId = 0 } = {}, ack) => {
+      const rid = Number(roomId);
+      if (!rid) return ack?.({ ok: false });
+      const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(rid);
+      if (!room) return ack?.({ ok: false });
+      const isDm = !!room.slug?.startsWith('dm-');
+      const isPriv = !!(room.is_private || isDm);
+      const events = isDm ? loadDmHistory(rid, 80, Number(sinceId || 0)) : getRoomEventsSince(rid, Number(sinceSeq || 0), 80);
+      ack?.({
+        ok: true,
+        isDm,
+        events,
+        game: getRoomGameState(rid) || null,
+        participants: participantList(rid),
+        count: displayRoomCount(rid, isPriv),
+        latestSyncSeq: isDm ? 0 : latestRoomSeq(rid),
+      });
     });
 
     // Deliver any DMs received while offline as auto-popups, then clear them.
@@ -269,21 +344,34 @@ export function registerSocketHandlers(io) {
       const isDm = !!room.slug?.startsWith('dm-');
       const isPriv = !!(room.is_private || isDm);
       const dispCount = displayRoomCount(roomId, isPriv);
-      io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: participantList(roomId), count: dispCount });
-      // Never emit "joined" system lines in private DMs, don't double-announce, and keep admin/super_admin entry stealth!
+      const partsNow = participantList(roomId);
+      io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: partsNow, count: dispCount });
+      // Never emit "entered" system lines in private DMs, don't double-announce, and keep admin/super_admin entry stealth!
       if (!isDm && !already && !isSilentAdminRole(user.role)) {
-        io.to(`room:${roomId}`).emit('room:system', { roomId, text: `${socket.username} joined`, kind: 'join' });
+        emitPublicRoomSystem(io, roomId, `${socket.username} [${user.level || 1}] has entered.`, 'join');
         if (!room.is_private) {
           onUserEnteredRoom({ roomId, roomName: room.name, isDm: false, username: socket.username });
         }
       }
-      broadcastRoomCount(io, roomId, isPriv);
+      broadcastRoomCount(io, roomId, isPriv, true);
       if (room.slug === 'royale-battle' && !getRoomGameState(roomId)) bootContinuousGames();
+      if (room.slug === 'big-game' && !getRoomGameState(roomId)) ensureBigGameRunning();
       const liveGame = getRoomGameState(roomId);
       if (liveGame) socket.emit('room:game', { roomId, game: liveGame });
       const history = isDm ? loadDmHistory(roomId, 80) : [];
+      const recentEvents = isDm ? [] : getRoomEventsSince(roomId, 0, 25);
       const roomInfo = buildRoomWelcomeInfo(room, userId);
-      ack?.({ ok: true, capacity: room.capacity, count: dispCount, game: liveGame || null, history, roomInfo });
+      ack?.({
+        ok: true,
+        capacity: room.capacity,
+        count: dispCount,
+        participants: partsNow,
+        game: liveGame || null,
+        history,
+        recentEvents,
+        latestSyncSeq: isDm ? 0 : latestRoomSeq(roomId),
+        roomInfo,
+      });
     });
 
     // Instant client-requested resync for realtime server-driven games (e.g. after background wake or phase mismatch).
@@ -302,12 +390,26 @@ export function registerSocketHandlers(io) {
       exitRoom(io, rid, userId, socket);
     });
 
-    // --- Typing indicator --------------------------------------------------
+    // --- Typing indicator (STRICTLY DM ONLY — completely disabled in public chatrooms!) ---
     socket.on('typing', ({ roomId, isTyping } = {}) => {
       roomId = Number(roomId);
       if (!socket.roomIds.has(roomId)) return;
-      if (!allowSocketEvent(socket.id, 'typing', 12, 10000)) return;
-      socket.to(`room:${roomId}`).emit('typing', { roomId, userId, username: socket.username, isTyping: !!isTyping });
+      const room = db.prepare('SELECT slug FROM rooms WHERE id = ?').get(roomId);
+      if (!room?.slug?.startsWith('dm-')) return;
+      if (!allowSocketEvent(socket.id, 'typing', 15, 10000)) return;
+      const key = `${roomId}:${userId}`;
+      const prevTimer = dmTypingTimers.get(key);
+      if (prevTimer) { clearTimeout(prevTimer); dmTypingTimers.delete(key); }
+      const flag = !!isTyping;
+      socket.to(`room:${roomId}`).emit('typing', { roomId, userId, username: socket.username, isTyping: flag });
+      if (flag) {
+        const t = setTimeout(() => {
+          dmTypingTimers.delete(key);
+          io.to(`room:${roomId}`).emit('typing', { roomId, userId, username: socket.username, isTyping: false });
+        }, 4000);
+        t.unref?.();
+        dmTypingTimers.set(key, t);
+      }
     });
 
     // --- Send a message (live only; not loaded as history later) -----------
@@ -328,21 +430,23 @@ export function registerSocketHandlers(io) {
       }
 
       const isDm = !!room.slug?.startsWith('dm-');
+      if (isDm) clearDmTyping(io, roomId, userId);
       const cmd0 = content.trim().split(/\s+/)[0].toLowerCase();
       const GAME_CMDS = [
-        '/lowcard', '/dice', '/teenpatti', '/royalebattle', '/games',
+        '/lowcard', '/dice', '/teenpatti', '/royalebattle', '/gamearena', '/cricket', '/games',
         '!start', '/start', '!j', '!join', '!d', '!draw', '!stop', '!end', '!dice', '!dj',
+        '!cricket', '!bat', '!hit', '!b',
         '!see', '!bet', '!bt', '!raise', '!pack', '!fold', '!show', '!games',
       ];
 
-      // Consumed commands (not shown publicly in chat): gifts, room management, emotes, Royale Battle restrictions/bets.
+      // Consumed commands (not shown publicly in chat): gifts, room management, emotes, Game Arena restrictions/bets.
       const u = getUserById(userId);
       if (u) {
         if (/^(\/gift|\/g|!gift)(\s|$)/i.test(content) && handleGift({ roomId, user: u, parts: content.trim().split(/\s+/).slice(1) })) return ack?.({ ok: true });
-        if (cmd0 === '/royalebattle') {
-          const isRbRoom = !isDm && (room.slug === 'royale-battle' || String(room.name || '').trim().toLowerCase() === 'royale battle');
+        if (cmd0 === '/royalebattle' || cmd0 === '/gamearena') {
+          const isRbRoom = !isDm && (room.slug === 'royale-battle' || ['royale battle', 'game arena'].includes(String(room.name || '').trim().toLowerCase()));
           if (!isRbRoom) {
-            botWhisper(roomId, userId, `⚔️ Royale Battle runs 24/7 on the server exclusively in the official Royale Battle room and cannot be started in other rooms.`);
+            botWhisper(roomId, userId, `⚔️ Game Arena runs 24/7 on the server exclusively in the official Game Arena room and cannot be started in other rooms.`);
           } else {
             if (!getRoomGameState(roomId)) bootContinuousGames();
             const live = getRoomGameState(roomId);
@@ -351,7 +455,7 @@ export function registerSocketHandlers(io) {
           return ack?.({ ok: true });
         }
         if (!isDm && (cmd0 === '!stop' || cmd0 === '!end') && gameActive(roomId) === 'royalebattle') {
-          botWhisper(roomId, userId, `⚔️ Royale Battle runs continuously 24/7 from the server and cannot be stopped.`);
+          botWhisper(roomId, userId, `⚔️ Game Arena runs continuously 24/7 from the server and cannot be stopped.`);
           return ack?.({ ok: true });
         }
         if (!isDm && (cmd0 === '!bet' || cmd0 === '!bt') && gameActive(roomId) === 'royalebattle') {
@@ -389,18 +493,24 @@ export function registerSocketHandlers(io) {
       const info = db
         .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text) VALUES (?, ?, ?, ?, ?, ?)')
         .run(roomId, userId, content, repId, repUser, repText);
-      io.to(`room:${roomId}`).emit('message:new', hydrateMessage(info.lastInsertRowid));
-      ack?.({ ok: true, id: info.lastInsertRowid });
+      const hydrated = hydrateMessage(info.lastInsertRowid);
+      if (hydrated && !isDm) {
+        hydrated.syncSeq = nextSyncSeq();
+        recordRoomEvent(roomId, { kind: 'message', message: hydrated, syncSeq: hydrated.syncSeq });
+      }
+      io.to(`room:${roomId}`).emit('message:new', hydrated);
+      ack?.({ ok: true, id: info.lastInsertRowid, syncSeq: hydrated?.syncSeq || 0 });
 
       // Friendly Nepali/English community bot replies to greetings & chatter in public rooms
       if (!isDm && !room.is_private && u && !/^[/!]/.test(content)) {
         onRealUserMessage({ roomId, isDm: false, username: u.username, content });
       }
 
-      // Game commands for the 4 active games (LowCard, Dice, Teen Patti, Royale Battle)
+      // Game commands for the 5 active games (LowCard, Dice, Teen Patti, Game Arena, Cricket)
       if (!isDm && u && /^[/!]/.test(content)) {
         handleLowcardCommand({ roomId, user: u, text: content }) ||
           handleDiceCommand({ roomId, user: u, text: content }) ||
+          handleCricketCommand({ roomId, user: u, text: content }) ||
           handleGameControl({ roomId, user: u, text: content });
       }
 

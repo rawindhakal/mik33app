@@ -1,11 +1,12 @@
 import { api } from '../api.js';
 import { State } from '../app.js';
 import { openRoomTab } from './chat.js';
-import { $, $$, el, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, toast } from '../ui.js';
+import { openTransferModal } from './transfer.js';
+import { $, $$, el, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass } from '../ui.js';
 import { countryLabel } from '../countries.js';
 
 const GENDER = { male: '♂ Male', female: '♀ Female', other: '⚧ Other', prefer_not: '' };
-const STATUS = { online: 'Online', busy: 'Busy', away: 'Away', dnd: 'Do Not Disturb', offline: 'Offline' };
+const STATUS = { online: 'Online', busy: 'DND', away: 'Away', dnd: 'DND', offline: 'Offline' };
 
 // Open a popup showing any user's profile, with Message / Add-friend actions.
 export async function viewUser(userId) {
@@ -60,11 +61,13 @@ export async function viewUser(userId) {
         : '<button class="btn-ok" data-add style="flex:1">＋ Add friend</button>'}
     </div>
     <div class="row" style="margin-top:8px">
+      <button class="btn-ghost" data-xfer style="flex:1">💳 Send Credits</button>
       <button class="btn-ghost" data-blk style="flex:1;color:#dc2626">${data.isBlocked ? '🔓 Unblock' : '🚫 Block'}</button>
       <button class="btn-ghost" data-close style="flex:1">Close</button>
     </div>`;
 
   $('[data-close]', bg).onclick = close;
+  $('[data-xfer]', bg).onclick = () => { close(); openTransferModal(u.username); };
   $('[data-msg]', bg).onclick = async () => {
     try { const { room } = await api.post('/rooms/dm', { userId: u.id }); close(); openRoomTab(room); }
     catch (e) { toast(e.message, 'err'); }

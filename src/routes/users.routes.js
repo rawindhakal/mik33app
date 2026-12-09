@@ -209,9 +209,10 @@ usersRouter.patch('/me/password', authRequired, writeLimiter, (req, res) => {
 });
 
 // Update presence status + status message (supports PATCH and POST).
-const STATUSES = ['online', 'busy', 'away', 'dnd', 'offline'];
+const STATUSES = ['online', 'away', 'dnd', 'offline'];
 function handleStatusUpdate(req, res) {
-  const { status, statusMessage } = req.body || {};
+  let { status, statusMessage } = req.body || {};
+  if (status === 'busy') status = 'dnd';
   const updates = [];
   const params = [];
   if (status && STATUSES.includes(status)) { updates.push('status = ?'); params.push(status); }

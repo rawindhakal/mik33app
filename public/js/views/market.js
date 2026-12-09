@@ -24,6 +24,7 @@ export async function renderMarket(main) {
       <h2>🛒 mig33 Store</h2>
       <div class="sub">Balance: <b id="st-bal">💳 ${(State.me.mikCredit ?? 0).toLocaleString()} migCredit</b></div>
       <span class="spacer"></span>
+      <button class="btn-ghost btn-sm" data-open-drawer title="Menu">☰</button>
       <div class="pill-row">
         <button class="btn-ghost btn-sm" data-st="maker">🎨 Avatar Maker</button>
         <button class="btn-ghost btn-sm" data-st="frames">🖼️ Frames</button>

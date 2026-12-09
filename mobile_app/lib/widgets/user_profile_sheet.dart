@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../screens/community_screens.dart';
 import 'package:mig33_app/widgets/mig_widgets.dart';
 
 Future<void> showUserProfileSheet(BuildContext context, AppState app, int userId) async {
@@ -246,26 +247,38 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                 ],
               ),
               const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton.icon(
-                  onPressed: () async {
-                    try {
-                      if (_isBlocked) {
-                        await widget.app.api.delete('/community/blocks/${u.id}');
-                        widget.app.showToast('Unblocked @${u.username}');
-                      } else {
-                        await widget.app.api.post('/community/blocks', {'userId': u.id});
-                        widget.app.showToast('Blocked @${u.username}');
-                      }
-                      if (context.mounted) Navigator.pop(context);
-                    } catch (e) {
-                      widget.app.showToast(e.toString(), isError: true);
-                    }
-                  },
-                  icon: Icon(_isBlocked ? Icons.lock_open_rounded : Icons.block_rounded, size: 16, color: const Color(0xFFDC2626)),
-                  label: Text(_isBlocked ? 'Unblock @${u.username}' : 'Block @${u.username}', style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800)),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => TransferCreditsScreen(app: widget.app, prefillUsername: u.username),
+                        ));
+                      },
+                      icon: const Icon(Icons.payments_outlined, size: 16),
+                      label: const Text('Send Credits', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        try {
+                          if (_isBlocked) {
+                            await widget.app.api.delete('/community/blocks/${u.id}');
+                          } else {
+                            await widget.app.api.post('/community/blocks', {'userId': u.id});
+                          }
+                          if (context.mounted) Navigator.pop(context);
+                        } catch (_) {}
+                      },
+                      icon: Icon(_isBlocked ? Icons.lock_open_rounded : Icons.block_rounded, size: 16, color: const Color(0xFFDC2626)),
+                      label: Text(_isBlocked ? 'Unblock' : 'Block', style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],

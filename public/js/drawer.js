@@ -1,7 +1,10 @@
 // Slide-Out Profile & Navigation Drawer (mig33 theme).
 import { api } from './api.js';
 import { State, openTab, logout } from './app.js';
-import { $, $$, esc, avatarHtml, eggSvg, toast } from './ui.js';
+import { focusStoreRewardsTab } from './views/market.js';
+import { $, $$, esc, avatarHtml, eggSvg } from './ui.js';
+
+let rewardsCache = null;
 
 export function openDrawer() {
   renderDrawer();
@@ -36,15 +39,20 @@ export function renderDrawer() {
   const u = State.me;
   const p = u.progress || { level: u.level || 1, percent: 0, intoLevel: 0, neededForNext: 100 };
   const xpLeft = Math.max(0, (p.neededForNext || 100) - (p.intoLevel || 0));
-  const curStatus = u.status || 'online';
+  const curStatus = u.status === 'busy' ? 'dnd' : (u.status || 'online');
   const isStaff = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator'].includes(u.role);
 
   const statuses = [
     ['online', 'Online', '#22c55e'],
-    ['busy', 'Busy', '#ef4444'],
+    ['dnd', 'DND', '#ef4444'],
     ['away', 'Away', '#f59e0b'],
     ['offline', 'Offline', '#94a3b8'],
   ];
+  const rw = rewardsCache;
+  const rwPct = rw ? Math.min(100, Math.round(((rw.dailyClaimed || 0) / Math.max(1, rw.dailyMax || 1000000)) * 100)) : 0;
+  const rwReadyCount = rw
+    ? ((rw.missions || []).filter((m) => m.ready).length + (rw.streak && !rw.streak.claimed ? 1 : 0) + (rw.milestones || []).filter((m) => m.ready).length)
+    : 0;
 
   host.innerHTML = `
     <div class="drw-head">
@@ -78,6 +86,14 @@ export function renderDrawer() {
         <span class="drw-lvl-right">${xpLeft.toLocaleString()} XP to Lv ${p.level + 1}</span>
       </div>
       <div class="drw-xp-track"><div class="drw-xp-fill" style="width:${Math.max(4, p.percent || 0)}%"></div></div>
+
+      <button type="button" class="drw-rw-box" id="drw-daily-rw">
+        <div class="drw-rw-top">
+          <span>☀️ Daily Rewards${rw?.streak?.days ? ` · 🔥 ${rw.streak.days}d` : ''}</span>
+          <b id="drw-rw-lbl">${rw ? (rwReadyCount > 0 ? `${rwReadyCount} Ready!` : `${(rw.dailyClaimed || 0).toLocaleString()} / ${(rw.dailyMax || 1000000).toLocaleString()}`) : 'Loading…'}</b>
+        </div>
+        <div class="drw-xp-track"><div class="drw-rw-fill" id="drw-rw-fill" style="width:${Math.max(4, rwPct)}%"></div></div>
+      </button>
     </div>
 
     <div class="drw-body">
@@ -110,6 +126,11 @@ export function renderDrawer() {
         <button class="drw-item" data-go="profile">
           <span class="drw-ic" style="background:#6366f1">👤</span>
           <span class="drw-lbl">My Profile</span>
+        </button>
+        <button class="drw-item" data-go="transfer">
+          <span class="drw-ic" style="background:#10b981">💳</span>
+          <span class="drw-lbl">Transfer Credits</span>
+          <span class="drw-credit-pill">MPIN</span>
         </button>
         ${isStaff ? `
         <a class="drw-item" href="/admin" style="text-decoration:none">
@@ -145,14 +166,37 @@ export function renderDrawer() {
   `;
 
   $('#drw-open-profile', host).onclick = () => { closeDrawer(); openTab('profile'); };
+  const rwBox = $('#drw-daily-rw', host);
+  if (rwBox) {
+    rwBox.onclick = () => {
+      focusStoreRewardsTab();
+      closeDrawer();
+      openTab('market');
+    };
+  }
+  api.get('/store/rewards').then((data) => {
+    rewardsCache = data;
+    const lbl = $('#drw-rw-lbl', host);
+    const fill = $('#drw-rw-fill', host);
+    if (!lbl || !fill || !host.isConnected) return;
+    const pct = Math.min(100, Math.round(((data.dailyClaimed || 0) / Math.max(1, data.dailyMax || 1000000)) * 100));
+    const readyCount =
+      (data.missions || []).filter((m) => m.ready).length +
+      (data.streak && !data.streak.claimed ? 1 : 0) +
+      (data.milestones || []).filter((m) => m.ready).length;
+    lbl.textContent = readyCount > 0
+      ? `${readyCount} Ready!`
+      : `${(data.dailyClaimed || 0).toLocaleString()} / ${(data.dailyMax || 1000000).toLocaleString()}`;
+    fill.style.width = `${Math.max(4, pct)}%`;
+  }).catch(() => {});
+
   $$('[data-go]', host).forEach((b) => (b.onclick = () => { closeDrawer(); openTab(b.dataset.go); }));
   $('#drw-logout', host).onclick = () => { closeDrawer(); logout(); };
 
   const copyBtn = $('#drw-copy-link', host);
   if (copyBtn) {
     copyBtn.onclick = async () => {
-      try { await navigator.clipboard.writeText(location.origin); toast('mig33 link copied!', 'ok'); }
-      catch { toast(location.origin, 'ok'); }
+      try { await navigator.clipboard.writeText(location.origin); } catch {}
     };
   }
 
@@ -165,8 +209,7 @@ export function renderDrawer() {
       await api.post('/users/me/status', { status: State.me.status || 'online', statusMessage: val });
       State.me.statusMessage = val;
       State.socket?.emit('status:set', { status: State.me.status || 'online', statusMessage: val });
-      toast('Status updated', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
+    } catch {}
   };
   $('#drw-status-save', host).onclick = saveStatus;
   statusInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); statusInput.blur(); saveStatus(); } });
@@ -179,8 +222,7 @@ export function renderDrawer() {
       State.me.status = next;
       State.socket?.emit('status:set', { status: next, statusMessage: State.me.statusMessage || '' });
       renderDrawer();
-      toast(`Status: ${next}`, 'ok');
-    } catch (e) { toast(e.message, 'err'); }
+    } catch {}
   }));
 }
 
@@ -189,6 +231,9 @@ export function initDrawerShell() {
   const backdrop = $('#drawer-backdrop');
   if (menuBtn) menuBtn.onclick = openDrawer;
   if (backdrop) backdrop.onclick = closeDrawer;
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-drawer]')) openDrawer();
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
   document.addEventListener('mik:me-updated', () => {
     if ($('#nav-drawer')?.classList.contains('open')) renderDrawer();

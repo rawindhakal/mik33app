@@ -14,6 +14,7 @@ import { pushAlert } from '../alerts.js';
 import { botSay } from '../bot.js';
 import { postBuzz } from '../buzz.js';
 import { getActiveGamesSummary, forceStopGame, getRoyaleControl, setRoyaleControl } from '../games.js';
+import { getAllWinRates, setAllWinRates } from '../game-rates.js';
 import { listAdminGifts, createAdminGift, updateAdminGift, deleteAdminGift } from '../gifts.js';
 import {
   getBotStatsSummary, getBotConfig, updateBotConfig,
@@ -643,13 +644,56 @@ adminRouter.delete('/gifts/:code', authRequired, adminOnly, (req, res) => {
   res.json(result);
 });
 
-// --- Active Games Management ------------------------------------------------
+// --- Active Games Management & All-Game Win-Rate Controls -------------------
 adminRouter.get('/games', authRequired, staffOnly, (req, res) => {
   const active = getActiveGamesSummary();
   const totals = db
     .prepare('SELECT game, SUM(games) AS plays, SUM(wins) AS wins, SUM(won) AS total_won FROM game_stats GROUP BY game ORDER BY plays DESC')
     .all();
-  res.json({ active, totals, royaleControl: getRoyaleControl() });
+  res.json({
+    active,
+    totals,
+    royaleControl: getRoyaleControl(),
+    winRates: getAllWinRates(),
+    bigGameMinBet: Number(getSetting('big_game_min_bet', 20000)) || 20000,
+  });
+});
+
+adminRouter.patch('/games/win-rates', authRequired, adminOnly, (req, res) => {
+  const rateInput = req.body?.winRates && typeof req.body.winRates === 'object' ? req.body.winRates : (req.body || {});
+  const rates = setAllWinRates(rateInput);
+  let bigGameMinBet = Number(getSetting('big_game_min_bet', 20000)) || 20000;
+  if (req.body?.bigGameMinBet != null) {
+    const nextMin = Math.max(1000, Math.min(10000000, Math.floor(Number(req.body.bigGameMinBet) || 20000)));
+    setSetting('big_game_min_bet', nextMin);
+    bigGameMinBet = nextMin;
+  }
+  logAudit(req.user, 'games:win-rates', 'All Games', JSON.stringify({ ...rates, bigGameMinBet }));
+  res.json({ ok: true, winRates: rates, bigGameMinBet });
+});
+
+// --- Terms of Use & Privacy Policy Management -------------------------------
+adminRouter.get('/legal', authRequired, staffOnly, (_req, res) => {
+  res.json({
+    terms: getSetting('legal_terms', ''),
+    privacy: getSetting('legal_privacy', ''),
+    updatedAt: getSetting('legal_updated_at', ''),
+  });
+});
+
+adminRouter.patch('/legal', authRequired, adminOnly, (req, res) => {
+  const { terms, privacy } = req.body || {};
+  if (typeof terms === 'string') setSetting('legal_terms', terms.slice(0, 20000));
+  if (typeof privacy === 'string') setSetting('legal_privacy', privacy.slice(0, 20000));
+  const updatedAt = new Date().toISOString();
+  setSetting('legal_updated_at', updatedAt);
+  logAudit(req.user, 'legal:update', 'Terms & Privacy', updatedAt);
+  res.json({
+    ok: true,
+    terms: getSetting('legal_terms', ''),
+    privacy: getSetting('legal_privacy', ''),
+    updatedAt,
+  });
 });
 
 adminRouter.post('/games/royale-control', authRequired, adminOnly, (req, res) => {
@@ -660,7 +704,7 @@ adminRouter.post('/games/royale-control', authRequired, adminOnly, (req, res) =>
     mode: String(mode),
     updatedBy: req.user.username,
   });
-  logAudit(req.user, 'royale:control', 'Royale Battle', `side=${updated.side}, hand=${updated.hand}, mode=${updated.mode}`);
+  logAudit(req.user, 'royale:control', 'Game Arena', `side=${updated.side}, hand=${updated.hand}, mode=${updated.mode}`);
   res.json({ ok: true, royaleControl: updated });
 });
 

@@ -8,7 +8,17 @@ import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
 import { setGame, clearGame, gameActive, emitRoomGame } from './games.js';
-import { postBuzz } from './buzz.js';
+import { rollHumanFavor } from './game-rates.js';
+
+export function isBigGameRoom(roomId) {
+  const r = db.prepare('SELECT slug, name FROM rooms WHERE id = ?').get(roomId);
+  if (!r) return false;
+  return r.slug === 'big-game' || String(r.name || '').trim().toLowerCase() === 'big game';
+}
+
+export function bigGameMinBet() {
+  return Math.max(1000, Number(getSetting('big_game_min_bet', 20000)) || 20000);
+}
 
 const JOIN_MS = Number(process.env.LOWCARD_JOIN_MS) || 30000;
 const DRAW_MS = Number(process.env.LOWCARD_DRAW_MS) || 20000;
@@ -83,33 +93,55 @@ export function getLowcardPayload(roomId) {
 function pushLowcard(roomId) { emitRoomGame(roomId, getLowcardPayload(roomId)); }
 
 // --- Game lifecycle ---------------------------------------------------------
-function startGame(roomId, user, betArg) {
+function startGame(roomId, user, betArg, { continuous = false } = {}) {
+  const isBig = isBigGameRoom(roomId);
   if (gameActive(roomId)) {
-    botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`);
+    if (!continuous) botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`);
     return;
   }
-  const def = Number(getSetting('lowcard_default_bet', 10));
+  const minBig = bigGameMinBet();
+  const def = isBig ? minBig : Number(getSetting('lowcard_default_bet', 10));
   let bet = Number.isFinite(betArg) && betArg > 0 ? Math.floor(betArg) : def;
   if (bet < 1) bet = def;
+  if (isBig && bet < minBig) {
+    if (!continuous && user?.id > 0) {
+      botWhisper(roomId, user.id, `❌ Minimum bidding amount in Big Game is ${minBig.toLocaleString()} coins!`);
+      return;
+    }
+    bet = minBig;
+  }
 
-  if (getCredit(user.id) < bet) {
-    botWhisper(roomId, user.id, `❌ You need ${bet} migCredit to start LowCard (you have ${getCredit(user.id)}).`);
+  if (!continuous && getCredit(user.id) < bet) {
+    botWhisper(roomId, user.id, `❌ You need ${bet.toLocaleString()} migCredit to start LowCard (you have ${getCredit(user.id).toLocaleString()}).`);
     return;
   }
 
   const game = {
-    roomId, state: 'joining', bet, pot: 0, starterId: user.id,
+    roomId, state: 'joining', bet, pot: 0, starterId: continuous ? 0 : user.id,
+    continuous: isBig || continuous,
     players: new Map(), round: 0, timer: null, endsAt: Date.now() + JOIN_MS,
   };
   games.set(roomId, game);
   setGame(roomId, 'lowcard');
-  addPlayer(game, user); // starter auto-joins
+  if (!continuous && user?.id) addPlayer(game, user); // human/manual starter auto-joins
 
   botSay(roomId,
-    `🃏 *LowCard* started by ${name(user)}! Entry: ${bet} migCredit.\n` +
-    `Click *Join* or type *!j* in the next ${JOIN_MS / 1000}s. (min 2 players)`);
+    isBig
+      ? `🃏 *Big Game LowCard* OPEN! Entry: *${bet.toLocaleString()} migCredit* (min ${minBig.toLocaleString()}).\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s!`
+      : `🃏 *LowCard* started by ${name(user)}! Entry: ${bet.toLocaleString()} migCredit.\n` +
+        `Click *Join* or type *!j* in the next ${JOIN_MS / 1000}s. (min 2 players)`);
   pushLowcard(roomId);
   game.timer = setTimeout(() => beginRounds(roomId), JOIN_MS);
+}
+
+export function ensureBigGameRunning(onStart) {
+  const room = db.prepare("SELECT id FROM rooms WHERE slug = 'big-game'").get();
+  if (!room) return false;
+  if (games.get(room.id) || gameActive(room.id)) return true;
+  const botUser = db.prepare('SELECT id, username FROM users WHERE is_bot = 1 ORDER BY id LIMIT 1').get() || { id: 0, username: 'BOT' };
+  startGame(room.id, botUser, bigGameMinBet(), { continuous: true });
+  onStart?.(room.id);
+  return true;
 }
 
 function addPlayer(game, user) {
@@ -139,8 +171,12 @@ function beginRounds(roomId) {
   if (game.players.size < 2) {
     for (const p of game.players.values()) addCredit(p.id, game.bet, 'lowcard refund');
     botSay(roomId, `😴 Not enough players joined. Entries refunded.`);
+    const keepRunning = game.continuous || isBigGameRoom(roomId);
     games.delete(roomId);
-  clearGame(roomId);
+    clearGame(roomId);
+    if (keepRunning) {
+      setTimeout(() => ensureBigGameRunning((rid) => setGame(rid, 'lowcard')), 3000);
+    }
     return;
   }
   game.state = 'drawing';
@@ -199,8 +235,21 @@ function resolveRound(roomId) {
   if (!game) return;
   let contenders = [...game.players.values()].filter((p) => p.alive);
 
-  // Find the single lowest; tied lowest cards redraw among themselves.
+  // Find the single lowest; apply Admin LowCard win-rate bias if humans vs bots are playing
   let lowest = lowestOf(contenders);
+  const favor = rollHumanFavor('lowcard');
+  if (favor !== null) {
+    const hasHumans = contenders.some((p) => p.id > 0);
+    const hasBots = contenders.some((p) => p.id <= 0);
+    if (hasHumans && hasBots) {
+      let guard = 0;
+      while (guard++ < 3 && ((favor && lowest.every((p) => p.id > 0)) || (!favor && lowest.every((p) => p.id <= 0)))) {
+        const deck = freshDeck();
+        for (const p of contenders) p.card = deck.pop();
+        lowest = lowestOf(contenders);
+      }
+    }
+  }
   while (lowest.length > 1) {
     botSay(roomId, `🔁 Tie at ${cardLabel(lowest[0].card)} between ${lowest.map((p) => p.name).join(', ')} — redraw!`);
     const deck = freshDeck();
@@ -250,19 +299,14 @@ function finish(roomId) {
   }
 
   botSay(roomId,
-    `🏆 *${winner.name}* wins LowCard and takes *${take} migCredit*!\n` +
-    `Pot ${game.pot} · ${pct}% platform commission ${commission}. GG!`);
-  postBuzz({
-    kind: 'game',
-    actorId: winner.id,
-    icon: '🃏',
-    headline: `@${winner.name} won ${take.toLocaleString()} migCredit in LowCard!`,
-    detail: `Outlasted ${game.players.size} players in Round ${game.round}`,
-    amount: take,
-    roomId,
-  });
+    `🏆 *${winner.name}* wins LowCard and takes *${take.toLocaleString()} migCredit*!\n` +
+    `Pot ${game.pot.toLocaleString()} · ${pct}% platform commission ${commission.toLocaleString()}. GG!`);
+  const keepRunning = game.continuous || isBigGameRoom(roomId);
   games.delete(roomId);
   clearGame(roomId);
+  if (keepRunning) {
+    setTimeout(() => ensureBigGameRunning((rid) => setGame(rid, 'lowcard')), 4500);
+  }
 }
 
 function stopGame(roomId, user) {
@@ -270,6 +314,10 @@ function stopGame(roomId, user) {
   if (!game) return;
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
   const isMod = isStaff(user) || room?.owner_id === user.id;
+  if (isBigGameRoom(roomId) && !isStaff(user)) {
+    botWhisper(roomId, user.id, `🃏 Big Game runs continuously 24/7 (min 20K coins) and cannot be stopped.`);
+    return;
+  }
   if (game.starterId !== user.id && !isMod) {
     botWhisper(roomId, user.id, `⚠️ Only the starter or a room moderator can stop the game.`);
     return;

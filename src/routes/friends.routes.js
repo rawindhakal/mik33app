@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { publicUser } from '../auth.js';
-import { pushAlert, listAlerts } from '../alerts.js';
+import { pushAlert, listAlerts, archiveAlert } from '../alerts.js';
 import { io, isOnline } from '../realtime.js';
 import { writeLimiter } from '../security.js';
 
@@ -172,16 +172,18 @@ friendsRouter.post('/remove', authRequired, (req, res) => {
   res.json({ ok: true });
 });
 
-// Alerts (mikAlert) inbox — with live pending status for friend requests + full read/delete controls.
+// Alerts (mikAlert) inbox — with live pending status + archive support.
 friendsRouter.get('/alerts', authRequired, (req, res) => {
-  const alerts = listAlerts(req.user.id);
+  const includeAll = req.query.includeArchived === '1';
+  const archivedOnly = req.query.archived === '1';
+  const alerts = listAlerts(req.user.id, { archived: archivedOnly, includeAll });
   const pendingRows = db
     .prepare("SELECT id, requester_id FROM friendships WHERE addressee_id = ? AND status = 'pending'")
     .all(req.user.id);
   const pendingByReqId = new Map(pendingRows.map((r) => [r.id, r.requester_id]));
   const pendingByFromId = new Map(pendingRows.map((r) => [r.requester_id, r.id]));
 
-  const enriched = alerts.map((a) => {
+  const decorateAlert = (a) => {
     if (a.type === 'friend_request') {
       const fromId = Number(a.body?.fromId || 0);
       const reqId = Number(a.body?.reqId || a.body?.requestId || pendingByFromId.get(fromId) || 0);
@@ -189,8 +191,29 @@ friendsRouter.get('/alerts', authRequired, (req, res) => {
       return { ...a, body: { ...a.body, reqId: reqId || undefined, requestId: reqId || undefined, pending } };
     }
     return a;
+  };
+
+  const decorated = alerts.map(decorateAlert);
+  const active = includeAll ? decorated.filter((a) => !a.isArchived) : decorated;
+  const archivedList = includeAll ? decorated.filter((a) => a.isArchived) : undefined;
+  res.json({
+    alerts: active,
+    ...(archivedList ? { archived: archivedList } : {}),
   });
-  res.json({ alerts: enriched });
+});
+
+friendsRouter.post('/alerts/:id/archive', authRequired, (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid alert id' });
+  archiveAlert(req.user.id, id, true);
+  res.json({ ok: true, isArchived: true });
+});
+
+friendsRouter.post('/alerts/:id/unarchive', authRequired, (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid alert id' });
+  archiveAlert(req.user.id, id, false);
+  res.json({ ok: true, isArchived: false });
 });
 
 friendsRouter.post('/alerts/read', authRequired, (req, res) => {
@@ -216,7 +239,7 @@ friendsRouter.delete('/alerts', authRequired, (req, res) => {
   if (req.query.all === '1') {
     db.prepare('DELETE FROM alerts WHERE user_id = ?').run(req.user.id);
   } else {
-    db.prepare('DELETE FROM alerts WHERE user_id = ? AND is_read = 1').run(req.user.id);
+    db.prepare('DELETE FROM alerts WHERE user_id = ? AND is_read = 1 AND COALESCE(is_archived, 0) = 0').run(req.user.id);
   }
   res.json({ ok: true });
 });

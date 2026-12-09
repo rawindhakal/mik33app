@@ -1,7 +1,6 @@
 // About Screen — exact match to Screenshot 22, featuring official mig33 branding & live Beta version.
-import { State } from '../app.js';
+import { State, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { showLegalModal } from './settings.js';
 import { $, esc } from '../ui.js';
 
 export function renderAbout(root) {
@@ -15,7 +14,7 @@ export function renderAbout(root) {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="ab-back">←</button>
           <h2>About</h2>
-          <span></span>
+          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
 
@@ -57,6 +56,6 @@ export function renderAbout(root) {
   `;
 
   $('#ab-back', root).onclick = () => Tabs.goBack();
-  $('#ab-eula', root).onclick = () => showLegalModal('Terms of Use (EULA)', 'mig33 has zero tolerance for harassment, scams, impersonation, hate speech, or objectionable content. Respect fellow members and follow community guidelines.');
-  $('#ab-priv', root).onclick = () => showLegalModal('Privacy Policy', 'mig33 respects your privacy and stores only the account, preference, and direct-message data required to power your social experience.');
+  $('#ab-eula', root).onclick = () => openTab('legal_terms');
+  $('#ab-priv', root).onclick = () => openTab('legal_privacy');
 }

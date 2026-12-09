@@ -6,6 +6,39 @@ import '../core/theme.dart';
 import '../core/version.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
+import 'main_shell.dart';
+
+void _openGlobalMenu(BuildContext context, AppState app) {
+  final scaf = Scaffold.maybeOf(context);
+  if (scaf?.hasDrawer == true) {
+    scaf!.openDrawer();
+    return;
+  }
+  showGeneralDialog(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Menu',
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (dCtx, _, _) => Align(
+      alignment: Alignment.centerLeft,
+      child: Material(
+        color: Colors.transparent,
+        child: MigDrawer(
+          app: app,
+          onNavigate: (Widget screen) {
+            Navigator.of(dCtx).pop();
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+          },
+        ),
+      ),
+    ),
+    transitionBuilder: (_, anim, _, child) => SlideTransition(
+      position: Tween(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+  );
+}
 
 /// Shared Curved Gradient Header for all v2 secondary screens (Screenshots 2, 11–22).
 class MigCurvedHeader extends StatelessWidget {
@@ -52,6 +85,7 @@ class MigCurvedHeader extends StatelessWidget {
                 ),
               ),
               ...actions,
+              headerActionBtn(Icons.menu_rounded, () => _openGlobalMenu(context, app)),
             ],
           ),
         ),
@@ -132,6 +166,8 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
         return ['gift', 'credit', 'level_up', 'achievement'].contains(a.type);
       case 'system':
         return ['system', 'announcement'].contains(a.type);
+      case 'archived':
+        return true;
       default:
         return true;
     }
@@ -248,13 +284,15 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
       builder: (_, _) {
         final pal = MigPalette.of(context);
         final acc = MigAccent.of(widget.app.accentKey);
-        final list = widget.app.alerts.where(_matches).toList();
+        final isArchivedTab = _filter == 'archived';
+        final list = (isArchivedTab ? widget.app.archivedAlerts : widget.app.alerts).where(_matches).toList();
         const filters = [
           ('all', 'All'),
           ('mentions', 'Mentions'),
           ('social', 'Social'),
           ('rewards', 'Rewards'),
           ('system', 'System'),
+          ('archived', 'Archived'),
         ];
 
         return Scaffold(
@@ -289,14 +327,15 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                     border: Border.all(color: pal.border),
                     boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 14, offset: Offset(0, 4))],
                   ),
-                  child: Row(
-                    children: filters.map((f) {
-                      final active = _filter == f.$1;
-                      return Expanded(
-                        child: GestureDetector(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: filters.map((f) {
+                        final active = _filter == f.$1;
+                        return GestureDetector(
                           onTap: () => setState(() => _filter = f.$1),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                             decoration: BoxDecoration(
                               gradient: active ? acc.gradient : null,
                               borderRadius: BorderRadius.circular(999),
@@ -313,9 +352,9 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ),
               ),
@@ -366,18 +405,25 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                                             : '🔔';
 
                             return Dismissible(
-                              key: ValueKey('alert_${a.id}'),
-                              direction: DismissDirection.endToStart,
+                              key: ValueKey('alert_${isArchivedTab ? 'arch' : 'act'}_${a.id}'),
+                              direction: isArchivedTab ? DismissDirection.none : DismissDirection.endToStart,
                               background: Container(
                                 alignment: Alignment.centerRight,
                                 padding: const EdgeInsets.only(right: 18),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEF4444),
+                                  color: const Color(0xFFF59E0B),
                                   borderRadius: BorderRadius.circular(18),
                                 ),
-                                child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text('Archive', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                                    SizedBox(width: 6),
+                                    Icon(Icons.archive_outlined, color: Colors.white),
+                                  ],
+                                ),
                               ),
-                              onDismissed: (_) => widget.app.deleteAlert(a.id),
+                              onDismissed: (_) => widget.app.archiveAlert(a.id),
                               child: InkWell(
                                 onTap: () => _openAlert(a),
                                 borderRadius: BorderRadius.circular(18),
@@ -449,7 +495,13 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                                         ),
                                       ),
                                       const SizedBox(width: 6),
-                                      if (a.type == 'gift' && gi != null && gi.isNotEmpty)
+                                      if (isArchivedTab)
+                                        TextButton(
+                                          onPressed: () => widget.app.unarchiveAlert(a.id),
+                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+                                          child: const Text('Restore', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                        )
+                                      else if (a.type == 'gift' && gi != null && gi.isNotEmpty)
                                         Container(
                                           width: 44,
                                           height: 44,
@@ -1420,14 +1472,6 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                   subtitle: Text('Manage push notifications', style: TextStyle(fontSize: 12, color: pal.muted)),
                                   trailing: Icon(Icons.chevron_right_rounded, color: pal.muted),
                                 ),
-                                Divider(height: 1, color: pal.border),
-                                ListTile(
-                                  onTap: _showVerifyDialog,
-                                  leading: _icBox('☑️', const Color(0xFFE0F2FE)),
-                                  title: Text('Verify profile', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
-                                  subtitle: Text('Apply for the verified badge', style: TextStyle(fontSize: 12, color: pal.muted)),
-                                  trailing: Icon(Icons.chevron_right_rounded, color: pal.muted),
-                                ),
                               ],
                             ),
                           ),
@@ -1562,7 +1606,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                 ),
                                 Divider(height: 1, color: pal.border),
                                 ListTile(
-                                  onTap: () => _showLegalDialog(context, 'Terms of Use (EULA)', 'mig33 has zero tolerance for harassment, scams, impersonation, hate speech, or objectionable content. Accounts violating community rules may be muted or permanently suspended.'),
+                                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LegalDocScreen(app: widget.app, kind: 'terms'))),
                                   leading: _icBox('📄', const Color(0xFFF1F5F9)),
                                   title: Text('Terms of Use (EULA)', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
                                   subtitle: Text('Zero tolerance for objectionable content', style: TextStyle(fontSize: 12, color: pal.muted)),
@@ -1570,7 +1614,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                 ),
                                 Divider(height: 1, color: pal.border),
                                 ListTile(
-                                  onTap: () => _showLegalDialog(context, 'Privacy Policy', 'mig33 stores only your account profile, private DM messages, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.'),
+                                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LegalDocScreen(app: widget.app, kind: 'privacy'))),
                                   leading: _icBox('🛡️', const Color(0xFFF1F5F9)),
                                   title: Text('Privacy Policy', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
                                   subtitle: Text('How we handle your data', style: TextStyle(fontSize: 12, color: pal.muted)),
@@ -1617,50 +1661,41 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
   void _showMpinDialog() {
     final pw = TextEditingController();
     final pin = TextEditingController();
+    String? errTxt;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_hasPin ? 'Change MPIN' : 'Set MPIN'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: pw, obscureText: true, decoration: const InputDecoration(labelText: 'Account Password')),
-            const SizedBox(height: 10),
-            TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'New 4–6 Digit MPIN')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          if (_hasPin)
-            TextButton(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(_hasPin ? 'Change MPIN' : 'Set MPIN'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: pw, obscureText: true, decoration: const InputDecoration(labelText: 'Account Password')),
+              const SizedBox(height: 10),
+              TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'New 4–6 Digit MPIN')),
+              if (errTxt != null) ...[
+                const SizedBox(height: 6),
+                Text(errTxt!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
               onPressed: () async {
                 try {
-                  await widget.app.api.post('/credits/pin', {'currentPassword': pw.text, 'disable': true});
-                  if (mounted) setState(() => _hasPin = false);
+                  await widget.app.api.post('/credits/pin', {'currentPassword': pw.text, 'pin': pin.text.trim()});
+                  if (mounted) setState(() => _hasPin = true);
                   await widget.app.refreshMe();
                   if (ctx.mounted) Navigator.pop(ctx);
-                  widget.app.showToast('MPIN disabled');
                 } catch (e) {
-                  widget.app.showToast(e.toString(), isError: true);
+                  setD(() => errTxt = e.toString());
                 }
               },
-              child: const Text('Disable', style: TextStyle(color: Color(0xFFDC2626))),
+              child: const Text('Save MPIN'),
             ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                await widget.app.api.post('/credits/pin', {'currentPassword': pw.text, 'pin': pin.text.trim()});
-                if (mounted) setState(() => _hasPin = true);
-                await widget.app.refreshMe();
-                if (ctx.mounted) Navigator.pop(ctx);
-                widget.app.showToast('MPIN saved!');
-              } catch (e) {
-                widget.app.showToast(e.toString(), isError: true);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1818,34 +1853,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
       final now = DateTime.now().toIso8601String();
       await widget.app.api.patch('/community/settings', {'security': {'delete_requested_at': now}});
       if (mounted) setState(() => _sec['delete_requested_at'] = now);
-      widget.app.showToast('Account deletion scheduled (7-day grace window)');
     }
-  }
-
-  void _showVerifyDialog() {
-    final ctrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Verify Profile'),
-        content: TextField(controller: ctrl, maxLines: 3, decoration: const InputDecoration(hintText: 'Why are you applying for a verified badge?')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                await widget.app.api.post('/community/verify-request', {'reason': ctrl.text.trim()});
-                if (ctx.mounted) Navigator.pop(ctx);
-                widget.app.showToast('Verification request submitted!');
-              } catch (e) {
-                widget.app.showToast(e.toString(), isError: true);
-              }
-            },
-            child: const Text('Submit'),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _icBox(String ic, Color bg) => Container(width: 36, height: 36, alignment: Alignment.center, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)), child: Text(ic, style: const TextStyle(fontSize: 17)));
@@ -1882,10 +1890,11 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   ];
 
   static const _guides = [
-    ('⚔️', 'Royale Battle', 'Continuous 24/7 card showdown! Bet Knight vs Shadow or bonus hands (Jutt, Color, Run, Double Run, Tirel).'),
-    ('🃏', 'LowCard', 'Type /lowcard <bet> in any room. Join with !j and draw with !d — lowest card drops each round!'),
+    ('⚔️', 'Game Arena', 'Continuous 24/7 card showdown! Bet Red vs Blue or bonus hands (Jutt, Color, Run, Double Run, Tirel).'),
+    ('🃏', 'LowCard', 'Type /lowcard <bet> in any room (min 20K in Big Game). Join with !j and draw with !d — lowest card drops!'),
     ('🎲', 'Dice', 'Type /dice <bet> to start. Players join (!j) and roll 2d6 (!r) — highest total wins the pot.'),
     ('👑', 'Teen Patti', 'Type /teenpatti <bet> for a 3-card poker showdown with See, Bet, Raise, Show & Pack controls.'),
+    ('🏏', 'Cricket', 'Type /cricket <bet> for a 1-Over (6 balls) challenge. Use !bat to swing for 1–6 runs and dodge wickets!'),
   ];
 
   static const _cmds = [
@@ -1894,7 +1903,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     ('/lowcard <bet>', 'Start a LowCard game (!j join, !d draw)'),
     ('/dice <bet>', 'Start a Dice game (!j join, !r roll)'),
     ('/teenpatti <bet>', 'Start a Teen Patti 3-card showdown'),
-    ('/royalebattle', 'Launch the 24/7 Royale Battle arena'),
+    ('/cricket <bet>', 'Start a 1-Over Cricket match (!j join, !bat swing)'),
+    ('/royalebattle', 'Launch the 24/7 Game Arena'),
     ('/me <action>', 'Send a styled emote action line'),
     ('/kick / /mute / /lock', 'Room moderation commands for Room Admin & Mods'),
   ];
@@ -2073,14 +2083,14 @@ class AboutV2Screen extends StatelessWidget {
                         leading: const Text('📄', style: TextStyle(fontSize: 20)),
                         title: Text('Terms of Use (EULA)', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
                         trailing: Icon(Icons.chevron_right_rounded, color: pal.muted),
-                        onTap: () => _showLegalDialog(context, 'Terms of Use (EULA)', 'mig33 has zero tolerance for harassment, scams, impersonation, hate speech, or objectionable content. Respect fellow members and follow community guidelines.'),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LegalDocScreen(app: app, kind: 'terms'))),
                       ),
                       Divider(height: 1, color: pal.border),
                       ListTile(
                         leading: const Text('🛡️', style: TextStyle(fontSize: 20)),
                         title: Text('Privacy Policy', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
                         trailing: Icon(Icons.chevron_right_rounded, color: pal.muted),
-                        onTap: () => _showLegalDialog(context, 'Privacy Policy', 'mig33 stores only your account profile, private DM messages, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.'),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LegalDocScreen(app: app, kind: 'privacy'))),
                       ),
                     ],
                   ),
@@ -2096,15 +2106,397 @@ class AboutV2Screen extends StatelessWidget {
   }
 }
 
-void _showLegalDialog(BuildContext context, String title, String body) {
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
-      content: Text(body, style: const TextStyle(height: 1.5)),
-      actions: [
-        ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-      ],
-    ),
-  );
+// ============================================================================
+// SEPARATE TERMS OF USE & PRIVACY POLICY WINDOW (Synced from Admin Panel)
+// ============================================================================
+class LegalDocScreen extends StatefulWidget {
+  final AppState app;
+  final String kind; // 'terms' | 'privacy'
+  const LegalDocScreen({super.key, required this.app, required this.kind});
+
+  @override
+  State<LegalDocScreen> createState() => _LegalDocScreenState();
+}
+
+class _LegalDocScreenState extends State<LegalDocScreen> {
+  bool _loading = true;
+  String _text = '';
+  String? _updatedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await widget.app.api.get('/community/legal');
+      if (!mounted) return;
+      setState(() {
+        _text = widget.kind == 'terms'
+            ? (res['terms'] ?? '').toString()
+            : (res['privacy'] ?? '').toString();
+        _updatedAt = res['updatedAt']?.toString();
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _text = widget.kind == 'terms'
+              ? 'mig33 has zero tolerance for harassment, scams, impersonation, hate speech, or illegal content. Accounts violating community rules may be muted or permanently suspended.'
+              : 'mig33 stores only your account profile, private DM messages, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    final isTerms = widget.kind == 'terms';
+    final title = isTerms ? 'Terms of Use (EULA)' : 'Privacy Policy';
+    return Scaffold(
+      backgroundColor: pal.bg,
+      body: Column(
+        children: [
+          MigCurvedHeader(app: widget.app, title: title),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 34),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: pal.card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: pal.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(isTerms ? '📜' : '🛡️', style: const TextStyle(fontSize: 22)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: pal.ink)),
+                                    if (_updatedAt != null && _updatedAt!.isNotEmpty)
+                                      Text('Updated $_updatedAt', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SelectableText(
+                            _text,
+                            style: TextStyle(fontSize: 14, height: 1.6, color: pal.ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// UNLIMITED CREDIT TRANSFER + MANDATORY MPIN SAFETY SCREEN
+// ============================================================================
+class TransferCreditsScreen extends StatefulWidget {
+  final AppState app;
+  final String? prefillUsername;
+  const TransferCreditsScreen({super.key, required this.app, this.prefillUsername});
+
+  @override
+  State<TransferCreditsScreen> createState() => _TransferCreditsScreenState();
+}
+
+class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
+  final _toCtrl = TextEditingController();
+  final _amtCtrl = TextEditingController();
+  final _pinCtrl = TextEditingController();
+  final _setupPwCtrl = TextEditingController();
+  final _setupPinCtrl = TextEditingController();
+
+  bool _busy = false;
+  bool _setupBusy = false;
+  String? _statusMsg;
+  bool _statusOk = false;
+  String? _setupMsg;
+  bool _setupOk = false;
+  List<Map<String, dynamic>> _history = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.prefillUsername != null && widget.prefillUsername!.isNotEmpty) {
+      _toCtrl.text = widget.prefillUsername!.replaceFirst(RegExp(r'^@'), '');
+    }
+    _loadHistory();
+  }
+
+  @override
+  void dispose() {
+    _toCtrl.dispose();
+    _amtCtrl.dispose();
+    _pinCtrl.dispose();
+    _setupPwCtrl.dispose();
+    _setupPinCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final res = await widget.app.api.get('/credits/history');
+      if (!mounted) return;
+      setState(() {
+        _history = ((res['history'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveMpin() async {
+    final pin = _setupPinCtrl.text.trim();
+    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+      setState(() { _setupMsg = 'MPIN must be 4 to 6 digits.'; _setupOk = false; });
+      return;
+    }
+    setState(() { _setupBusy = true; _setupMsg = null; });
+    try {
+      await widget.app.api.post('/credits/pin', {'currentPassword': _setupPwCtrl.text, 'pin': pin});
+      await widget.app.refreshMe();
+      if (mounted) {
+        setState(() {
+          _setupMsg = 'MPIN enabled! You can now transfer credits safely.';
+          _setupOk = true;
+          _setupPwCtrl.clear();
+          _setupPinCtrl.clear();
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() { _setupMsg = e.toString(); _setupOk = false; });
+    } finally {
+      if (mounted) setState(() => _setupBusy = false);
+    }
+  }
+
+  Future<void> _sendTransfer() async {
+    final username = _toCtrl.text.trim().replaceFirst(RegExp(r'^@'), '');
+    final amount = int.tryParse(_amtCtrl.text.trim()) ?? 0;
+    final pin = _pinCtrl.text.trim();
+    if (username.isEmpty) {
+      setState(() { _statusMsg = 'Enter a recipient username.'; _statusOk = false; });
+      return;
+    }
+    if (amount < 1) {
+      setState(() { _statusMsg = 'Enter a positive amount.'; _statusOk = false; });
+      return;
+    }
+    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+      setState(() { _statusMsg = 'Enter your 4–6 digit MPIN.'; _statusOk = false; });
+      return;
+    }
+    setState(() { _busy = true; _statusMsg = null; });
+    try {
+      await widget.app.api.post('/credits/transfer', {
+        'username': username,
+        'amount': amount,
+        'pin': pin,
+      });
+      await widget.app.refreshMe();
+      await _loadHistory();
+      if (mounted) {
+        setState(() {
+          _statusMsg = 'Sent $amount migCredit to @$username!';
+          _statusOk = true;
+          _amtCtrl.clear();
+          _pinCtrl.clear();
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() { _statusMsg = e.toString(); _statusOk = false; });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.app,
+      builder: (_, _) {
+        final pal = MigPalette.of(context);
+        final acc = MigAccent.of(widget.app.accentKey);
+        final u = widget.app.me;
+        final hasPin = u?.hasTransferPin ?? false;
+        final bal = u?.mikCredit ?? 0;
+
+        return Scaffold(
+          backgroundColor: pal.bg,
+          body: Column(
+            children: [
+              MigCurvedHeader(app: widget.app, title: 'Transfer Credits'),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 34),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Available Balance', style: TextStyle(fontSize: 12, color: pal.muted, fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 2),
+                                  Text('💳 $bal migCredit', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: pal.ink)),
+                                  const SizedBox(height: 2),
+                                  Text('Unlimited transfers · MPIN protected', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: hasPin ? const Color(0x2010B981) : const Color(0x20F59E0B),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                hasPin ? '🔒 MPIN Active' : '⚠️ Set MPIN',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: hasPin ? const Color(0xFF059669) : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      if (!hasPin) ...[
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: pal.card,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0x66F59E0B)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text('🔒 Set your 4–6 digit MPIN first', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFFB45309))),
+                              const SizedBox(height: 4),
+                              Text('For your safety, all credit transfers require your MPIN.', style: TextStyle(fontSize: 12, color: pal.muted)),
+                              const SizedBox(height: 10),
+                              TextField(controller: _setupPwCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Account Password')),
+                              const SizedBox(height: 8),
+                              TextField(controller: _setupPinCtrl, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'Choose 4–6 Digit MPIN', counterText: '')),
+                              if (_setupMsg != null) ...[
+                                const SizedBox(height: 8),
+                                Text(_setupMsg!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _setupOk ? const Color(0xFF15803D) : const Color(0xFFDC2626))),
+                              ],
+                              const SizedBox(height: 10),
+                              ElevatedButton(
+                                onPressed: _setupBusy ? null : _saveMpin,
+                                style: ElevatedButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white),
+                                child: Text(_setupBusy ? 'Saving…' : 'Save MPIN'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Send Credits', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: pal.ink)),
+                            const SizedBox(height: 10),
+                            TextField(controller: _toCtrl, decoration: const InputDecoration(labelText: 'Recipient Username')),
+                            const SizedBox(height: 8),
+                            TextField(controller: _amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount (No Limit)')),
+                            const SizedBox(height: 8),
+                            TextField(controller: _pinCtrl, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, enabled: hasPin, decoration: const InputDecoration(labelText: '🔒 4–6 Digit MPIN', counterText: '')),
+                            if (_statusMsg != null) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: _statusOk ? const Color(0x1A22C55E) : const Color(0x1AEF4444),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  _statusMsg!,
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _statusOk ? const Color(0xFF15803D) : const Color(0xFFDC2626)),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              onPressed: (!hasPin || _busy) ? null : _sendTransfer,
+                              style: ElevatedButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
+                              child: Text(_busy ? 'Sending…' : 'Transfer Credits', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+                      Text('Recent Transfers', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: pal.muted)),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+                        child: _history.isEmpty
+                            ? Padding(padding: const EdgeInsets.all(18), child: Center(child: Text('No transfers yet.', style: TextStyle(color: pal.muted))))
+                            : Column(
+                                children: [
+                                  for (int i = 0; i < _history.take(20).length; i++) ...[
+                                    if (i > 0) Divider(height: 1, color: pal.border),
+                                    Builder(builder: (_) {
+                                      final h = _history[i];
+                                      final sent = h['senderId'] == u?.id;
+                                      return ListTile(
+                                        dense: true,
+                                        title: Text(sent ? 'Sent to @${h['toUsername'] ?? ''}' : 'Received from @${h['fromUsername'] ?? ''}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 13)),
+                                        subtitle: Text((h['createdAt'] ?? '').toString(), style: TextStyle(color: pal.muted, fontSize: 11)),
+                                        trailing: Text(
+                                          '${sent ? '-' : '+'}${h['amount'] ?? 0}',
+                                          style: TextStyle(fontWeight: FontWeight.w900, color: sent ? const Color(0xFFDC2626) : const Color(0xFF16A34A)),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ],
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

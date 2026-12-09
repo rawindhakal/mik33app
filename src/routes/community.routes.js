@@ -5,7 +5,7 @@
 // - Contests & Official Announcements
 // - Notification, Privacy, Security Settings, Blocked Users, Verify & Merchant Requests
 import { Router } from 'express';
-import { db } from '../db.js';
+import { db, getSetting } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { isAdmin } from '../perms.js';
 import { publicUser } from '../auth.js';
@@ -93,14 +93,16 @@ function detectCountry(room) {
 function detectGameTag(room, activeGame) {
   if (activeGame?.game) {
     const g = String(activeGame.game).toLowerCase();
-    if (g.includes('royale')) return { code: 'royale', label: 'Royale Battle', icon: '⚔️' };
-    if (g.includes('lowcard')) return { code: 'lowcard', label: 'LowCard', icon: '🃏' };
+    if (g.includes('royale') || g.includes('arena')) return { code: 'royale', label: 'Game Arena', icon: '⚔️' };
+    if (g.includes('lowcard') || g.includes('big game')) return { code: 'lowcard', label: 'LowCard', icon: '🃏' };
+    if (g.includes('cricket')) return { code: 'cricket', label: 'Cricket', icon: '🏏' };
     if (g.includes('teen')) return { code: 'teenpatti', label: 'Teen Patti', icon: '👑' };
     if (g.includes('dice')) return { code: 'dice', label: 'Dice', icon: '🎲' };
   }
   const hay = `${room.name || ''} ${room.slug || ''} ${room.category || ''} ${room.description || ''}`.toLowerCase();
-  if (hay.includes('royale')) return { code: 'royale', label: 'Royale Battle', icon: '⚔️' };
-  if (hay.includes('lowcard')) return { code: 'lowcard', label: 'LowCard', icon: '🃏' };
+  if (hay.includes('royale') || hay.includes('game arena')) return { code: 'royale', label: 'Game Arena', icon: '⚔️' };
+  if (hay.includes('lowcard') || hay.includes('big game')) return { code: 'lowcard', label: 'LowCard', icon: '🃏' };
+  if (hay.includes('cricket')) return { code: 'cricket', label: 'Cricket', icon: '🏏' };
   if (hay.includes('teen patti') || hay.includes('teenpatti')) return { code: 'teenpatti', label: 'Teen Patti', icon: '👑' };
   if (hay.includes('dice')) return { code: 'dice', label: 'Dice', icon: '🎲' };
   return null;
@@ -544,4 +546,13 @@ communityRouter.post('/merchant-request', authRequired, (req, res) => {
   db.prepare("INSERT INTO merchant_requests (user_id, business_name, contact, note, status) VALUES (?, ?, ?, ?, 'pending')")
     .run(req.user.id, businessName, contact, note);
   res.json({ ok: true, status: 'pending' });
+});
+
+// --- 9. Live Terms of Use & Privacy Policy (Admin-editable) ---
+communityRouter.get('/legal', (_req, res) => {
+  res.json({
+    terms: getSetting('legal_terms', ''),
+    privacy: getSetting('legal_privacy', ''),
+    updatedAt: getSetting('legal_updated_at', ''),
+  });
 });

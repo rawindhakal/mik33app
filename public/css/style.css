@@ -2887,11 +2887,14 @@ tr:hover td { background: #f3fafe; }
   line-height: 1;
   margin-top: 1px;
 }
-/* 4-Color Nepali Taas Deck: Pana (♥) Red, Bhotey (♠) Black, Chidi (♣) Yellow, Itta (♦) Green */
+/* 4-Colour Deck (default): ♥ Red, ♠ Black, ♦ Blue, ♣ Green */
 .gk-mini-card.suit-h, .gk-card.face.suit-h, .gk-mini-card.red, .gk-card.face.red { color: #dc2626 !important; }
 .gk-mini-card.suit-s, .gk-card.face.suit-s, .gk-mini-card.blk, .gk-card.face.blk { color: #0f172a !important; }
-.gk-mini-card.suit-c, .gk-card.face.suit-c { color: #d49b00 !important; }
-.gk-mini-card.suit-d, .gk-card.face.suit-d { color: #16a34a !important; }
+.gk-mini-card.suit-d, .gk-card.face.suit-d { color: #2563eb !important; }
+.gk-mini-card.suit-c, .gk-card.face.suit-c { color: #16a34a !important; }
+/* Classic 2-Colour Deck override */
+body.two-color-deck .gk-mini-card.suit-d, body.two-color-deck .gk-card.face.suit-d { color: #dc2626 !important; }
+body.two-color-deck .gk-mini-card.suit-c, body.two-color-deck .gk-card.face.suit-c { color: #0f172a !important; }
 
 /* Live Overlapped Bidding Strip in Royale Battle */
 .rb-live-bets {
@@ -3534,31 +3537,34 @@ html[data-theme="dark"] {
   border: 2px solid var(--accent);
 }
 
-/* Floating 4-Tab Pill Bar straddling curved header */
+/* Floating Horizontal Pill Bar straddling curved header (Primary + Open Rooms) */
 .shell-pill-nav {
   position: absolute;
   left: 50%;
   bottom: -24px;
   transform: translateX(-50%);
-  width: calc(100% - 28px);
-  max-width: 680px;
+  width: calc(100% - 24px);
+  max-width: 780px;
   background: var(--v2-card);
   border-radius: 999px;
-  padding: 5px 6px;
+  padding: 5px 7px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  justify-content: flex-start;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
   box-shadow: var(--v2-pill-shadow);
   border: 1px solid var(--v2-border);
 }
+.shell-pill-nav::-webkit-scrollbar { display: none; }
 .spn-btn {
   position: relative;
   border: 0;
   background: transparent;
   color: var(--muted, #64748b);
   height: 40px;
-  padding: 0 14px;
+  padding: 0 13px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -3568,21 +3574,76 @@ html[data-theme="dark"] {
   font-size: 13.5px;
   cursor: pointer;
   transition: all 0.18s ease;
-  flex: 1;
+  flex: 1 0 auto;
 }
 .spn-btn .spn-label { display: none; white-space: nowrap; }
 .spn-btn.active {
   background: var(--accent-grad);
   color: #ffffff;
-  flex: 1.75;
-  padding: 0 16px;
+  flex: 1.35 0 auto;
+  padding: 0 15px;
   box-shadow: 0 4px 12px rgba(0, 166, 232, 0.28);
 }
 .spn-btn.active .spn-label { display: inline; }
 @media (min-width: 640px) {
   .spn-btn .spn-label { display: inline; }
-  .spn-btn.active { flex: 1.25; }
 }
+.spn-rooms-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding-left: 4px;
+  border-left: 1px solid var(--v2-border);
+}
+.spn-rooms-strip.hidden { display: none; }
+.spn-room-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid var(--v2-border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.spn-room-pill.active {
+  background: var(--accent-grad);
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(0, 166, 232, 0.28);
+}
+.spn-room-pill.blink { animation: pulseDot 1s infinite; }
+.spn-rp-main {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 0 10px;
+  height: 100%;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  max-width: 138px;
+}
+.spn-room-pill.active .spn-rp-main { color: #ffffff; }
+.spn-rp-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spn-rp-x {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  height: 100%;
+  padding: 0 9px 0 4px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.spn-room-pill.active .spn-rp-x { color: rgba(255, 255, 255, 0.9); }
 .spn-dot {
   position: absolute;
   top: 7px;
@@ -4771,3 +4832,130 @@ html[data-theme="dark"] {
 .v2-av-thumb svg { width: 100%; height: 100%; }
 .v2-av-none { font-size: 28px; color: var(--muted); }
 .v2-av-lbl { font-size: 12px; font-weight: 800; color: var(--ink); text-align: center; }
+
+/* Beta 9 UI additions */
+#toasts { display: none !important; }
+.drw-rw-box {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+.drw-rw-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  margin-bottom: 5px;
+}
+.drw-rw-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fde047, #f59e0b);
+  transition: width 0.3s ease;
+}
+
+.mx-rw-parts {
+  color: var(--ink);
+  font-size: 12.2px;
+  line-height: 1.45;
+}
+.msg.ga-hidden { display: none !important; }
+.mx-bet-bot { color: #15803d !important; font-weight: 900; }
+.mx-msg-bet { color: #0284c7 !important; font-weight: 600; }
+[data-theme="dark"] .mx-bet-bot { color: #4ade80 !important; }
+[data-theme="dark"] .mx-msg-bet { color: #38bdf8 !important; }
+.mx-scroll-btn.has-new {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+
+/* Screenshot 2 Game Arena ... Menu */
+.rb-dot-menu-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.18);
+}
+.rb-dot-menu {
+  position: fixed;
+  width: min(300px, calc(100vw - 24px));
+  background: var(--v2-card, #fff);
+  border: 1px solid var(--v2-border, #e2e8f0);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22);
+  padding: 6px 0;
+  overflow: hidden;
+  max-height: 82vh;
+  overflow-y: auto;
+}
+.rb-dm-sec {
+  padding: 6px 14px 4px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.rb-dm-muted { padding: 6px 14px; font-size: 12px; color: var(--muted); }
+.rb-dm-div { height: 1px; background: var(--v2-border, #e2e8f0); margin: 4px 0; }
+.rb-dm-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.rb-dm-item:hover { background: rgba(148, 163, 184, 0.12); }
+.rb-dm-ic { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+.rb-dm-toggle { justify-content: space-between; }
+.rb-dm-sub { display: block; font-size: 11px; font-weight: 500; color: var(--muted); line-height: 1.3; margin-top: 2px; }
+.rb-dm-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.rb-dm-pill.on { background: rgba(22, 163, 74, 0.16); color: #16a34a; }
+
+/* Cricket Game Felt Scoreboard */
+.crk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.crk-seat {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  padding: 6px 8px;
+  color: #ffffff;
+}
+.crk-seat.turn { border-color: #fde047; background: rgba(250, 204, 21, 0.18); }
+.crk-seat.out { opacity: 0.65; }
+.crk-seat-top { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; }
+.crk-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.crk-badge { font-size: 9.5px; font-weight: 900; padding: 1px 5px; border-radius: 999px; }
+.crk-badge.bat { background: #fde047; color: #0f172a; }
+.crk-badge.out { background: #ef4444; color: #fff; }
+.crk-score { font-size: 11px; opacity: 0.92; font-weight: 700; }
+
+.v2-notif-card { touch-action: pan-y; transition: transform 0.16s ease, opacity 0.16s ease; }
+.v2-notif-card.swiping { transition: none; }

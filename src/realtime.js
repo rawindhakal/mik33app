@@ -85,3 +85,41 @@ export function roomParticipants(roomId) {
 export function roomCount(roomId) {
   return roomPresence.get(roomId)?.size || 0;
 }
+
+// --- Per-room live message & system ring buffer (for continuous minimize sync) ---
+let globalSyncSeq = 0;
+const roomLiveBuffer = new Map(); // roomId -> [{ syncSeq, kind: 'message'|'system', ... }]
+const MAX_ROOM_BUFFER = 160;
+
+export function nextSyncSeq() {
+  return ++globalSyncSeq;
+}
+
+export function latestRoomSeq(roomId) {
+  const buf = roomLiveBuffer.get(Number(roomId));
+  return buf && buf.length ? buf[buf.length - 1].syncSeq : globalSyncSeq;
+}
+
+export function recordRoomEvent(roomId, entry) {
+  const rid = Number(roomId);
+  if (!rid || !entry) return null;
+  const syncSeq = entry.syncSeq || nextSyncSeq();
+  const stamped = { ...entry, syncSeq };
+  let buf = roomLiveBuffer.get(rid);
+  if (!buf) {
+    buf = [];
+    roomLiveBuffer.set(rid, buf);
+  }
+  buf.push(stamped);
+  if (buf.length > MAX_ROOM_BUFFER) {
+    buf.splice(0, buf.length - MAX_ROOM_BUFFER);
+  }
+  return stamped;
+}
+
+export function getRoomEventsSince(roomId, sinceSeq = 0, limit = 80) {
+  const buf = roomLiveBuffer.get(Number(roomId)) || [];
+  const s = Number(sinceSeq) || 0;
+  const filtered = s > 0 ? buf.filter((e) => e.syncSeq > s) : buf.slice(-limit);
+  return filtered.slice(-limit);
+}

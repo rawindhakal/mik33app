@@ -198,19 +198,8 @@ export function clockTime(iso) {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-// Toasts: notifications live exclusively in migAlerts; only blocking errors surface briefly.
-export function toast(msg, kind = '') {
-  if (kind !== 'err') return;
-  const host = $('#toasts');
-  if (!host) return;
-  const node = el(`<div class="toast ${kind}">${esc(msg)}</div>`);
-  host.appendChild(node);
-  setTimeout(() => {
-    node.style.transition = 'opacity .3s';
-    node.style.opacity = '0';
-    setTimeout(() => node.remove(), 300);
-  }, 3200);
-}
+// Toasts removed: notifications live in migAlerts and forms use inline status banners.
+export function toast() {}
 
 // Modal --------------------------------------------------------------------
 export function modal(title, bodyHtml, { okText = 'Save', onOk, okClass = 'btn-primary' } = {}) {

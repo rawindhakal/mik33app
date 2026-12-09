@@ -56,7 +56,6 @@ class MigColors {
       case 'away':
         return away;
       case 'busy':
-        return busy;
       case 'dnd':
         return dnd;
       default:

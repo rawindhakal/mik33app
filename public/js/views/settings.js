@@ -20,7 +20,7 @@ export async function renderSettings(root) {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="st-back">←</button>
           <h2>Settings</h2>
-          <span></span>
+          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
       <div class="v2-page v2-sub-body" id="st-body"><div class="v2-empty">Loading settings…</div></div>
@@ -64,14 +64,6 @@ function paint() {
       <button class="v2-set-row clickable" id="st-notif">
         <span class="v2-set-ic" style="background:#dbeafe">🔔</span>
         <span class="v2-set-txt"><b>Notification Settings</b><small>Manage push notifications</small></span>
-        <span class="v2-chev">›</span>
-      </button>
-      <button class="v2-set-row clickable" id="st-verify">
-        <span class="v2-set-ic" style="background:#e0f2fe">☑️</span>
-        <span class="v2-set-txt">
-          <b>Verify profile</b>
-          <small>${cfg.verifyStatus === 'pending' ? 'Application submitted — pending review' : 'Apply for the verified badge'}</small>
-        </span>
         <span class="v2-chev">›</span>
       </button>
     </div>
@@ -166,7 +158,6 @@ function paint() {
   `;
 
   $('#st-notif', body).onclick = () => openTab('notif_settings');
-  $('#st-verify', body).onclick = openVerifyModal;
   $('#st-appear', body).onclick = openAppearanceModal;
   $('#st-night', body).onchange = (e) => {
     setThemePref(e.target.checked ? 'dark' : 'light');
@@ -179,7 +170,7 @@ function paint() {
     const k = inp.dataset.priv;
     cfg.privacy[k] = inp.checked;
     try { await api.patch('/community/settings', { privacy: { [k]: inp.checked } }); }
-    catch (e) { toast(e.message, 'err'); }
+    catch {}
   }));
 
   $('#st-2fa', body).onclick = async () => {
@@ -187,22 +178,20 @@ function paint() {
     try {
       await api.patch('/community/settings', { security: { two_factor_enabled: next } });
       cfg.security.two_factor_enabled = next;
-      toast(next ? 'Two-factor authentication enabled!' : 'Two-factor authentication disabled', 'ok');
       paint();
-    } catch (e) { toast(e.message, 'err'); }
+    } catch {}
   };
 
   $('#st-mpin', body).onclick = openMpinModal;
   $('#st-secq', body).onclick = openSecQuestionModal;
   $('#st-pw', body).onclick = openPasswordModal;
   $('#st-blocked', body).onclick = openBlockedModal;
-  $('#st-eula', body).onclick = () => showLegalModal('Terms of Use (EULA)', 'mig33 has zero tolerance for harassment, scams, impersonation, hate speech, or illegal content. Accounts violating community rules may be muted or permanently suspended.');
-  $('#st-priv', body).onclick = () => showLegalModal('Privacy Policy', 'mig33 stores only your account profile, messages in private DMs, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.');
+  $('#st-eula', body).onclick = () => openTab('legal_terms');
+  $('#st-priv', body).onclick = () => openTab('legal_privacy');
   $('#st-del-acc', body).onclick = async () => {
     if (cfg.security.delete_requested_at) {
       await api.patch('/community/settings', { security: { delete_requested_at: null } });
       cfg.security.delete_requested_at = null;
-      toast('Account deletion cancelled', 'ok');
       paint();
       return;
     }
@@ -210,26 +199,8 @@ function paint() {
     const now = new Date().toISOString();
     await api.patch('/community/settings', { security: { delete_requested_at: now } });
     cfg.security.delete_requested_at = now;
-    toast('Deletion scheduled (7-day grace window)', 'ok');
     paint();
   };
-}
-
-function openVerifyModal() {
-  modal('Verify Profile', `
-    <p class="muted" style="font-size:13px;margin:0 0 10px">Tell the mig33 team why you are applying for a verified community badge.</p>
-    <div class="field"><label>Reason / Community Role</label><textarea id="vf-reason" rows="3" placeholder="e.g. Room owner, tournament host, long-time mig33 member…"></textarea></div>
-    <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="vf-go" style="flex:1">Submit Application</button></div>`, (bg, close) => {
-    $('#vf-go', bg).onclick = async () => {
-      try {
-        await api.post('/community/verify-request', { reason: $('#vf-reason', bg).value.trim() });
-        cfg.verifyStatus = 'pending';
-        toast('Verification request submitted!', 'ok');
-        close();
-        paint();
-      } catch (e) { toast(e.message, 'err'); }
-    };
-  });
 }
 
 function openAppearanceModal() {
@@ -264,34 +235,21 @@ function openMpinModal() {
   modal(cfg.hasTransferPin ? 'Change MPIN' : 'Set MPIN', `
     <div class="field"><label>Account Password</label><input id="mp-pw" type="password" placeholder="Current password"/></div>
     <div class="field"><label>New 4–6 Digit MPIN</label><input id="mp-pin" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234"/></div>
+    <div id="mp-err" style="color:#dc2626;font-size:12.5px;margin-bottom:8px;display:none"></div>
     <div class="row">
       <button class="btn-ghost" data-close style="flex:1">Cancel</button>
-      ${cfg.hasTransferPin ? '<button class="btn-danger" id="mp-off" style="flex:1">Disable</button>' : ''}
       <button class="btn-primary" id="mp-go" style="flex:1">Save MPIN</button>
     </div>`, (bg, close) => {
+    const showErr = (m) => { const e = $('#mp-err', bg); if (e) { e.textContent = m; e.style.display = 'block'; } };
     $('#mp-go', bg).onclick = async () => {
       try {
         await api.post('/credits/pin', { currentPassword: $('#mp-pw', bg).value, pin: $('#mp-pin', bg).value.trim() });
         cfg.hasTransferPin = true;
         await refreshMe();
-        toast('MPIN saved!', 'ok');
         close();
         paint();
-      } catch (e) { toast(e.message, 'err'); }
+      } catch (e) { showErr(e.message); }
     };
-    const offBtn = $('#mp-off', bg);
-    if (offBtn) {
-      offBtn.onclick = async () => {
-        try {
-          await api.post('/credits/pin', { currentPassword: $('#mp-pw', bg).value, disable: true });
-          cfg.hasTransferPin = false;
-          await refreshMe();
-          toast('MPIN disabled', 'ok');
-          close();
-          paint();
-        } catch (e) { toast(e.message, 'err'); }
-      };
-    }
   });
 }
 
@@ -306,17 +264,18 @@ function openSecQuestionModal() {
       </select>
     </div>
     <div class="field"><label>Answer</label><input id="sq-a" placeholder="Your secret answer"/></div>
+    <div id="sq-err" style="color:#dc2626;font-size:12.5px;margin-bottom:8px;display:none"></div>
     <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="sq-go" style="flex:1">Save</button></div>`, (bg, close) => {
     $('#sq-go', bg).onclick = async () => {
       const a = $('#sq-a', bg).value.trim();
-      if (a.length < 2) return toast('Enter an answer', 'err');
+      const err = $('#sq-err', bg);
+      if (a.length < 2) { if (err) { err.textContent = 'Enter an answer (min 2 chars)'; err.style.display = 'block'; } return; }
       try {
         await api.patch('/community/settings', { security: { security_question: $('#sq-q', bg).value, security_answer_set: true } });
         cfg.security.security_answer_set = true;
-        toast('Security question saved!', 'ok');
         close();
         paint();
-      } catch (e) { toast(e.message, 'err'); }
+      } catch (e) { if (err) { err.textContent = e.message; err.style.display = 'block'; } }
     };
   });
 }
@@ -325,13 +284,13 @@ function openPasswordModal() {
   modal('Change Password', `
     <div class="field"><label>Current Password</label><input id="cp-old" type="password"/></div>
     <div class="field"><label>New Password (min 6 chars)</label><input id="cp-new" type="password" minlength="6"/></div>
+    <div id="cp-err" style="color:#dc2626;font-size:12.5px;margin-bottom:8px;display:none"></div>
     <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="cp-go" style="flex:1">Update Password</button></div>`, (bg, close) => {
     $('#cp-go', bg).onclick = async () => {
       try {
         await api.patch('/users/me/password', { currentPassword: $('#cp-old', bg).value, newPassword: $('#cp-new', bg).value });
-        toast('Password updated!', 'ok');
         close();
-      } catch (e) { toast(e.message, 'err'); }
+      } catch (e) { const err = $('#cp-err', bg); if (err) { err.textContent = e.message; err.style.display = 'block'; } }
     };
   });
 }

@@ -80,7 +80,7 @@
           </button>
         </div>
 
-        <!-- Floating 4-Tab Pill Bar straddling the curved header (Screenshots 3-10) -->
+        <!-- Floating Horizontal Pill Bar straddling the curved header (Primary Tabs + Open Rooms) -->
         <nav class="shell-pill-nav" id="shell-pill-nav" aria-label="Primary navigation">
           <button class="spn-btn active" data-primary="hub" title="Home">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>
@@ -99,10 +99,11 @@
             <span class="spn-label">Chats</span>
             <span class="spn-dot hidden" id="chats-open-dot"></span>
           </button>
+          <div id="shell-open-pills" class="spn-rooms-strip"></div>
         </nav>
       </header>
 
-      <!-- Open Room Switcher Strip (auto-shown when inside a chatroom/DM so multi-room tabs stay instant) -->
+      <!-- Legacy bar kept hidden (open rooms now live inline inside #shell-open-pills) -->
       <div class="tabbar hidden" id="tabbar"></div>
 
       <!-- Active View Pane Host -->

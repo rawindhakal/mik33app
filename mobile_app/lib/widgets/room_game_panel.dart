@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../core/app_state.dart';
 import '../core/theme.dart';
 
 /// Exact MigX palette constants measured from migxapp.com (adaptive via MigPalette)
@@ -30,6 +31,7 @@ class PlayingCardWidget extends StatelessWidget {
   final String slotLabel;
   final double width;
   final double height;
+  final bool fourColor;
 
   const PlayingCardWidget({
     super.key,
@@ -42,6 +44,7 @@ class PlayingCardWidget extends StatelessWidget {
     this.slotLabel = '✓',
     this.width = 40,
     this.height = 56,
+    this.fourColor = true,
   });
 
   static ({String rank, String suit, bool isRed})? parseCardString(String? raw) {
@@ -113,18 +116,19 @@ class PlayingCardWidget extends StatelessWidget {
     }
 
     Color suitColor(String s) {
-      switch (s) {
-        case '♥':
-          return const Color(0xFFDC2626); // Pana -> Red
-        case '♠':
-          return const Color(0xFF0F172A); // Bhotey -> Black
-        case '♣':
-          return const Color(0xFFD49B00); // Chidi -> Yellow
-        case '♦':
-          return const Color(0xFF16A34A); // Itta -> Green
-        default:
-          return isRed ? const Color(0xFFDC2626) : const Color(0xFF0F172A);
+      if (fourColor) {
+        switch (s) {
+          case '♥':
+            return const Color(0xFFDC2626); // Red
+          case '♠':
+            return const Color(0xFF0F172A); // Black
+          case '♦':
+            return const Color(0xFF2563EB); // Blue
+          case '♣':
+            return const Color(0xFF16A34A); // Green
+        }
       }
+      return isRed ? const Color(0xFFDC2626) : const Color(0xFF0F172A);
     }
 
     final fg = suitColor(suit!);
@@ -172,6 +176,7 @@ class FlipPlayingCard extends StatefulWidget {
   final Duration delay;
   final Duration duration;
   final bool initialRevealed;
+  final bool fourColor;
 
   const FlipPlayingCard({
     super.key,
@@ -184,6 +189,7 @@ class FlipPlayingCard extends StatefulWidget {
     this.delay = Duration.zero,
     this.duration = const Duration(milliseconds: 950),
     this.initialRevealed = false,
+    this.fourColor = true,
   });
 
   @override
@@ -252,6 +258,7 @@ class _FlipPlayingCardState extends State<FlipPlayingCard> with SingleTickerProv
                 lowest: widget.lowest,
                 width: widget.width,
                 height: widget.height,
+                fourColor: widget.fourColor,
               )
             : PlayingCardWidget(
                 faceDown: true,
@@ -363,6 +370,7 @@ class _CountdownRing extends StatelessWidget {
 /// Exact MigX-cloned Non-Scrollable Responsive Game Panel for Royale Battle,
 /// LowCard (emerald felt + 40x56 cards), Teen Patti (oval felt + 22x30.8 cards), and Dice.
 class RoomGamePanel extends StatefulWidget {
+  final AppState? app;
   final Map<String, dynamic> game;
   final Map<String, dynamic>? teenPattiHand;
   final int? selfUserId;
@@ -372,6 +380,7 @@ class RoomGamePanel extends StatefulWidget {
 
   const RoomGamePanel({
     super.key,
+    this.app,
     required this.game,
     this.teenPattiHand,
     this.selfUserId,
@@ -581,6 +590,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     if (type == 'lowcard') return _buildLowcard(secs, compact);
     if (type == 'dice') return _buildDice(secs, compact);
     if (type == 'teenpatti') return _buildTeenPatti(secs, compact);
+    if (type == 'cricket') return _buildCricket(secs, compact);
     return const SizedBox.shrink();
   }
 
@@ -593,6 +603,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     required String meta,
     bool pillGold = false,
     bool showStop = true,
+    VoidCallback? onMenuTap,
   }) {
     return Container(
       height: 32,
@@ -635,6 +646,10 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             ),
           ] else
             const Spacer(),
+          if (onMenuTap != null) ...[
+            _circleIc(Icons.more_horiz_rounded, pal, onMenuTap),
+            const SizedBox(width: 3),
+          ],
           _circleIc(Icons.keyboard_arrow_down_rounded, pal, widget.onToggleCollapse),
           if (showStop) ...[
             const SizedBox(width: 3),
@@ -674,6 +689,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     final pool = (g['pool'] is num) ? (g['pool'] as num).toInt() : 0;
     final selInfo = _rbSelected != null ? _optLabels[_rbSelected] : null;
     final revealComplete = rev != null && _revealDone;
+    final noWinners = revealComplete && (rev['noWinners'] == true || ((rev['winners'] as List?)?.isEmpty ?? true));
 
     return Container(
       color: pal.bg,
@@ -686,15 +702,16 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             pal: pal,
             secs: secs,
             totalSecs: _totalSecs,
-            title: 'Royale Battle',
+            title: 'Game Arena',
             pill: isBetting
                 ? 'Bets open'
                 : revealComplete
-                    ? '${(rev['winSide'] ?? '').toString().toUpperCase()} wins'
+                    ? (noWinners ? 'No one wins' : '${(rev['winSide'] ?? '').toString().toUpperCase()} wins')
                     : 'Revealing…',
             pillGold: revealComplete,
             meta: pool > 0 ? 'pool ${_fmtK(pool)}' : '',
             showStop: false,
+            onMenuTap: () => _showGameArenaMenu(pal, g),
           ),
           const SizedBox(height: 4),
 
@@ -832,7 +849,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                     : isBetting
                         ? '🪙 Tap an option, then bet'
                         : revealComplete
-                            ? '🏆 ${(rev['winSide'] ?? '').toString().toUpperCase()} won (${rev['winHandName'] ?? ''})'
+                            ? (noWinners ? 'No one wins' : '🏆 ${(rev['winSide'] ?? '').toString().toUpperCase()} won (${rev['winHandName'] ?? ''})')
                             : '🃏 Revealing cards…',
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 10.5),
               ),
@@ -1015,6 +1032,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                       delay: Duration(milliseconds: waitMs),
                       duration: Duration(milliseconds: sched.dur),
                       initialRevealed: already,
+                      fourColor: widget.app?.gaFourColor ?? true,
                     ),
                   );
                 }),
@@ -1419,6 +1437,347 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                     _tpPillBtn('Show', const Color(0xFF22C55E), () => widget.onCommand('!show')),
                     _tpPillBtn('Pack', const Color(0xFF334155), () => widget.onCommand('!pack')),
                   ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showGameArenaMenu(MigPalette pal, Map<String, dynamic> g) {
+    final app = widget.app;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: pal.card,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final openOthers = (app?.openChats.values ?? []).where((s) => s.room.id != app?.activeChatRoomId).toList();
+          final soundsOn = app?.gaSounds ?? true;
+          final chatOn = app?.gaChatMsgs ?? true;
+          final fourOn = app?.gaFourColor ?? true;
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('YOUR ROOMS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: pal.muted, letterSpacing: 0.6)),
+                  const SizedBox(height: 4),
+                  if (openOthers.isEmpty)
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('No other open rooms', style: TextStyle(color: pal.muted, fontSize: 13)))
+                  else
+                    for (final s in openOthers.take(4))
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Text('🎮', style: TextStyle(fontSize: 18)),
+                        title: Text(s.room.name, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          app?.switchToChat(s.room.id);
+                        },
+                      ),
+                  const Divider(),
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.table_chart_outlined),
+                    title: Text('Live score', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showLiveScoreDialog(pal, g);
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.monetization_on_outlined),
+                    title: Text("Everyone's bets", style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showEveryoneBetsDialog(pal, g);
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: Text('Quick rules', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showDialog(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          title: const Text('📖 Quick Rules — Game Arena'),
+                          content: const Text(
+                            '• Each round deals 3 cards to Red and 3 to Blue.\n'
+                            '• Bet Red or Blue (1.8×) or predict the winning hand category (2.5× to 150×).\n'
+                            '• Category bets pay ONLY when the winning side holds that hand.\n'
+                            '• If nobody wins their bet, result shows "No one wins".',
+                          ),
+                          actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Got it'))],
+                        ),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.help_outline_rounded),
+                    title: Text('How to play — full guide', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showDialog(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          title: const Text('❓ How to Play — Full Guide'),
+                          content: const Text(
+                            '1. Side Bets: Pick Red or Blue (1.8× payout).\n\n'
+                            '2. Hand Multipliers (Highest → Lowest):\n'
+                            '• Tirel (Trio): 150×\n'
+                            '• Double Run (Pure Sequence): 100×\n'
+                            '• Run (Sequence): 15×\n'
+                            '• Color (Flush): 10×\n'
+                            '• Jutt (Pair): 2.5×\n\n'
+                            '3. Toggle Four-colour deck below for ♦ blue and ♣ green.',
+                          ),
+                          actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Close'))],
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Game sounds', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                    value: soundsOn,
+                    onChanged: (v) async {
+                      await app?.setGaPref('sounds', v);
+                      setS(() {});
+                    },
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Game messages in chat', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                    value: chatOn,
+                    onChanged: (v) async {
+                      await app?.setGaPref('chat', v);
+                      setS(() {});
+                    },
+                  ),
+                  const Divider(),
+                  Text('CARDS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: pal.muted, letterSpacing: 0.6)),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Four-colour deck', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                    subtitle: Text('♦ blue and ♣ green — easier to tell suits apart at a glance.', style: TextStyle(color: pal.muted, fontSize: 12)),
+                    value: fourOn,
+                    onChanged: (v) async {
+                      await app?.setGaPref('fourcolor', v);
+                      setS(() {});
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showLiveScoreDialog(MigPalette pal, Map<String, dynamic> g) {
+    final t = g['tallies'] is Map ? Map<String, dynamic>.from(g['tallies'] as Map) : const <String, dynamic>{};
+    final hs = g['handStats'] is Map ? Map<String, dynamic>.from(g['handStats'] as Map) : const <String, dynamic>{};
+    showDialog(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('📊 Live Score — Game Arena'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Red: ${t['red'] ?? 0}', style: const TextStyle(color: _Mx.red, fontWeight: FontWeight.w900)),
+                Text('Blue: ${t['blue'] ?? 0}', style: const TextStyle(color: _Mx.blue, fontWeight: FontWeight.w900)),
+              ],
+            ),
+            const Divider(),
+            for (final e in [
+              ('Tirel', hs['tirel'] ?? 0),
+              ('Double Run', hs['doublerun'] ?? 0),
+              ('Run', hs['run'] ?? 0),
+              ('Color', hs['color'] ?? 0),
+              ('Jutt', hs['jutt'] ?? 0),
+              ('High Card', hs['highcard'] ?? 0),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [Text(e.$1), Text('${e.$2}', style: const TextStyle(fontWeight: FontWeight.w800))],
+                ),
+              ),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Close'))],
+      ),
+    );
+  }
+
+  void _showEveryoneBetsDialog(MigPalette pal, Map<String, dynamic> g) {
+    final list = ((g['allBettors'] ?? g['bettorsSummary']) as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const [];
+    showDialog(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text("🪙 Everyone's Bets"),
+        content: SizedBox(
+          width: 300,
+          child: list.isEmpty
+              ? const Text('No bets placed yet this round.')
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final x = list[i];
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text((x['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                  if ((x['parts'] ?? '').toString().isNotEmpty)
+                                    Text((x['parts'] ?? '').toString(), style: TextStyle(fontSize: 12, color: pal.muted)),
+                                ],
+                              ),
+                            ),
+                            Text('${x['total'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Close'))],
+      ),
+    );
+  }
+
+  // --- 5. CRICKET OVER CHALLENGE GUI ---------------------------------------
+  Widget _buildCricket(int secs, bool compact) {
+    final pal = MigPalette.of(context);
+    final g = widget.game;
+    final state = (g['state'] ?? 'joining').toString();
+    final players = (g['players'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const [];
+    final bet = (g['bet'] is num) ? (g['bet'] as num).toInt() : 0;
+    final pot = (g['pot'] is num) ? (g['pot'] as num).toInt() : 0;
+    final maxBalls = (g['ballsPerOver'] is num) ? (g['ballsPerOver'] as num).toInt() : 6;
+    final turnUid = g['turnUserId'];
+    final me = players.where((p) => p['id'] == widget.selfUserId).firstOrNull;
+    final canJoin = state == 'joining' && me == null;
+    final canBat = state == 'playing' && me != null && me['out'] != true && ((me['balls'] is num ? (me['balls'] as num).toInt() : 0) < maxBalls);
+
+    return Container(
+      color: pal.bg,
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _gameHeader(
+            pal: pal,
+            secs: secs,
+            totalSecs: _totalSecs,
+            title: '🏏 Cricket',
+            pill: g['isSuperOver'] == true ? 'Super Over' : (state == 'joining' ? 'Bet $bet' : 'Over $maxBalls balls'),
+            meta: '${players.length} players · pot ${_fmtK(pot)}',
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [_Mx.feltTop, _Mx.feltBot]),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _Mx.feltBorder),
+            ),
+            child: Column(
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: players.map((p) {
+                    final isTurn = p['id'] == turnUid;
+                    final isOut = p['out'] == true;
+                    return Container(
+                      width: 136,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isTurn ? const Color(0x30FACC15) : Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: isTurn ? const Color(0xFFFDE047) : Colors.white24),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text((p['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5)),
+                              ),
+                              if (isOut)
+                                const Text('OUT', style: TextStyle(color: Color(0xFFFCA5A5), fontSize: 9.5, fontWeight: FontWeight.w900))
+                              else if (isTurn)
+                                const Text('🏏', style: TextStyle(fontSize: 11)),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${p['runs'] ?? 0} runs · ${p['balls'] ?? 0}/$maxBalls balls',
+                            style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+                if ((g['lastOutcome'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text((g['lastOutcome'] ?? '').toString(), style: const TextStyle(color: Color(0xFFFEF08A), fontSize: 11, fontWeight: FontWeight.w800), textAlign: TextAlign.center),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (canJoin)
+                _tpPillBtn('🏏 Join Cricket ($bet)', _Mx.coral, () => widget.onCommand('!j'))
+              else if (canBat)
+                _tpPillBtn('🏏 Swing Bat (!bat)', _Mx.coral, () => widget.onCommand('!bat'))
+              else
+                Text(
+                  state == 'joining'
+                      ? 'Joined — waiting for toss…'
+                      : (g['turnName'] != null ? '⏳ ${g['turnName']} batting' : 'Match in progress'),
+                  style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700),
+                ),
+            ],
           ),
         ],
       ),

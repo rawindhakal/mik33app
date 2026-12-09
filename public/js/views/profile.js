@@ -15,8 +15,8 @@ const GENDER_OPTS = { '': '— select —', male: 'Male', female: 'Female', othe
 const STATUS_MODES = [
   ['online', '🟢', 'Online'],
   ['away', '🟡', 'Away'],
-  ['busy', '🔴', 'Busy'],
-  ['dnd', '⛔', 'Do Not Disturb'],
+  ['dnd', '🔴', 'DND'],
+  ['offline', '⚫', 'Offline'],
 ];
 
 let activeSub = 'overview';
@@ -58,6 +58,7 @@ export async function renderProfile(root) {
       <div class="sub">@${esc(u.username)} · Level ${u.level}</div>
       <span class="spacer"></span>
       <button class="btn-ghost btn-sm" id="pf-logout">Log out</button>
+      <button class="btn-ghost btn-sm" data-open-drawer title="Menu">☰</button>
     </div>
     <div class="view-body">
       <!-- Interactive MigX-Style Profile Cover & Hero -->
@@ -87,7 +88,7 @@ export async function renderProfile(root) {
             <div class="pf-bio">${u.bio ? esc(u.bio) : '<span class="muted">Tap Edit below to add a bio…</span>'}</div>
             <div class="pf-mood-row">
               ${STATUS_MODES.map(([k, ic, lbl]) => `
-                <button class="pf-mood-chip ${u.status === k ? 'active' : ''}" data-mood="${k}">${ic} ${lbl}</button>`).join('')}
+                <button class="pf-mood-chip ${(u.status === 'busy' ? 'dnd' : u.status) === k ? 'active' : ''}" data-mood="${k}">${ic} ${lbl}</button>`).join('')}
             </div>
             <div class="pf-xp-row">
               <span>Level <b>${p.level}</b></span>
@@ -240,25 +241,25 @@ async function paintSubPanel(panel, root) {
           <div class="card">
             <h3>💸 Transfer Coins (migCredit)</h3>
             <div class="muted" style="font-size:12.5px;margin-bottom:10px">
-              Balance: <b>💳 ${(u.mikCredit ?? 0).toLocaleString()}</b> ·
-              ${lim.unlimited ? 'Unlimited daily transfers' : `Daily limit: <b>${lim.left}/${lim.dailyLimit}</b> left today`}
+              Balance: <b>💳 ${(u.mikCredit ?? 0).toLocaleString()}</b> · Unlimited transfers (MPIN required)
             </div>
             <div class="field"><label>Recipient Username</label><input id="tx-to" placeholder="@username"/></div>
             <div class="field"><label>Amount (migCredit)</label><input id="tx-amt" type="number" min="1" placeholder="100"/></div>
-            ${hasPin ? `<div class="field"><label>🔒 Transfer PIN (4–6 digits)</label><input id="tx-pin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter your Transfer PIN"/></div>` : ''}
-            <button class="btn-primary" id="tx-send" style="width:100%">Send Coins</button>
+            <div class="field"><label>🔒 4–6 Digit MPIN</label><input id="tx-pin" type="password" inputmode="numeric" maxlength="6" placeholder="${hasPin ? 'Enter your MPIN' : 'Set MPIN first on the right →'}" ${!hasPin ? 'disabled' : ''}/></div>
+            <div id="tx-err" style="font-size:12.5px;margin-bottom:8px;display:none"></div>
+            <button class="btn-primary" id="tx-send" style="width:100%" ${!hasPin ? 'disabled' : ''}>Send Coins</button>
           </div>
 
           <div class="card">
-            <h3>🔒 Transfer PIN Protection</h3>
+            <h3>🔒 MPIN Safety Lock</h3>
             <div class="muted" style="font-size:12.5px;margin-bottom:10px">
-              Status: <b style="color:${hasPin ? 'var(--ok)' : 'var(--brand-2)'}">${hasPin ? 'Enabled (PIN required to send coins)' : 'Disabled (recommended to enable)'}</b>
+              Status: <b style="color:${hasPin ? 'var(--ok)' : '#dc2626'}">${hasPin ? 'Enabled (Required for every transfer)' : 'Required — set a 4–6 digit MPIN to send credits'}</b>
             </div>
-            ${hasPin ? `<div class="field"><label>Current PIN or Account Password</label><input id="pin-cur" type="password" placeholder="Verify current PIN or password"/></div>` : `<div class="field"><label>Account Password (optional verify)</label><input id="pin-cur" type="password" placeholder="Optional"/></div>`}
-            <div class="field"><label>${hasPin ? 'New Transfer PIN (4–6 digits)' : 'Set Transfer PIN (4–6 digits)'}</label><input id="pin-new" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234"/></div>
+            ${hasPin ? `<div class="field"><label>Current MPIN or Account Password</label><input id="pin-cur" type="password" placeholder="Verify current MPIN or password"/></div>` : `<div class="field"><label>Account Password</label><input id="pin-cur" type="password" placeholder="Enter account password"/></div>`}
+            <div class="field"><label>${hasPin ? 'New MPIN (4–6 digits)' : 'Set MPIN (4–6 digits)'}</label><input id="pin-new" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234"/></div>
+            <div id="pin-err" style="font-size:12.5px;margin-bottom:8px;display:none"></div>
             <div class="flex" style="gap:8px">
-              <button class="btn-cyan" id="pin-save" style="flex:1">${hasPin ? 'Update PIN' : 'Enable PIN Lock'}</button>
-              ${hasPin ? `<button class="btn-danger" id="pin-disable">Disable PIN</button>` : ''}
+              <button class="btn-cyan" id="pin-save" style="flex:1">${hasPin ? 'Update MPIN' : 'Save MPIN'}</button>
             </div>
           </div>
         </div>
@@ -273,6 +274,7 @@ async function paintSubPanel(panel, root) {
         </div>`;
 
       $('#tx-send', panel).onclick = async () => {
+        const err = $('#tx-err', panel);
         try {
           await api.post('/credits/transfer', {
             to: $('#tx-to', panel).value.trim(),
@@ -280,12 +282,12 @@ async function paintSubPanel(panel, root) {
             pin: $('#tx-pin', panel)?.value || '',
           });
           await refreshMe();
-          toast('Coins transferred!', 'ok');
           renderProfile(root);
-        } catch (e) { toast(e.message, 'err'); }
+        } catch (e) { if (err) { err.textContent = e.message; err.style.color = '#dc2626'; err.style.display = 'block'; } }
       };
 
       $('#pin-save', panel).onclick = async () => {
+        const err = $('#pin-err', panel);
         try {
           const cur = $('#pin-cur', panel).value.trim();
           const nextPin = $('#pin-new', panel).value.trim();
@@ -296,27 +298,9 @@ async function paintSubPanel(panel, root) {
           }
           await api.post('/credits/pin', body);
           await refreshMe();
-          toast('Transfer PIN protection enabled!', 'ok');
           renderProfile(root);
-        } catch (e) { toast(e.message, 'err'); }
+        } catch (e) { if (err) { err.textContent = e.message; err.style.color = '#dc2626'; err.style.display = 'block'; } }
       };
-
-      const disBtn = $('#pin-disable', panel);
-      if (disBtn) {
-        disBtn.onclick = async () => {
-          const cur = $('#pin-cur', panel).value.trim();
-          if (!cur) return toast('Enter your current PIN or password first', 'err');
-          try {
-            const body = { disable: true };
-            if (/^\d{4,6}$/.test(cur)) body.currentPin = cur;
-            else body.currentPassword = cur;
-            await api.post('/credits/pin', body);
-            await refreshMe();
-            toast('Transfer PIN disabled', 'ok');
-            renderProfile(root);
-          } catch (e) { toast(e.message, 'err'); }
-        };
-      }
     } catch (e) { panel.innerHTML = `<div class="card"><div class="muted">${esc(e.message)}</div></div>`; }
     return;
   }

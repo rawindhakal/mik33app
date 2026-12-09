@@ -11,10 +11,16 @@ const QUICK_GAMES = [
   { icon: '🃏', name: 'LowCard', cmd: '/lowcard', needsBet: true, desc: 'Lowest card out each round' },
   { icon: '🎲', name: 'Dice', cmd: '/dice', needsBet: true, desc: 'Highest 2d6 roll wins pot' },
   { icon: '👑', name: 'Teen Patti', cmd: '/teenpatti', needsBet: true, desc: '3-card poker showdown' },
+  { icon: '🏏', name: 'Cricket', cmd: '/cricket', needsBet: true, desc: '1-Over (6 balls) bat vs bat' },
 ];
 
-// roomId -> { room, root, messagesEl, partsEl, headEl, gameBarEl, typing:Map, typingTimer, participants:[] }
+// roomId -> { room, root, messagesEl, ... }
 const views = new Map();
+
+function gaChatMsgsEnabled() {
+  try { return localStorage.getItem('mig33_ga_chat_filter_msgs') !== '0' && localStorage.getItem('mig33_ga_chat_msgs') !== '0'; }
+  catch { return true; }
+}
 
 const FILTER_KEY = 'mig33_game_chat_filter';
 let gameChatFilter = (() => {
@@ -23,21 +29,25 @@ let gameChatFilter = (() => {
 
 function isGameActivityFlood(m) {
   if (!m?.isBot) return false;
-  if (m.gameTag === 'result') return false;
+  if (m.gameTag === 'result' || m.gameTag === 'bet_table') return false;
   if (m.gameTag === 'activity') return true;
   const txt = String(m.content || '');
   // Result & overlapped locked-bets messages ALWAYS stay visible
-  if (/Bets locked|wins with|Hand-category result|WINS|Showdown|won [\d,]+ credits|eliminated|winner/i.test(txt)) return false;
+  if (/Bets locked|wins with|Hand-category result|No one wins|WINS|Showdown|won [\d,]+ credits|eliminated|winner/i.test(txt)) return false;
   // Bet / round-open / join spam gets filtered in Results Only mode
   if (/bet [\d,]+|Bets are OPEN|Arena is now LIVE|joined|drew /i.test(txt)) return true;
   return false;
 }
 
 function applyGameFilterAllViews() {
+  const showGaBot = gaChatMsgsEnabled();
   for (const v of views.values()) {
     $$('[data-gfilter]', v.root).forEach((b) => b.classList.toggle('active', b.dataset.gfilter === gameChatFilter));
     $$('.msg[data-game-activity="1"]', v.messagesEl).forEach((el) => {
       el.classList.toggle('filtered-out', gameChatFilter === 'results');
+    });
+    $$('.msg[data-ga-bot-msg="1"]', v.messagesEl).forEach((el) => {
+      el.classList.toggle('ga-hidden', !showGaBot);
     });
     if (v.pinnedToBottom) scrollToBottom(v, false);
   }
@@ -49,24 +59,67 @@ export function setGameChatFilter(mode) {
   applyGameFilterAllViews();
 }
 
+function bumpSyncCursors(view, ev) {
+  if (!view || !ev) return;
+  const seq = Number(ev.syncSeq || 0);
+  if (seq > (view.lastSyncSeq || 0)) view.lastSyncSeq = seq;
+  const id = Number(ev.id || 0);
+  if (id > (view.lastMsgId || 0)) view.lastMsgId = id;
+}
+
+function applySyncEvent(view, ev) {
+  if (!view || !ev) return;
+  bumpSyncCursors(view, ev);
+  const seq = Number(ev.syncSeq || 0);
+  if (seq && view.seenSeqs.has(seq)) return;
+  if (seq) view.seenSeqs.add(seq);
+  const kind = ev.kind || (ev.content !== undefined ? 'message' : '');
+  if (kind === 'message') {
+    appendMessage(view, ev);
+  } else if (kind === 'system') {
+    sysLine(view, ev.text || '', !!ev.private);
+  } else if (kind === 'joined' || kind === 'left') {
+    if (ev.text) sysLine(view, ev.text, false);
+  }
+}
+
+function applySyncPayload(roomId, payload = {}) {
+  const v = views.get(Number(roomId));
+  if (!v) return;
+  if (payload.game) v.gamePanel?.setGame(payload.game);
+  if (Array.isArray(payload.events) && payload.events.length) {
+    payload.events.forEach((ev) => applySyncEvent(v, ev));
+  } else if (Array.isArray(payload.history) && payload.history.length) {
+    payload.history.forEach((m) => appendMessage(v, m));
+  }
+  if (Array.isArray(payload.participants)) {
+    paintParticipants(v, payload.participants, payload.capacity || null, payload.count ?? payload.participants.length);
+  }
+  const latest = Number(payload.latestSyncSeq || 0);
+  if (latest > (v.lastSyncSeq || 0)) v.lastSyncSeq = latest;
+}
+
 export function rejoinOpenRooms() {
   const roomIds = [...views.keys()];
   if (!roomIds.length || !State.socket?.connected) return;
-  State.socket.emit('room:rejoin', { roomIds }, (ack) => {
+  const sinceSeqs = {};
+  const sinceIds = {};
+  for (const rid of roomIds) {
+    const v = views.get(rid);
+    sinceSeqs[rid] = v?.lastSyncSeq || 0;
+    sinceIds[rid] = v?.lastMsgId || 0;
+  }
+  State.socket.emit('room:rejoin', { roomIds, sinceSeqs, sinceIds }, (ack) => {
     if (!ack?.ok) return;
-    if (ack.games) {
-      for (const [ridStr, game] of Object.entries(ack.games)) {
-        const v = views.get(Number(ridStr));
-        if (v && game) v.gamePanel?.setGame(game);
-      }
-    }
-    if (ack.histories) {
-      for (const [ridStr, hist] of Object.entries(ack.histories)) {
-        const v = views.get(Number(ridStr));
-        if (v && Array.isArray(hist)) {
-          hist.forEach((m) => appendMessage(v, m));
-        }
-      }
+    for (const rid of roomIds) {
+      applySyncPayload(rid, {
+        game: ack.games?.[rid],
+        history: ack.histories?.[rid],
+        events: ack.events?.[rid],
+        participants: ack.participants?.[rid],
+        count: ack.counts?.[rid],
+        latestSyncSeq: ack.latestSyncSeqs?.[rid],
+      });
     }
   });
 }
@@ -92,6 +145,10 @@ export function openRoomTab(room, { activate = true } = {}) {
       capacity: ack.capacity,
       initialGame: ack.game || null,
       history: ack.history || [],
+      recentEvents: ack.recentEvents || [],
+      latestSyncSeq: ack.latestSyncSeq || 0,
+      initialParticipants: ack.participants || [],
+      initialCount: ack.count,
       roomInfo: ack.roomInfo || null,
     };
     Tabs.open({
@@ -109,6 +166,8 @@ export function openRoomTab(room, { activate = true } = {}) {
 export function teardownRoomView(roomId) {
   const v = views.get(roomId);
   v?.resizeObserver?.disconnect();
+  if (v?.typingTimers) v.typingTimers.forEach((t) => clearTimeout(t));
+  clearTimeout(v?.typingTimer);
   v?.gamePanel?.destroy();
   State.socket?.emit('room:leave', { roomId });
   views.delete(roomId);
@@ -124,7 +183,12 @@ function scrollToBottom(view, force = false) {
   const snap = () => {
     box.scrollTop = box.scrollHeight;
     view.pinnedToBottom = true;
-    view.scrollBtnEl?.classList.add('hidden');
+    view.unreadBelow = 0;
+    if (view.scrollBtnEl) {
+      view.scrollBtnEl.classList.add('hidden');
+      view.scrollBtnEl.classList.remove('has-new');
+      view.scrollBtnEl.textContent = '↓ Latest';
+    }
   };
   snap();
   requestAnimationFrame(snap);
@@ -153,6 +217,7 @@ export function mountRoomView(root, room) {
     : `<div class="mx-room-welcome">
          <div class="sys-line"><b class="mx-sys-room">${esc(rName)}:</b> <b>${esc(rName)} ${esc(rIcon)}</b>${rDesc ? `\n${esc(rDesc)}` : ''}</div>
          <div class="sys-line"><b class="mx-sys-room">${esc(rName)}:</b> This chatroom is managed by <b>${esc(rOwner)}</b></div>
+         <div class="sys-line mx-rw-parts" data-welcome-parts>Currently in room: loading…</div>
          ${rAnn ? `<div class="sys-line"><b class="mx-sys-room">${esc(rName)}:</b> 📢  (Announcement): ${esc(rAnn)}</div>` : ''}
        </div>`;
 
@@ -211,17 +276,24 @@ export function mountRoomView(root, room) {
     miniGameEl: $('[data-minigame]', root),
     gameSubheadEl: $('[data-gamesubhead]', root),
     typingEl: $('[data-typing]', root),
+    welcomePartsEl: $('[data-welcome-parts]', root),
     mentionEl: $('[data-mentions]', root),
     replyBarEl: $('[data-replybar]', root),
     replyTo: null,
     mentionIdx: 0,
     mentionList: [],
     typing: new Map(),
+    typingTimers: new Map(),
     typingTimer: null,
     participants: [],
     pinnedToBottom: true,
+    unreadBelow: 0,
+    lastSyncSeq: Number(room.latestSyncSeq || 0),
+    lastMsgId: 0,
+    seenSeqs: new Set(),
     resizeObserver: null,
   };
+  if (!dm && view.typingEl) view.typingEl.style.display = 'none';
   view.gamePanel = createGamePanelController(view, (cmd) => sendRaw(room.id, cmd));
   views.set(room.id, view);
 
@@ -230,7 +302,14 @@ export function mountRoomView(root, room) {
     const b = view.messagesEl;
     const atBottom = b.scrollHeight - b.scrollTop - b.clientHeight < 80;
     view.pinnedToBottom = atBottom;
-    if (atBottom) view.scrollBtnEl?.classList.add('hidden');
+    if (atBottom) {
+      view.unreadBelow = 0;
+      if (view.scrollBtnEl) {
+        view.scrollBtnEl.classList.add('hidden');
+        view.scrollBtnEl.classList.remove('has-new');
+        view.scrollBtnEl.textContent = '↓ Latest';
+      }
+    }
   }, { passive: true });
   if (view.scrollBtnEl) view.scrollBtnEl.onclick = () => scrollToBottom(view, true);
   if (typeof ResizeObserver !== 'undefined') {
@@ -244,9 +323,15 @@ export function mountRoomView(root, room) {
   $$('[data-gfilter]', root).forEach((b) => {
     b.onclick = () => setGameChatFilter(b.dataset.gfilter);
   });
-  // Render persistent DM history (if any) before queued messages
+  // Render persistent history + recent events without duplicates
   if (Array.isArray(room.history) && room.history.length) {
-    room.history.forEach((m) => appendMessage(view, m));
+    room.history.forEach((m) => appendMessage(view, m, true));
+  }
+  if (Array.isArray(room.recentEvents) && room.recentEvents.length) {
+    room.recentEvents.forEach((ev) => applySyncEvent(view, ev));
+  }
+  if (Array.isArray(room.initialParticipants) && room.initialParticipants.length) {
+    paintParticipants(view, room.initialParticipants, room.capacity, room.initialCount ?? room.initialParticipants.length);
   }
   scrollToBottom(view, true);
 
@@ -270,11 +355,7 @@ export function mountRoomView(root, room) {
       const dx = e.changedTouches[0].clientX - sx;
       const dy = e.changedTouches[0].clientY - sy;
       if (Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.7) {
-        const switched = Tabs.switchAdjacentRoom(dx < 0 ? 1 : -1);
-        if (switched) {
-          const activeTab = Tabs.list.find((t) => t.id === Tabs.active);
-          if (activeTab) toast(`Switched to ${activeTab.title}`, 'ok');
-        }
+        Tabs.switchAdjacentRoom(dx < 0 ? 1 : -1);
       }
     }, { passive: true });
   }
@@ -718,18 +799,23 @@ function messageNode(m) {
   }
   const badgeHtml = roleBadge({ role: m.authorRole, roomRole: m.roomRole, isBot: m.isBot });
   const isActivity = isGameActivityFlood(m);
+  const isBetTable = m.gameTag === 'bet_table';
+  const isGaBot = !!(m.isBot && m.gameTag);
   const filteredCls = isActivity && gameChatFilter === 'results' ? 'filtered-out' : '';
+  const gaHiddenCls = isGaBot && !gaChatMsgsEnabled() ? 'ga-hidden' : '';
   const replyHtml = m.replyTo?.username
     ? `<div class="msg-reply-quote"><span class="mrq-ic">↩️</span><b>@${esc(m.replyTo.username)}</b>: <span>${esc(m.replyTo.text || '')}</span></div>`
     : '';
   const canLongPress = isReplyableUserMessage(m);
+  const authorCls = isBetTable ? 'uname u-bot mx-bet-bot' : `uname ${cls}`;
+  const textCls = `msg-text ${m.isDeleted ? 'deleted' : ''} ${isBetTable ? 'mx-msg-bet' : ''}`;
   const node = el(`
-    <div class="msg ${m.isBot ? 'is-bot' : ''} ${filteredCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
+    <div class="msg ${m.isBot ? 'is-bot' : ''} ${isBetTable ? 'is-bet-table' : ''} ${filteredCls} ${gaHiddenCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" data-ga-bot-msg="${isGaBot ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
       ${replyHtml}
       <div class="msg-line">
-        ${badgeHtml}
-        <span class="msg-author uname ${cls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon">:</span>
-        <span class="msg-text ${m.isDeleted ? 'deleted' : ''}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
+        ${isBetTable ? '' : badgeHtml}
+        <span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon">:</span>
+        <span class="${textCls}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
       </div>
       <div class="reactions"></div>
     </div>`);
@@ -798,15 +884,20 @@ function send(roomId) {
   view.pinnedToBottom = true;
   sendRaw(roomId, content, replyPayload);
   scrollToBottom(view, true);
-  State.socket.emit('typing', { roomId, isTyping: false });
+  if (view.room?.isDm) {
+    clearTimeout(view.typingTimer);
+    State.socket.emit('typing', { roomId, isTyping: false });
+  }
 }
 
 function emitTyping(roomId) {
   const view = views.get(roomId);
-  if (!view) return;
+  if (!view || !view.room?.isDm) return;
   State.socket.emit('typing', { roomId, isTyping: true });
   clearTimeout(view.typingTimer);
-  view.typingTimer = setTimeout(() => State.socket.emit('typing', { roomId, isTyping: false }), 1500);
+  view.typingTimer = setTimeout(() => {
+    if (view.room?.isDm) State.socket?.emit('typing', { roomId, isTyping: false });
+  }, 1500);
 }
 
 function sysLine(view, text, isPrivate = false) {
@@ -827,16 +918,28 @@ async function loadParticipants(roomId) {
 
 function paintParticipants(view, participants, capacity, count) {
   view.participants = participants || [];
-  if (!view.partsEl) return;
   if (capacity) view.room.capacity = capacity;
-  view.headEl.textContent = `${count}/${view.room.capacity} online`;
+  const shownCount = count ?? view.participants.length;
+  if (view.headEl) {
+    view.headEl.textContent = view.room.isDm ? 'Direct Message' : `${shownCount}/${view.room.capacity} online`;
+  }
+  if (!view.room.isDm && view.welcomePartsEl) {
+    const listHtml = view.participants.length
+      ? view.participants.map((p) => {
+          const c = unameClass({ id: p.id, role: p.role, roomRole: p.roomRole });
+          return `<span class="uname clickable ${c}" data-viewuser="${p.id}">@${esc(p.username)}</span>`;
+        }).join(', ')
+      : '<span class="muted">No one yet</span>';
+    view.welcomePartsEl.innerHTML = `<b>Currently in room (${view.participants.length}):</b> ${listHtml}`;
+  }
+  if (!view.partsEl) return;
   const host = view.partsEl;
   const room = view.room;
   const iCanMod = State.me.unlocks.isModerator || room.owner_id === State.me.id ||
     participants.find((m) => m.id === State.me.id && ['admin', 'mod'].includes(m.roomRole));
   const iAmOwner = room.owner_id === State.me.id || State.me.unlocks.isAdmin;
 
-  host.innerHTML = `<h4 class="members-head">In room · ${count}/${room.capacity}<button class="members-close" data-parts-close title="Close">✕</button></h4>` +
+  host.innerHTML = `<h4 class="members-head">In room · ${shownCount}/${room.capacity}<button class="members-close" data-parts-close title="Close">✕</button></h4>` +
     participants.map((m) => {
       const cls = unameClass({ id: m.id, role: m.role, roomRole: m.roomRole });
       return `
@@ -886,13 +989,25 @@ function memberMenu(room, userId, name, iAmOwner) {
   }));
 }
 
-function appendMessage(view, m) {
+function appendMessage(view, m, isReplay = false) {
   const box = view.messagesEl;
+  if (!box || !m) return;
+  bumpSyncCursors(view, m);
   if ($(`.msg[data-id="${m.id}"]`, box)) return;
   const isMine = m.userId === State.me.id;
   box.appendChild(messageNode(m));
-  view.typing.delete(m.userId);
-  renderTyping(view);
+  if (view.room?.isDm) {
+    view.typing.delete(m.userId);
+    const tt = view.typingTimers?.get(m.userId);
+    if (tt) { clearTimeout(tt); view.typingTimers.delete(m.userId); }
+    renderTyping(view);
+  }
+  if (!isReplay && !isMine && !view.pinnedToBottom && view.scrollBtnEl) {
+    view.unreadBelow = (view.unreadBelow || 0) + 1;
+    view.scrollBtnEl.textContent = `↓ ${view.unreadBelow} new`;
+    view.scrollBtnEl.classList.add('has-new');
+    view.scrollBtnEl.classList.remove('hidden');
+  }
   scrollToBottom(view, isMine);
 }
 
@@ -961,20 +1076,56 @@ export function chatSocketHandlers(socket) {
     if (view) paintParticipants(view, participants, null, count);
   });
 
-  socket.on('room:system', ({ roomId, text, private: isPriv }) => {
+  socket.on('room:system', ({ roomId, text, private: isPriv, syncSeq }) => {
     const view = views.get(roomId);
-    if (view) sysLine(view, text, !!isPriv);
+    if (view) {
+      if (syncSeq) bumpSyncCursors(view, { syncSeq });
+      sysLine(view, text, !!isPriv);
+    }
   });
 
   socket.on('typing', ({ roomId, userId, username, isTyping }) => {
     const view = views.get(roomId);
-    if (!view || userId === State.me.id) return;
-    isTyping ? view.typing.set(userId, username) : view.typing.delete(userId);
+    if (!view || !view.room?.isDm || userId === State.me.id) return;
+    const prevTimer = view.typingTimers.get(userId);
+    if (prevTimer) { clearTimeout(prevTimer); view.typingTimers.delete(userId); }
+    if (isTyping) {
+      view.typing.set(userId, username);
+      view.typingTimers.set(userId, setTimeout(() => {
+        view.typing.delete(userId);
+        view.typingTimers.delete(userId);
+        renderTyping(view);
+      }, 4000));
+    } else {
+      view.typing.delete(userId);
+    }
     renderTyping(view);
   });
+
+  if (!window.__migChatSyncBound) {
+    window.__migChatSyncBound = true;
+    document.addEventListener('mik:ga-prefs-changed', applyGameFilterAllViews);
+    setInterval(() => {
+      if (!State.socket?.connected || !views.size) return;
+      for (const [rid, v] of views.entries()) {
+        State.socket.emit('room:sync', {
+          roomId: rid,
+          sinceSeq: v.lastSyncSeq || 0,
+          sinceId: v.lastMsgId || 0,
+        }, (ack) => {
+          if (ack?.ok) applySyncPayload(rid, ack);
+        });
+      }
+    }, 12000);
+  }
 }
 
 function renderTyping(view) {
+  if (!view.typingEl) return;
+  if (!view.room?.isDm) {
+    view.typingEl.textContent = '';
+    return;
+  }
   const names = [...view.typing.values()];
   view.typingEl.textContent = names.length
     ? `${names.slice(0, 3).join(', ')} ${names.length === 1 ? 'is' : 'are'} typing…`

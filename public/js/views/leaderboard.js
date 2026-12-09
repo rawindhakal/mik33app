@@ -103,7 +103,10 @@ function paintOverview() {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="lb-back">←</button>
           <h2>Leaderboards</h2>
-          <button class="v2-sh-act" id="lb-ref" title="Refresh">↻</button>
+          <div class="flex" style="gap:4px">
+            <button class="v2-sh-act" id="lb-ref" title="Refresh">↻</button>
+            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
+          </div>
         </div>
         <div class="v2-float-tabs three">
           ${[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([k, lbl]) => `
@@ -169,6 +172,7 @@ function paintDetail() {
           <div class="flex" style="gap:4px">
             <button class="v2-sh-act" id="lbd-ref" title="Refresh">↻</button>
             <button class="v2-sh-act" id="lbd-info" title="About rankings">?</button>
+            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
           </div>
         </div>
         <div class="v2-float-tabs three">

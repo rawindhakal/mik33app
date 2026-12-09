@@ -41,6 +41,7 @@ export function postBuzz({
   roomName = '',
 }) {
   try {
+    if (kind === 'game') return null; // Game wins are removed from Buzz per platform rules
     const u = actor || (actorId ? db.prepare('SELECT id, username, role, avatar, active_frame FROM users WHERE id = ?').get(actorId) : null);
     if (!u || !headline) return null;
 
@@ -89,10 +90,10 @@ export function postBuzz({
 
 export function listBuzz({ filter = 'all', limit = 50, viewerId = null } = {}) {
   const lim = Math.min(80, Math.max(5, Number(limit) || 50));
-  const validKinds = ['gift', 'game', 'level', 'post'];
+  const validKinds = ['gift', 'level', 'post'];
   const rows = validKinds.includes(filter)
     ? db.prepare('SELECT * FROM buzz_feed WHERE kind = ? ORDER BY id DESC LIMIT ?').all(filter, lim)
-    : db.prepare('SELECT * FROM buzz_feed ORDER BY id DESC LIMIT ?').all(lim);
+    : db.prepare("SELECT * FROM buzz_feed WHERE kind != 'game' ORDER BY id DESC LIMIT ?").all(lim);
 
   let likedSet = new Set();
   if (viewerId && rows.length) {

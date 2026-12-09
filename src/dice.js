@@ -6,7 +6,7 @@ import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
 import { setGame, clearGame, gameActive, emitRoomGame } from './games.js';
-import { postBuzz } from './buzz.js';
+import { rollHumanFavor } from './game-rates.js';
 
 const JOIN_MS = Number(process.env.DICE_JOIN_MS) || 25000;
 
@@ -96,12 +96,19 @@ function roll(roomId) {
   }
   game.state = 'rolling';
   let contenders = [...game.players.values()];
-  const lines = [];
-  for (const p of contenders) {
-    const a = d6(), b = d6();
-    p.total = a + b;
-    lines.push(`${p.name} 🎲 ${a}+${b} = *${p.total}*`);
-  }
+  const favor = rollHumanFavor('dice');
+  const rollOne = () => {
+    const ls = [];
+    for (const p of contenders) {
+      let a = d6(), b = d6();
+      if (favor === true && p.id > 0 && a + b < 7) { a = Math.max(a, 3); b = Math.max(b, 4); }
+      else if (favor === false && p.id > 0 && a + b > 7) { a = Math.min(a, 3); b = Math.min(b, 3); }
+      p.total = a + b;
+      ls.push(`${p.name} 🎲 ${a}+${b} = *${p.total}*`);
+    }
+    return ls;
+  };
+  const lines = rollOne();
   botSay(roomId, lines.join('\n'));
 
   // Highest wins; ties reroll among the tied.
@@ -137,15 +144,6 @@ function finish(roomId, winner) {
   }
 
   botSay(roomId, `🏆 *${winner.name}* rolled highest (${winner.total}) and wins *${take} 💳*! (pot ${game.pot}, ${pct}% commission ${commission})`);
-  postBuzz({
-    kind: 'game',
-    actorId: winner.id,
-    icon: '🎲',
-    headline: `@${winner.name} rolled ${winner.total} and won ${take.toLocaleString()} migCredit on Dice!`,
-    detail: `Outrolled ${game.players.size - 1} other player${game.players.size === 2 ? '' : 's'}`,
-    amount: take,
-    roomId,
-  });
   games.delete(roomId);
   clearGame(roomId);
 }

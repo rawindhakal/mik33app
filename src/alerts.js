@@ -44,15 +44,23 @@ export function pushAlert(userId, type, payload = {}) {
   return alert;
 }
 
-export function listAlerts(userId) {
+export function listAlerts(userId, { archived = false, includeAll = false } = {}) {
+  const sql = includeAll
+    ? 'SELECT * FROM alerts WHERE user_id = ? ORDER BY id DESC LIMIT 100'
+    : 'SELECT * FROM alerts WHERE user_id = ? AND COALESCE(is_archived, 0) = ? ORDER BY id DESC LIMIT 60';
+  const rows = includeAll ? db.prepare(sql).all(userId) : db.prepare(sql).all(userId, archived ? 1 : 0);
+  return rows.map((a) => ({
+    id: a.id,
+    type: a.type,
+    body: JSON.parse(a.body || '{}'),
+    isRead: !!a.is_read,
+    isArchived: !!a.is_archived,
+    createdAt: a.created_at,
+  }));
+}
+
+export function archiveAlert(userId, alertId, archived = true) {
   return db
-    .prepare('SELECT * FROM alerts WHERE user_id = ? ORDER BY id DESC LIMIT 50')
-    .all(userId)
-    .map((a) => ({
-      id: a.id,
-      type: a.type,
-      body: JSON.parse(a.body || '{}'),
-      isRead: !!a.is_read,
-      createdAt: a.created_at,
-    }));
+    .prepare('UPDATE alerts SET is_archived = ?, is_read = 1 WHERE id = ? AND user_id = ?')
+    .run(archived ? 1 : 0, alertId, userId);
 }

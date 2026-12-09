@@ -36,6 +36,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scrollCtrl = ScrollController();
   Timer? _typingTimer;
   int _lastMsgCount = 0;
+  int _unreadBelow = 0;
   bool _gameCollapsed = false;
   bool _pinnedToBottom = true;
   bool _showScrollDown = false;
@@ -64,8 +65,11 @@ class _ChatScreenState extends State<ChatScreen> {
     final pos = _scrollCtrl.position;
     final atBottom = (pos.maxScrollExtent - pos.pixels) < 85;
     _pinnedToBottom = atBottom;
-    if (atBottom && _showScrollDown && mounted) {
-      setState(() => _showScrollDown = false);
+    if (atBottom && (_showScrollDown || _unreadBelow > 0) && mounted) {
+      setState(() {
+        _showScrollDown = false;
+        _unreadBelow = 0;
+      });
     }
   }
 
@@ -75,6 +79,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (oldWidget.session.room.id != widget.session.room.id) {
       _pinnedToBottom = true;
       _showScrollDown = false;
+      _unreadBelow = 0;
       _replyingTo = null;
       _mentionQuery = null;
       _mentionStart = -1;
@@ -117,6 +122,7 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
       _pinnedToBottom = true;
+      _unreadBelow = 0;
       if (_showScrollDown && mounted) setState(() => _showScrollDown = false);
     });
   }
@@ -211,7 +217,10 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     }
     _pinnedToBottom = true;
-    widget.app.sendTyping(widget.session.room.id, false);
+    if (widget.session.room.isDm) {
+      _typingTimer?.cancel();
+      widget.app.sendTyping(widget.session.room.id, false);
+    }
     widget.app.sendMessage(widget.session.room.id, txt, replyTo: replyPayload);
     _scrollToBottom(force: true);
   }
@@ -726,6 +735,32 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1.5, horizontal: 4),
+            child: RichText(
+              text: TextSpan(
+                style: baseStyle,
+                children: [
+                  TextSpan(text: 'Currently in room (${s.participants.length}): ', style: boldStyle),
+                  if (s.participants.isEmpty)
+                    const TextSpan(text: 'loading…')
+                  else
+                    for (int i = 0; i < s.participants.length; i++) ...[
+                      if (i > 0) const TextSpan(text: ', '),
+                      TextSpan(
+                        text: '@${s.participants[i].username}',
+                        style: TextStyle(
+                          color: pal.isDark
+                              ? _darkRoleColor(s.participants[i].role, s.participants[i].roomRole, false, s.participants[i].id == widget.app.me?.id)
+                              : MigColors.usernameColor(role: s.participants[i].role, roomRole: s.participants[i].roomRole, isBot: false, isSelf: s.participants[i].id == widget.app.me?.id),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                ],
+              ),
+            ),
+          ),
           if (rAnn.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 1.5, horizontal: 4),
@@ -818,9 +853,12 @@ class _ChatScreenState extends State<ChatScreen> {
     final room = s.room;
     final hasOpenGame = s.gameState != null && !_gameCollapsed;
     final filterResultsOnly = !room.isDm && widget.app.gameChatFilter == 'results';
-    final visibleMessages = filterResultsOnly
-        ? s.messages.where((m) => !_isGameActivityFlood(m)).toList()
-        : s.messages;
+    final hideGaBot = !room.isDm && !widget.app.gaChatMsgs;
+    final visibleMessages = s.messages.where((m) {
+      if (filterResultsOnly && _isGameActivityFlood(m)) return false;
+      if (hideGaBot && (m.author?.isBot ?? false) && m.gameTag.isNotEmpty) return false;
+      return true;
+    }).toList();
     final showWelcome = !room.isDm;
     final maxGameH = MediaQuery.sizeOf(context).height * 0.48;
     final canDeleteRoom = !room.isSystem &&
@@ -832,9 +870,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final insetBottom = MediaQuery.viewInsetsOf(context).bottom;
     if (s.messages.length != _lastMsgCount) {
+      final delta = (s.messages.length - _lastMsgCount).clamp(0, 99);
       final lastMsg = s.messages.isNotEmpty ? s.messages.last : null;
       final isMine = lastMsg?.userId == widget.app.me?.id;
       _lastMsgCount = s.messages.length;
+      if (!isMine && !_pinnedToBottom && delta > 0) {
+        _unreadBelow += delta;
+      }
       _scrollToBottom(force: isMine);
     } else if (hasOpenGame != _lastHasGame || insetBottom != _lastInsetBottom) {
       _lastHasGame = hasOpenGame;
@@ -952,18 +994,21 @@ class _ChatScreenState extends State<ChatScreen> {
                     right: 14,
                     bottom: 8,
                     child: Material(
-                      color: MigColors.brand,
+                      color: _unreadBelow > 0 ? const Color(0xFFEF4444) : MigColors.brand,
                       elevation: 3,
                       borderRadius: BorderRadius.circular(999),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(999),
                         onTap: () => _scrollToBottom(force: true),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text('↓ Latest', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                              Text(
+                                _unreadBelow > 0 ? '↓ $_unreadBelow new' : '↓ Latest',
+                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                              ),
                             ],
                           ),
                         ),
@@ -974,7 +1019,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
 
-          if (s.typingUsers.isNotEmpty)
+          if (room.isDm && s.typingUsers.isNotEmpty)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
@@ -1177,11 +1222,13 @@ class _ChatScreenState extends State<ChatScreen> {
                           onSubmitted: (_) => _send(),
                           onChanged: (v) {
                             _updateMentionQuery();
-                            widget.app.sendTyping(room.id, v.isNotEmpty);
-                            _typingTimer?.cancel();
-                            _typingTimer = Timer(const Duration(seconds: 2), () {
-                              widget.app.sendTyping(room.id, false);
-                            });
+                            if (room.isDm) {
+                              widget.app.sendTyping(room.id, v.isNotEmpty);
+                              _typingTimer?.cancel();
+                              _typingTimer = Timer(const Duration(seconds: 2), () {
+                                widget.app.sendTyping(room.id, false);
+                              });
+                            }
                           },
                           decoration: InputDecoration(
                             hintText: 'Type a message…',
@@ -1224,6 +1271,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
                   child: RoomGamePanel(
+                    app: widget.app,
                     game: s.gameState!,
                     teenPattiHand: s.teenPattiHand,
                     selfUserId: widget.app.me?.id,
@@ -1435,12 +1483,15 @@ class _ChatScreenState extends State<ChatScreen> {
       );
     }
 
-    final botLabel = m.botDisplayName.isNotEmpty
-        ? m.botDisplayName
-        : (a?.displayName.isNotEmpty == true ? a!.displayName : 'BOT');
+    final botLabel = m.gameTag == 'bet_table'
+        ? (m.botDisplayName.isNotEmpty ? m.botDisplayName : 'Game Arena Bot')
+        : (m.botDisplayName.isNotEmpty
+            ? m.botDisplayName
+            : (a?.displayName.isNotEmpty == true ? a!.displayName : 'BOT'));
     final displayAuthor = isBot ? botLabel : (a?.username ?? 'user');
     final colonColor = isBot ? botNameColor : const Color(0xFF64748B);
     final myId = widget.app.me?.id;
+    final isBetTable = m.gameTag == 'bet_table';
 
     final canLongPress = !isBot && !m.isDeleted;
     return InkWell(
@@ -1494,6 +1545,14 @@ class _ChatScreenState extends State<ChatScreen> {
                     TextSpan(
                       text: 'message deleted',
                       style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic),
+                    )
+                  else if (isBetTable)
+                    TextSpan(
+                      text: _formatEmotes(m.content),
+                      style: TextStyle(
+                        color: pal.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                        fontWeight: FontWeight.w600,
+                      ),
                     )
                   else if (isBot)
                     ..._buildBotSpans(_formatEmotes(m.content), pal.isDark)

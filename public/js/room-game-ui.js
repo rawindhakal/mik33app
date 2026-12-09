@@ -5,7 +5,23 @@
 // 4. Dice (emerald green felt table)
 // Games start ONLY via chatroom commands; once started, this non-scrollable responsive GUI appears.
 import { State } from './app.js';
-import { $, $$, esc, avatarHtml, toast } from './ui.js';
+import { Tabs } from './tabs.js';
+import { $, $$, esc, avatarHtml, modal } from './ui.js';
+
+function getGaPref(key, def = true) {
+  try {
+    const v = localStorage.getItem(key);
+    return v == null ? def : v !== '0';
+  } catch { return def; }
+}
+function setGaPref(key, val) {
+  try { localStorage.setItem(key, val ? '1' : '0'); } catch {}
+}
+function syncFourColorClass() {
+  const on = getGaPref('mig33_ga_4color', true);
+  document.body?.classList.toggle('two-color-deck', !on);
+}
+syncFourColorClass();
 
 const RB_CHIPS = [
   { val: 100, label: '100' },
@@ -364,6 +380,7 @@ export function createGamePanelController(view, sendCmd) {
     else if (g.type === 'lowcard') renderLowcard(host, g, secs);
     else if (g.type === 'dice') renderDice(host, g, secs);
     else if (g.type === 'teenpatti') renderTeenPatti(host, g, secs);
+    else if (g.type === 'cricket') renderCricket(host, g, secs);
   }
 
   function applyRevealFinishDom() {
@@ -372,10 +389,11 @@ export function createGamePanelController(view, sendCmd) {
     const host = view.gameBarEl;
     if (!g || g.type !== 'royalebattle' || g.state !== 'reveal' || !rev || !host) return;
     const pill = $('[data-rb-pill]', host);
+    const noWin = !!(rev.noWinners || !rev.winners?.length);
     if (pill) {
       pill.classList.remove('open');
       pill.classList.add('win');
-      pill.textContent = `${String(rev.winSide || '').toUpperCase()} wins`;
+      pill.textContent = noWin ? 'No one wins' : `${String(rev.winSide || '').toUpperCase()} wins`;
     }
     const redTag = $('[data-rb-hand="red"]', host);
     if (redTag) redTag.textContent = rev.redHand || '';
@@ -388,10 +406,143 @@ export function createGamePanelController(view, sendCmd) {
       if (winCat) winCat.classList.add('winner');
     }
     const cta = $('[data-place-bet]', host);
-    if (cta) cta.textContent = `🏆 ${String(rev.winSide || '').toUpperCase()} won (${rev.winHandName || ''})`;
+    if (cta) {
+      cta.textContent = noWin
+        ? 'No one wins'
+        : `🏆 ${String(rev.winSide || '').toUpperCase()} won (${rev.winHandName || ''})`;
+    }
   }
 
-  // --- 1. EXACT MIGX ROYALE BATTLE GUI -------------------------------------
+  function openRbMenu(anchor, g) {
+    document.querySelector('.rb-dot-menu-bg')?.remove();
+    const openRooms = Tabs.openRooms().filter((t) => t.id !== Tabs.active);
+    const sndOn = getGaPref('mig33_ga_sounds', true);
+    const chatOn = getGaPref('mig33_ga_chat_msgs', true);
+    const fourOn = getGaPref('mig33_ga_4color', true);
+
+    const bg = document.createElement('div');
+    bg.className = 'rb-dot-menu-bg';
+    const rect = anchor.getBoundingClientRect();
+    bg.innerHTML = `
+      <div class="rb-dot-menu" style="top:${Math.min(window.innerHeight - 380, rect.bottom + 6)}px;right:${Math.max(10, window.innerWidth - rect.right)}px">
+        <div class="rb-dm-sec">Your rooms</div>
+        ${openRooms.length
+          ? openRooms.slice(0, 4).map((t) => `
+            <button type="button" class="rb-dm-item" data-dm-room="${esc(t.id)}">
+              <span class="rb-dm-ic">🎮</span><span>${esc(t.title)}</span>
+            </button>`).join('')
+          : `<div class="rb-dm-muted">No other open rooms</div>`}
+        <div class="rb-dm-div"></div>
+        <button type="button" class="rb-dm-item" data-dm-act="live_score"><span class="rb-dm-ic">📊</span><span>Live score</span></button>
+        <button type="button" class="rb-dm-item" data-dm-act="all_bets"><span class="rb-dm-ic">🪙</span><span>Everyone's bets</span></button>
+        <button type="button" class="rb-dm-item" data-dm-act="quick_rules"><span class="rb-dm-ic">📖</span><span>Quick rules</span></button>
+        <button type="button" class="rb-dm-item" data-dm-act="full_guide"><span class="rb-dm-ic">❓</span><span>How to play — full guide</span></button>
+        <div class="rb-dm-div"></div>
+        <button type="button" class="rb-dm-item rb-dm-toggle" data-dm-tog="sounds">
+          <span>Game sounds</span><b class="rb-dm-pill ${sndOn ? 'on' : ''}">${sndOn ? 'ON' : 'OFF'}</b>
+        </button>
+        <button type="button" class="rb-dm-item rb-dm-toggle" data-dm-tog="chat">
+          <span>Game messages in chat</span><b class="rb-dm-pill ${chatOn ? 'on' : ''}">${chatOn ? 'ON' : 'OFF'}</b>
+        </button>
+        <div class="rb-dm-div"></div>
+        <div class="rb-dm-sec">Cards</div>
+        <button type="button" class="rb-dm-item rb-dm-toggle" data-dm-tog="fourcolor">
+          <div>
+            <div>Four-colour deck</div>
+            <small class="rb-dm-sub">♦ blue and ♣ green — easier to tell suits apart at a glance.</small>
+          </div>
+          <b class="rb-dm-pill ${fourOn ? 'on' : ''}">${fourOn ? 'ON' : 'OFF'}</b>
+        </button>
+      </div>`;
+    document.body.appendChild(bg);
+    const closeMenu = () => bg.remove();
+    bg.addEventListener('click', (e) => { if (e.target === bg) closeMenu(); });
+
+    $$('[data-dm-room]', bg).forEach((b) => (b.onclick = () => {
+      closeMenu();
+      Tabs.activate(b.dataset.dmRoom);
+    }));
+    $$('[data-dm-tog]', bg).forEach((b) => (b.onclick = () => {
+      const k = b.dataset.dmTog;
+      const pill = $('.rb-dm-pill', b);
+      if (k === 'sounds') {
+        const next = !getGaPref('mig33_ga_sounds', true);
+        setGaPref('mig33_ga_sounds', next);
+        pill.textContent = next ? 'ON' : 'OFF';
+        pill.classList.toggle('on', next);
+      } else if (k === 'chat') {
+        const next = !getGaPref('mig33_ga_chat_msgs', true);
+        setGaPref('mig33_ga_chat_msgs', next);
+        pill.textContent = next ? 'ON' : 'OFF';
+        pill.classList.toggle('on', next);
+        document.dispatchEvent(new CustomEvent('mik:ga-prefs-changed'));
+      } else if (k === 'fourcolor') {
+        const next = !getGaPref('mig33_ga_4color', true);
+        setGaPref('mig33_ga_4color', next);
+        syncFourColorClass();
+        pill.textContent = next ? 'ON' : 'OFF';
+        pill.classList.toggle('on', next);
+      }
+    }));
+    $$('[data-dm-act]', bg).forEach((b) => (b.onclick = () => {
+      const act = b.dataset.dmAct;
+      closeMenu();
+      const curG = uiState.game || g;
+      if (act === 'live_score') {
+        const t = curG.tallies || { red: 0, blue: 0 };
+        const hs = curG.handStats || {};
+        modal('📊 Live Score — Game Arena', `
+          <div class="row-between card" style="padding:10px 14px;margin-bottom:10px">
+            <span><b style="color:#dc2626">Red: ${t.red || 0}</b></span>
+            <span><b style="color:#2563eb">Blue: ${t.blue || 0}</b></span>
+          </div>
+          <div class="muted" style="font-size:12px;margin-bottom:6px">Winning hands history</div>
+          <div class="v2-card v2-list-card">
+            ${[['Tirel', hs.tirel || 0], ['Double Run', hs.doublerun || 0], ['Run', hs.run || 0], ['Color', hs.color || 0], ['Jutt', hs.jutt || 0], ['High Card', hs.highcard || 0]].map(([n, c]) => `
+              <div class="v2-fr-row"><div class="v2-fr-mid"><b>${n}</b></div><b>${c}</b></div>`).join('')}
+          </div>
+          <button class="btn-primary" data-close style="width:100%;margin-top:12px">Close</button>`);
+      } else if (act === 'all_bets') {
+        const list = curG.allBettors || curG.bettorsSummary || [];
+        modal("🪙 Everyone's Bets", list.length ? `
+          <div class="v2-card v2-list-card" style="max-height:55vh;overflow-y:auto">
+            ${list.map((x) => `
+              <div class="v2-fr-row">
+                <div class="v2-fr-mid"><b>${esc(x.name)}</b><small>${esc(x.parts || '')}</small></div>
+                <b>${Number(x.total || 0).toLocaleString()}</b>
+              </div>`).join('')}
+          </div>
+          <button class="btn-primary" data-close style="width:100%;margin-top:12px">Close</button>`
+          : '<div class="muted" style="text-align:center;padding:18px">No bets placed yet this round.</div><button class="btn-primary" data-close style="width:100%;margin-top:10px">Close</button>');
+      } else if (act === 'quick_rules') {
+        modal('📖 Quick Rules — Game Arena', `
+          <ul style="margin:0 0 14px;padding-left:18px;font-size:13.5px;line-height:1.55">
+            <li>Each round deals 3 Teen Patti cards to <b>Red</b> and <b>Blue</b> (deck sealed before betting opens).</li>
+            <li>Bet on <b>Red (1.8×)</b> or <b>Blue (1.8×)</b>, or predict the winning hand category.</li>
+            <li><b>Category bets pay only when the winning side holds that hand.</b></li>
+            <li>If nobody wins their bet in the round, the result shows <b>No one wins</b>.</li>
+          </ul>
+          <button class="btn-primary" data-close style="width:100%">Got it</button>`);
+      } else if (act === 'full_guide') {
+        modal('❓ How to Play — Full Guide', `
+          <div style="font-size:13.2px;line-height:1.58">
+            <p><b>1. Side Bets:</b> Pick <b>Red</b> or <b>Blue</b> for a <b>1.8×</b> return if that side beats the other.</p>
+            <p><b>2. Winning Hand Multipliers (Highest → Lowest):</b></p>
+            <ul style="padding-left:18px">
+              <li><b>Tirel (Trio) — 150×</b> (e.g. A♠ A♥ A♦)</li>
+              <li><b>Double Run (Pure Sequence) — 100×</b> (e.g. Q-K-A same suit)</li>
+              <li><b>Run (Sequence) — 15×</b> (e.g. 5-6-7 mixed suits)</li>
+              <li><b>Color (Flush) — 10×</b> (3 cards same suit)</li>
+              <li><b>Jutt (Pair) — 2.5×</b> (2 cards same rank)</li>
+            </ul>
+            <p><b>3. Four-Colour Deck:</b> Enable ♦ Blue &amp; ♣ Green from the ⋯ menu for instant suit recognition.</p>
+          </div>
+          <button class="btn-primary" data-close style="width:100%;margin-top:10px">Close</button>`);
+      }
+    }));
+  }
+
+  // --- 1. EXACT MIGX GAME ARENA GUI ---------------------------------------
   function renderRoyale(host, g, secs) {
     const t = g.tallies || { red: 0, blue: 0, streakSide: null, streakCount: 0 };
     const streakTxt = t.streakSide && t.streakCount > 1
@@ -427,14 +578,17 @@ export function createGamePanelController(view, sendCmd) {
       }).join('')}</div>`;
     };
 
+    const noWinners = !!(revealComplete && (rev?.noWinners || !rev?.winners?.length));
+
     host.innerHTML = `
       <div class="mx-game-shell">
         <div class="mx-game-capsule">
           ${countdownRing(secs, uiState.totalSecs)}
-          <span class="mx-g-title">Royale Battle</span>
-          <span class="mx-g-pill ${isBetting || !revealComplete ? 'open' : 'win'}" data-rb-pill>${isBetting ? 'Bets open' : revealComplete ? `${esc(rev?.winSide?.toUpperCase())} wins` : 'Revealing…'}</span>
+          <span class="mx-g-title">Game Arena</span>
+          <span class="mx-g-pill ${isBetting || !revealComplete ? 'open' : 'win'}" data-rb-pill>${isBetting ? 'Bets open' : revealComplete ? (noWinners ? 'No one wins' : `${esc(rev?.winSide?.toUpperCase())} wins`) : 'Revealing…'}</span>
           <span class="mx-g-meta">${totalPool ? `pool ${fmtK(totalPool)}` : ''}</span>
           <span class="spacer"></span>
+          <button class="mx-g-ic" data-rb-menu title="Game Arena menu">⋯</button>
           <button class="mx-g-ic" data-collapse title="Minimize to chat">▾</button>
         </div>
 
@@ -504,7 +658,7 @@ export function createGamePanelController(view, sendCmd) {
               : isBetting
                 ? '🪙 Tap an option, then bet'
                 : revealComplete
-                  ? `🏆 ${esc(rev?.winSide?.toUpperCase())} won (${esc(rev?.winHandName)})`
+                  ? (noWinners ? 'No one wins' : `🏆 ${esc(rev?.winSide?.toUpperCase())} won (${esc(rev?.winHandName)})`)
                   : '🃏 Revealing cards…'}
           </button>
 
@@ -513,6 +667,8 @@ export function createGamePanelController(view, sendCmd) {
       </div>`;
 
     $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    const dotMenuBtn = $('[data-rb-menu]', host);
+    if (dotMenuBtn) dotMenuBtn.onclick = (e) => { e.stopPropagation(); openRbMenu(dotMenuBtn, g); };
 
     $$('[data-chip]', host).forEach((b) => (b.onclick = () => {
       uiState.rbChip = Number(b.dataset.chip);
@@ -732,6 +888,54 @@ export function createGamePanelController(view, sendCmd) {
               ${g.activeCount === 2 ? `<button class="mx-tp-btn green" data-gcmd="!show">Show</button>` : ''}
               <button class="mx-tp-btn dark" data-gcmd="!pack">Pack</button>
             ` : (!canJoin ? `<div class="mx-watch-pill">${g.state === 'joining' ? `Joined (${g.players.length}) — waiting for table…` : g.turnName ? `⏳ ${esc(g.turnName)}'s turn` : 'Watching table'}</div>` : '')}
+          </div>
+        </div>
+      </div>`;
+
+    $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+  }
+
+  // --- 5. CRICKET OVER CHALLENGE GUI ---------------------------------------
+  function renderCricket(host, g, secs) {
+    const me = (g.players || []).find((p) => p.id === State.me.id);
+    const canJoin = g.state === 'joining' && !me;
+    const maxBalls = g.ballsPerOver || 6;
+    const isPlaying = g.state === 'playing';
+    const myTurn = isPlaying && g.turnUserId === State.me.id;
+    const canBat = isPlaying && me && !me.out && (me.balls || 0) < maxBalls;
+
+    host.innerHTML = `
+      <div class="mx-game-shell">
+        <div class="mx-game-capsule">
+          ${countdownRing(secs, uiState.totalSecs)}
+          <span class="mx-g-title">🏏 Cricket</span>
+          <span class="mx-g-pill open">${g.isSuperOver ? 'Super Over' : g.state === 'joining' ? `Bet ${fmtK(g.bet)}` : `Over ${maxBalls} balls`}</span>
+          <span class="mx-g-meta">${(g.players || []).length} players · pot ${fmtK(g.pot)}</span>
+          <span class="spacer"></span>
+          <button class="mx-g-ic" data-collapse title="Minimize">▾</button>
+          <button class="mx-g-ic" data-gcmd="!stop" title="Stop">✕</button>
+        </div>
+
+        <div class="mx-felt-board crk-board">
+          <div class="mx-felt-inner">
+            <div class="crk-grid">
+              ${(g.players || []).map((p) => `
+                <div class="crk-seat ${p.id === g.turnUserId ? 'turn' : ''} ${p.out ? 'out' : ''}">
+                  <div class="crk-seat-top">
+                    <span class="mx-lc-av">${esc((p.name || 'P').slice(0, 1).toUpperCase())}</span>
+                    <b class="crk-name">${esc(p.name)}</b>
+                    ${p.out ? '<span class="crk-badge out">OUT</span>' : p.id === g.turnUserId ? '<span class="crk-badge bat">🏏 BAT</span>' : ''}
+                  </div>
+                  <div class="crk-score">${p.runs || 0} runs · ${p.balls || 0}/${maxBalls} balls</div>
+                </div>`).join('')}
+            </div>
+            <div class="mx-felt-bottom"><span class="mx-felt-rule">${g.lastOutcome ? esc(g.lastOutcome) : 'Highest score wins! Avoid OUT balls.'}</span></div>
+          </div>
+          <div class="mx-felt-cta-row">
+            ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">🏏 Join Cricket (${g.bet})</button>` : ''}
+            ${canBat ? `<button class="rb-place-btn ready" data-gcmd="!bat">🏏 Swing Bat (!bat)${myTurn ? ' — YOUR TURN' : ''}</button>` : ''}
+            ${!canJoin && !canBat ? `<div class="mx-watch-pill">${g.state === 'joining' ? 'Joined — waiting for toss…' : g.turnName ? `⏳ ${esc(g.turnName)} batting` : 'Match in progress'}</div>` : ''}
           </div>
         </div>
       </div>`;

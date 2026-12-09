@@ -94,6 +94,7 @@ function roomAvatarTile(r) {
   if (r.gameTag?.code === 'lowcard') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff">🃏</div>`;
   if (r.gameTag?.code === 'teenpatti') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff">👑</div>`;
   if (r.gameTag?.code === 'dice') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#10b981,#047857);color:#fff">🎲</div>`;
+  if (r.gameTag?.code === 'cricket') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#059669,#065f46);color:#fff">🏏</div>`;
   if (icon && icon !== '💬') return `<div class="v2-rm-tile soft">${esc(icon)}</div>`;
   const ch = (r.name || 'R').trim().charAt(0).toUpperCase();
   return `<div class="v2-rm-tile letter">${esc(ch)}</div>`;
@@ -121,9 +122,9 @@ function roomRowHtml(r, { showGameBadge = false } = {}) {
         <div class="v2-rm-chips">
           ${open ? '<span class="v2-chip accent">Open</span>' : ''}
           ${showGameBadge ? gameStatusPill : ''}
-          <span class="v2-cap-chip">
+          <span class="v2-cap-chip" data-cap-room="${r.id}">
             <span class="v2-cap-bar"><i style="width:${Math.max(12, pct)}%"></i></span>
-            ${r.live || 0}/${r.capacity || 50}
+            <span class="v2-cap-txt">${r.live || 0}/${r.capacity || 50}</span>
           </span>
           ${showGameBadge && r.gameTag ? `<span class="v2-chip purple">${r.gameTag.icon} ${esc(r.gameTag.label)}</span>` : ''}
           ${r.countryCode ? '<span class="v2-chip amber">Lv 1+</span>' : ''}
@@ -369,8 +370,30 @@ function bindEvents() {
   bound = true;
   document.addEventListener('mik:rooms-changed', () => { if (container?.isConnected) loadDiscover(); });
   document.addEventListener('mik:room:count', (e) => {
-    const { roomId, live } = e.detail || {};
-    const room = discoverData?.rooms?.find((r) => r.id === roomId);
-    if (room) room.live = live;
+    const { roomId, live, liveHumans } = e.detail || {};
+    if (!roomId) return;
+    const syncList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const item of arr) {
+        if (item.id === roomId) {
+          item.live = live;
+          if (liveHumans != null) item.liveHumans = liveHumans;
+        }
+      }
+    };
+    syncList(discoverData?.rooms);
+    syncList(discoverData?.liveGames);
+    syncList(discoverData?.myCountry);
+    syncList(discoverData?.friendsHere);
+    if (!container?.isConnected) return;
+    const matched = discoverData?.rooms?.find((r) => r.id === roomId);
+    const cap = matched?.capacity || 50;
+    const pct = Math.min(100, Math.round(((live || 0) / Math.max(1, cap)) * 100));
+    $$(`[data-cap-room="${roomId}"]`, container).forEach((chip) => {
+      const bar = $('i', chip);
+      const txt = $('.v2-cap-txt', chip);
+      if (bar) bar.style.width = `${Math.max(12, pct)}%`;
+      if (txt) txt.textContent = `${live || 0}/${cap}`;
+    });
   });
 }

@@ -6,13 +6,14 @@ import { addCredit, getCredit, awardXp } from './leveling.js';
 import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
 import { io, roomCount } from './realtime.js';
-import { postBuzz } from './buzz.js';
+import { rollHumanFavor } from './game-rates.js';
 
 export const GAME_CATALOG = [
-  { id: 'lowcard',      name: 'LowCard',       icon: '🃏', cmd: '/lowcard',      desc: 'Draw a card each round; lowest card is eliminated until 1 wins the pot.' },
-  { id: 'dice',         name: 'Dice',          icon: '🎲', cmd: '/dice',         desc: '2d6 roll-off — highest roll wins the pot!' },
-  { id: 'teenpatti',    name: 'Teen Patti',    icon: '👑', cmd: '/teenpatti',    desc: 'Classic 3-card poker — Bet, Raise, See, Pack, or Show!' },
-  { id: 'royalebattle', name: 'Royale Battle', icon: '⚔️', cmd: '/royalebattle', desc: 'Red vs Blue 3-card showdown + Jutt, Color, Run, Double Run & Tirel bets!' },
+  { id: 'lowcard',      name: 'LowCard',    icon: '🃏', cmd: '/lowcard',    desc: 'Draw a card each round; lowest card is eliminated until 1 wins the pot.' },
+  { id: 'dice',         name: 'Dice',       icon: '🎲', cmd: '/dice',       desc: '2d6 roll-off — highest roll wins the pot!' },
+  { id: 'teenpatti',    name: 'Teen Patti', icon: '👑', cmd: '/teenpatti',  desc: 'Classic 3-card poker — Bet, Raise, See, Pack, or Show!' },
+  { id: 'cricket',      name: 'Cricket',    icon: '🏏', cmd: '/cricket',    desc: '1-Over (6-Ball) multiplayer cricket — score boundaries & top the innings!' },
+  { id: 'royalebattle', name: 'Game Arena', icon: '⚔️', cmd: '/gamearena',  desc: 'Red vs Blue 3-card showdown + Jutt, Color, Run, Double Run & Tirel bets!' },
 ];
 
 export function recordGameStat(userId, game, won, creditWon = 0) {
@@ -296,16 +297,32 @@ function buildRoyalePayload(g) {
       userId: u.userId,
       name: u.name,
       total: u.total,
+      breakdown: [...u.byOpt.entries()].map(([o, sum]) => ({
+        opt: o,
+        label: RB_OPT_LABEL[o] || o,
+        amt: sum,
+      })),
       parts: [...u.byOpt.entries()]
         .map(([o, sum]) => `${fmtAmt(sum)} ${RB_OPT_LABEL[o] || o}`)
         .join(', '),
     }));
 
+  const handStats = { red: 0, blue: 0, jutt: 0, color: 0, run: 0, doublerun: 0, tirel: 0 };
+  for (const h of hist) {
+    if (h.side === 'red') handStats.red++;
+    else if (h.side === 'blue') handStats.blue++;
+    if (h.handCode === 'J') handStats.jutt++;
+    else if (h.handCode === 'C') handStats.color++;
+    else if (h.handCode === 'R') handStats.run++;
+    else if (h.handCode === 'D') handStats.doublerun++;
+    else if (h.handCode === 'T') handStats.tirel++;
+  }
+
   const totalPool = g.bets.reduce((s, b) => s + b.amt, 0);
   const now = Date.now();
   return {
     type: 'royalebattle',
-    label: 'Royale Battle',
+    label: 'Game Arena',
     icon: '⚔️',
     state: g.state,
     round: g.round || 1,
@@ -317,6 +334,7 @@ function buildRoyalePayload(g) {
     phaseDurationMs: g.state === 'betting' ? RB_BET_MS : RB_REVEAL_MS,
     pool: totalPool,
     bettorsSummary,
+    handStats,
     history: hist,
     tallies: computeTallies(hist),
     sides: { red: aggSide('red'), blue: aggSide('blue') },
@@ -352,7 +370,7 @@ const RB_OPT_LABEL = {
 function isRoyaleBattleRoom(roomId) {
   const room = db.prepare('SELECT slug, name FROM rooms WHERE id = ?').get(roomId);
   if (!room) return false;
-  return room.slug === 'royale-battle' || String(room.name || '').trim().toLowerCase() === 'royale battle';
+  return room.slug === 'royale-battle' || ['royale battle', 'game arena'].includes(String(room.name || '').trim().toLowerCase());
 }
 
 function nextRoyaleRound(g, expectedToken) {
@@ -380,8 +398,8 @@ function nextRoyaleRound(g, expectedToken) {
   if (roomCount(g.roomId) > 0) {
     botSay(
       g.roomId,
-      `⚔️ Royale Battle Round #${g.round} — Bets are OPEN (${RB_BET_MS / 1000}s)! Tap Red, Blue, or a hand category to bet.`,
-      { botName: 'Royale Battle Bot', gameTag: 'activity' }
+      `⚔️ Game Arena Round #${g.round} — Bets are OPEN (${RB_BET_MS / 1000}s)! Tap Red, Blue, or a hand category to bet.`,
+      { botName: 'Game Arena Bot', gameTag: 'activity' }
     );
   }
   emitRoomGame(g.roomId, buildRoyalePayload(g));
@@ -390,7 +408,7 @@ function nextRoyaleRound(g, expectedToken) {
 
 function startRoyaleBattle(roomId, user, onClear) {
   if (!isRoyaleBattleRoom(roomId)) {
-    botWhisper(roomId, user?.id, `⚔️ Royale Battle runs 24/7 on the server exclusively in the official Royale Battle room and cannot be started in other rooms.`);
+    botWhisper(roomId, user?.id, `⚔️ Game Arena runs 24/7 on the server exclusively in the official Game Arena room and cannot be started in other rooms.`);
     return false;
   }
   const existing = suiteGames.get(roomId);
@@ -401,7 +419,7 @@ function startRoyaleBattle(roomId, user, onClear) {
   }
   const { redCards, blueCards } = dealRoyaleHands(null);
   const g = {
-    type: 'royalebattle', label: 'Royale Battle', icon: '⚔️', roomId,
+    type: 'royalebattle', label: 'Game Arena', icon: '⚔️', roomId,
     state: 'betting', round: 1, roundToken: 1, continuous: true, endsAt: Date.now() + RB_BET_MS,
     starterId: user?.id || 0, bets: [], redCards, blueCards, reveal: null,
     timer: null, revealMsgTimer: null, syncInterval: null, onClear,
@@ -430,8 +448,8 @@ function startRoyaleBattle(roomId, user, onClear) {
   if (roomCount(roomId) > 0) {
     botSay(
       roomId,
-      `⚔️ Royale Battle Arena is now LIVE (24/7 continuous rounds)! Tap Red, Blue, or a hand category (${RB_BET_MS / 1000}s)!`,
-      { botName: 'Royale Battle Bot', gameTag: 'activity' }
+      `⚔️ Game Arena is now LIVE (24/7 continuous rounds)! Tap Red, Blue, or a hand category (${RB_BET_MS / 1000}s)!`,
+      { botName: 'Game Arena Bot', gameTag: 'activity' }
     );
   }
   emitRoomGame(roomId, buildRoyalePayload(g));
@@ -476,8 +494,23 @@ function betRoyale(g, user, optRaw, amtRaw) {
   let avatar = {};
   try { avatar = JSON.parse(user.avatar || '{}'); } catch {}
   addCredit(user.id, -amt, `royalebattle bet ${opt}`);
-  g.bets.push({ userId: user.id, name: String(user.username || '').toLowerCase(), avatar, opt, amt });
-  // Live overlapped bids update immediately in GUI; single overlapped summary prints in chat at round end.
+  const bName = String(user.username || '').toLowerCase();
+  g.bets.push({ userId: user.id, name: bName, avatar, opt, amt });
+
+  // Live cumulative table summary per user matching Screenshot 1
+  const userBets = g.bets.filter((x) => x.userId === user.id);
+  const userTotal = userBets.reduce((s, x) => s + x.amt, 0);
+  const byOpt = new Map();
+  for (const ub of userBets) byOpt.set(ub.opt, (byOpt.get(ub.opt) || 0) + ub.amt);
+  const partsStr = [...byOpt.entries()]
+    .map(([o, s]) => `${RB_OPT_LABEL[o] || o}: ${s.toLocaleString()}`)
+    .join(', ');
+  if (roomCount(g.roomId) > 0 || user.id > 0) {
+    botSay(g.roomId, `${bName} has ${userTotal.toLocaleString()} coins on the table — ${partsStr}`, {
+      botName: 'Game Arena Bot',
+      gameTag: 'bet_table',
+    });
+  }
   emitRoomGame(g.roomId, buildRoyalePayload(g));
 }
 
@@ -491,7 +524,7 @@ function resolveRoyale(g, expectedToken) {
   g.state = 'reveal';
   g.endsAt = Date.now() + RB_REVEAL_MS;
 
-  // Apply manual Admin Panel Royale Battle outcome override if configured.
+  // Apply manual Admin Panel Game Arena override, else apply configured Admin win rate when humans bet
   const ctrl = getRoyaleControl();
   if (ctrl.side !== 'auto' || ctrl.hand !== 'auto') {
     const controlled = dealRoyaleHands(ctrl);
@@ -499,6 +532,19 @@ function resolveRoyale(g, expectedToken) {
     g.blueCards = controlled.blueCards;
     if (ctrl.mode === 'once') {
       setRoyaleControl({ side: 'auto', hand: 'auto', mode: 'once', updatedBy: 'auto-reset' });
+    }
+  } else {
+    const humanRed = g.bets.filter((b) => b.userId > 0 && b.opt === 'red').reduce((s, b) => s + b.amt, 0);
+    const humanBlue = g.bets.filter((b) => b.userId > 0 && b.opt === 'blue').reduce((s, b) => s + b.amt, 0);
+    if (humanRed !== humanBlue) {
+      const favor = rollHumanFavor('royalebattle');
+      if (favor !== null) {
+        const majorSide = humanRed > humanBlue ? 'red' : 'blue';
+        const chosenSide = favor ? majorSide : (majorSide === 'red' ? 'blue' : 'red');
+        const controlled = dealRoyaleHands({ side: chosenSide, hand: 'auto' });
+        g.redCards = controlled.redCards;
+        g.blueCards = controlled.blueCards;
+      }
     }
   }
 
@@ -557,18 +603,6 @@ function resolveRoyale(g, expectedToken) {
   const winDesc = RB_HAND_DESC[winEval.key] || winEval.name;
   const winLabel = winSide === 'red' ? '🔴 Red' : '🔵 Blue';
 
-  for (const w of winners) {
-    postBuzz({
-      kind: 'game',
-      actorId: w.userId,
-      icon: '⚔️',
-      headline: `@${w.name} won ${w.payout.toLocaleString()} migCredit on Royale Battle!`,
-      detail: `${winSide.toUpperCase()} won with ${winDesc} (${w.breakdownText})`,
-      amount: w.payout,
-      roomId: g.roomId,
-    });
-  }
-
   g.reveal = {
     redCards: g.redCards,
     blueCards: g.blueCards,
@@ -578,42 +612,17 @@ function resolveRoyale(g, expectedToken) {
     winHandKey: winEval.key,
     winHandName: winDesc,
     winners,
+    noWinners: winners.length === 0,
+    resultNote: winners.length === 0 ? 'No one wins' : '',
   };
 
   let resultMsg = null;
   if (roomCount(g.roomId) > 0 || winners.length > 0) {
-    // Overlapped per-user bet summary: merges multiple bids by the same user into ONE clean entry at round end.
-    if (g.bets.length > 0) {
-      const byUser = new Map();
-      for (const b of g.bets) {
-        let u = byUser.get(b.userId);
-        if (!u) {
-          u = { name: b.name, total: 0, byOpt: new Map() };
-          byUser.set(b.userId, u);
-        }
-        u.total += b.amt;
-        u.byOpt.set(b.opt, (u.byOpt.get(b.opt) || 0) + b.amt);
-      }
-      const betLines = [...byUser.values()]
-        .sort((a, b) => b.total - a.total)
-        .map((u) => {
-          const parts = [...u.byOpt.entries()]
-            .map(([o, sum]) => `${sum.toLocaleString()} on ${RB_OPT_LABEL[o] || o}`)
-            .join(', ');
-          return `- ${u.name}: *${u.total.toLocaleString()} credits* (${parts})`;
-        })
-        .join('\n');
-      botSay(g.roomId, `⚔️ *Bets locked (${byUser.size}):*\n${betLines}`, {
-        botName: 'Royale Battle Bot',
-        gameTag: 'result',
-      });
-    }
-
     const redCardsStr = g.redCards.map((c) => c.label).join(' ');
     const blueCardsStr = g.blueCards.map((c) => c.label).join(' ');
     const payoutLines = winners.length
       ? '\n\n' + winners.map((w) => `- ${w.name} won *${w.payout.toLocaleString()} credits* (${w.breakdownText})`).join('\n')
-      : '';
+      : '\n\nNo one wins.';
     resultMsg =
       `🔴 Red: ${redCardsStr}  — ${redDesc}\n` +
       `🔵 Blue: ${blueCardsStr}  — ${blueDesc}\n\n` +
@@ -637,7 +646,7 @@ function resolveRoyale(g, expectedToken) {
     }
     emitRoomGame(g.roomId, buildRoyalePayload(g));
     if (resultMsg) {
-      botSay(g.roomId, resultMsg, { botName: 'Royale Battle Bot', gameTag: 'result' });
+      botSay(g.roomId, resultMsg, { botName: 'Game Arena Bot', gameTag: 'result' });
     }
   }, RB_FLIP_TOTAL_MS);
 
@@ -774,29 +783,34 @@ function finishTeenPatti(g) {
   const active = g.players.filter((p) => !p.packed);
   const evaluated = active.map((p) => ({ p, ev: evalTeenPatti(p.cards) }))
     .sort((a, b) => (b.ev.cat - a.ev.cat) || (b.ev.tie - a.ev.tie));
-  const winner = evaluated[0].p;
+  const favor = rollHumanFavor('teenpatti');
+  let winner = evaluated[0].p;
+  if (favor === true && winner.id <= 0) {
+    const humanEv = evaluated.find((x) => x.p.id > 0);
+    if (humanEv) {
+      humanEv.p.cards = winner.cards;
+      winner = humanEv.p;
+    }
+  } else if (favor === false && winner.id > 0) {
+    const botEv = evaluated.find((x) => x.p.id <= 0);
+    if (botEv) {
+      botEv.p.cards = winner.cards;
+      winner = botEv.p;
+    }
+  }
   const { take, fee } = takeCommission(g.pot);
   addCredit(winner.id, take, 'teenpatti win');
   awardXp(winner.id, 18, 'Teen Patti win');
   for (const p of g.players) recordGameStat(p.id, 'teenpatti', p.id === winner.id, p.id === winner.id ? take : 0);
   const hands = evaluated.map((x) => `${x.p.name}: ${x.p.cards.map((c) => c.label).join(' ')} (${x.ev.name})`).join('\n');
   botSay(g.roomId, `👑 *Teen Patti Showdown*\n${hands}\n🏆 *${winner.name}* wins *${take} 💳*!${fee ? ` (house: ${fee})` : ''}`);
-  postBuzz({
-    kind: 'game',
-    actorId: winner.id,
-    icon: '👑',
-    headline: `@${winner.name} won ${take.toLocaleString()} migCredit on Teen Patti!`,
-    detail: `Winning hand: ${evaluated[0].ev.name}`,
-    amount: take,
-    roomId: g.roomId,
-  });
   clearSuite(g.roomId, g.onClear);
 }
 
 // --- Public entrypoints -----------------------------------------------------
 export function startSuiteGame({ roomId, user, cmd, args, onClear }) {
   const bet = Number(args[0]);
-  if (cmd === '/royalebattle') return startRoyaleBattle(roomId, user, onClear);
+  if (cmd === '/royalebattle' || cmd === '/gamearena') return startRoyaleBattle(roomId, user, onClear);
   if (cmd === '/teenpatti') return startTeenPatti(roomId, user, bet, onClear);
   return false;
 }
@@ -823,7 +837,7 @@ export function ensureRoyaleBattleRunning(onStart) {
   const rbRoom = db.prepare("SELECT id FROM rooms WHERE slug = 'royale-battle'").get();
   if (!rbRoom) return false;
   if (suiteGames.get(rbRoom.id)?.type === 'royalebattle') return true;
-  const botUser = db.prepare('SELECT * FROM users WHERE is_bot = 1 ORDER BY id LIMIT 1').get() || { id: 0, username: 'Royale Battle Bot' };
+  const botUser = db.prepare('SELECT * FROM users WHERE is_bot = 1 ORDER BY id LIMIT 1').get() || { id: 0, username: 'Game Arena Bot' };
   const ok = startRoyaleBattle(rbRoom.id, botUser, () => {});
   if (ok) onStart?.(rbRoom.id);
   return ok;
@@ -833,7 +847,7 @@ export function stopSuiteGame(roomId, user, force = false) {
   const g = suiteGames.get(roomId);
   if (!g) return false;
   if (g.type === 'royalebattle' && !force) {
-    botWhisper(roomId, user.id, `⚔️ Royale Battle runs continuously 24/7 from the server and cannot be stopped.`);
+    botWhisper(roomId, user.id, `⚔️ Game Arena runs continuously 24/7 from the server and cannot be stopped.`);
     return true;
   }
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);

@@ -15,11 +15,15 @@ class OpenChatSession {
   final List<MigMessage> messages = [];
   final List<MigUser> participants = [];
   final Set<String> typingUsers = {};
+  final Map<String, Timer> typingTimers = {};
+  final Set<int> seenSyncSeqs = {};
   Map<String, dynamic> roomInfo = const {};
   Map<String, dynamic>? gameState;
   Map<String, dynamic>? teenPattiHand;
   int liveCount;
   int unread = 0;
+  int lastSyncSeq = 0;
+  int lastMsgId = 0;
 
   OpenChatSession(this.room) : liveCount = room.live;
 }
@@ -50,11 +54,13 @@ class AppState extends ChangeNotifier {
   List<MigUser> friends = [];
   List<Map<String, dynamic>> incomingRequests = [];
   List<MigAlert> alerts = [];
+  List<MigAlert> archivedAlerts = [];
   int unreadAlerts = 0;
   List<MigBuzzItem> buzzItems = [];
 
   // Rooms directory & open multi-tabbed chat sessions
   List<MigRoom> rooms = [];
+  final Map<int, int> roomLiveCounts = {};
   final Map<int, OpenChatSession> openChats = {};
 
   // Live toast/banner & notification navigation streams
@@ -69,10 +75,21 @@ class AppState extends ChangeNotifier {
 
   Timer? _friendsDebounce;
   Timer? _keepAliveTimer;
+  Timer? _syncTimer;
   String gameChatFilter = 'all'; // 'all' | 'results'
+  bool gaSounds = true;
+  bool gaChatMsgs = true;
+  bool gaFourColor = true;
 
-  void showToast(String text, {bool isError = false}) {
-    _toastController.add((text: text, isError: isError));
+  void showToast(String text, {bool isError = false}) {}
+
+  Future<void> setGaPref(String key, bool val) async {
+    if (key == 'sounds') gaSounds = val;
+    if (key == 'chat') gaChatMsgs = val;
+    if (key == 'fourcolor') gaFourColor = val;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('mig33_ga_$key', val);
   }
 
   Future<void> bootstrap() async {
@@ -82,6 +99,9 @@ class AppState extends ChangeNotifier {
     accentKey = prefs.getString('mig33_accent_key') ?? 'blue';
     recentRoomIds = (prefs.getStringList('mig33_recent_rooms') ?? []).map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toList();
     gameChatFilter = prefs.getString('mig33_game_chat_filter') == 'results' ? 'results' : 'all';
+    gaSounds = prefs.getBool('mig33_ga_sounds') ?? true;
+    gaChatMsgs = prefs.getBool('mig33_ga_chat') ?? true;
+    gaFourColor = prefs.getBool('mig33_ga_fourcolor') ?? true;
     themeMode = savedTheme == 'light'
         ? ThemeMode.light
         : savedTheme == 'dark'
@@ -164,10 +184,55 @@ class AppState extends ChangeNotifier {
     return map;
   }
 
+  void _bumpSync(OpenChatSession sess, Map<String, dynamic> raw) {
+    final seq = raw['syncSeq'] is num ? (raw['syncSeq'] as num).toInt() : 0;
+    if (seq > sess.lastSyncSeq) sess.lastSyncSeq = seq;
+    final id = raw['id'] is num ? (raw['id'] as num).toInt() : 0;
+    if (id > sess.lastMsgId) sess.lastMsgId = id;
+  }
+
+  void _applySyncEvent(OpenChatSession sess, Map<String, dynamic> ev) {
+    _bumpSync(sess, ev);
+    final seq = ev['syncSeq'] is num ? (ev['syncSeq'] as num).toInt() : 0;
+    if (seq > 0 && sess.seenSyncSeqs.contains(seq)) return;
+    if (seq > 0) sess.seenSyncSeqs.add(seq);
+    final kind = (ev['kind'] ?? (ev.containsKey('content') ? 'message' : '')).toString();
+    if (kind == 'message') {
+      final m = MigMessage.fromJson(ev);
+      if (!sess.messages.any((x) => x.id == m.id)) {
+        sess.messages.add(m);
+        _trimMessages(sess);
+      }
+    } else if (kind == 'system' || kind == 'joined' || kind == 'left') {
+      final txt = (ev['text'] ?? '').toString();
+      if (txt.isEmpty) return;
+      final isPriv = ev['private'] == true;
+      sess.messages.add(MigMessage(
+        id: -(seq > 0 ? seq : DateTime.now().microsecondsSinceEpoch),
+        roomId: sess.room.id,
+        isSystem: true,
+        gameTag: isPriv ? 'private_warn' : '',
+        content: txt,
+      ));
+      _trimMessages(sess);
+    }
+  }
+
   void _rejoinOpenRoomsSilently() {
     if (_socket == null || !_socket!.connected || openChats.isEmpty) return;
     final ids = openChats.keys.toList();
-    _socket!.emitWithAck('room:rejoin', {'roomIds': ids}, ack: (resp) {
+    final sinceSeqs = <String, int>{};
+    final sinceIds = <String, int>{};
+    for (final rid in ids) {
+      final s = openChats[rid]!;
+      sinceSeqs[rid.toString()] = s.lastSyncSeq;
+      sinceIds[rid.toString()] = s.lastMsgId;
+    }
+    _socket!.emitWithAck('room:rejoin', {
+      'roomIds': ids,
+      'sinceSeqs': sinceSeqs,
+      'sinceIds': sinceIds,
+    }, ack: (resp) {
       if (resp is! Map) return;
       final games = resp['games'];
       if (games is Map) {
@@ -175,6 +240,18 @@ class AppState extends ChangeNotifier {
           final rid = int.tryParse(entry.key.toString());
           if (rid != null && openChats.containsKey(rid) && entry.value is Map) {
             openChats[rid]!.gameState = _stampGame(entry.value as Map);
+          }
+        }
+      }
+      final events = resp['events'];
+      if (events is Map) {
+        for (final entry in events.entries) {
+          final rid = int.tryParse(entry.key.toString());
+          final sess = rid != null ? openChats[rid] : null;
+          if (sess != null && entry.value is List) {
+            for (final raw in entry.value as List) {
+              if (raw is Map) _applySyncEvent(sess, Map<String, dynamic>.from(raw));
+            }
           }
         }
       }
@@ -186,15 +263,90 @@ class AppState extends ChangeNotifier {
           if (sess != null && entry.value is List) {
             for (final raw in entry.value as List) {
               if (raw is Map) {
-                final m = MigMessage.fromJson(Map<String, dynamic>.from(raw));
+                final map = Map<String, dynamic>.from(raw);
+                _bumpSync(sess, map);
+                final m = MigMessage.fromJson(map);
                 if (!sess.messages.any((x) => x.id == m.id)) sess.messages.add(m);
               }
             }
           }
         }
       }
+      final participants = resp['participants'];
+      if (participants is Map) {
+        for (final entry in participants.entries) {
+          final rid = int.tryParse(entry.key.toString());
+          final sess = rid != null ? openChats[rid] : null;
+          if (sess != null && entry.value is List) {
+            sess.participants
+              ..clear()
+              ..addAll((entry.value as List).whereType<Map>().map((p) => MigUser.fromJson(Map<String, dynamic>.from(p))));
+          }
+        }
+      }
+      final counts = resp['counts'];
+      if (counts is Map) {
+        for (final entry in counts.entries) {
+          final rid = int.tryParse(entry.key.toString());
+          final sess = rid != null ? openChats[rid] : null;
+          if (sess != null && entry.value is num) {
+            sess.liveCount = (entry.value as num).toInt();
+            roomLiveCounts[rid!] = sess.liveCount;
+          }
+        }
+      }
+      final latestSeqs = resp['latestSyncSeqs'];
+      if (latestSeqs is Map) {
+        for (final entry in latestSeqs.entries) {
+          final rid = int.tryParse(entry.key.toString());
+          final sess = rid != null ? openChats[rid] : null;
+          if (sess != null && entry.value is num) {
+            final l = (entry.value as num).toInt();
+            if (l > sess.lastSyncSeq) sess.lastSyncSeq = l;
+          }
+        }
+      }
       notifyListeners();
     });
+  }
+
+  void _syncOpenRoomsOnce() {
+    if (_socket == null || !_socket!.connected || openChats.isEmpty) return;
+    for (final entry in openChats.entries.toList()) {
+      final rid = entry.key;
+      final sess = entry.value;
+      _socket!.emitWithAck('room:sync', {
+        'roomId': rid,
+        'sinceSeq': sess.lastSyncSeq,
+        'sinceId': sess.lastMsgId,
+      }, ack: (resp) {
+        if (resp is! Map || resp['ok'] != true) return;
+        final target = openChats[rid];
+        if (target == null) return;
+        if (resp['game'] is Map) {
+          target.gameState = _stampGame(resp['game'] as Map);
+        }
+        if (resp['events'] is List) {
+          for (final raw in resp['events'] as List) {
+            if (raw is Map) _applySyncEvent(target, Map<String, dynamic>.from(raw));
+          }
+        }
+        if (resp['participants'] is List) {
+          target.participants
+            ..clear()
+            ..addAll((resp['participants'] as List).whereType<Map>().map((p) => MigUser.fromJson(Map<String, dynamic>.from(p))));
+        }
+        if (resp['count'] is num) {
+          target.liveCount = (resp['count'] as num).toInt();
+          roomLiveCounts[rid] = target.liveCount;
+        }
+        if (resp['latestSyncSeq'] is num) {
+          final l = (resp['latestSyncSeq'] as num).toInt();
+          if (l > target.lastSyncSeq) target.lastSyncSeq = l;
+        }
+        notifyListeners();
+      });
+    }
   }
 
   Future<void> uploadAvatarBytes(List<int> bytes, {String mime = 'image/jpeg'}) async {
@@ -442,8 +594,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> updateStatus(String status, String statusMessage) async {
-    await api.post('/users/me/status', {'status': status, 'statusMessage': statusMessage});
-    _socket?.emit('status:set', {'status': status, 'statusMessage': statusMessage});
+    final normalized = status == 'busy' ? 'dnd' : status;
+    await api.post('/users/me/status', {'status': normalized, 'statusMessage': statusMessage});
+    _socket?.emit('status:set', {'status': normalized, 'statusMessage': statusMessage});
     await refreshMe();
   }
 
@@ -487,13 +640,43 @@ class AppState extends ChangeNotifier {
   Future<void> refreshAlerts() async {
     if (me == null) return;
     try {
-      final res = await api.get('/friends/alerts');
+      final res = await api.get('/friends/alerts?includeArchived=1');
       alerts = ((res['alerts'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => MigAlert.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      archivedAlerts = ((res['archived'] as List?) ?? [])
           .whereType<Map>()
           .map((e) => MigAlert.fromJson(Map<String, dynamic>.from(e)))
           .toList();
       unreadAlerts = alerts.where((a) => !a.isRead).length;
       notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> archiveAlert(int alertId) async {
+    final idx = alerts.indexWhere((a) => a.id == alertId);
+    if (idx >= 0) {
+      final item = alerts.removeAt(idx);
+      archivedAlerts.insert(0, MigAlert(id: item.id, type: item.type, body: item.body, isRead: true, createdAt: item.createdAt));
+    }
+    unreadAlerts = alerts.where((x) => !x.isRead).length;
+    notifyListeners();
+    try {
+      await api.post('/friends/alerts/$alertId/archive');
+    } catch (_) {}
+  }
+
+  Future<void> unarchiveAlert(int alertId) async {
+    final idx = archivedAlerts.indexWhere((a) => a.id == alertId);
+    if (idx >= 0) {
+      final item = archivedAlerts.removeAt(idx);
+      alerts.insert(0, item);
+    }
+    unreadAlerts = alerts.where((x) => !x.isRead).length;
+    notifyListeners();
+    try {
+      await api.post('/friends/alerts/$alertId/unarchive');
     } catch (_) {}
   }
 
@@ -652,9 +835,31 @@ class AppState extends ChangeNotifier {
     if (hist is List) {
       for (final raw in hist) {
         if (raw is Map) {
-          session.messages.add(MigMessage.fromJson(Map<String, dynamic>.from(raw)));
+          final map = Map<String, dynamic>.from(raw);
+          _bumpSync(session, map);
+          session.messages.add(MigMessage.fromJson(map));
         }
       }
+    }
+    final recEvents = ack['recentEvents'];
+    if (recEvents is List) {
+      for (final raw in recEvents) {
+        if (raw is Map) _applySyncEvent(session, Map<String, dynamic>.from(raw));
+      }
+    }
+    if (ack['latestSyncSeq'] is num) {
+      final l = (ack['latestSyncSeq'] as num).toInt();
+      if (l > session.lastSyncSeq) session.lastSyncSeq = l;
+    }
+    if (ack['participants'] is List) {
+      session.participants
+        ..clear()
+        ..addAll((ack['participants'] as List).whereType<Map>().map((p) => MigUser.fromJson(Map<String, dynamic>.from(p))));
+    }
+    if (ack['count'] is num) {
+      final c = (ack['count'] as num).toInt();
+      session.liveCount = c;
+      roomLiveCounts[room.id] = c;
     }
     openChats[room.id] = session;
     activeChatRoomId = room.id;
@@ -693,8 +898,14 @@ class AppState extends ChangeNotifier {
   }
 
   void closeRoom(int roomId) {
+    final sess = openChats.remove(roomId);
+    if (sess != null) {
+      for (final t in sess.typingTimers.values) {
+        t.cancel();
+      }
+      sess.typingTimers.clear();
+    }
     _socket?.emit('room:leave', {'roomId': roomId});
-    openChats.remove(roomId);
     if (activeChatRoomId == roomId) {
       activeChatRoomId = openChats.isNotEmpty ? openChats.keys.last : null;
     }
@@ -725,6 +936,8 @@ class AppState extends ChangeNotifier {
   }
 
   void sendTyping(int roomId, bool isTyping) {
+    final sess = openChats[roomId];
+    if (sess == null || !sess.room.isDm) return;
     _socket?.emit('typing', {'roomId': roomId, 'isTyping': isTyping});
   }
 
@@ -769,6 +982,10 @@ class AppState extends ChangeNotifier {
     _keepAliveTimer?.cancel();
     _keepAliveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (_socket?.connected == true) _socket!.emit('session:ping');
+    });
+    _syncTimer?.cancel();
+    _syncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      _syncOpenRoomsOnce();
     });
 
     socket.onConnect((_) {
@@ -923,6 +1140,7 @@ class AppState extends ChangeNotifier {
       if (data is Map && data['roomId'] is num) {
         final rid = (data['roomId'] as num).toInt();
         final live = (data['live'] is num) ? (data['live'] as num).toInt() : 0;
+        roomLiveCounts[rid] = live;
         rooms = rooms.map((r) => r.id == rid ? r.copyWith(live: live) : r).toList();
         if (openChats.containsKey(rid)) openChats[rid]!.liveCount = live;
         notifyListeners();
@@ -950,6 +1168,7 @@ class AppState extends ChangeNotifier {
         final rid = (data['roomId'] as num).toInt();
         final sess = openChats[rid];
         if (sess != null) {
+          _bumpSync(sess, Map<String, dynamic>.from(data));
           final isPriv = data['private'] == true;
           final rawTxt = (data['text'] ?? '').toString();
           sess.messages.add(MigMessage(
@@ -979,9 +1198,16 @@ class AppState extends ChangeNotifier {
 
     socket.on('message:new', (data) {
       if (data is Map) {
-        final msg = MigMessage.fromJson(Map<String, dynamic>.from(data));
+        final raw = Map<String, dynamic>.from(data);
+        final msg = MigMessage.fromJson(raw);
         final sess = openChats[msg.roomId];
         if (sess != null) {
+          _bumpSync(sess, raw);
+          final senderName = msg.author?.username ?? '';
+          if (senderName.isNotEmpty) {
+            sess.typingTimers.remove(senderName)?.cancel();
+            sess.typingUsers.remove(senderName);
+          }
           if (!sess.messages.any((m) => m.id == msg.id)) {
             sess.messages.add(msg);
             _trimMessages(sess);
@@ -1059,9 +1285,15 @@ class AppState extends ChangeNotifier {
       if (data is Map && data['roomId'] is num) {
         final sess = openChats[(data['roomId'] as num).toInt()];
         final uname = (data['username'] ?? '').toString();
-        if (sess != null && uname.isNotEmpty) {
+        if (sess != null && sess.room.isDm && uname.isNotEmpty && uname != me?.username) {
+          sess.typingTimers.remove(uname)?.cancel();
           if (data['isTyping'] == true) {
             sess.typingUsers.add(uname);
+            sess.typingTimers[uname] = Timer(const Duration(seconds: 4), () {
+              sess.typingUsers.remove(uname);
+              sess.typingTimers.remove(uname);
+              notifyListeners();
+            });
           } else {
             sess.typingUsers.remove(uname);
           }
@@ -1177,6 +1409,8 @@ class AppState extends ChangeNotifier {
   void _disconnectSocket() {
     _keepAliveTimer?.cancel();
     _keepAliveTimer = null;
+    _syncTimer?.cancel();
+    _syncTimer = null;
     _socket?.dispose();
     _socket = null;
   }

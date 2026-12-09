@@ -116,16 +116,20 @@ export const Tabs = {
   syncChrome(tab) {
     const shellHeader = $('#shell-header');
     const isPrimary = PRIMARY_TYPES.has(tab.type);
-    if (shellHeader) shellHeader.classList.toggle('hidden', !isPrimary);
+    const showShell = isPrimary || tab.type === 'room';
+    if (shellHeader) shellHeader.classList.toggle('hidden', !showShell);
 
     // Highlight active primary pill tab
     document.querySelectorAll('.spn-btn[data-primary]').forEach((b) => {
       b.classList.toggle('active', b.dataset.primary === tab.type);
     });
+    document.querySelectorAll('[data-pill-room]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pillRoom === tab.id);
+    });
 
-    // Show compact room tab switcher strip ONLY when viewing an open chatroom
+    // Legacy #tabbar stays hidden; open rooms live horizontally inside #shell-open-pills.
     if (this.bar) {
-      this.bar.classList.toggle('hidden', tab.type !== 'room');
+      this.bar.classList.add('hidden');
     }
   },
 
@@ -138,29 +142,33 @@ export const Tabs = {
   },
 
   renderBar() {
-    if (!this.bar) return;
+    if (this.bar) this.bar.classList.add('hidden');
+    const strip = $('#shell-open-pills');
+    if (!strip) return;
     const rooms = this.openRooms();
-    this.bar.innerHTML =
-      `<button class="tab-back-btn" id="tab-back-chats" title="Back to Chats">←</button>` +
-      rooms
-        .map(
-          (t) => `
-        <div class="tab-chip ${t.id === this.active ? 'active' : ''} ${this.blinking.has(t.id) ? 'blink' : ''}" data-id="${esc(t.id)}">
-          <span class="tc-icon">${esc(t.icon || '💬')}</span>
-          <span class="tc-title">${esc(t.title)}</span>
-          <span class="tc-close" data-close="${esc(t.id)}">✕</span>
+    strip.classList.toggle('hidden', !rooms.length);
+    strip.innerHTML = rooms
+      .map(
+        (t) => `
+        <div class="spn-room-pill ${t.id === this.active ? 'active' : ''} ${this.blinking.has(t.id) ? 'blink' : ''}">
+          <button type="button" class="spn-rp-main" data-pill-room="${esc(t.id)}" title="${esc(t.title)}">
+            <span class="spn-rp-ic">${esc(t.icon || '💬')}</span>
+            <span class="spn-rp-name">${esc(t.title)}</span>
+          </button>
+          <button type="button" class="spn-rp-x" data-close-pill="${esc(t.id)}" aria-label="Close ${esc(t.title)}">✕</button>
         </div>`
-        )
-        .join('');
-    const backBtn = $('#tab-back-chats', this.bar);
-    if (backBtn) backBtn.onclick = () => this.activate('chats');
-    this.bar.querySelectorAll('.tab-chip').forEach((chip) => {
-      chip.onclick = (e) => {
-        if (e.target.dataset.close) { this.close(e.target.dataset.close); return; }
-        this.activate(chip.dataset.id);
+      )
+      .join('');
+    strip.querySelectorAll('[data-pill-room]').forEach((btn) => {
+      btn.onclick = () => this.activate(btn.dataset.pillRoom);
+    });
+    strip.querySelectorAll('[data-close-pill]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        this.close(btn.dataset.closePill);
       };
     });
-    this.bar.querySelector('.tab-chip.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    strip.querySelector('.spn-room-pill.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   },
 
   syncRail() {},

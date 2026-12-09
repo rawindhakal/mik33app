@@ -12,14 +12,12 @@ let bound = false;
 const FILTERS = [
   ['all', '⚡ All Buzz'],
   ['gift', '🎁 Gifts'],
-  ['game', '🏆 Game Wins'],
   ['level', '⭐ Levels'],
   ['post', '📣 Shoutouts'],
 ];
 
 const KIND_BADGE = {
   gift: { label: 'GIFT', cls: 'bz-gift' },
-  game: { label: 'BIG WIN', cls: 'bz-game' },
   level: { label: 'LEVEL UP', cls: 'bz-level' },
   post: { label: 'BUZZ', cls: 'bz-post' },
 };

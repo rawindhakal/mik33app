@@ -4,6 +4,7 @@ import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
+import 'community_screens.dart';
 
 /// Interactive MigX-Style Profile:
 /// - Gallery / Camera Photo Upload (replaces Custom Image URL)
@@ -205,21 +206,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              try {
-                await widget.app.api.post('/credits/transfer', {
-                  'to': toCtrl.text.trim(),
-                  'amount': int.tryParse(amtCtrl.text.trim()) ?? 0,
-                  'pin': pinCtrl.text.trim(),
-                });
-                await widget.app.refreshMe();
-                await _loadExtras();
-                widget.app.showToast('Coins sent!');
-                if (ctx.mounted) Navigator.pop(ctx);
-              } catch (e) {
-                widget.app.showToast(e.toString(), isError: true);
-              }
+              Navigator.pop(ctx);
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => TransferCreditsScreen(app: widget.app, prefillUsername: toCtrl.text.trim()),
+              ));
             },
-            child: const Text('Send'),
+            child: const Text('Open Transfer (MPIN)'),
           ),
         ],
       ),
@@ -465,8 +457,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
-                          children: ['online', 'away', 'busy', 'dnd'].map((st) {
-                            final active = u.status == st;
+                          children: ['online', 'away', 'dnd', 'offline'].map((st) {
+                            final curSt = u.status == 'busy' ? 'dnd' : u.status;
+                            final active = curSt == st;
                             return ChoiceChip(
                               selected: active,
                               showCheckmark: false,
@@ -482,8 +475,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ],
                               ),
                               onSelected: (_) async {
-                                await widget.app.api.patch('/users/me/status', {'status': st, 'statusMessage': u.statusMessage});
-                                await widget.app.refreshMe();
+                                await widget.app.updateStatus(st, u.statusMessage);
                               },
                             );
                           }).toList(),

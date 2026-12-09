@@ -57,11 +57,35 @@ export function seed() {
   );
   for (const u of real) addFriend.run(help.id, u.id);
 
+  // Rename legacy Royale Battle room to Game Arena (keep slug 'royale-battle' for continuity)
+  db.prepare(
+    "UPDATE rooms SET name = 'Game Arena', description = 'Official 24/7 Game Arena — Red vs Blue & Hand Category rounds!' WHERE slug = 'royale-battle'"
+  ).run();
+
   // System lobby + official country & game rooms.
   const starters = [
     { name: 'Lobby', slug: 'lobby', icon: '🏠', desc: 'The main hall — say hello!', system: 1, capacity: 100, category: 'general' },
-    { name: 'Royale Battle', slug: 'royale-battle', icon: '⚔️', desc: 'Official 24/7 Royale Battle Arena — continuous non-stop rounds!', system: 1, capacity: 200, category: 'games' },
+    { name: 'Game Arena', slug: 'royale-battle', icon: '⚔️', desc: 'Official 24/7 Game Arena — continuous non-stop rounds!', system: 1, capacity: 200, category: 'games' },
+    { name: 'Big Game', slug: 'big-game', icon: '🃏', desc: 'Always-on high-stakes LowCard (min bid 20,000 coins)!', system: 1, capacity: 80, category: 'games' },
     { name: 'LowCard Arena', slug: 'lowcard-arena', icon: '🃏', desc: 'Fast-paced LowCard rounds — type /lowcard to play!', system: 1, capacity: 150, category: 'games' },
+    ...Array.from({ length: 5 }, (_, i) => ({
+      name: `Lowcard ${i + 1}`,
+      slug: `lowcard-${i + 1}`,
+      icon: '🃏',
+      desc: `Official LowCard room #${i + 1} (80 capacity) — type /lowcard to play!`,
+      system: 1,
+      capacity: 80,
+      category: 'games',
+    })),
+    ...Array.from({ length: 10 }, (_, i) => ({
+      name: `Cricket ${i + 1}`,
+      slug: `cricket-${i + 1}`,
+      icon: '🏏',
+      desc: `Official Cricket Game room #${i + 1} — type /cricket to bat!`,
+      system: 1,
+      capacity: 80,
+      category: 'games',
+    })),
     { name: 'Teen Patti Lounge', slug: 'teenpatti-lounge', icon: '👑', desc: '3-Card Teen Patti showdown with live pots!', system: 1, capacity: 120, category: 'games' },
     { name: 'Nepal', slug: 'nepal', icon: '🇳🇵', desc: 'Welcome to Nepal — Namaste sabailai!', system: 1, capacity: 100, category: 'country' },
     { name: 'India', slug: 'india', icon: '🇮🇳', desc: 'Welcome to India — Chat, play & make friends!', system: 1, capacity: 100, category: 'country' },

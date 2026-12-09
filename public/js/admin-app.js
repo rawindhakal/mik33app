@@ -101,7 +101,7 @@ const TAB_META = {
   bots:       { title: 'Bot Army',     sub: '5,000 Autonomous 24/7 Nepali & English Community Bots' },
   buzz:       { title: 'Social Feed',  sub: 'Buzz Posts & Official Announcements' },
   messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
-  games:      { title: 'Games',        sub: 'Royale Battle Control & Room Games' },
+  games:         { title: 'Games',        sub: 'All-Game Win Rates, Game Arena Control & Room Games' },
   gifts:      { title: 'Economy',      sub: 'Virtual Gifts Store Catalog' },
   rewards:    { title: 'Economy',      sub: 'Daily Rewards, Spins & Coin Drops' },
   accounting: { title: 'Economy',      sub: 'Full Credit Accounting & Ledger' },
@@ -110,8 +110,9 @@ const TAB_META = {
   broadcast:     { title: 'Operations',   sub: 'Platform-Wide Broadcast Center' },
   audit:      { title: 'Operations',   sub: 'Admin Audit Trail & Recent Activity' },
   releases:   { title: 'Releases',     sub: 'Beta Version Control, APK Uploads & Downloads' },
-  settings:   { title: 'System',       sub: 'Platform Configuration & Rules' },
-  system:     { title: 'System',       sub: 'Server Health, Memory & SQLite Diagnostics' },
+  settings:      { title: 'System',       sub: 'Platform Configuration & Rules' },
+  legal:         { title: 'Legal & Compliance', sub: 'Edit Terms of Use (EULA) & Privacy Policy Live' },
+  system:        { title: 'System',       sub: 'Server Health, Memory & SQLite Diagnostics' },
 };
 
 async function boot() {
@@ -268,7 +269,7 @@ async function route() {
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
     overview, users, audience, rooms, bots, buzz, messages, games, gifts, rewards,
-    accounting, moderation, announcements, broadcast, audit, releases, settings, system,
+    accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system,
   };
   await (views[TAB] || overview)();
 }
@@ -489,7 +490,7 @@ async function overview() {
           <h3 style="margin:0">7-Day Engagement &amp; Social Activity</h3>
           <div class="flex" style="gap:6px">
             <button class="btn-ghost btn-sm" id="ov-go-buzz">⚡ Buzz (${s.buzzPosts})</button>
-            <button class="btn-ghost btn-sm" id="ov-go-games">⚔️ Royale Control</button>
+            <button class="btn-ghost btn-sm" id="ov-go-games">⚔️ Game Arena</button>
           </div>
         </div>
 
@@ -1276,23 +1277,60 @@ function openEditGiftModal(g) {
 }
 
 // ============================================================================
-// 7. GAMES & ROYALE BATTLE OUTCOME CONTROL
+// 7. GAMES, WIN RATES & GAME ARENA OUTCOME CONTROL
 // ============================================================================
 async function games() {
   const host = $('#adm-content');
   host.innerHTML = '<div class="muted">Loading games…</div>';
-  const { active, totals, royaleControl } = await api.get('/admin/games');
+  const { active, totals, royaleControl, winRates, bigGameMinBet } = await api.get('/admin/games');
   const rc = royaleControl || { side: 'auto', hand: 'auto', mode: 'once' };
+  const wr = winRates || { royalebattle: 50, lowcard: 50, dice: 50, teenpatti: 50, cricket: 50 };
   const isOverride = rc.side !== 'auto' || rc.hand !== 'auto';
+
+  const rateList = [
+    ['royalebattle', '⚔️ Game Arena', 'Human win bias vs house'],
+    ['lowcard', '🃏 LowCard / Big Game', 'Human win bias vs bots'],
+    ['dice', '🎲 Dice', 'Human high-roll bias'],
+    ['teenpatti', '👑 Teen Patti', 'Human showdown bias'],
+    ['cricket', '🏏 Cricket', 'Human boundary & wicket bias'],
+  ];
 
   host.innerHTML = `
     ${isAdmin() ? `
+    <div class="card">
+      <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h3 style="margin:0">🎛️ Win Rate Control — All Games</h3>
+          <div class="muted" style="font-size:12.5px">Adjust player win rate percentage for every game (<b>50%</b> = purely fair random; &gt;50% favors players; &lt;50% favors house/bots).</div>
+        </div>
+        <button class="btn-ghost btn-sm" id="wr-reset">Reset All to 50% Fair</button>
+      </div>
+      <div class="two-col" style="margin-bottom:12px">
+        ${rateList.map(([k, lbl, desc]) => `
+          <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface)">
+            <div class="row-between" style="margin-bottom:6px">
+              <div><b>${lbl}</b><div class="muted" style="font-size:11px">${desc}</div></div>
+              <span class="pill ${wr[k] > 55 ? 'ok' : wr[k] < 45 ? 'bad' : 'user'}" id="wr-val-${k}">${wr[k] ?? 50}%</span>
+            </div>
+            <input type="range" min="5" max="95" step="1" value="${wr[k] ?? 50}" data-wr-slider="${k}" style="width:100%"/>
+          </div>`).join('')}
+        <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface)">
+          <div class="row-between" style="margin-bottom:6px">
+            <div><b>🃏 Big Game Minimum Bid</b><div class="muted" style="font-size:11px">Always-on LowCard room minimum entry</div></div>
+            <span class="pill ok">${Number(bigGameMinBet || 20000).toLocaleString()}</span>
+          </div>
+          <input id="wr-biggame-min" type="number" min="1000" max="10000000" value="${Number(bigGameMinBet || 20000)}" style="width:100%"/>
+        </div>
+      </div>
+      <button class="btn-grad" id="wr-save" style="width:100%">💾 Save Win Rates &amp; Big Game Settings</button>
+    </div>
+
     <div class="card" style="border-color:${isOverride ? '#f59e0b' : 'var(--border)'}">
       <div class="row-between" style="margin-bottom:10px">
-        <h3 style="margin:0">⚔️ Royale Battle — Manual Outcome Control</h3>
+        <h3 style="margin:0">⚔️ Game Arena — Manual Outcome Control</h3>
         <span class="pill ${isOverride ? 'bad' : 'ok'}">${isOverride ? `OVERRIDE ACTIVE (${rc.side.toUpperCase()} / ${rc.hand.toUpperCase()} · ${rc.mode})` : 'AUTO (RANDOM)'}</span>
       </div>
-      <div class="muted" style="margin-bottom:12px">Pick the winning side and/or 3-card hand for Royale Battle. Takes effect on the resolving round.</div>
+      <div class="muted" style="margin-bottom:12px">Pick the winning side and/or 3-card hand for Game Arena. Takes effect on the resolving round.</div>
       <div class="flex" style="margin-bottom:12px">
         <div class="field" style="flex:1;min-width:160px;margin:0"><label>Winning Side</label>
           <select id="rb-side">
@@ -1320,7 +1358,7 @@ async function games() {
         </div>
       </div>
       <div class="flex">
-        <button class="btn-orange" id="rb-apply">Apply Royale Control</button>
+        <button class="btn-orange" id="rb-apply">Apply Game Arena Control</button>
         <button class="btn-ghost" id="rb-reset">Reset to Auto</button>
         ${rc.updatedBy ? `<span class="muted" style="margin-left:auto">Last updated by @${esc(rc.updatedBy)}</span>` : ''}
       </div>
@@ -1343,11 +1381,35 @@ async function games() {
       </div>
     </div>`;
 
+  $$('[data-wr-slider]', host).forEach((s) => {
+    s.oninput = () => {
+      const k = s.dataset.wrSlider;
+      const badge = $(`#wr-val-${k}`);
+      if (badge) badge.textContent = `${s.value}%`;
+    };
+  });
+  if ($('#wr-reset')) {
+    $('#wr-reset').onclick = () => {
+      $$('[data-wr-slider]', host).forEach((s) => { s.value = 50; s.oninput(); });
+    };
+  }
+  if ($('#wr-save')) {
+    $('#wr-save').onclick = async () => {
+      const payload = { bigGameMinBet: Number($('#wr-biggame-min')?.value || 20000) };
+      $$('[data-wr-slider]', host).forEach((s) => { payload[s.dataset.wrSlider] = Number(s.value); });
+      try {
+        await api.patch('/admin/games/win-rates', payload);
+        toast('All game win rates saved!', 'ok');
+        games();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+
   if ($('#rb-apply')) {
     $('#rb-apply').onclick = async () => {
       try {
         await api.post('/admin/games/royale-control', { side: $('#rb-side').value, hand: $('#rb-hand').value, mode: $('#rb-mode').value });
-        toast('Royale Battle outcome saved', 'ok'); games();
+        toast('Game Arena outcome saved', 'ok'); games();
       } catch (e) { toast(e.message, 'err'); }
     };
   }
@@ -1743,8 +1805,9 @@ async function bots() {
               <select id="lab-gm-type">
                 <option value="lowcard">🃏 LowCard</option>
                 <option value="dice">🎲 Dice</option>
+                <option value="cricket">🏏 Cricket</option>
                 <option value="teenpatti">👑 Teen Patti</option>
-                <option value="royalebattle">⚔️ Royale Battle (Bets)</option>
+                <option value="royalebattle">⚔️ Game Arena (Bets)</option>
               </select>
             </div>
             <div class="field" style="margin:0"><label>Bots Joining (1–12)</label><input id="lab-gm-cnt" type="number" min="1" max="12" value="4"/></div>
@@ -2634,6 +2697,47 @@ async function audience() {
   };
   if ($('#aud-exp-csv')) $('#aud-exp-csv').onclick = () => doExport('csv');
   if ($('#aud-exp-json')) $('#aud-exp-json').onclick = () => doExport('json');
+}
+
+// --- 19. Terms of Use & Privacy Policy Editor ---------------------------------
+async function legal() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading legal documents…</div>';
+  const data = await api.get('/admin/legal');
+  host.innerHTML = `
+    <div class="card">
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h3 style="margin:0">📜 Terms of Use (EULA) &amp; Privacy Policy</h3>
+          <div class="muted" style="font-size:12.5px">Changes apply immediately in the dedicated Terms &amp; Privacy windows on both Web and Android App.</div>
+        </div>
+        ${data.updatedAt ? `<span class="pill user">Updated ${esc(data.updatedAt.slice(0, 19).replace('T', ' '))}</span>` : ''}
+      </div>
+      <div class="two-col" style="margin-bottom:12px">
+        <div class="field" style="margin:0">
+          <label>📄 Terms of Use (EULA)</label>
+          <textarea id="leg-terms" rows="16" style="font-family:inherit;line-height:1.5">${esc(data.terms || '')}</textarea>
+        </div>
+        <div class="field" style="margin:0">
+          <label>🛡️ Privacy Policy</label>
+          <textarea id="leg-priv" rows="16" style="font-family:inherit;line-height:1.5">${esc(data.privacy || '')}</textarea>
+        </div>
+      </div>
+      ${isAdmin() ? '<button class="btn-grad" id="leg-save" style="width:100%">💾 Save &amp; Publish Terms &amp; Privacy</button>' : ''}
+    </div>`;
+
+  if ($('#leg-save')) {
+    $('#leg-save').onclick = async () => {
+      try {
+        await api.patch('/admin/legal', {
+          terms: $('#leg-terms').value,
+          privacy: $('#leg-priv').value,
+        });
+        toast('Terms of Use & Privacy Policy updated live!', 'ok');
+        legal();
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
 }
 
 boot();

@@ -149,7 +149,7 @@ class _HubScreenState extends State<HubScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [('all', '⚡ All Feed'), ('post', '📣 Posts'), ('gift', '🎁 Gifts'), ('game', '🏆 Wins'), ('level', '⭐ Levels')].map((f) {
+              children: [('all', '⚡ All Feed'), ('post', '📣 Posts'), ('gift', '🎁 Gifts'), ('level', '⭐ Levels')].map((f) {
                 final active = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 7),

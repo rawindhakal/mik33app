@@ -7,10 +7,11 @@
 // - Full Admin Testing Lab: enter/remove bots from rooms, send text, flood/stress test, force game play & gift rain
 
 import { db, getSetting, setSetting } from './db.js';
-import { io, roomPresence, roomCount } from './realtime.js';
+import { io, roomPresence, roomCount, nextSyncSeq, recordRoomEvent } from './realtime.js';
 import { getRoomGameState, gameActive, handleGameControl } from './games.js';
 import { handleLowcardCommand } from './lowcard.js';
 import { handleDiceCommand } from './dice.js';
+import { handleCricketCommand } from './cricket.js';
 import { sendBotGift } from './gifts.js';
 
 const TARGET_DEFAULT_BOTS = 5000;
@@ -747,7 +748,9 @@ export function emitBotMessage(bot, roomId, text) {
     isEdited: false,
     createdAt: nowIso,
     reactions: [],
+    syncSeq: nextSyncSeq(),
   };
+  recordRoomEvent(Number(roomId), { kind: 'message', message: msg, syncSeq: msg.syncSeq });
   io.to(`room:${roomId}`).emit('message:new', msg);
 
   let recent = recentSpeakersByRoom.get(Number(roomId));
@@ -768,10 +771,9 @@ export function emitBotMessage(bot, roomId, text) {
 export function emitBotMessageWithTyping(bot, roomId, text, onDone = null) {
   if (!io || !bot || !roomId || !text) return;
   const rid = Number(roomId);
-  io.to(`room:${rid}`).emit('typing', { roomId: rid, userId: -bot.id, username: bot.username, isTyping: true });
-  const typeMs = Math.min(2400, Math.max(700, text.length * 32 + randInt(200, 600)));
+  // Typing indicator is DM-only; chatrooms emit cleanly after a short natural delay
+  const typeMs = Math.min(1400, Math.max(300, text.length * 16 + randInt(100, 300)));
   const t = setTimeout(() => {
-    io?.to(`room:${rid}`).emit('typing', { roomId: rid, userId: -bot.id, username: bot.username, isTyping: false });
     emitBotMessage(bot, rid, text);
     onDone?.();
   }, typeMs);
@@ -1255,6 +1257,7 @@ export function makeBotsPlayGame({ roomId, game = 'lowcard', count = 4, bet = 50
     const starter = botAsUser(players[0]);
     if (gType === 'lowcard') handleLowcardCommand({ roomId: rid, user: starter, text: `/lowcard ${wager}` });
     else if (gType === 'dice') handleDiceCommand({ roomId: rid, user: starter, text: `/dice ${wager}` });
+    else if (gType === 'cricket') handleCricketCommand({ roomId: rid, user: starter, text: `/cricket ${wager}` });
     else if (gType === 'teenpatti') handleGameControl({ roomId: rid, user: starter, text: `/teenpatti ${wager}` });
     else return { error: 'Unsupported game type' };
     totalGamesJoinedRuntime++;

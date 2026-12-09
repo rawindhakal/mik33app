@@ -19,6 +19,8 @@ import { renderSettings } from './views/settings.js';
 import { renderHelp } from './views/help.js';
 import { renderAbout } from './views/about.js';
 import { renderAvatarMakerScreen } from './views/avatar-screen.js';
+import { renderTerms, renderPrivacy } from './views/legal.js';
+import { renderTransfer } from './views/transfer.js';
 import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms } from './views/chat.js';
 import { viewUser } from './views/usermodal.js';
 
@@ -28,6 +30,7 @@ export const State = {
   socket: null,
   online: new Set(),
   alerts: [],
+  archivedAlerts: [],
   unread: 0,
   ownedEmotePacks: [],
   release: null,
@@ -137,6 +140,9 @@ async function onAuthed(user) {
     help: renderHelp,
     about: renderAbout,
     avatar_maker: renderAvatarMakerScreen,
+    legal_terms: renderTerms,
+    legal_privacy: renderPrivacy,
+    transfer: renderTransfer,
     room: (elm, tab) => mountRoomView(elm, tab.room),
   };
   Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
@@ -187,6 +193,9 @@ const TAB_META = {
   help: ['help', '❓', 'Help & Support', false],
   about: ['about', 'ℹ️', 'About', false],
   avatar_maker: ['avatar_maker', '🎨', 'Avatar Maker', false],
+  legal_terms: ['legal_terms', '📜', 'Terms of Use', false],
+  legal_privacy: ['legal_privacy', '🛡️', 'Privacy Policy', false],
+  transfer: ['transfer', '💳', 'Transfer Credits', false],
 };
 
 export function openTab(type) {
@@ -233,8 +242,9 @@ export { logout };
 // --- Alerts (mikAlert) ------------------------------------------------------
 export async function loadAlerts() {
   try {
-    const { alerts } = await api.get('/friends/alerts');
+    const { alerts, archived } = await api.get('/friends/alerts?includeArchived=1');
     State.alerts = alerts || [];
+    State.archivedAlerts = archived || [];
     State.unread = State.alerts.filter((a) => !a.isRead).length;
     renderAlertBadge();
     emit('alerts-updated');
@@ -270,10 +280,29 @@ export async function markAlertRead(id) {
 }
 export async function deleteAlert(id) {
   State.alerts = State.alerts.filter((a) => a.id !== id);
+  State.archivedAlerts = State.archivedAlerts.filter((a) => a.id !== id);
   State.unread = State.alerts.filter((a) => !a.isRead).length;
   renderAlertBadge();
   emit('alerts-updated');
   try { await api.del(`/friends/alerts/${id}`); } catch {}
+}
+export async function archiveAlert(id) {
+  const item = State.alerts.find((a) => a.id === id);
+  State.alerts = State.alerts.filter((a) => a.id !== id);
+  if (item) State.archivedAlerts.unshift({ ...item, isRead: true, isArchived: true });
+  State.unread = State.alerts.filter((a) => !a.isRead).length;
+  renderAlertBadge();
+  emit('alerts-updated');
+  try { await api.post(`/friends/alerts/${id}/archive`); } catch {}
+}
+export async function unarchiveAlert(id) {
+  const item = State.archivedAlerts.find((a) => a.id === id);
+  State.archivedAlerts = State.archivedAlerts.filter((a) => a.id !== id);
+  if (item) State.alerts.unshift({ ...item, isArchived: false });
+  State.unread = State.alerts.filter((a) => !a.isRead).length;
+  renderAlertBadge();
+  emit('alerts-updated');
+  try { await api.post(`/friends/alerts/${id}/unarchive`); } catch {}
 }
 export async function clearAlerts(all = false) {
   try { await api.del(all ? '/friends/alerts?all=1' : '/friends/alerts'); } catch {}
@@ -313,12 +342,15 @@ function connectSocket() {
   // Keep session & rooms alive when minimizing/switching tabs!
   if (!window.__migKeepAliveBound) {
     window.__migKeepAliveBound = true;
+    const syncOnActive = () => {
+      if (!State.socket) return;
+      if (!State.socket.connected) State.socket.connect();
+      else rejoinOpenRooms();
+    };
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && State.socket) {
-        if (!State.socket.connected) State.socket.connect();
-        else rejoinOpenRooms();
-      }
+      if (document.visibilityState === 'visible') syncOnActive();
     });
+    window.addEventListener('focus', syncOnActive);
     setInterval(() => {
       if (State.socket?.connected) State.socket.emit('session:ping');
     }, 30000);

@@ -1,13 +1,13 @@
 // Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mig33 theme.
 import { api } from '../api.js';
-import { State, loadAlerts, markAlertRead, deleteAlert, openTab, openRoomTab } from '../app.js';
+import { State, loadAlerts, markAlertRead, deleteAlert, archiveAlert, unarchiveAlert, openTab, openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, esc, avatarHtml, giftIconHtml, toast, timeAgo } from '../ui.js';
+import { $, $$, esc, avatarHtml, giftIconHtml, timeAgo } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
 let container = null;
 let bound = false;
-let activeFilter = 'all'; // all | mentions | social | rewards | system
+let activeFilter = 'all'; // all | mentions | social | rewards | system | archived
 let subView = 'list'; // list | settings
 let prefs = null;
 
@@ -17,10 +17,11 @@ const FILTERS = [
   ['social', 'Social'],
   ['rewards', 'Rewards'],
   ['system', 'System'],
+  ['archived', 'Archived'],
 ];
 
 function matchesFilter(a, f) {
-  if (f === 'all') return true;
+  if (f === 'all' || f === 'archived') return true;
   if (f === 'mentions') return ['mention', 'dm'].includes(a.type);
   if (f === 'social') return ['friend_request', 'friend_accept', 'footprint', 'buzz_like'].includes(a.type);
   if (f === 'rewards') return ['gift', 'credit', 'level_up', 'achievement'].includes(a.type);
@@ -61,7 +62,9 @@ export async function renderNotifSettings(root) {
 
 function paintList() {
   if (!container?.isConnected) return;
-  const filtered = State.alerts.filter((a) => matchesFilter(a, activeFilter));
+  const isArchivedTab = activeFilter === 'archived';
+  const source = isArchivedTab ? (State.archivedAlerts || []) : State.alerts;
+  const filtered = source.filter((a) => matchesFilter(a, activeFilter));
   const todayList = filtered.filter((a) => isToday(a.createdAt));
   const earlierList = filtered.filter((a) => !isToday(a.createdAt));
 
@@ -90,17 +93,19 @@ function paintList() {
           <div class="v2-notif-time">${esc(timeAgo(a.createdAt))}${a.isRead ? '' : ' · <b style="color:var(--accent)">New</b>'}</div>
         </div>
         <div class="v2-notif-right">
-          ${isGift && b.giftIcon
-            ? `<div class="v2-notif-gift-thumb">${giftIconHtml(b.giftIcon, 34)}</div>`
-            : isReq
-              ? `<button class="v2-pill-btn primary" data-acc="${reqId}" data-al="${a.id}">Accept</button>`
-              : isFollow
-                ? '<span class="v2-soft-tag">Friends</span>'
-                : a.type === 'announcement'
-                  ? `<button class="v2-pill-btn" data-openann="${a.id}">View</button>`
-                  : b.roomId
-                    ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(a.type === 'dm' ? (b.fromName || b.roomName || 'DM') : (b.roomName || 'Room'))}" data-isdm="${a.type === 'dm' || b.isDm ? '1' : '0'}" data-peerid="${b.fromId || ''}">Open</button>`
-                    : `<button class="v2-icon-x" data-del="${a.id}" title="Dismiss">✕</button>`}
+          ${isArchivedTab
+            ? `<button class="v2-pill-btn" data-unarch="${a.id}" title="Restore to notifications">Restore</button>`
+            : isGift && b.giftIcon
+              ? `<div class="v2-notif-gift-thumb">${giftIconHtml(b.giftIcon, 34)}</div>`
+              : isReq
+                ? `<button class="v2-pill-btn primary" data-acc="${reqId}" data-al="${a.id}">Accept</button>`
+                : isFollow
+                  ? '<span class="v2-soft-tag">Friends</span>'
+                  : a.type === 'announcement'
+                    ? `<button class="v2-pill-btn" data-openann="${a.id}">View</button>`
+                    : b.roomId
+                      ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(a.type === 'dm' ? (b.fromName || b.roomName || 'DM') : (b.roomName || 'Room'))}" data-isdm="${a.type === 'dm' || b.isDm ? '1' : '0'}" data-peerid="${b.fromId || ''}">Open</button>`
+                      : `<button class="v2-icon-x" data-arch="${a.id}" title="Archive">📥</button>`}
         </div>
       </div>`;
   };
@@ -111,7 +116,10 @@ function paintList() {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="nt-back" aria-label="Back">←</button>
           <h2>Notifications</h2>
-          <button class="v2-sh-act" id="nt-settings-btn" title="Notification Settings">⚙️</button>
+          <div class="flex" style="gap:4px">
+            <button class="v2-sh-act" id="nt-settings-btn" title="Notification Settings">⚙️</button>
+            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
+          </div>
         </div>
         <div class="v2-float-tabs">
           ${FILTERS.map(([k, lbl]) => `
@@ -121,7 +129,7 @@ function paintList() {
 
       <div class="v2-page v2-sub-body">
         ${!filtered.length
-          ? '<div class="v2-card v2-empty">You’re all caught up — no notifications here yet!</div>'
+          ? `<div class="v2-card v2-empty">${isArchivedTab ? 'No archived notifications yet. Swipe left on any notification to archive it.' : 'You’re all caught up — no notifications here yet!'}</div>`
           : `
             ${todayList.length ? `<div class="v2-sec-head"><h3>Today</h3></div><div class="v2-stack">${todayList.map(renderCard).join('')}</div>` : ''}
             ${earlierList.length ? `<div class="v2-sec-head"><h3>Earlier</h3></div><div class="v2-stack">${earlierList.map(renderCard).join('')}</div>` : ''}
@@ -133,11 +141,49 @@ function paintList() {
   $('#nt-back', container).onclick = () => Tabs.goBack();
   $('#nt-settings-btn', container).onclick = () => { subView = 'settings'; paintSettings(); };
   $$('[data-nf]', container).forEach((b) => (b.onclick = () => { activeFilter = b.dataset.nf; paintList(); }));
-  $$('.v2-notif-card', container).forEach((row) => (row.onclick = (e) => {
-    if (e.target.closest('button')) return;
-    markAlertRead(Number(row.dataset.aid));
-    row.classList.remove('unread');
-  }));
+  $$('.v2-notif-card', container).forEach((row) => {
+    row.onclick = (e) => {
+      if (e.target.closest('button')) return;
+      markAlertRead(Number(row.dataset.aid));
+      row.classList.remove('unread');
+    };
+    if (!isArchivedTab) {
+      let sx = 0; let sy = 0; let dragging = false;
+      const startDrag = (x, y) => { sx = x; sy = y; dragging = true; };
+      const moveDrag = (x, y) => {
+        if (!dragging) return;
+        const dx = x - sx; const dy = y - sy;
+        if (dx < -10 && Math.abs(dx) > Math.abs(dy)) {
+          row.classList.add('swiping');
+          row.style.transform = `translateX(${Math.max(-130, dx)}px)`;
+          row.style.opacity = String(Math.max(0.35, 1 + dx / 180));
+        }
+      };
+      const endDrag = async (x, y) => {
+        if (!dragging) return;
+        dragging = false;
+        const dx = x - sx; const dy = y - sy;
+        row.classList.remove('swiping');
+        if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          row.style.transition = 'transform .18s ease, opacity .18s ease';
+          row.style.transform = 'translateX(-110%)';
+          row.style.opacity = '0';
+          const aid = Number(row.dataset.aid);
+          setTimeout(async () => { await archiveAlert(aid); paintList(); }, 180);
+        } else {
+          row.style.transform = '';
+          row.style.opacity = '';
+        }
+      };
+      row.addEventListener('touchstart', (e) => { if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      row.addEventListener('touchmove', (e) => { if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      row.addEventListener('touchend', (e) => { if (e.changedTouches.length) endDrag(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, { passive: true });
+      row.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('button')) startDrag(e.clientX, e.clientY); });
+      row.addEventListener('mousemove', (e) => { if (dragging) moveDrag(e.clientX, e.clientY); });
+      row.addEventListener('mouseup', (e) => { if (dragging) endDrag(e.clientX, e.clientY); });
+      row.addEventListener('mouseleave', () => { if (dragging) { dragging = false; row.classList.remove('swiping'); row.style.transform = ''; row.style.opacity = ''; } });
+    }
+  });
   $$('[data-uid]', container).forEach((el) => (el.onclick = (e) => {
     const id = Number(el.dataset.uid);
     if (id) { e.stopPropagation(); viewUser(id); }
@@ -147,15 +193,24 @@ function paintList() {
     await deleteAlert(Number(b.dataset.del));
     paintList();
   }));
+  $$('[data-arch]', container).forEach((b) => (b.onclick = async (e) => {
+    e.stopPropagation();
+    await archiveAlert(Number(b.dataset.arch));
+    paintList();
+  }));
+  $$('[data-unarch]', container).forEach((b) => (b.onclick = async (e) => {
+    e.stopPropagation();
+    await unarchiveAlert(Number(b.dataset.unarch));
+    paintList();
+  }));
   $$('[data-acc]', container).forEach((b) => (b.onclick = async (e) => {
     e.stopPropagation();
     try {
       await api.post(`/friends/request/${b.dataset.acc}/respond`, { accept: true });
       await markAlertRead(Number(b.dataset.al));
-      toast('Friend request accepted!', 'ok');
       await loadAlerts();
       paintList();
-    } catch (err) { toast(err.message, 'err'); }
+    } catch {}
   }));
   $$('[data-openann]', container).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
@@ -203,7 +258,7 @@ async function paintSettings() {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="ns-back" aria-label="Back">←</button>
           <h2>Notification Settings</h2>
-          <span></span>
+          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
       <div class="v2-page v2-sub-body">

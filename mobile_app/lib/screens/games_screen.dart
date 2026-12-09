@@ -11,18 +11,18 @@ class GamesScreen extends StatelessWidget {
   static const _games = [
     (
       icon: '⚔️',
-      name: 'Royale Battle',
+      name: 'Game Arena',
       cmd: '/royalebattle',
-      badge: '24/7 Royale Battle Room · 150× Tirel',
-      desc: 'Exclusive to the official Royale Battle room — once started, rounds run continuously 24/7! Bet Red/Blue or winning hand (Jutt, Color, Run, Double Run, Tirel).',
+      badge: '24/7 Game Arena Room · 150× Tirel',
+      desc: 'Exclusive to the official Game Arena room — once started, rounds run continuously 24/7! Bet Red/Blue or winning hand (Jutt, Color, Run, Double Run, Tirel).',
       accent: Color(0xFFEF4444),
     ),
     (
       icon: '🃏',
       name: 'LowCard',
       cmd: '/lowcard',
-      badge: 'Classic Elimination',
-      desc: 'Join the pot and draw each round. Ace high, 2 low. Lowest card drops out until one player takes the pot.',
+      badge: 'Classic Elimination · 20K in Big Game',
+      desc: 'Join the pot and draw each round. Ace high, 2 low. Lowest card drops out until one player takes the pot. Runs 24/7 in Big Game with 20,000 min bid!',
       accent: Color(0xFF0EA5E9),
     ),
     (
@@ -40,6 +40,14 @@ class GamesScreen extends StatelessWidget {
       badge: '3-Card Showdown',
       desc: 'View your private 3-card hand right inside the room bar and play with See, Bet, Raise, Show, and Pack buttons.',
       accent: Color(0xFF8B5CF6),
+    ),
+    (
+      icon: '🏏',
+      name: 'Cricket',
+      cmd: '/cricket',
+      badge: '1-Over (6 Balls) Challenge',
+      desc: 'Bat 6 balls per player (!bat) for 1-6 runs while dodging OUT wickets! Ties enter a thrilling Super Over.',
+      accent: Color(0xFF059669),
     ),
   ];
 

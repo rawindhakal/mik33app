@@ -29,7 +29,18 @@ class _RoomsScreenState extends State<RoomsScreen> {
   @override
   void initState() {
     super.initState();
+    widget.app.addListener(_onAppChange);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.app.removeListener(_onAppChange);
+    super.dispose();
+  }
+
+  void _onAppChange() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -136,6 +147,10 @@ class _RoomsScreenState extends State<RoomsScreen> {
       gradA = const Color(0xFF10B981);
       gradB = const Color(0xFF047857);
       glyph = '🎲';
+    } else if (gCode == 'cricket') {
+      gradA = const Color(0xFF059669);
+      gradB = const Color(0xFF065F46);
+      glyph = '🏏';
     }
 
     if (gradA != null) {
@@ -171,7 +186,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
     final isOpen = widget.app.openChats.containsKey(id);
     final isOfficial = r['isOfficial'] == true;
     final isStarred = r['isStarred'] == true;
-    final live = (r['live'] as num?)?.toInt() ?? 0;
+    final live = widget.app.roomLiveCounts[id] ?? ((r['live'] as num?)?.toInt() ?? 0);
     final cap = (r['capacity'] as num?)?.toInt() ?? 50;
     final hasGame = r['activeGame'] is Map;
     final gameLabel = (r['gameTag'] is Map) ? (r['gameTag']['label']?.toString() ?? '') : '';

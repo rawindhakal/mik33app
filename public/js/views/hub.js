@@ -50,7 +50,7 @@ export async function renderHub(root) {
 
       <!-- Feed Filter Chips -->
       <div class="v2-chip-scroll">
-        ${[['all', '⚡ All Feed'], ['post', '📣 Posts'], ['gift', '🎁 Gifts'], ['game', '🏆 Wins'], ['level', '⭐ Levels']].map(([k, lbl]) => `
+        ${[['all', '⚡ All Feed'], ['post', '📣 Posts'], ['gift', '🎁 Gifts'], ['level', '⭐ Levels']].map(([k, lbl]) => `
           <button class="v2-fchip ${feedFilter === k ? 'active' : ''}" data-hf="${k}">${lbl}</button>`).join('')}
       </div>
 

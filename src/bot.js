@@ -1,7 +1,7 @@
 // Shared platform bot. All games/commands post as a single "BOT" identity so
 // users aren't confused by per-game bot names.
 import { db } from './db.js';
-import { io } from './realtime.js';
+import { io, recordRoomEvent, nextSyncSeq } from './realtime.js';
 import { hydrateMessage } from './routes/messages.routes.js';
 
 let cachedId = null;
@@ -19,6 +19,8 @@ export function botSay(roomId, text, opts = {}) {
   if (msg) {
     if (opts.botName) msg.displayName = opts.botName;
     if (opts.gameTag) msg.gameTag = opts.gameTag;
+    msg.syncSeq = nextSyncSeq();
+    recordRoomEvent(roomId, { kind: 'message', message: msg, syncSeq: msg.syncSeq });
   }
   io?.to(`room:${roomId}`).emit('message:new', msg);
 }

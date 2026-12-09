@@ -384,6 +384,8 @@ ensureColumn('rooms', 'category', "category TEXT DEFAULT 'general'");
 ensureColumn('messages', 'reply_to_id', 'reply_to_id INTEGER');
 ensureColumn('messages', 'reply_to_user', "reply_to_user TEXT DEFAULT ''");
 ensureColumn('messages', 'reply_to_text', "reply_to_text TEXT DEFAULT ''");
+ensureColumn('alerts', 'is_archived', 'is_archived INTEGER DEFAULT 0');
+try { db.prepare("UPDATE users SET status = 'dnd' WHERE status = 'busy'").run(); } catch {}
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS chat_bots (
@@ -639,6 +641,11 @@ const defaultSettings = {
   bots_language_mode: 'mixed',
   bots_custom_greetings: '[]',
   bots_custom_messages: '[]',
+  big_game_min_bet: '20000',
+  game_win_rates: JSON.stringify({ royalebattle: 50, lowcard: 50, dice: 50, teenpatti: 50, cricket: 50 }),
+  legal_terms: 'mig33 Terms of Use (EULA)\n\nWelcome to mig33! By accessing or using mig33, you agree to treat every member with respect and abide by our community rules.\n\n1. Zero Tolerance for Abuse\nHarassment, hate speech, impersonation, scams, spam, or objectionable content is strictly prohibited. Violations may result in instant room mutes or permanent account bans.\n\n2. Virtual Credits & Games\nAll migCredit, virtual gifts, frames, and game winnings are virtual platform items with no cash value outside mig33.\n\n3. One Account Per Active Device\nFor account safety and fair play, each mig33 ID may stay signed in on only one device at a time. Protect your Transfer MPIN and password.\n\n4. Moderation & Safety\nRoom owners, moderators, staff, and admins may enforce community rules at any time to keep chatrooms welcoming and safe.',
+  legal_privacy: 'mig33 Privacy Policy\n\nYour privacy matters to us. This policy explains what information mig33 collects and how it is used.\n\n1. Account & Profile Data\nWe store your username, email, display name, profile preferences, gender/DOB (when provided), friends list, and virtual inventory.\n\n2. Messages & Rooms\nPublic chatroom messages are live ephemeral broadcasts. Private direct messages and notification inbox alerts are stored securely so you receive them across sessions.\n\n3. Location, Device & Session Diagnostics\nWhen you sign in, mig33 records your IP-derived country/city, device platform, and active session ID strictly for security, single-device login enforcement, analytics, and service reliability.\n\n4. Account Control\nYou can block users, manage privacy switches in Settings, set an MPIN for transfers, or request account deletion at any time.',
+  legal_updated_at: new Date().toISOString(),
 };
 const upsertSetting = db.prepare(
   'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING'
