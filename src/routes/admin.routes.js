@@ -948,7 +948,7 @@ adminRouter.patch('/settings', authRequired, adminOnly, (req, res) => {
   const allowed = [
     'platform_name', 'welcome_message', 'registration_open',
     'xp_per_message', 'daily_reward_xp', 'lowcard_commission_pct', 'lowcard_default_bet',
-    'automod_enabled', 'level_to_create_room', 'level_to_private_room',
+    'automod_enabled', 'level_to_create_room', 'level_to_private_room', 'p2p_daily_limit',
   ];
   for (const key of allowed) {
     if (key in (req.body || {})) setSetting(key, req.body[key]);

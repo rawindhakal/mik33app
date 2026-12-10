@@ -538,14 +538,9 @@ communityRouter.post('/verify-request', authRequired, (req, res) => {
   res.json({ ok: true, status: 'pending' });
 });
 
-communityRouter.post('/merchant-request', authRequired, (req, res) => {
-  const businessName = String(req.body?.businessName || '').trim().slice(0, 80);
-  const contact = String(req.body?.contact || '').trim().slice(0, 120);
-  const note = String(req.body?.note || '').trim().slice(0, 300);
-  if (!businessName) return res.status(400).json({ error: 'Business or community name is required' });
-  db.prepare("INSERT INTO merchant_requests (user_id, business_name, contact, note, status) VALUES (?, ?, ?, ?, 'pending')")
-    .run(req.user.id, businessName, contact, note);
-  res.json({ ok: true, status: 'pending' });
+communityRouter.post('/merchant-request', authRequired, (_req, res) => {
+  // Merchants (credit resale for NPR) were retired: migCredit is play-only and never converts to/from money.
+  res.status(410).json({ error: 'Merchant program has been discontinued. migCredit cannot be bought or sold.' });
 });
 
 // --- 9. Live Terms of Use & Privacy Policy (Admin-editable) ---

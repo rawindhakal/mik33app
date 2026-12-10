@@ -27,15 +27,15 @@ const TOPICS = [
   { k: ['dice'], a:
     `🎲 *Dice:* in a chatroom type */dice 10* to start, others *!j* to join. Everyone auto-rolls 2 dice — highest total wins the pot. Quick and fun!` },
   { k: ['earn', 'credit', 'money', 'mikcredit', 'migcredit', 'coin'], a:
-    `💳 *Earning migCredit:*\n• Win 🃏 LowCard / 🎲 Dice in chatrooms\n• Receive 🎁 gifts (and withdraw their value to cash)\n• Buy from a 🤝 Merchant (Store tab)\n• Daily login & activity give you XP (levels)` },
+    `💳 *Earning migCredit:*\n• Win 🃏 LowCard / 🎲 Dice in chatrooms\n• Receive 🎁 gifts from friends\n• Daily rewards, missions & activity\n\nmigCredit is a play-only social currency: it cannot be bought with or exchanged for real money.` },
   { k: ['gift'], a:
-    `🎁 *Gifts:* in a chatroom type */gift @username rose* (see */gift list* for all gifts). Gifts you receive add to your profile worth — you can *withdraw* that to real cash (70%) from your Profile.` },
+    `🎁 *Gifts:* in a chatroom type */gift @username rose* (see */gift list* for all gifts). Gifts you receive add to your profile worth. Gifts have no cash value.` },
   { k: ['merchant', 'sell'], a:
-    `🏪 *Become a merchant:* open the *Store* tab and tap *Request to be a Merchant* (NPR 1000). Merchants transfer migCredit with no daily limit and can resell credit to users.` },
+    `🏪 Merchants are no longer part of mig33. migCredit cannot be bought or sold.` },
   { k: ['room', 'chat', 'join'], a:
     `💬 *Chatrooms:* open the *Rooms* tab to browse & search, or check *Recommended for you* on Home. Tap a room to join — each opens in its own tab.` },
   { k: ['withdraw', 'cash', 'real money'], a:
-    `💸 *Withdraw:* your received-gift value can be cashed out from your *Profile* → "Withdraw gifts to cash". You get 70% in NPR (offline payout, admin-approved).` },
+    `💸 mig33 is a social game: migCredit and gifts have no real-money value and can't be withdrawn, cashed out or bought. Buying or selling migCredit for money breaks the Terms and leads to a ban.` },
 ];
 
 export function helpReply(text) {

@@ -1,4 +1,4 @@
-// Unlimited User-to-User Credit Transfer + Mandatory MPIN safety.
+// User-to-User Credit Transfer (daily cap, no cash value) + Mandatory MPIN safety.
 import { api } from '../api.js';
 import { State, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -24,7 +24,7 @@ function buildTransferCardHtml(prefill = '') {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
         <div>
           <b style="font-size:15.5px">Send migCredit</b>
-          <div class="muted" style="font-size:12px">Unlimited user-to-user transfers · MPIN protected</div>
+          <div class="muted" style="font-size:12px">Daily limit applies · MPIN protected · no cash value</div>
         </div>
         <span class="drw-credit-pill" id="xf-bal">💳 ${bal}</span>
       </div>

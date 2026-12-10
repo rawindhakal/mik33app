@@ -241,7 +241,7 @@ async function paintSubPanel(panel, root) {
           <div class="card">
             <h3>💸 Transfer Coins (migCredit)</h3>
             <div class="muted" style="font-size:12.5px;margin-bottom:10px">
-              Balance: <b>💳 ${(u.mikCredit ?? 0).toLocaleString()}</b> · Unlimited transfers (MPIN required)
+              Balance: <b>💳 ${(u.mikCredit ?? 0).toLocaleString()}</b> · Daily transfer limit · MPIN required
             </div>
             <div class="field"><label>Recipient Username</label><input id="tx-to" placeholder="@username"/></div>
             <div class="field"><label>Amount (migCredit)</label><input id="tx-amt" type="number" min="1" placeholder="100"/></div>

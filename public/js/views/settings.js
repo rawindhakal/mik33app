@@ -71,7 +71,7 @@ function paint() {
     <div class="v2-sec-lbl">Privacy</div>
     <div class="v2-card v2-list-card">
       ${pSwitch('messages_from_non_friends', '💬', '#dbeafe', 'Messages from non-friends', "Let people who aren't your friend message you.")}
-      ${pSwitch('tagging_from_coin_transfers', '🏷️', '#fef3c7', 'Tagging from coin transfers', 'Allow mentors and merchants to tag you by sending coins.')}
+      ${pSwitch('tagging_from_coin_transfers', '🏷️', '#fef3c7', 'Tagging from coin transfers', 'Allow mentors and friends to tag you by sending coins.')}
       ${pSwitch('mentions_in_posts', '@', '#ede9fe', 'Mentions in posts & comments', 'Allow anyone (not just friends) to @mention you.')}
       ${pSwitch('show_joined_chatrooms', '🚪', '#ccfbf1', 'Show joined chatrooms on profile', "Display the rooms you're currently in on your profile.")}
     </div>

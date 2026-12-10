@@ -1482,7 +1482,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                               children: [
                                 sw('messages_from_non_friends', '💬', const Color(0xFFDBEAFE), 'Messages from non-friends', "Let people who aren't your friend message you."),
                                 Divider(height: 1, color: pal.border),
-                                sw('tagging_from_coin_transfers', '🏷️', const Color(0xFFFEF3C7), 'Tagging from coin transfers', 'Allow mentors and merchants to tag you with coins.'),
+                                sw('tagging_from_coin_transfers', '🏷️', const Color(0xFFFEF3C7), 'Tagging from coin transfers', 'Allow mentors and friends to tag you with coins.'),
                                 Divider(height: 1, color: pal.border),
                                 sw('mentions_in_posts', '@', const Color(0xFFEDE9FE), 'Mentions in posts & comments', 'Allow anyone (not just friends) to @mention you.'),
                                 Divider(height: 1, color: pal.border),
@@ -2211,7 +2211,7 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
 }
 
 // ============================================================================
-// UNLIMITED CREDIT TRANSFER + MANDATORY MPIN SAFETY SCREEN
+// CREDIT TRANSFER (DAILY LIMIT) + MANDATORY MPIN SAFETY SCREEN
 // ============================================================================
 class TransferCreditsScreen extends StatefulWidget {
   final AppState app;
@@ -2366,7 +2366,7 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
                                   const SizedBox(height: 2),
                                   Text('💳 $bal migCredit', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: pal.ink)),
                                   const SizedBox(height: 2),
-                                  Text('Unlimited transfers · MPIN protected', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                                  Text('Daily limit · MPIN protected · no cash value', style: TextStyle(fontSize: 11.5, color: pal.muted)),
                                 ],
                               ),
                             ),

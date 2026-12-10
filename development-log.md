@@ -73,3 +73,20 @@
 ### 2026-12-09 23:31 (+05:45) — Released `v1.0.0-beta.9`
 - **Request:** Execute full Beta 9 20-feature overhaul across Backend, Super Admin Panel, Web SPA, and Flutter Android app, verify, and deploy to production.
 - **Changes:** All 20 features implemented across `src/`, `public/`, and `mobile_app/`, verified via `node --check`, `flutter analyze` (0 issues), E2E suite (`ALL_E2E_BETA9_PASSED`), and released via `./scripts/release.sh` (`HTTP/2 200` on `/api/releases/download/latest`).
+
+### 2026-12-10 13:45 (+05:45) — Cut all real-money conversion (social-game only)
+- **Request:** Remove every NPR ↔ migCredit path so mig33 is a social game where no money is converted.
+- **Changes:**
+  - `src/helpbot.js`: Removed "withdraw gifts to cash (70%)", "buy from a Merchant", and "NPR 1000 merchant" answers; help bot now states migCredit/gifts have no cash value and buying/selling credit for money is a bannable ToS breach.
+  - `src/routes/community.routes.js`: `POST /api/community/merchant-request` now returns `410 Gone` (merchant credit-resale program discontinued).
+  - `src/routes/credits.routes.js`: P2P transfers now capped per day by admin setting `p2p_daily_limit` (default 5,000; `0` disables transfers) to stop off-platform credit-for-cash trading. `GET /api/credits/limit` returns `{ unlimited:false, dailyLimit, sentToday }`.
+  - `src/routes/admin.routes.js`: `p2p_daily_limit` added to editable platform settings.
+  - `public/js/views/transfer.js`, `mobile_app/lib/screens/community_screens.dart`: "Unlimited transfers" copy → "Daily limit · MPIN protected · no cash value".
+  - Already unmounted/dead (left in repo, not served): `src/routes/merchant.routes.js`, `src/routes/funzone.routes.js`, `public/js/views/admin.js`, `public/js/views/merchant.js`, table `credit_requests`.
+- **Status:** `node --check` all JS; local E2E on fresh DB verified cap (4,000 ok → 2,000 rejected), limit endpoint, 410 merchant endpoint, cap=0 disables. **Not yet deployed**; Flutter copy change needs next APK build.
+- **Follow-up for owner:** update Terms of Use (Admin → Legal) to state migCredit has no monetary value and may not be sold.
+
+### 2026-12-10 — Released `v1.0.0-beta.10` (social-game only)
+- Seeded `p2p_daily_limit` = 5000 (blank value falls back to 5000, `0` disables); added the field to Admin → Platform Settings.
+- Removed leftover "Unlimited transfers" / "merchants" copy (web profile, web + Android privacy settings).
+- Verified `node --check`, `flutter analyze`, local E2E of the cap on a fresh DB; released with `./scripts/release.sh`.

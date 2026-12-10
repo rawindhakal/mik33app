@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { db } from '../db.js';
+import { db, getSetting } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { hashPassword, verifyPassword } from '../auth.js';
 import { addCredit, getCredit } from '../leveling.js';
@@ -9,6 +9,14 @@ import { writeLimiter } from '../security.js';
 export const creditsRouter = Router();
 
 const PIN_RE = /^\d{4,6}$/;
+
+// Daily send cap keeps migCredit a gifting currency and stops it being traded for cash off-platform.
+// 0 disables P2P transfers entirely. Admin-editable via PATCH /api/admin/settings (p2p_daily_limit).
+export function p2pDailyLimit() {
+  const raw = String(getSetting('p2p_daily_limit', '5000')).trim();
+  const n = raw === '' ? NaN : Math.floor(Number(raw)); // blank means default, not "disabled"
+  return Number.isFinite(n) && n >= 0 ? n : 5000;
+}
 
 function sentTodayBy(userId) {
   return db
@@ -53,7 +61,7 @@ creditsRouter.post('/pin', authRequired, writeLimiter, (req, res) => {
   res.json({ ok: true, hasPin: true });
 });
 
-// --- Unlimited Peer-to-Peer migCredit transfer (mandatory MPIN safety) ------
+// --- Daily-capped Peer-to-Peer migCredit transfer (mandatory MPIN safety) ------
 creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
   let { to, username, amount, pin } = req.body || {};
   const recipientKey = to ?? username;
@@ -84,6 +92,18 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
   if (target.is_bot) return res.status(400).json({ error: "You can't send to a bot" });
   if (getCredit(req.user.id) < amount) return res.status(400).json({ error: 'Not enough migCredit' });
 
+  const cap = p2pDailyLimit();
+  const already = sentTodayBy(req.user.id);
+  if (already + amount > cap) {
+    return res.status(429).json({
+      error: cap === 0
+        ? 'Credit transfers are disabled.'
+        : `Daily transfer limit is ${cap.toLocaleString()} migCredit (you can still send ${Math.max(0, cap - already).toLocaleString()} today).`,
+      dailyLimit: cap,
+      sentToday: already,
+    });
+  }
+
   const from = req.user.username;
   const txn = db.transaction(() => {
     addCredit(req.user.id, -amount, `sent to ${target.username}`);
@@ -104,10 +124,11 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
   res.json({ ok: true, mikCredit: getCredit(req.user.id) });
 });
 
-// Current user's transfer allowance (unlimited + MPIN status).
+// Current user's transfer allowance (daily limit + MPIN status).
 creditsRouter.get('/limit', authRequired, (req, res) => {
   res.json({
-    unlimited: true,
+    unlimited: false,
+    dailyLimit: p2pDailyLimit(),
     sentToday: sentTodayBy(req.user.id),
     hasPin: Boolean(req.user.transfer_pin),
   });

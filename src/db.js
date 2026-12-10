@@ -619,6 +619,7 @@ seedSetting.run('lowcard_default_bet', '10');
 seedSetting.run('lowcard_commission_pct', '10');
 seedSetting.run('lowcard_commission_total', '0');
 seedSetting.run('automod_enabled', '1');
+seedSetting.run('p2p_daily_limit', '5000');
 
 // --- Default platform settings ---------------------------------------------
 const defaultSettings = {

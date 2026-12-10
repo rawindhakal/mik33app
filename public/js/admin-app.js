@@ -1655,6 +1655,7 @@ async function settings() {
     ['daily_reward_xp', 'Daily Login XP', 'number'],
     ['lowcard_default_bet', 'Default Room Game Bet (coins)', 'number'],
     ['lowcard_commission_pct', 'House Commission %', 'number'],
+    ['p2p_daily_limit', 'Daily Transfer Limit per User (0 = off)', 'number'],
     ['level_to_create_room', 'Min Level to Create Room', 'number'],
     ['level_to_private_room', 'Min Level for Private Room', 'number'],
   ];

@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.9",
-  "buildNumber": 9,
+  "version": "1.0.0-beta.10",
+  "buildNumber": 10,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-09T17:46:34.773Z",
-  "notes": "Beta 9 — Game Arena, Cricket 1-10, Big Game 20K LowCard, Unified Horizontal Chat Bar, Notification Archive, All-Game Win Rates, Legal Editor & Unlimited MPIN Transfers",
-  "apkFilename": "mig33-v1.0.0-beta.9.apk",
+  "releasedAt": "2026-12-10T07:58:45.048Z",
+  "notes": "Beta 10 — Social-game only: no real-money buying or cash-out, daily credit transfer limit, merchant program retired",
+  "apkFilename": "mig33-v1.0.0-beta.10.apk",
   "apkSize": 58088196,
-  "apkSha256": "4838da851aec66f3a5942328dff9eb51cb43c2d7dd854cdb73aa28427cd165db"
+  "apkSha256": "5b768269d14b5389086caadf36cca6a8a38d093b3cee4b140a16dd4fe0e687fa"
 }
