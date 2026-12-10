@@ -416,7 +416,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   ];
   static const _rbTotalFlipMs = 4250;
 
-  int _rbChip = 100;
+  int _rbChip = 500;
   String? _rbSelected;
   String? _lastTapOpt;
   DateTime _lastTapAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -435,7 +435,6 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   bool _tpWasSeen = false;
 
   static const _chips = [
-    (100, '100'),
     (500, '500'),
     (1000, '1k'),
     (2000, '2k'),
@@ -1132,11 +1131,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Custom Bet (Max 1,000,000)'),
+        title: const Text('Custom Bet (500 – 1,000,000)'),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.text,
-          decoration: const InputDecoration(hintText: 'e.g. 500, 50k, 1m'),
+          decoration: const InputDecoration(hintText: 'e.g. 750, 50k, 1m'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -1151,7 +1150,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 final mult = suffix == 'm' ? 1000000 : suffix == 'k' ? 1000 : 1;
                 v = (numVal * mult).floor();
               }
-              if (v >= 1 && v <= 1000000) setState(() => _rbChip = v);
+              if (v >= 500 && v <= 1000000) setState(() => _rbChip = v);
               Navigator.pop(ctx);
             },
             child: const Text('Set'),
@@ -1543,6 +1542,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                         builder: (dCtx) => AlertDialog(
                           title: const Text('How to Play — Full Guide'),
                           content: const Text(
+                            'Minimum bet: 500 coins.\n\n'
                             '1. Side Bets: Pick Red or Blue (1.8× payout).\n\n'
                             '2. Hand Multipliers (Highest → Lowest):\n'
                             '• Tirel (Trio): 150×\n'

@@ -1235,6 +1235,7 @@ export function makeBotsPlayGame({ roomId, game = 'lowcard', count = 4, bet = 50
   const gType = String(game || 'lowcard').toLowerCase();
 
   if (gType === 'royalebattle') {
+    const stake = Math.max(500, wager); // Game Arena's minimum bet
     const cur = getRoomGameState(rid);
     if (!cur || cur.type !== 'royalebattle') {
       return { error: 'Royale Battle only runs in the official Royale Battle room' };
@@ -1242,7 +1243,7 @@ export function makeBotsPlayGame({ roomId, game = 'lowcard', count = 4, bet = 50
     const sides = ['red', 'blue', 'jutt', 'color', 'run'];
     players.forEach((b, idx) => {
       const t = setTimeout(() => {
-        handleGameControl({ roomId: rid, user: botAsUser(b), text: `!bet ${pick(sides)} ${wager}` });
+        handleGameControl({ roomId: rid, user: botAsUser(b), text: `!bet ${pick(sides)} ${stake}` });
         totalGamesJoinedRuntime++;
       }, idx * 450);
       t.unref?.();

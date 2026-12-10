@@ -58,9 +58,9 @@ void main() {
     expect(find.text('Tirel'), findsOneWidget);
     await tester.tap(find.text('Red'));
     await tester.pump();
-    await tester.tap(find.textContaining('Bet 100 on RED'));
+    await tester.tap(find.textContaining('Bet 500 on RED'));
     await tester.pump();
-    expect(sentCmd, '!bet red 100');
+    expect(sentCmd, '!bet red 500');
   });
 
   testWidgets('LowCard renders actual playing cards with rank and suit', (tester) async {

@@ -20,7 +20,6 @@ function setGaPref(key, val) {
 }
 
 const RB_CHIPS = [
-  { val: 100, label: '100' },
   { val: 500, label: '500' },
   { val: 1000, label: '1k' },
   { val: 2000, label: '2k' },
@@ -151,10 +150,9 @@ export function createGamePanelController(view, sendRawCmd) {
   view.miniGameEl?.addEventListener('animationstart', (e) => {
     if (e.target.classList?.contains('gk-flip-back')) sound('card');
   });
-  const startBal = Number(State.me?.mikCredit ?? 0);
   const uiState = {
     collapsed: false,
-    rbChip: startBal >= 500 ? 500 : (startBal >= 100 ? 100 : Math.max(10, startBal || 100)),
+    rbChip: 500,
     rbSelected: null,
     lastTapOpt: null,
     lastTapAt: 0,
@@ -671,12 +669,12 @@ export function createGamePanelController(view, sendRawCmd) {
       render();
     }));
     $('[data-chip-custom]', host).onclick = () => {
-      const raw = String(prompt('Custom bet amount (1 – 1,000,000, e.g. 500, 50k, 1m):', String(uiState.rbChip)) || '').trim().toLowerCase().replace(/,/g, '');
+      const raw = String(prompt('Custom bet amount (500 – 1,000,000, e.g. 750, 50k, 1m):', String(uiState.rbChip)) || '').trim().toLowerCase().replace(/,/g, '');
       if (!raw) return;
       const m = raw.match(/^(\d+(?:\.\d+)?)([km])?$/);
       const val = m ? Math.floor(Number(m[1]) * (m[2] === 'm' ? 1_000_000 : m[2] === 'k' ? 1_000 : 1)) : 0;
-      if (Number.isFinite(val) && val >= 1 && val <= 1_000_000) { uiState.rbChip = val; render(); }
-      else toast('Enter an amount between 1 and 1,000,000 coins', 'err');
+      if (Number.isFinite(val) && val >= 500 && val <= 1_000_000) { uiState.rbChip = val; render(); }
+      else toast('Enter an amount between 500 and 1,000,000 coins', 'err');
     };
 
     $$('[data-rbopt]', host).forEach((b) => (b.onclick = () => {

@@ -468,6 +468,7 @@ function parseBetAmount(raw) {
   return Number.isFinite(val) && val >= 1 ? val : 0;
 }
 
+const RB_MIN_BET = 500;
 const RB_MAX_BET = 1_000_000;
 
 function betRoyale(g, user, optRaw, amtRaw) {
@@ -477,7 +478,11 @@ function betRoyale(g, user, optRaw, amtRaw) {
   }
   const opt = String(optRaw || '').toLowerCase();
   const amt = parseBetAmount(amtRaw);
-  if (!RB_ODDS[opt] || amt < 1 || amt > RB_MAX_BET) {
+  if (amt < RB_MIN_BET) {
+    botWhisper(g.roomId, user.id, `❌ Minimum bet is ${RB_MIN_BET.toLocaleString()} coins.`);
+    return;
+  }
+  if (!RB_ODDS[opt] || amt > RB_MAX_BET) {
     botWhisper(g.roomId, user.id, `❌ Max bidding limit is ${RB_MAX_BET.toLocaleString()} coins.`);
     return;
   }

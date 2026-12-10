@@ -174,3 +174,6 @@
 - Pre-release server backup: `/root/mik33-pre-beta18-20261210-154651.db` and `.tgz`.
 - Checked live: pages, emoji scripts and pictures load, 200 emojis on the server, APK checksum matches, pm2 online.
 - GitHub release creation hit a 503; created afterwards with `publish_release` from `scripts/sync.sh`.
+
+### 2026-12-10 — Game Arena minimum bet 500 (after beta.18)
+- Server refuses Game Arena bets under 500; web and Android drop the 100 chip and start on 500. Not released yet.
