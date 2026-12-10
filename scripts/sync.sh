@@ -21,6 +21,8 @@ publish_release() {
   [[ "$1" == *-beta.* ]] || pre=""
   if gh release view "$tag" >/dev/null 2>&1; then
     gh release upload "$tag" "$apk" --clobber
+    # An interrupted create leaves a draft behind.
+    gh release edit "$tag" --draft=false >/dev/null
   else
     gh release create "$tag" "$apk" --verify-tag $pre --title "mig33 $tag" --notes "$(node scripts/changelog.mjs notes "$1")"
   fi
