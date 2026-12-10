@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.12",
-  "buildNumber": 12,
+  "version": "1.0.0-beta.13",
+  "buildNumber": 13,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T09:14:32.781Z",
-  "notes": "Beta 12 — 24-hour stories for friends, daily streak card and new missions, weekly room-vs-room tournament",
-  "apkFilename": "mig33-v1.0.0-beta.12.apk",
-  "apkSize": 58661668,
-  "apkSha256": "77cd60ca8b6bf025042fe121de405d0f43191d2c32b5a232ba117a6385042cf4"
+  "releasedAt": "2026-12-10T11:05:51.208Z",
+  "notes": "Beta 13 — in-app camera with filters, story locations and radar, new mig33 icon set, refreshed admin panel, gift button moved to the room header, emoticon picker stays open",
+  "apkFilename": "mig33-v1.0.0-beta.13.apk",
+  "apkSize": 61263751,
+  "apkSha256": "cebf91c642ac81cd675470bd613b4604ec2d13565ee174f0a7fb13cedea88c22"
 }

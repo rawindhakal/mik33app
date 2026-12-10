@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.13 (build 13) — 2026-12-10
+
+Beta 13 — in-app camera with filters, story locations and radar, new mig33 icon set, refreshed admin panel, gift button moved to the room header, emoticon picker stays open
+
 ## v1.0.0-beta.12 (build 12) — 2026-12-10
 
 Beta 12 — 24-hour stories for friends, daily streak card and new missions, weekly room-vs-room tournament
