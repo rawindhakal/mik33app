@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.19",
-  "buildNumber": 19,
+  "version": "1.0.0-beta.20",
+  "buildNumber": 20,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T16:35:39.874Z",
-  "notes": "Beta 19 — Super Admin entrance, Double Run and Tirel celebrations, real cards, cricket batting fix, new game sounds, Game Arena minimum bet 500",
-  "apkFilename": "mig33-v1.0.0-beta.19.apk",
-  "apkSize": 64460647,
-  "apkSha256": "93ca2576dfb1c6f6b7b7c8dd0fa5ccab0c05fcff74cf8a789c13899156236483"
+  "releasedAt": "2026-12-10T16:56:28.734Z",
+  "notes": "Beta 20 — role badges and name colours from the admin panel, no profile pictures in chatrooms, silent entry for staff, plain Super Admin entrance",
+  "apkFilename": "mig33-v1.0.0-beta.20.apk",
+  "apkSize": 64406915,
+  "apkSha256": "fe299fd134d48897471c3ce68762446aebd33e249ce8a166c4a0fa591891939a"
 }

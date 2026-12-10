@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.20 (build 20) — 2026-12-10
+
+Beta 20 — role badges and name colours from the admin panel, no profile pictures in chatrooms, silent entry for staff, plain Super Admin entrance
+
 ## v1.0.0-beta.19 (build 19) — 2026-12-10
 
 Beta 19 — Super Admin entrance, Double Run and Tirel celebrations, real cards, cricket batting fix, new game sounds, Game Arena minimum bet 500
