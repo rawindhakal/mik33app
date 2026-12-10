@@ -3,7 +3,7 @@
   "code": "st_balen",
   "pack": "balen",
   "name": "Balen Mode",
-  "price": 55000000,
+  "price": 900000,
   "items": [
    {
     "id": "balen_1",
@@ -51,7 +51,7 @@
   "code": "st_dozer",
   "pack": "dozer",
   "name": "Dozer Squad",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "dozer_1",
@@ -99,7 +99,7 @@
   "code": "st_netaji",
   "pack": "netaji",
   "name": "Neta Ji",
-  "price": 54000000,
+  "price": 800000,
   "items": [
    {
     "id": "netaji_1",
@@ -147,7 +147,7 @@
   "code": "st_kursi",
   "pack": "kursi",
   "name": "Kursi Khel",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "kursi_1",
@@ -195,7 +195,7 @@
   "code": "st_chunab",
   "pack": "chunab",
   "name": "Chunab Fever",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "chunab_1",
@@ -243,7 +243,7 @@
   "code": "st_himal",
   "pack": "himal",
   "name": "Himal Pride",
-  "price": 52000000,
+  "price": 600000,
   "items": [
    {
     "id": "himal_1",
@@ -291,7 +291,7 @@
   "code": "st_chiya",
   "pack": "chiya",
   "name": "Chiya Guff",
-  "price": 51000000,
+  "price": 500000,
   "items": [
    {
     "id": "chiya_1",
@@ -339,7 +339,7 @@
   "code": "st_momo",
   "pack": "momo",
   "name": "Momo Mania",
-  "price": 52000000,
+  "price": 600000,
   "items": [
    {
     "id": "momo_1",
@@ -387,7 +387,7 @@
   "code": "st_dashain",
   "pack": "dashain",
   "name": "Dashain Tihar",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "dashain_1",
@@ -435,7 +435,7 @@
   "code": "st_yeti",
   "pack": "yeti",
   "name": "Yeti Vibes",
-  "price": 52000000,
+  "price": 600000,
   "items": [
    {
     "id": "yeti_1",
@@ -483,7 +483,7 @@
   "code": "st_gaida",
   "pack": "gaida",
   "name": "Gaida Gang",
-  "price": 52000000,
+  "price": 600000,
   "items": [
    {
     "id": "gaida_1",
@@ -531,7 +531,7 @@
   "code": "st_kathmandu",
   "pack": "kathmandu",
   "name": "Kathmandu Life",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "kathmandu_1",
@@ -579,7 +579,7 @@
   "code": "st_bidesh",
   "pack": "bidesh",
   "name": "Bidesh Diary",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "bidesh_1",
@@ -627,7 +627,7 @@
   "code": "st_cricket",
   "pack": "cricket",
   "name": "Cricket Rhinos",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "cricket_1",
@@ -675,7 +675,7 @@
   "code": "st_dosti",
   "pack": "dosti",
   "name": "Nepal India Dosti",
-  "price": 52000000,
+  "price": 600000,
   "items": [
    {
     "id": "dosti_1",
@@ -723,7 +723,7 @@
   "code": "st_filmy",
   "pack": "filmy",
   "name": "Filmy Drama",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "filmy_1",
@@ -771,7 +771,7 @@
   "code": "st_maya",
   "pack": "maya",
   "name": "Maya Pirim",
-  "price": 52000000,
+  "price": 600000,
   "items": [
    {
     "id": "maya_1",
@@ -819,7 +819,7 @@
   "code": "st_padhai",
   "pack": "padhai",
   "name": "Exam Tension",
-  "price": 52000000,
+  "price": 600000,
   "items": [
    {
     "id": "padhai_1",
@@ -867,7 +867,7 @@
   "code": "st_tikhoboli",
   "pack": "tikhoboli",
   "name": "Tikho Boli (cheeky)",
-  "price": 54000000,
+  "price": 800000,
   "items": [
    {
     "id": "tikhoboli_1",
@@ -915,7 +915,7 @@
   "code": "st_gandha",
   "pack": "gandha",
   "name": "Gandha Jokes",
-  "price": 53000000,
+  "price": 700000,
   "items": [
    {
     "id": "gandha_1",

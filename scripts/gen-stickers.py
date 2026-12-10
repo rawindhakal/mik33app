@@ -470,102 +470,102 @@ def render(path, text, subject, mood, move, fx, color):
 # (id, name, price, caption colour, stickers). A sticker is "Caption|subject|mood|motion|effect".
 
 PACKS = [
-    ('balen', 'Balen Mode', 55_000_000, '#1f2937', [
+    ('balen', 'Balen Mode', 900_000, '#1f2937', [
         'Balen Dai!|balen|cool|bounce|sparks', 'Kaam kura|balen|smug|nod|stars', 'Swag nai arkai|balen|cool|slide|notes',
         'Dherai bhayo!|balen|angry|shake|anger', 'Namaste hai|balen|happy|nod|sparks', 'Hmm...|balen|smug|float|zzz',
         'Dami cha!|balen|happy|pulse|stars', 'Ktm ko maya|balen|happy|float|hearts', 'Hera hai ta|balen|shock|pulse|sweat',
         'Jitiyo!|balen|laugh|bounce|confetti']),
-    ('dozer', 'Dozer Squad', 53_000_000, '#b45309', [
+    ('dozer', 'Dozer Squad', 700_000, '#b45309', [
         'Dozer aayo!|dozer|angry|slide|anger', 'Saaf garau|dozer|smug|shake|sparks', 'Bhaag bhaag!|dozer|shock|shake|sweat',
         'Kina darayeu?|dozer|smug|nod|stars', 'Good morning|dozer|happy|bounce|sparks', 'Thakiyo yar|dozer|sleepy|float|zzz',
         'Maya garchu|dozer|love|pulse|hearts', 'Kaam suru!|dozer|cool|slide|stars', 'Sorry hai|dozer|sad|nod|tears',
         'Party time|dozer|laugh|wiggle|confetti']),
-    ('netaji', 'Neta Ji', 54_000_000, '#b91c1c', [
+    ('netaji', 'Neta Ji', 800_000, '#b91c1c', [
         'Bholi huncha!|neta|happy|nod|sparks', 'Vote dinus!|neta|happy|bounce|stars', 'Aashwasan!|neta|laugh|pulse|confetti',
         'Bikas aaudaicha|neta|smug|float|zzz', 'Ma ta sewak|neta|wink|nod|hearts', 'Commission?|neta|smug|slide|money',
         'Bhashan time|neta|laugh|wiggle|notes', 'Ke bhaneko?|neta|shock|shake|sweat', 'Rail aaudaicha|neta|happy|slide|steam',
         'Maile garya ho|neta|cool|pulse|stars']),
-    ('kursi', 'Kursi Khel', 53_000_000, '#9d174d', [
+    ('kursi', 'Kursi Khel', 700_000, '#9d174d', [
         'Kursi mero!|kursi|angry|shake|anger', 'Chhodinna!|kursi|smug|wiggle|sparks', 'Basnus na|kursi|happy|nod|stars',
         'Gathbandhan|kursi|wink|wiggle|hearts', 'Sarkar dhalyo|kursi|shock|shake|sweat', 'Naya sarkar|kursi|laugh|bounce|confetti',
         'Palo mero|kursi|cool|slide|sparks', 'Bhaag lagau|kursi|smug|float|money', 'Roi roi|kursi|cry|nod|tears',
         'Aram gardai|kursi|sleepy|float|zzz']),
-    ('chunab', 'Chunab Fever', 53_000_000, '#1d4ed8', [
+    ('chunab', 'Chunab Fever', 700_000, '#1d4ed8', [
         'Vote halyau?|matpeti|happy|bounce|sparks', 'Mat mero hak|matpeti|cool|pulse|stars', 'Jitincha!|matpeti|laugh|bounce|confetti',
         'Haryo ni!|matpeti|cry|shake|tears', 'Ganti suru|matpeti|shock|pulse|sweat', 'Soch ra vote|matpeti|smug|nod|stars',
         'Paisa chaina|matpeti|angry|shake|anger', 'Naya anuhar|matpeti|love|float|hearts', 'Aajai ho?|matpeti|shock|wiggle|sweat',
         'Badhai cha!|matpeti|happy|wiggle|confetti']),
-    ('himal', 'Himal Pride', 52_000_000, '#1e40af', [
+    ('himal', 'Himal Pride', 600_000, '#1e40af', [
         'Jay Nepal!|himal|happy|pulse|stars', 'Ramro desh|himal|love|float|hearts', 'Chiso cha|himal|dizzy|shake|sweat',
         'Aghi badhau|himal|cool|bounce|sparks', 'Ghar samjhe|himal|cry|float|tears', 'Shanti|himal|sleepy|float|notes',
         'Uthaan!|himal|angry|shake|anger', 'Good morning|himal|happy|bounce|sparks', 'Wah!|himal|shock|pulse|stars',
         'Hamro Nepal|himal|wink|nod|hearts']),
-    ('chiya', 'Chiya Guff', 51_000_000, '#92400e', [
+    ('chiya', 'Chiya Guff', 500_000, '#92400e', [
         'Chiya khau?|chiya|happy|wiggle|steam', 'Guff suru!|chiya|laugh|bounce|notes', 'Ek cup aru|chiya|wink|nod|steam',
         'Tato cha!|chiya|shock|shake|sweat', 'Paisa timro|chiya|smug|slide|money', 'Nidra bhagyo|chiya|cool|pulse|sparks',
         'Maya ko chiya|chiya|love|float|hearts', 'Chiso bhayo|chiya|sad|nod|tears', 'Tension free|chiya|sleepy|float|notes',
         'Aaija na|chiya|happy|bounce|stars']),
-    ('momo', 'Momo Mania', 52_000_000, '#c2410c', [
+    ('momo', 'Momo Mania', 600_000, '#c2410c', [
         'Momo khane?|momo|happy|bounce|steam', 'Bhok lagyo!|momo|cry|shake|tears', 'Jhol ko maya|momo|love|pulse|hearts',
         'Piro bhayo!|momo|shock|shake|sweat', 'Ek plate aru|momo|wink|nod|steam', 'Treat deu na|momo|smug|wiggle|money',
         'Mitho cha!|momo|laugh|bounce|stars', 'Diet bholi|momo|smug|nod|sparks', 'Sakiyo ni|momo|sad|float|tears',
         'Momo is life|momo|cool|slide|confetti']),
-    ('dashain', 'Dashain Tihar', 53_000_000, '#b91c1c', [
+    ('dashain', 'Dashain Tihar', 700_000, '#b91c1c', [
         'Shubha Dashain|diyo|happy|pulse|confetti', 'Happy Tihar|diyo|love|float|sparks', 'Dakshina deu|diyo|smug|wiggle|money',
         'Deusi re!|diyo|laugh|bounce|notes', 'Bhailo!|diyo|happy|wiggle|notes', 'Tika lagau|diyo|wink|nod|stars',
         'Ghar aaija|diyo|sad|float|tears', 'Ashirwad|diyo|happy|nod|hearts', 'Chhakka panja|diyo|cool|shake|money',
         'Khasi khana|diyo|laugh|bounce|steam']),
-    ('yeti', 'Yeti Vibes', 52_000_000, '#0369a1', [
+    ('yeti', 'Yeti Vibes', 600_000, '#0369a1', [
         'Namaste!|yeti|happy|bounce|sparks', 'Jado bhayo|yeti|dizzy|shake|sweat', 'Dherai thaye|yeti|sleepy|float|zzz',
         'Yeti hasyo|yeti|laugh|wiggle|stars', 'Rish uthyo|yeti|angry|shake|anger', 'Aww!|yeti|love|pulse|hearts',
         'K ho yo?|yeti|shock|pulse|sweat', 'Chill gara|yeti|cool|float|notes', 'Miss you|yeti|cry|nod|tears',
         'Hunchha ni|yeti|wink|nod|sparks']),
-    ('gaida', 'Gaida Gang', 52_000_000, '#374151', [
+    ('gaida', 'Gaida Gang', 600_000, '#374151', [
         'Gaida aayo|gaida|cool|slide|sparks', 'Hat tyaha!|gaida|angry|shake|anger', 'Dami yar!|gaida|laugh|bounce|stars',
         'Ma busy chu|gaida|sleepy|float|zzz', 'Haina hola|gaida|smug|wiggle|sweat', 'Love you|gaida|love|pulse|hearts',
         'Maaf gara|gaida|sad|nod|tears', 'Ohho!|gaida|shock|pulse|sparks', 'Thikai cha|gaida|happy|nod|stars',
         'Chitwan chalau|gaida|wink|bounce|confetti']),
-    ('kathmandu', 'Kathmandu Life', 53_000_000, '#15803d', [
+    ('kathmandu', 'Kathmandu Life', 700_000, '#15803d', [
         'Jam ma chu!|microbus|angry|shake|anger', 'Aaudai chu|microbus|wink|slide|steam', '5 min ma|microbus|smug|slide|sweat',
         'Seat chaina|microbus|shock|wiggle|sweat', 'Dhulo dhulo|microbus|dizzy|shake|stink', 'Pani aayena|microbus|cry|nod|tears',
         'Bholi bhetau|microbus|happy|bounce|sparks', 'Bhada tira|microbus|smug|nod|money', 'Ghumna jaau|microbus|laugh|slide|notes',
         'Sutna pugyo|microbus|sleepy|float|zzz']),
-    ('bidesh', 'Bidesh Diary', 53_000_000, '#6d28d9', [
+    ('bidesh', 'Bidesh Diary', 700_000, '#6d28d9', [
         'Visa aayo!|plane|laugh|bounce|confetti', 'Bidesh gaye|plane|sad|slide|tears', 'Ghar farkiye|plane|happy|slide|hearts',
         'Remit pathaye|plane|wink|float|money', 'Aama miss u|plane|cry|float|tears', 'Dubai bata|plane|cool|slide|sparks',
         'Duty ma chu|plane|sleepy|float|zzz', 'IELTS tension|plane|dizzy|shake|sweat', 'Chitti aayo|plane|shock|pulse|stars',
         'Pheri bhetum|plane|happy|wiggle|hearts']),
-    ('cricket', 'Cricket Rhinos', 53_000_000, '#1d4ed8', [
+    ('cricket', 'Cricket Rhinos', 700_000, '#1d4ed8', [
         'Chhakka!|ball|laugh|bounce|confetti', 'Out bhayo!|ball|cry|shake|tears', 'Rhinos jindabad|ball|cool|pulse|stars',
         'Catch chhutyo|ball|shock|shake|sweat', 'Howzat!|ball|angry|pulse|anger', 'Last over!|ball|dizzy|shake|sweat',
         'Jityo Nepal!|ball|love|bounce|confetti', 'Chauka!|ball|happy|slide|sparks', 'Umpire ke ho|ball|angry|wiggle|anger',
         'Match herne?|ball|wink|bounce|stars']),
-    ('dosti', 'Nepal India Dosti', 52_000_000, '#c2410c', [
+    ('dosti', 'Nepal India Dosti', 600_000, '#c2410c', [
         'Namaste bhai|bhai|happy|nod|sparks', 'Chai pi lo|bhai|wink|wiggle|steam', 'Kya baat hai!|bhai|laugh|bounce|stars',
         'Arre yaar|bhai|sad|shake|sweat', 'Mast hai|bhai|cool|slide|notes', 'Chalo ghumne|bhai|happy|slide|confetti',
         'Dosti pakki|bhai|love|pulse|hearts', 'Tension nako|bhai|smug|float|notes', 'Match dekhein?|bhai|shock|pulse|sparks',
         'Phir milenge|bhai|happy|wiggle|hearts']),
-    ('filmy', 'Filmy Drama', 53_000_000, '#be185d', [
+    ('filmy', 'Filmy Drama', 700_000, '#be185d', [
         'Nahiii!|didi|cry|shake|tears', 'Hawww!|didi|shock|pulse|sparks', 'Nakhra nagar|didi|smug|wiggle|stars',
         'Hero aayo|didi|love|bounce|hearts', 'Hmph!|didi|angry|nod|anger', 'Queen hu ma|didi|cool|float|sparks',
         'Gossip sunau|didi|wink|slide|notes', 'Laaj lagyo|didi|happy|wiggle|hearts', 'Dhoka diyo|didi|cry|float|tears',
         'Ghar ma sodha|didi|smug|nod|sweat']),
-    ('maya', 'Maya Pirim', 52_000_000, '#be123c', [
+    ('maya', 'Maya Pirim', 600_000, '#be123c', [
         'Maya garchu|dil|love|pulse|hearts', 'Miss gareko|dil|sad|float|tears', 'Timi matra|dil|wink|bounce|sparks',
         'Rishayeu?|dil|sad|nod|sweat', 'Sorry kanchi|dil|cry|shake|tears', 'Bhetna aau|dil|happy|bounce|hearts',
         'Good night|dil|sleepy|float|zzz', 'Jaan!|dil|love|wiggle|stars', 'Breakup bhayo|dil|dizzy|shake|tears',
         'Single nai thik|dil|cool|float|notes']),
-    ('padhai', 'Exam Tension', 52_000_000, '#6d28d9', [
+    ('padhai', 'Exam Tension', 600_000, '#6d28d9', [
         'Exam aayo!|kitab|shock|shake|sweat', 'Padhdai chu|kitab|sleepy|nod|zzz', 'Fail bhaiyo|kitab|cry|shake|tears',
         'Pass bhaye!|kitab|laugh|bounce|confetti', 'Chit cha?|kitab|smug|wiggle|sparks', 'Dimag gayo|kitab|dizzy|wiggle|sweat',
         'Bholi padhchu|kitab|wink|float|notes', 'Sir aaye!|kitab|shock|pulse|anger', 'Topper ho ma|kitab|cool|pulse|stars',
         'Note pathau|kitab|sad|nod|tears']),
-    ('tikhoboli', 'Tikho Boli (cheeky)', 54_000_000, '#b91c1c', [
+    ('tikhoboli', 'Tikho Boli (cheeky)', 800_000, '#b91c1c', [
         'Gadha!|khursani|angry|shake|anger', 'Pagal ho?|khursani|dizzy|wiggle|sweat', 'Bhaag yaha!|khursani|angry|slide|anger',
         'Chup lag!|khursani|angry|pulse|anger', 'Khattam!|khursani|smug|nod|sparks', 'Bakwaas!|khursani|angry|shake|steam',
         'Hawa kura|khursani|smug|float|steam', 'Dimag nakha|khursani|angry|wiggle|anger', 'Ja na ja!|khursani|smug|slide|sweat',
         'Lattu!|khursani|laugh|bounce|stars']),
-    ('gandha', 'Gandha Jokes', 53_000_000, '#7c4a21', [
+    ('gandha', 'Gandha Jokes', 700_000, '#7c4a21', [
         'Haga!|haga|laugh|bounce|stink', 'Chhyaa!|haga|shock|shake|stink', 'Kasle paadyo?|haga|smug|wiggle|stink',
         'Gandha manche|haga|angry|shake|stink', 'Toilet ma chu|haga|sleepy|float|zzz', 'Pet kharab|haga|cry|shake|sweat',
         'Nuhaunu parcha|haga|dizzy|float|stink', 'Ma haina!|haga|shock|nod|sweat', 'Thukka!|haga|sad|nod|tears',

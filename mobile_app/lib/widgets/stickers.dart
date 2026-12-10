@@ -10,7 +10,7 @@ String? stickerId(String content) {
   return match != null && match[0] == content ? '${match[1]}_${match[2]}' : null;
 }
 
-String stickerPrice(dynamic price) => '${(price as num) ~/ 1000000}M';
+String stickerPrice(dynamic price) => '${(price as num) ~/ 100000} lakh';
 
 /// For one-line previews: replies and notifications.
 String stickerText(String text) => text.replaceAll(_token, '🎭 Sticker');
