@@ -417,7 +417,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   final p = parts[i];
                   return ListTile(
                     dense: true,
-                    leading: MigAvatar(avatar: p.avatar, name: p.username, size: 34, activeFrame: p.activeFrame),
+                    leading: widget.session.room.isDm
+                        ? MigAvatar(avatar: p.avatar, name: p.username, size: 34, activeFrame: p.activeFrame)
+                        : null,
                     title: Row(
                       children: [
                         RoleBadgeWidget(role: p.role, roomRole: p.roomRole, isBot: p.isBot),
@@ -590,12 +592,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  static List<Shadow>? _nameEdge(Color color, MigPalette pal) => !pal.isDark && color == const Color(0xFF2FF924)
+  static List<Shadow>? _nameEdge(Color color, MigPalette pal) => !pal.isDark && color.computeLuminance() > 0.5
       ? const [Shadow(color: Color(0xFF064A02), blurRadius: 1.5), Shadow(color: Color(0xFF064A02), blurRadius: 2.5)]
       : null;
 
   Color _darkRoleColor(String? role, String? roomRole, bool isBot, bool isSelf) {
     final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
+    final custom = MigColors.customColor(tier);
+    if (custom != null && !(tier == 'user' && isSelf)) return custom;
     switch (tier) {
       case 'bot':
         return _mxBotGreen;
@@ -1129,8 +1133,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                                     child: Row(
                                       children: [
-                                        MigAvatar(avatar: p.avatar, name: p.username, size: 26),
-                                        const SizedBox(width: 8),
+                                        if (widget.session.room.isDm) ...[
+                                          MigAvatar(avatar: p.avatar, name: p.username, size: 26),
+                                          const SizedBox(width: 8),
+                                        ],
                                         RoleBadgeWidget(role: p.role, roomRole: p.roomRole, isBot: false),
                                         const SizedBox(width: 4),
                                         Expanded(
@@ -1617,7 +1623,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           mainAxisAlignment: isSelf ? MainAxisAlignment.end : MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (a != null && !isSelf && !isBot) ...[
+            if (a != null && !isSelf && !isBot && widget.session.room.isDm) ...[
               MigAvatar(avatar: a.avatar, name: a.username, size: 26),
               const SizedBox(width: 6),
             ],

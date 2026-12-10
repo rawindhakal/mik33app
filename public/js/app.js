@@ -1,6 +1,6 @@
 import { hydrateIcons } from './icons.js';
 import { api, auth, collectClientMeta } from './api.js';
-import { $, $$, el, esc, avatarHtml, toast } from './ui.js';
+import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
 import { initTheme } from './theme.js';
 import { Tabs } from './tabs.js';
 import { renderHub } from './views/hub.js';
@@ -123,6 +123,7 @@ async function onAuthed(user) {
   $('#auth').classList.add('hidden');
   $('#app').classList.remove('hidden');
 
+  api.get('/role-styles').then((r) => applyRoleStyles(r.styles)).catch(() => {});
   connectSocket();
 
   Tabs.init();
@@ -376,6 +377,7 @@ function connectSocket() {
     emit('alerts-updated');
   });
 
+  socket.on('styles:update', applyRoleStyles);
   socket.on('xp', (p) => { State.me.progress = p; State.me.xp = p.xp; State.me.level = p.level; emit('me-updated'); });
   socket.on('credit', ({ mikCredit }) => { State.me.mikCredit = mikCredit; emit('me-updated'); });
   socket.on('gift:received', (g) => {

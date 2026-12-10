@@ -1,3 +1,4 @@
+import 'theme.dart';
 import 'fx.dart';
 import '../widgets/stickers.dart';
 import '../widgets/room_fx.dart';
@@ -225,6 +226,14 @@ class AppState extends ChangeNotifier {
     }
     initialized = true;
     notifyListeners();
+  }
+
+  Future<void> loadRoleStyles() async {
+    try {
+      final res = await api.get('/role-styles');
+      MigColors.applyRoleStyles(res['styles'] as Map, api.baseUrl);
+      notifyListeners();
+    } catch (_) {/* built-in colours and badges stay */}
   }
 
   Future<void> completeOnboarding() async {
@@ -574,6 +583,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _afterAuth() async {
+    unawaited(loadRoleStyles());
     _connectSocket();
     NotificationService.instance.requestPermission();
     api.post('/auth/telemetry', _collectClientMeta()).catchError((_) => <String, dynamic>{});
@@ -1144,6 +1154,11 @@ class AppState extends ChangeNotifier {
     });
 
     socket.on('friend:update', (_) => refreshFriends());
+    socket.on('styles:update', (data) {
+      if (data is! Map) return;
+      MigColors.applyRoleStyles(data, api.baseUrl);
+      notifyListeners();
+    });
 
     socket.on('mikAlert', (data) {
       if (data is Map) {

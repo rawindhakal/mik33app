@@ -251,3 +251,10 @@ button.pf-tile { cursor: pointer; }
 #app .crk-board .crk-seat { background: #14532d; color: #fff; }
 #app .crk-board .crk-seat.turn { background: #166534; border-color: #fde047; }
 #app .crk-board .crk-name { color: #fff; }
+
+/* ---------- Role badges (admin uploads) — chatrooms show the badge instead of a photo ---------- */
+.rbadge img { width: 100%; height: 100%; object-fit: contain; display: block; }
+html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
+.rbadge-full img { width: 14px; height: 14px; }
+#app .mx-messages .msg-line .rbadge, #app .member .rbadge, #app .mx-mp-row .rbadge { width: 22px; height: 22px; border-radius: 7px; }
+#app .mx-messages .msg-line .rbadge svg, #app .member .rbadge svg, #app .mx-mp-row .rbadge svg { width: 14px; height: 14px; }

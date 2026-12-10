@@ -1,4 +1,5 @@
 import express from 'express';
+import { roleStyles } from './src/role-styles.js';
 import compression from 'compression';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
@@ -44,6 +45,7 @@ app.use(compression({ threshold: 1024 }));
 app.use('/api/users/me/avatar-upload', express.json({ limit: '2.5mb' }));
 app.use('/api/admin/gifts/upload-image', express.json({ limit: '3mb' }));
 app.use('/api/uploads', express.json({ limit: '3mb' }));
+app.use('/api/admin/role-styles', express.json({ limit: '1mb' }));
 app.use(express.json({ limit: '256kb' }));
 
 // --- REST API ---------------------------------------------------------------
@@ -62,6 +64,11 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/version', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.json(getCurrentReleasePayload());
+});
+
+app.get('/api/role-styles', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({ styles: roleStyles() });
 });
 
 // Direct APK downloads & admin APK uploads (before rate limiter / 256kb JSON body cap)

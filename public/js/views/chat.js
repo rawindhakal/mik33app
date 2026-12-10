@@ -556,7 +556,7 @@ function renderMentionPop(view, input) {
     ${list.map((p, i) => {
       const cls = unameClass({ id: p.id, role: p.role, roomRole: p.roomRole });
       return `<button type="button" class="mx-mp-row ${i === view.mentionIdx ? 'active' : ''}" data-mp-u="${esc(p.username)}">
-        ${avatarHtml(p.avatar, p.username, 'sm', p.activeFrame)}
+        ${view.room?.isDm ? avatarHtml(p.avatar, p.username, 'sm', p.activeFrame) : ''}
         ${roleBadge({ role: p.role, roomRole: p.roomRole })}
         <span class="mx-mp-name uname ${cls}">@${esc(p.username)}</span>
         <span class="lvl-pill">Lv.${p.level || 1}</span>
@@ -881,7 +881,7 @@ function messageNode(m) {
     <div class="msg ${m.userId === State.me.id ? 'mine' : ''} ${m.isBot ? 'is-bot' : ''} ${isBetTable ? 'is-bet-table' : ''} ${filteredCls} ${gaHiddenCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" data-ga-bot-msg="${isGaBot ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
       ${replyHtml}
       <div class="msg-line">
-        ${m.isBot || isBetTable ? '' : `<span class="nx-ava" ${clickAttr}>${avatarHtml(m.avatar, m.username, 'sm')}</span>`}
+        ${m.isBot || isBetTable || !view?.room?.isDm ? '' : `<span class="nx-ava" ${clickAttr}>${avatarHtml(m.avatar, m.username, 'sm')}</span>`}
         ${isBetTable ? '' : badgeHtml}
         <span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon">:</span>
         <span class="${textCls}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
@@ -1016,7 +1016,7 @@ function paintParticipants(view, participants, capacity, count) {
       return `
       <div class="member">
         <span class="st-dot ${m.status || 'online'}"></span>
-        ${avatarHtml(m.avatar, m.username, 'sm', m.activeFrame)}
+        ${room.isDm ? avatarHtml(m.avatar, m.username, 'sm', m.activeFrame) : ''}
         ${roleBadge({ role: m.role, roomRole: m.roomRole })}
         <span class="m-name uname ${cls}" data-viewuser="${m.id}">${esc(m.username)}</span>
         <span class="lvl-pill">${m.level}</span>

@@ -351,6 +351,30 @@ class RoleBadgeWidget extends StatelessWidget {
     final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
     final grad = MigColors.roleBadgeGradient(tier);
     final label = MigColors.roleLabel(tier);
+    final picture = MigColors.customBadge(tier);
+    final onColor = grad.last.computeLuminance() > 0.5 ? const Color(0xFF0B1B2B) : Colors.white;
+    final icon = Icon(_icon(tier), size: 13, color: onColor);
+
+    // An uploaded badge replaces the coloured chip.
+    if (picture != null) {
+      final side = full ? 20.0 : 19.0;
+      final image = Image.network(
+        picture,
+        width: side,
+        height: side,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => Icon(_icon(tier), size: 14, color: grad.last),
+      );
+      if (!full) return image;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          image,
+          const SizedBox(width: 4),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+        ],
+      );
+    }
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: full ? 8 : 4, vertical: full ? 3 : 2),
@@ -364,13 +388,13 @@ class RoleBadgeWidget extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_icon(tier), size: full ? 13 : 11, color: Colors.white),
+          icon,
           if (full) ...[
             const SizedBox(width: 4),
             Text(
               label,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: onColor,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),

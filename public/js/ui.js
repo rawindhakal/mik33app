@@ -131,7 +131,8 @@ export function roleColorClass(user = {}, selfId = null) {
   if (tier === 'platform_admin') return 'un-padmin';
   if (tier === 'admin') return 'un-admin';
   if (tier === 'staff') return 'un-staff';
-  if (tier === 'moderator' || tier === 'room_mod') return 'un-mod';
+  if (tier === 'moderator') return 'un-mod';
+  if (tier === 'room_mod') return 'un-mod un-rmod';
   const uid = user.id ?? user.userId;
   if (selfId != null && uid === selfId) return 'un-self';
   return 'un-user';
@@ -160,7 +161,7 @@ const BADGE_META = {
     svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6L13.3 4.2V8.2C13.3 11.2 11 13.5 8 14.6C5 13.5 2.7 11.2 2.7 8.2V4.2L8 1.6Z" fill="currentColor"/><path d="M5.4 9.5L8 6.8L10.6 9.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   },
   room_mod: {
-    cls: 'rb-mod', title: 'Chatroom Moderator', label: 'Room Mod', short: 'MOD',
+    cls: 'rb-mod rb-rmod', title: 'Chatroom Moderator', label: 'Room Mod', short: 'MOD',
     svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6L13.3 4.2V8.2C13.3 11.2 11 13.5 8 14.6C5 13.5 2.7 11.2 2.7 8.2V4.2L8 1.6Z" fill="currentColor"/><path d="M5.4 9.5L8 6.8L10.6 9.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   },
   user: {
@@ -173,15 +174,53 @@ const BADGE_META = {
   },
 };
 
+// Admin-chosen colours and badge pictures per role (Admin panel → Badges & Colours).
+let roleStyles = {};
+const NAME_CLASS = {
+  super_admin: '.un-super', platform_admin: '.un-padmin', admin: '.un-admin', staff: '.un-staff',
+  moderator: '.un-mod:not(.un-rmod)', room_mod: '.un-rmod', user: '.un-user', bot: '.un-bot',
+};
+const bright = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
+};
+
+function badgeInner(tier) {
+  const url = roleStyles[tier]?.badge;
+  return url ? `<img src="${esc(url)}" alt=""/>` : BADGE_META[tier].svg;
+}
+const badgeClass = (tier) => `rbadge ${BADGE_META[tier].cls} rb-t-${tier}${roleStyles[tier]?.badge ? ' rb-img' : ''}`;
+
+export function applyRoleStyles(styles) {
+  roleStyles = styles || {};
+  let css = '';
+  for (const [tier, s] of Object.entries(roleStyles)) {
+    if (!NAME_CLASS[tier] || !/^#[0-9a-f]{6}$/.test(s.color || '')) continue;
+    css += `html body .uname${NAME_CLASS[tier]}{color:${s.color}!important;${bright(s.color) ? '' : 'text-shadow:none;'}}`;
+    if (bright(s.color)) css += `:root[data-theme="light"] .uname${NAME_CLASS[tier]}{text-shadow:0 0 1px #000,0 0 1px rgba(0,0,0,.6)}`;
+    css += `html body .rbadge.rb-t-${tier}:not(.rb-img){background:${s.color};border-color:${s.color};color:${bright(s.color) ? '#0b1b2b' : '#fff'}}`;
+  }
+  let tag = document.getElementById('role-styles');
+  if (!tag) { tag = document.createElement('style'); tag.id = 'role-styles'; document.head.appendChild(tag); }
+  tag.textContent = css;
+  // Badges already on screen pick up a new picture straight away.
+  document.querySelectorAll('.rbadge[data-tier]').forEach((n) => {
+    const tier = n.dataset.tier;
+    const full = n.classList.contains('rbadge-full');
+    n.className = badgeClass(tier) + (full ? ' rbadge-full' : '');
+    n.innerHTML = badgeInner(tier) + (full ? `<span>${BADGE_META[tier].label}</span>` : '');
+  });
+}
+
 // Sleek custom vector role badge. Use { full: true } for full labeled pill on profiles/modals.
 export function roleBadge(user = {}, { full = false } = {}) {
   const tier = resolveRoleTier(user);
   const m = BADGE_META[tier];
   if (!m) return '';
   if (full) {
-    return `<span class="rbadge rbadge-full ${m.cls}" title="${m.title}">${m.svg}<span>${m.label}</span></span>`;
+    return `<span class="${badgeClass(tier)} rbadge-full" data-tier="${tier}" title="${m.title}">${badgeInner(tier)}<span>${m.label}</span></span>`;
   }
-  return `<span class="rbadge ${m.cls}" title="${m.title}">${m.svg}</span>`;
+  return `<span class="${badgeClass(tier)}" data-tier="${tier}" title="${m.title}">${badgeInner(tier)}</span>`;
 }
 
 export function timeAgo(iso) {

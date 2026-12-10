@@ -97,7 +97,7 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 let PERMS = [];
 const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
 // Sections that need more than basic panel access.
-const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate' };
+const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', badges: 'settings.edit' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
@@ -120,6 +120,7 @@ const TAB_META = {
   settings:      { title: 'System',       sub: 'Platform Configuration & Rules' },
   legal:         { title: 'Legal & Compliance', sub: 'Edit Terms of Use (EULA) & Privacy Policy Live' },
   roles:         { title: 'Safety', sub: 'Choose what each role can do in chat, DMs and this panel' },
+  badges:        { title: 'Appearance', sub: 'Name colours and badge pictures for each role and room position' },
   system:        { title: 'System',       sub: 'Server Health, Memory & SQLite Diagnostics' },
 };
 
@@ -283,7 +284,7 @@ async function route() {
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
     overview, users, audience, rooms, bots, buzz, messages, games, gifts, rewards,
-    accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles,
+    accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles, badges,
   };
   await (views[TAB] || overview)();
 }
@@ -1686,6 +1687,69 @@ async function settings() {
     try { await api.patch('/admin/settings', payload); toast('Settings saved!', 'ok'); }
     catch (e) { toast(e.message, 'err'); }
   };
+}
+
+// ============================================================================
+// BADGES & COLOURS
+// ============================================================================
+const BADGE_ROWS = [
+  ['super_admin', 'Super Admin', '#2ff924'],
+  ['platform_admin', 'Platform Admin', '#6d28d9'],
+  ['admin', 'Admin', '#be185d'],
+  ['staff', 'Staff', '#0f766e'],
+  ['moderator', 'Moderator', '#b45309'],
+  ['room_mod', 'Room owner / room moderator', '#b45309'],
+  ['user', 'Member', '#1269b0'],
+  ['bot', 'Bot', '#0284c7'],
+];
+
+async function badges() {
+  const host = $('#adm-content');
+  if (!has('settings.edit')) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
+  const { styles } = await api.get('/role-styles');
+  host.innerHTML = `<div class="card" style="max-width:860px">
+    <h3>Role badges &amp; name colours</h3>
+    <p class="muted">Chatrooms show the badge next to each name instead of a profile picture. Use a square PNG, WebP or GIF under 300 KB. Changes reach open apps straight away.</p>
+    <div style="overflow-x:auto"><table style="width:100%">
+      <thead><tr><th style="text-align:left">Role</th><th>Preview</th><th>Name colour</th><th>Badge picture</th></tr></thead>
+      <tbody>${BADGE_ROWS.map(([tier, label, fallback]) => {
+        const s = styles[tier] || {};
+        const color = s.color || fallback;
+        return `<tr data-tier="${tier}">
+          <td style="padding:8px 6px">${label}</td>
+          <td style="padding:8px 6px;white-space:nowrap;text-align:center">
+            ${s.badge ? `<img src="${esc(s.badge)}" alt="" style="width:26px;height:26px;object-fit:contain;vertical-align:middle"/>` : `<span style="display:inline-block;width:18px;height:18px;border-radius:5px;background:${color};vertical-align:middle"></span>`}
+            <b style="color:${color};margin-left:6px">username</b></td>
+          <td style="padding:8px 6px;white-space:nowrap;text-align:center">
+            <input type="color" data-color value="${color}" style="width:52px;height:34px;padding:2px;vertical-align:middle"/>
+            ${s.color ? '<button class="btn-sm" data-reset-color>Default</button>' : ''}</td>
+          <td style="padding:8px 6px">
+            <input type="file" data-file accept="image/png,image/webp,image/gif,image/jpeg" style="max-width:210px"/>
+            ${s.badge ? '<button class="btn-danger btn-sm" data-remove>Remove</button>' : ''}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+  </div>`;
+
+  $$('tr[data-tier]', host).forEach((row) => {
+    const save = async (change) => {
+      try { await api.put(`/admin/role-styles/${row.dataset.tier}`, change); toast('Saved', 'ok'); await badges(); }
+      catch (e) { toast(e.message, 'err'); }
+    };
+    $('[data-color]', row).onchange = (e) => save({ color: e.target.value });
+    const reset = $('[data-reset-color]', row);
+    if (reset) reset.onclick = () => save({ color: '' });
+    const remove = $('[data-remove]', row);
+    if (remove) remove.onclick = () => save({ removeImage: true });
+    $('[data-file]', row).onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 300 * 1024) { toast('Badge picture must be under 300 KB', 'err'); return; }
+      const reader = new FileReader();
+      reader.onload = () => save({ image: String(reader.result || '') });
+      reader.readAsDataURL(file);
+    };
+  });
 }
 
 // ============================================================================

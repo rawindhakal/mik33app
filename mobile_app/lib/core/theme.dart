@@ -50,6 +50,25 @@ class MigColors {
   static const roleUser = Color(0xFF1269B0); // Classic mig33 Blue
   static const roleBot = Color(0xFF0284C7); // Cyan Bot
 
+  // Admin-chosen colours and badge pictures per role (Admin panel → Badges & Colours).
+  static final Map<String, Color> _customColors = {};
+  static final Map<String, String> _customBadges = {};
+
+  static void applyRoleStyles(Map styles, String baseUrl) {
+    _customColors.clear();
+    _customBadges.clear();
+    styles.forEach((tier, value) {
+      if (value is! Map) return;
+      final hex = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch('${value['color']}')?.group(1);
+      if (hex != null) _customColors['$tier'] = Color(0xFF000000 | int.parse(hex, radix: 16));
+      final badge = '${value['badge'] ?? ''}';
+      if (badge.startsWith('/uploads/badges/')) _customBadges['$tier'] = '$baseUrl$badge';
+    });
+  }
+
+  static Color? customColor(String tier) => _customColors[tier];
+  static String? customBadge(String tier) => _customBadges[tier];
+
   static Color presenceColor(String status, {bool isOnline = true}) {
     if (!isOnline) return offline;
     switch (status) {
@@ -92,6 +111,8 @@ class MigColors {
     bool isSelf = false,
   }) {
     final tier = resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
+    final custom = customColor(tier);
+    if (custom != null && !(tier == 'user' && isSelf)) return custom;
     switch (tier) {
       case 'bot':
         return roleBot;
@@ -112,6 +133,8 @@ class MigColors {
   }
 
   static List<Color> roleBadgeGradient(String tier) {
+    final custom = customColor(tier);
+    if (custom != null) return [custom, custom];
     switch (tier) {
       case 'super_admin':
         return const [Color(0xFF2FF924), Color(0xFF2FF924)];

@@ -28,6 +28,8 @@ import {
   makeBotsPlayGame, makeBotsSendGifts, startConversationInRoom,
 } from '../chatbots.js';
 
+import { saveRoleStyle } from '../role-styles.js';
+
 const __adminDir = dirname(fileURLToPath(import.meta.url));
 const GIFT_IMG_DIR = join(__adminDir, '..', '..', 'public', 'uploads', 'gifts');
 fs.mkdirSync(GIFT_IMG_DIR, { recursive: true });
@@ -988,6 +990,15 @@ adminRouter.patch('/settings', authRequired, requirePerm('settings.edit'), (req,
   }
   logAudit(req.user, 'settings:update', 'Platform Settings', Object.keys(req.body || {}).join(', '));
   res.json({ settings: getAllSettings() });
+});
+
+// Role badges and name colours, pushed live to every open app.
+adminRouter.put('/role-styles/:tier', authRequired, requirePerm('settings.edit'), (req, res) => {
+  const out = saveRoleStyle(req.params.tier, req.body || {});
+  if (out.error) return res.status(400).json(out);
+  io?.emit('styles:update', out.styles);
+  logAudit(req.user, 'badges:update', req.params.tier, Object.keys(req.body || {}).join(', '));
+  res.json(out);
 });
 
 // --- Full Credit Accounting -------------------------------------------------

@@ -190,3 +190,8 @@
 ### 2026-12-10 — Released v1.0.0-beta.19
 - Pre-release server backup: `/root/mik33-pre-beta19-20261210-163528.db` and `.tgz`.
 - Checked live: pages, celebration script, new sounds and card pictures load, APK and GitHub asset checksums match, pm2 online.
+
+### 2026-12-10 — Role badges and colours (after beta.19)
+- Admin panel → Badges & Colours: name colour and badge picture (PNG/JPG/WebP/GIF, 300 KB) for each role and room position; pushed live to open apps.
+- Chatrooms (web and Android) show the badge instead of the profile picture; DMs keep pictures.
+- Pictures are saved under `public/uploads/badges/`. Not released yet; Android not tried on a phone.
