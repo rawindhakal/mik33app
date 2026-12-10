@@ -148,3 +148,7 @@
 - Sold under Store → Emotes (web) and Packs & Props (Android); sent from the Stickers tab in chat. The server rejects stickers from packs the sender has not bought.
 - Older app versions show a sticker as its text code.
 - Not deployed.
+
+### 2026-12-10 — Released v1.0.0-beta.16
+- Sticker packs live at 5–9 lakh migCredit. Pre-release server backup: `/root/mik33-pre-beta16-20261210-151110.db` and `.tgz`.
+- Checked live: pages and sticker files return 200, APK checksum matches, 200 stickers on the server.
