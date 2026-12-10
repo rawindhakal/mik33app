@@ -200,3 +200,7 @@
 - Removed the Super Admin entrance celebration and its sound; they get the normal "has entered" line.
 - Settings (web and Android) → Silent entry for moderators, staff and admins. Admins stay quiet by default; others are announced. Stored in `users.silent_entry`.
 - "Currently in room" names no longer have "@". Not released yet.
+
+### 2026-12-10 — Released v1.0.0-beta.20
+- Pre-release server backup: `/root/mik33-pre-beta20-20261210-165622.db` and `.tgz`.
+- Checked live: pages and role-styles load, Badges & Colours is in the admin panel, APK and GitHub asset checksums match, pm2 online.
