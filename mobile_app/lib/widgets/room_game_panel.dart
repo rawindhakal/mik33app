@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
+import '../core/fx.dart';
 import '../core/theme.dart';
 
 /// Exact MigX palette constants measured from migxapp.com (adaptive via MigPalette)
@@ -113,19 +114,61 @@ class PlayingCardWidget extends StatelessWidget {
       );
     }
 
-    // A real card face (public-domain deck, see assets/cards/LICENSE.txt).
-    const suitFile = {'♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C'};
+    // J, Q and K show the pictured card (public-domain deck, see assets/cards/LICENSE.txt).
+    if (rank == 'J' || rank == 'Q' || rank == 'K') {
+      const suitFile = {'♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C'};
+      return Container(
+        width: width,
+        height: height,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [BoxShadow(color: lowest ? const Color(0x99EF4444) : const Color(0x44000000), blurRadius: lowest ? 8 : 4, offset: const Offset(0, 2))],
+        ),
+        foregroundDecoration: lowest ? BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0xFFEF4444), width: 2)) : null,
+        child: Image.asset('assets/cards/$rank${suitFile[suit] ?? 'S'}.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+      );
+    }
+
+    // Four-colour deck: hearts red, spades black, diamonds blue, clubs green.
+    Color suitColor(String s) => switch (s) {
+          '♥' => const Color(0xFFDC2626),
+          '♦' => const Color(0xFF2563EB),
+          '♣' => const Color(0xFF16A34A),
+          _ => const Color(0xFF0F172A),
+        };
+
+    final fg = suitColor(suit!);
+    final rankFont = (width * 0.50).clamp(9.5, 20.0);
+    final suitFont = (width * 0.42).clamp(8.5, 17.0);
+
     return Container(
       width: width,
       height: height,
-      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: [BoxShadow(color: lowest ? const Color(0x99EF4444) : const Color(0x44000000), blurRadius: lowest ? 8 : 4, offset: const Offset(0, 2))],
+        border: Border.all(
+          color: lowest ? const Color(0xFFEF4444) : const Color(0x280F172A),
+          width: lowest ? 2.0 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: lowest ? const Color(0x66EF4444) : const Color(0x44000000),
+            blurRadius: lowest ? 8 : 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      foregroundDecoration: lowest ? BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0xFFEF4444), width: 2)) : null,
-      child: Image.asset('assets/cards/$rank${suitFile[suit] ?? 'S'}.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(rank!, style: TextStyle(color: fg, fontSize: rankFont, fontWeight: FontWeight.w900, height: 1.0)),
+          SizedBox(height: width >= 34 ? 2 : 0.5),
+          Text(suit!, style: TextStyle(color: fg, fontSize: suitFont, height: 0.95)),
+        ],
+      ),
     );
   }
 }
@@ -172,12 +215,17 @@ class _FlipPlayingCardState extends State<FlipPlayingCard> with SingleTickerProv
     if (widget.initialRevealed) {
       _ctrl.value = 1.0;
     } else if (widget.delay <= Duration.zero) {
-      _ctrl.forward();
+      _turnOver();
     } else {
       _delayTimer = Timer(widget.delay, () {
-        if (mounted) _ctrl.forward();
+        if (mounted) _turnOver();
       });
     }
+  }
+
+  void _turnOver() {
+    Fx.play('card');
+    _ctrl.forward();
   }
 
   @override

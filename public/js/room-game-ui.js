@@ -82,11 +82,17 @@ function gkFanBack(sizeCls = 'gk-rb') {
 
 const SUIT_FILE = { '♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C' };
 
-// A real card face (public-domain deck by Byron Knoll, see public/cards/LICENSE.txt).
+// J, Q and K show the pictured card (public-domain deck, see public/cards/LICENSE.txt); the rest are drawn.
 function gkFaceCard(card, sizeCls = 'gk-lc', { lowest = false } = {}) {
   const c = typeof card === 'string' ? parseCardText(card) : card;
   if (!c || !SUIT_FILE[c.suit]) return gkCardBack(sizeCls);
-  return `<span class="gk-card face ${sizeCls} ${lowest ? 'lowest' : ''}"><img src="/cards/${esc(c.rank)}${SUIT_FILE[c.suit]}.png" alt="${esc(c.rank)}${c.suit}"/></span>`;
+  if (!['J', 'Q', 'K'].includes(String(c.rank))) {
+    return `<span class="gk-card face ${sizeCls} suit-${SUIT_FILE[c.suit].toLowerCase()} ${lowest ? 'lowest' : ''}">
+      <span class="gk-rank">${esc(c.rank)}</span>
+      <span class="gk-suit">${esc(c.suit)}</span>
+    </span>`;
+  }
+  return `<span class="gk-card face picture ${sizeCls} ${lowest ? 'lowest' : ''}"><img src="/cards/${esc(c.rank)}${SUIT_FILE[c.suit]}.png" alt="${esc(c.rank)}${c.suit}"/></span>`;
 }
 
 // Slow 3D flipping playing card (purple M back -> 4-color face)
@@ -141,6 +147,10 @@ export function createGamePanelController(view, sendRawCmd) {
     if (cmd.startsWith('!bet')) uiState.betRound = uiState.game?.round;
     sendRawCmd(cmd);
   };
+  // A card makes its sound at the moment it starts to turn over.
+  view.miniGameEl?.addEventListener('animationstart', (e) => {
+    if (e.target.classList?.contains('gk-flip-back')) sound('card');
+  });
   const startBal = Number(State.me?.mikCredit ?? 0);
   const uiState = {
     collapsed: false,
@@ -279,7 +289,7 @@ export function createGamePanelController(view, sendRawCmd) {
     uiState.phaseKey = nextPhaseKey;
     const myTurn = game.state === 'playing' && game.turnUserId === State.me.id;
     if (myTurn && !uiState.myTurn) sound('turn');
-    else if (phaseChanged && prevType) sound(game.state === 'betting' || game.state === 'joining' ? 'start' : 'card');
+    else if (phaseChanged && prevType && (game.state === 'betting' || game.state === 'joining')) sound('start');
     uiState.myTurn = myTurn;
     // Use server-computed remainingMs + exact phaseDurationMs (never bounce backward on mid-round bet updates!)
     if (typeof game.phaseDurationMs === 'number' && game.phaseDurationMs > 0) {

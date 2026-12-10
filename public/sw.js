@@ -9,6 +9,7 @@ const SHELL = [
   '/js/camera.js',
   '/js/fx.js',
   '/js/stickers.js',
+  '/js/profile-sections.js',
   '/js/back.js',
   '/js/avatar-parts.js',
   '/sounds/mig_bet.wav',

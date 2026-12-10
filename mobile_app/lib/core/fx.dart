@@ -4,15 +4,18 @@ import 'package:flutter/services.dart';
 class Fx {
   static const _channel = MethodChannel('mig33/fx');
   static const _buzz = <String, List<int>>{
-    'bet': [25],
-    'card': [12],
-    'start': [40],
-    'turn': [60, 50, 60],
-    'tick': [15],
-    'win': [50, 60, 50, 60, 160],
-    'lose': [120],
+    'bet': [12],
+    'card': [10],
+    'start': [12],
+    'turn': [20, 60, 20],
+    'tick': [8],
+    'win': [30, 60, 30, 60, 90],
+    'lose': [30],
     'message': [18],
   };
+
+  // These are felt, not heard.
+  static const _silent = {'bet', 'start', 'turn', 'tick', 'lose'};
 
   static bool gameSounds = true;
   static bool notifySound = true;
@@ -24,7 +27,7 @@ class Fx {
     if (now - (_lastPlayed[name] ?? 0) < 400) return; // one event can arrive twice
     _lastPlayed[name] = now;
     try {
-      if (name == 'message' || name == 'notify' ? notifySound : gameSounds) {
+      if (!_silent.contains(name) && (name == 'message' || name == 'notify' ? notifySound : gameSounds)) {
         await _channel.invokeMethod('play', name);
       }
       if (vibration) await _channel.invokeMethod('vibrate', _buzz[name] ?? const [20]);

@@ -106,7 +106,19 @@ class AppState extends ChangeNotifier {
   bool gaSounds = true;
   bool gaChatMsgs = true;
 
-  void showToast(String text, {bool isError = false}) {}
+  /// Given to MaterialApp so any screen can show a short message.
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  void showToast(String text, {bool isError = false}) {
+    messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(text.replaceFirst('Exception: ', '')),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isError ? const Color(0xFFB91C1C) : null,
+        duration: const Duration(seconds: 3),
+      ));
+  }
 
   final Map<int, Object?> _betRounds = {};
 
@@ -132,8 +144,8 @@ class AppState extends ChangeNotifier {
     final phaseChanged = before != null && (before['state'] != now['state'] || before['round'] != now['round']);
     if (myTurn && !wasTurn) {
       Fx.play('turn');
-    } else if (phaseChanged) {
-      Fx.play(now['state'] == 'betting' || now['state'] == 'joining' ? 'start' : 'card');
+    } else if (phaseChanged && (now['state'] == 'betting' || now['state'] == 'joining')) {
+      Fx.play('start');
     }
     final reveal = now['reveal'];
     if (phaseChanged && now['state'] == 'reveal' && reveal is Map) {

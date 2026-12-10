@@ -55,6 +55,7 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
         return MaterialApp(
           title: 'mig33',
           navigatorKey: _navKey,
+          scaffoldMessengerKey: _app.messengerKey,
           builder: (_, child) => DmBannerHost(app: _app, navigatorKey: _navKey, child: child ?? const SizedBox.shrink()),
           debugShowCheckedModeBanner: false,
           theme: buildMigLightTheme(),

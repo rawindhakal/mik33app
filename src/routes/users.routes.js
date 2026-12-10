@@ -19,6 +19,43 @@ fs.mkdirSync(AVATAR_DIR, { recursive: true });
 
 export const usersRouter = Router();
 
+// The numbers shown on a profile, as seen by `viewerId`.
+function profileStats(u, viewerId) {
+  const one = (sql, ...args) => db.prepare(sql).get(...args)?.c || 0;
+  const friends = friendIdsOf(u.id);
+  const mine = u.id === viewerId ? new Set() : new Set(friendIdsOf(viewerId));
+  const mutualIds = friends.filter((id) => mine.has(id));
+  const mutual = mutualIds.slice(0, 8)
+    .map((id) => publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)))
+    .map(({ id, username, avatar, activeFrame }) => ({ id, username, avatar, activeFrame }));
+  const games = db.prepare(
+    `SELECT game, games, wins FROM (
+       SELECT 'lowcard' AS game, games, wins FROM lowcard_stats WHERE user_id = @id
+       UNION ALL SELECT 'dice', games, wins FROM dice_stats WHERE user_id = @id
+       UNION ALL SELECT game, games, wins FROM game_stats WHERE user_id = @id AND game NOT IN ('lowcard', 'dice'))
+     WHERE games > 0 ORDER BY games DESC`
+  ).all({ id: u.id });
+  const topFan = db.prepare(
+    `SELECT s.username, COUNT(*) AS count FROM gifts g JOIN users s ON s.id = g.sender_id
+     WHERE g.recipient_id = ? AND g.sender_id != ? GROUP BY g.sender_id ORDER BY count DESC, SUM(g.price) DESC LIMIT 1`
+  ).get(u.id, u.id);
+  return {
+    friends: friends.length,
+    mutualCount: mutualIds.length,
+    mutual,
+    giftsSent: one('SELECT COUNT(*) AS c FROM gifts WHERE sender_id = ?', u.id),
+    messages: one('SELECT COUNT(*) AS c FROM messages WHERE user_id = ?', u.id),
+    posts: one("SELECT COUNT(*) AS c FROM buzz_feed WHERE actor_id = ? AND kind = 'post'", u.id),
+    rank: one('SELECT COUNT(*) + 1 AS c FROM users WHERE is_bot = 0 AND is_banned = 0 AND xp > ?', u.xp),
+    games: {
+      played: games.reduce((n, g) => n + g.games, 0),
+      wins: games.reduce((n, g) => n + g.wins, 0),
+      list: games.slice(0, 6),
+    },
+    topFan: topFan || null,
+  };
+}
+
 // Public profile + achievements for any user (records a Footprint when viewed by another user).
 usersRouter.get('/:id', authRequired, (req, res) => {
   const numId = Number(req.params.id);
@@ -58,6 +95,11 @@ usersRouter.get('/:id', authRequired, (req, res) => {
        ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?))`
     ).get(req.user.id, u.id, u.id, req.user.id)) relation = 'pending';
 
+  // Their request is waiting for the viewer: the profile can offer Accept.
+  const incoming = relation === 'pending'
+    ? db.prepare("SELECT id FROM friendships WHERE status = 'pending' AND requester_id = ? AND addressee_id = ?").get(u.id, req.user.id)
+    : null;
+
   const gifts = db
     .prepare('SELECT icon, name, COUNT(*) c FROM gifts WHERE recipient_id = ? GROUP BY code ORDER BY c DESC LIMIT 12')
     .all(u.id);
@@ -90,6 +132,8 @@ usersRouter.get('/:id', authRequired, (req, res) => {
     joinedRooms,
     isBlocked,
     relation,
+    incomingRequestId: incoming?.id || null,
+    stats: profileStats(u, req.user.id),
   });
 });
 

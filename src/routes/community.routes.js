@@ -9,7 +9,7 @@ import { db, getSetting } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { isAdmin } from '../perms.js';
 import { publicUser } from '../auth.js';
-import { isOnline, onlineUserIds, roomCount, roomParticipants } from '../realtime.js';
+import { io, isOnline, onlineUserIds, roomCount, roomParticipants } from '../realtime.js';
 import { roomBotCount, totalActiveBotsCount } from '../chatbots.js';
 import { getActiveGamesSummary } from '../games.js';
 import { friendIdsOf } from './friends.routes.js';
@@ -544,6 +544,11 @@ communityRouter.post('/blocks', authRequired, (req, res) => {
   const targetId = Number(req.body?.userId);
   if (!targetId || targetId === req.user.id) return res.status(400).json({ error: 'Invalid user' });
   db.prepare('INSERT OR IGNORE INTO user_blocks (user_id, blocked_user_id) VALUES (?, ?)').run(req.user.id, targetId);
+  // A block also ends the friendship and drops any waiting request, either way round.
+  db.prepare('DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)')
+    .run(req.user.id, targetId, targetId, req.user.id);
+  io?.to(`user:${targetId}`).emit('friend:update');
+  io?.to(`user:${req.user.id}`).emit('friend:update');
   res.json({ ok: true });
 });
 

@@ -23,13 +23,8 @@ class MainActivity : FlutterActivity() {
         pool = soundPool
         // R.raw references also keep these files through resource shrinking.
         val sounds = mapOf(
-            "bet" to R.raw.mig_bet,
             "card" to R.raw.mig_card,
-            "start" to R.raw.mig_start,
-            "turn" to R.raw.mig_turn,
-            "tick" to R.raw.mig_tick,
             "win" to R.raw.mig_win,
-            "lose" to R.raw.mig_lose,
             "message" to R.raw.mig_message,
             "notify" to R.raw.mig_notify,
         ).mapValues { soundPool.load(this, it.value, 1) }
@@ -55,7 +50,13 @@ class MainActivity : FlutterActivity() {
         if (pattern.isEmpty() || !vibrator.hasVibrator()) return
         val timings = (listOf(0L) + pattern).toLongArray() // starts with the pause before the first buzz
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+            if (vibrator.hasAmplitudeControl()) {
+                // Gentle: about a third of full strength, silent in the gaps.
+                val strength = IntArray(timings.size) { if (it % 2 == 1) 80 else 0 }
+                vibrator.vibrate(VibrationEffect.createWaveform(timings, strength, -1))
+            } else {
+                vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+            }
         } else {
             vibrator.vibrate(timings, -1)
         }

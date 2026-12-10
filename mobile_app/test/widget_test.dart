@@ -4,7 +4,15 @@ import 'package:mig33_app/screens/onboarding_screen.dart';
 import 'package:mig33_app/widgets/room_game_panel.dart';
 
 /// A real card face, looked up by file name (e.g. 'KH' is the king of hearts).
-Finder card(String code) => find.byWidgetPredicate((w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == 'assets/cards/$code.png');
+/// A card showing its face, e.g. `KH` or `2H`.
+Finder card(String code) {
+  const suits = {'S': '♠', 'H': '♥', 'D': '♦', 'C': '♣'};
+  final rank = code.substring(0, code.length - 1), suit = suits[code[code.length - 1]];
+  return find.byWidgetPredicate((w) => w is PlayingCardWidget && !w.faceDown && w.rank == rank && w.suit == suit);
+}
+
+/// The pictured face, which only J, Q and K have.
+Finder picture(String code) => find.byWidgetPredicate((w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == 'assets/cards/$code.png');
 
 void main() {
   testWidgets('Onboarding renders mig33 branding and navigates', (tester) async {
@@ -91,6 +99,7 @@ void main() {
       ),
     ));
     expect(card('KH'), findsOneWidget);
+    expect(picture('KH'), findsOneWidget);
     await tester.tap(find.textContaining('Draw Card'));
     await tester.pump();
     expect(sentCmd, '!d');
@@ -157,6 +166,8 @@ void main() {
     }
     expect(card('AH'), findsOneWidget);
     expect(card('7D'), findsOneWidget);
+    expect(picture('7D'), findsNothing); // drawn, not pictured
+    expect(picture('KS'), findsOneWidget);
     expect(card('2H'), findsOneWidget);
     expect(find.textContaining('RED won'), findsOneWidget);
   });

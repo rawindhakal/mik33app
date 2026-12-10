@@ -152,3 +152,9 @@
 ### 2026-12-10 — Released v1.0.0-beta.16
 - Sticker packs live at 5–9 lakh migCredit. Pre-release server backup: `/root/mik33-pre-beta16-20261210-151110.db` and `.tgz`.
 - Checked live: pages and sticker files return 200, APK checksum matches, 200 stickers on the server.
+
+### 2026-12-10 — Cards, game sounds, profiles, friend requests (after beta.16)
+- Pictured cards only for J, Q, K; A and 2–10 drawn as before. 40 unused card pictures per app removed.
+- Games make sound only on card reveal and win (new synthesized sounds); other game events are a soft vibration.
+- New profile screens (web and Android) with stats, game record, badges, gifts, mutual friends.
+- Friend requests: fixed web popup crash after sending, no Accept on a profile, block leaving the friendship, no live refresh; Android pop-up messages were all being dropped.

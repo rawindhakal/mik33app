@@ -7,6 +7,7 @@ import { $, $$, esc, avatarHtml, roleBadge, toast, timeAgo } from '../ui.js';
 import { countryOptions } from '../countries.js';
 import { openCamera } from '../camera.js';
 import { viewUser } from './usermodal.js';
+import { chips, coverStyle, profileSections } from '../profile-sections.js';
 
 const GENDER_OPTS = { '': '— select —', male: 'Male', female: 'Female', other: 'Other', prefer_not: 'Prefer not to say' };
 const STATUS_MODES = [['online', 'Online', '#22c55e'], ['away', 'Away', '#f59e0b'], ['dnd', 'Busy', '#ef4444'], ['offline', 'Invisible', '#94a3b8']];
@@ -50,7 +51,8 @@ export function renderProfile(root) {
 
   root.innerHTML = `
     <div class="v2-page ui-page">
-      <section class="ui-me">
+      <section class="ui-me pf-me">
+        <div class="pf-cover" style="${coverStyle(u.username)}"></div>
         <div class="ui-me-top">
           <button type="button" class="ui-me-ava" data-go="edit_profile" aria-label="Edit profile">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}</button>
           <div class="ui-me-id">
@@ -60,16 +62,14 @@ export function renderProfile(root) {
           </div>
         </div>
         <div class="ui-xp"><span>Level ${p.level}</span><i><em style="width:${Math.max(3, p.percent || 0)}%"></em></i><span>${Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0)).toLocaleString()} XP to go</span></div>
-        <div class="ui-stats">
-          <button type="button" data-go="wallet"><b>${Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(u.mikCredit ?? 0)}</b><span>migCredit</span></button>
-          <button type="button" data-go="visitors"><b>${u.footprints ?? 0}</b><span>Visitors</span></button>
-          <div><b>${u.giftsReceived ?? 0}</b><span>Gifts</span></div>
-          <div><b>${u.loginStreak ?? 0}</b><span>Day streak</span></div>
-        </div>
+        <div class="pf-chips">${chips(u)}</div>
+        ${u.bio && u.statusMessage ? `<p class="pf-bio">${esc(u.bio)}</p>` : ''}
+        <button type="button" class="pf-wallet" data-go="wallet"><span>migCredit balance</span><b>${(u.mikCredit ?? 0).toLocaleString('en-US')}</b><i>Wallet ›</i></button>
         <button type="button" class="ui-primary" data-go="edit_profile">${icon('edit', 18)} Edit profile</button>
       </section>
 
       <div class="ui-seg">${STATUS_MODES.map(([k, l, c]) => `<button type="button" data-mood="${k}" class="${status === k ? 'on' : ''}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
+      <div class="pf-body" data-sections></div>
 
       ${group('Social', [
         row('home', 'friends', 'Friends'),
@@ -99,7 +99,14 @@ export function renderProfile(root) {
       catch { toast(location.origin, 'ok'); }
     },
   };
-  $$('[data-go]', root).forEach((b) => (b.onclick = () => (actions[b.dataset.go] || (() => openTab(b.dataset.go)))()));
+  const wire = (scope) => $$('[data-go]', scope).forEach((b) => (b.onclick = () => (actions[b.dataset.go] || (() => openTab(b.dataset.go)))()));
+  wire(root);
+  api.get(`/users/${u.id}`).then((data) => {
+    const host = $('[data-sections]', root);
+    if (!host) return;
+    host.innerHTML = profileSections(data, { own: true });
+    wire(host);
+  }).catch(() => {});
   $$('[data-mood]', root).forEach((b) => (b.onclick = async () => {
     try {
       await api.patch('/users/me/status', { status: b.dataset.mood, statusMessage: State.me.statusMessage || '' });

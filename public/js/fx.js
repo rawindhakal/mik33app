@@ -1,8 +1,10 @@
 // Sounds and vibration. The WAV files come from scripts/gen-sounds.py.
 const BUZZ = {
-  bet: 25, card: 12, start: 40, turn: [60, 50, 60], tick: 15,
-  win: [50, 60, 50, 60, 160], lose: 120, message: 18, notify: [40, 60, 40],
+  bet: 12, card: 10, start: 12, turn: [20, 60, 20], tick: 8,
+  win: [30, 60, 30, 60, 90], lose: 30, message: 18, notify: [40, 60, 40],
 };
+// These are felt, not heard.
+const SILENT = new Set(['bet', 'start', 'turn', 'tick', 'lose']);
 const PREF = { game: 'mig33_ga_sounds', notify: 'mig33_notify_sound', vibrate: 'mig33_vibrate' };
 
 export function fxEnabled(key) {
@@ -28,7 +30,7 @@ export function fx(name) {
   if (now - (lastPlayed[name] || 0) < 400) return; // one event can arrive twice
   lastPlayed[name] = now;
   const kind = name === 'notify' || name === 'message' ? 'notify' : 'game';
-  if (fxEnabled(kind)) {
+  if (!SILENT.has(name) && fxEnabled(kind)) {
     const audio = player(name);
     audio.currentTime = 0;
     audio.play().catch(() => {}); // browsers block sound until the first tap

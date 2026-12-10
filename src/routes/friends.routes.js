@@ -128,6 +128,7 @@ friendsRouter.post('/request', authRequired, writeLimiter, (req, res) => {
     fromName: req.user.username,
     message: `@${req.user.username} sent you a friend request`,
   });
+  io?.to(`user:${target}`).emit('friend:update');
   res.json({ ok: true, reqId: Number(info.lastInsertRowid) });
 });
 

@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { State, loadAlerts, markAlertRead, deleteAlert, archiveAlert, unarchiveAlert, openTab, openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, esc, avatarHtml, giftIconHtml, timeAgo } from '../ui.js';
+import { $, $$, esc, avatarHtml, giftIconHtml, timeAgo, toast } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
 let container = null;

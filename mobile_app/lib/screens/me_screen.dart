@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import '../widgets/profile_details.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/mig_icons.dart';
@@ -115,9 +116,10 @@ class MeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
         children: [
+          ProfileCover(u.username),
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(24), border: Border.all(color: pal.border)),
+            decoration: BoxDecoration(color: pal.card, borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)), border: Border.all(color: pal.border)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -171,10 +173,8 @@ class MeScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    stat(_compact(u.mikCredit), 'migCredit', () => app.selectBottomTab(4)),
-                    stat('${u.footprints}', 'Visitors', () => _push(context, VisitorsScreen(app: app))),
-                    stat('${u.giftsReceived}', 'Gifts'),
-                    stat('${u.loginStreak}', 'Day streak'),
+                    stat(_compact(u.mikCredit), 'migCredit · open Wallet', () => app.selectBottomTab(4)),
+                    stat('${u.footprints}', 'Profile visitors', () => _push(context, VisitorsScreen(app: app))),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -218,6 +218,8 @@ class MeScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 10),
+          _MyDetails(app: app, key: ValueKey(u.id)),
           heading('SOCIAL'),
           _card(pal, [
             row('friends', 'Friends', () => app.selectBottomTab(1)),
@@ -469,4 +471,30 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                 ),
     );
   }
+}
+
+/// The numbers, game record, badges and gifts under your own name.
+class _MyDetails extends StatefulWidget {
+  final AppState app;
+  const _MyDetails({super.key, required this.app});
+
+  @override
+  State<_MyDetails> createState() => _MyDetailsState();
+}
+
+class _MyDetailsState extends State<_MyDetails> {
+  late final Future<dynamic> _data = widget.app.api.get('/users/${widget.app.me!.id}');
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<dynamic>(
+        future: _data,
+        builder: (context, snap) => snap.data is Map
+            ? ProfileDetails(
+                data: snap.data as Map,
+                baseUrl: widget.app.api.baseUrl,
+                own: true,
+                onVisitors: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisitorsScreen(app: widget.app))),
+              )
+            : const SizedBox.shrink(),
+      );
 }

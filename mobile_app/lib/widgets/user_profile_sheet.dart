@@ -3,13 +3,15 @@ import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../screens/community_screens.dart';
+import 'profile_details.dart';
 import 'package:mig33_app/widgets/mig_widgets.dart';
 
 Future<void> showUserProfileSheet(BuildContext context, AppState app, int userId) async {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (ctx) => _UserProfileSheetBody(app: app, userId: userId),
   );
 }
@@ -24,14 +26,11 @@ class _UserProfileSheetBody extends StatefulWidget {
 }
 
 class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
-  bool _loading = true;
+  bool _busy = false;
+  bool _sureUnfriend = false;
   String? _error;
   MigUser? _user;
-  String _relation = 'none';
-  List<Map<String, dynamic>> _achievements = [];
-  List<Map<String, dynamic>> _gifts = [];
-  List<Map<String, dynamic>> _joinedRooms = [];
-  bool _isBlocked = false;
+  Map _data = const {};
 
   @override
   void initState() {
@@ -43,256 +42,206 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
     try {
       final res = await widget.app.api.get('/users/${widget.userId}');
       _user = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
-      _relation = (res['relation'] ?? 'none').toString();
-      _achievements = ((res['achievements'] as List?) ?? [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      _gifts = ((res['gifts'] as List?) ?? [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      _joinedRooms = ((res['joinedRooms'] as List?) ?? [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      _isBlocked = res['isBlocked'] == true;
+      _data = res as Map;
     } catch (e) {
       _error = e.toString();
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {});
+  }
+
+  /// Run a friend or block action, then show the profile as it now stands.
+  Future<void> _act(Future<dynamic> Function() request, [String? done]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await request();
+      if (done != null) widget.app.showToast(done);
+      await widget.app.refreshFriends();
+      await _load();
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const SizedBox(height: 220, child: Center(child: CircularProgressIndicator()));
-    }
-    if (_error != null || _user == null) {
-      return SizedBox(height: 160, child: Center(child: Text(_error ?? 'User not found')));
+    if (_user == null) {
+      return SizedBox(height: 220, child: Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!)));
     }
     final pal = MigPalette.of(context);
     final u = _user!;
-    return Container(
-      decoration: BoxDecoration(
-        color: pal.card,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 26),
+    final api = widget.app.api;
+    final raw = _data['user'] as Map;
+    final progress = (raw['progress'] as Map?) ?? const {};
+    final relation = (_data['relation'] ?? 'none').toString();
+    final requestId = _data['incomingRequestId'];
+    final blocked = _data['isBlocked'] == true;
+    final rooms = ((_data['joinedRooms'] as List?) ?? const []).cast<Map>();
+
+    Widget button(String label, IconData icon, VoidCallback? onPressed, {bool filled = false, Color? color}) {
+      final child = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 16),
+          const SizedBox(width: 6),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+      );
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: filled
+              ? FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white),
+                  onPressed: _busy ? null : onPressed,
+                  child: child,
+                )
+              : OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: color),
+                  onPressed: _busy ? null : onPressed,
+                  child: child,
+                ),
+        ),
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+      child: SingleChildScrollView(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: pal.divider, borderRadius: BorderRadius.circular(4)),
-            ),
-            const SizedBox(height: 14),
-            Row(
+            Stack(
+              alignment: Alignment.topCenter,
               children: [
-                MigAvatar(
-                  avatar: u.avatar,
-                  name: u.username,
-                  size: 64,
-                  activeFrame: u.activeFrame,
-                  presenceStatus: u.status,
-                  isOnline: u.online,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '@${u.username}',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: MigColors.usernameColor(role: u.role, isBot: u.isBot),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          RoleBadgeWidget(role: u.role, isBot: u.isBot, full: true),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: pal.surfaceSoft,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: pal.border),
-                            ),
-                            child: Text(
-                              'Level ${u.level}',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: pal.brandText),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (u.country.isNotEmpty || u.age != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          [if (u.age != null) '${u.age} yrs', if (u.country.isNotEmpty) u.country].join(' · '),
-                          style: TextStyle(fontSize: 12, color: pal.muted),
-                        ),
-                      ],
-                    ],
-                  ),
+                ProfileCover(u.username),
+                Padding(
+                  padding: const EdgeInsets.only(top: 50),
+                  child: MigAvatar(avatar: u.avatar, name: u.username, size: 84, activeFrame: u.activeFrame, presenceStatus: u.status, isOnline: u.online),
                 ),
               ],
             ),
-            if (u.bio.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(u.bio, style: TextStyle(fontSize: 13.5, color: pal.ink)),
-              ),
-            ],
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _stat(pal, 'Footprints', '${u.footprints}'),
-                _stat(pal, 'Gifts', '${u.giftsReceived}'),
-                _stat(pal, 'XP', '${u.xp}'),
-              ],
-            ),
-            if (_gifts.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: _gifts.take(8).map((g) => Chip(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: pal.surfaceSoft,
-                  label: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      GiftIconWidget(
-                        icon: (g['icon'] ?? '🎁').toString(),
-                        size: 18,
-                        baseUrl: widget.app.api.baseUrl,
-                      ),
-                      const SizedBox(width: 4),
-                      Text('${g['name']} ×${g['c']}', style: TextStyle(fontSize: 11.5, color: pal.ink)),
-                    ],
-                  ),
-                )).toList(),
-              ),
-            ],
-            if (_achievements.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: _achievements.take(6).map((a) => Chip(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: pal.surfaceSoft,
-                  label: Text('${a['icon'] ?? '🏆'} ${a['name']}', style: TextStyle(fontSize: 11.5, color: pal.ink)),
-                )).toList(),
-              ),
-            ],
-            if (_joinedRooms.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text('Currently in rooms', style: TextStyle(fontSize: 11.5, color: pal.muted, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: _joinedRooms.map((r) => ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: pal.surfaceSoft,
-                  label: Text('${r['icon'] ?? '💬'} ${r['name']}', style: TextStyle(fontSize: 11.5, color: pal.ink, fontWeight: FontWeight.w700)),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    widget.app.openRoomById((r['id'] as num).toInt());
-                  },
-                )).toList(),
-              ),
-            ],
-            if (_relation != 'self') ...[
-              const SizedBox(height: 16),
-              Row(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: MigGlossyButton(
-                      label: 'Message',
-                      icon: Icons.chat_rounded,
-                      cyan: true,
-                      onPressed: () {
+                  Text(
+                    u.displayName.isNotEmpty ? u.displayName : u.username,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: MigColors.usernameColor(role: u.role, isBot: u.isBot)),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Text('@${u.username}', style: TextStyle(color: pal.muted, fontSize: 13)),
+                      RoleBadgeWidget(role: u.role, isBot: u.isBot, full: true),
+                      Text(u.online ? 'Online' : 'Offline', style: TextStyle(color: u.online ? const Color(0xFF16A34A) : pal.muted, fontSize: 12)),
+                    ],
+                  ),
+                  if (u.statusMessage.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('“${u.statusMessage}”', textAlign: TextAlign.center, style: TextStyle(color: pal.ink, fontStyle: FontStyle.italic)),
+                  ],
+                  if (u.bio.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(u.bio, textAlign: TextAlign.center, style: TextStyle(color: pal.ink, fontSize: 13)),
+                  ],
+                  const SizedBox(height: 10),
+                  ProfileChips(raw),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Text('Level ${u.level}', style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: ((progress['percent'] as num? ?? 0) / 100).clamp(0.03, 1.0).toDouble(),
+                          minHeight: 8,
+                          backgroundColor: pal.surfaceSoft,
+                          color: const Color(0xFF8B5CF6),
+                        ),
+                      ),
+                    ),
+                  ]),
+                  if (relation != 'self') ...[
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      if (!u.isBot && !blocked) ...[
+                        if (relation == 'friend')
+                          button(_sureUnfriend ? 'Tap to unfriend' : 'Friends', Icons.check_rounded, () {
+                            if (!_sureUnfriend) {
+                              setState(() => _sureUnfriend = true);
+                              return;
+                            }
+                            _sureUnfriend = false;
+                            _act(() => api.post('/friends/remove', {'userId': u.id}), 'Removed @${u.username}');
+                          })
+                        else if (requestId != null) ...[
+                          button('Accept', Icons.check_rounded, () => _act(() => api.post('/friends/request/$requestId/respond', {'accept': true}), 'You are now friends'),
+                              filled: true, color: const Color(0xFF16A34A)),
+                          button('Decline', Icons.close_rounded, () => _act(() => api.post('/friends/request/$requestId/respond', {'accept': false}))),
+                        ] else if (relation == 'pending')
+                          button('Request sent', Icons.schedule_rounded, null)
+                        else
+                          button('Add Friend', Icons.person_add_rounded,
+                              () => _act(() => api.post('/friends/request', {'userId': u.id}), 'Friend request sent to @${u.username}'),
+                              filled: true, color: const Color(0xFF16A34A)),
+                      ],
+                      button('Message', Icons.chat_rounded, () {
                         Navigator.pop(context);
                         widget.app.openDmWith(u.id);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  if (_relation == 'none')
-                    Expanded(
-                      child: MigGlossyButton(
-                        label: 'Add Friend',
-                        icon: Icons.person_add_rounded,
-                        onPressed: () async {
-                          try {
-                            await widget.app.api.post('/friends/request', {'userId': u.id});
-                            widget.app.showToast('Friend request sent to @${u.username}');
-                            if (context.mounted) Navigator.pop(context);
-                          } catch (e) {
-                            widget.app.showToast(e.toString(), isError: true);
-                          }
-                        },
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
+                      }, filled: true, color: const Color(0xFFF97316)),
+                    ]),
+                    Row(children: [
+                      button('Send Credits', Icons.payments_outlined, () {
                         Navigator.pop(context);
-                        Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => TransferCreditsScreen(app: widget.app, prefillUsername: u.username),
-                        ));
-                      },
-                      icon: const Icon(Icons.payments_outlined, size: 16),
-                      label: const Text('Send Credits', style: TextStyle(fontWeight: FontWeight.w800)),
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TransferCreditsScreen(app: widget.app, prefillUsername: u.username)));
+                      }),
+                      button(blocked ? 'Unblock' : 'Block', blocked ? Icons.lock_open_rounded : Icons.block_rounded, () {
+                        _act(() => blocked ? api.delete('/community/blocks/${u.id}') : api.post('/community/blocks', {'userId': u.id}),
+                            blocked ? 'Unblocked @${u.username}' : 'Blocked @${u.username}');
+                      }, color: const Color(0xFFDC2626)),
+                    ]),
+                  ],
+                  if (rooms.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      children: [
+                        for (final r in rooms)
+                          ActionChip(
+                            label: Text('In ${r['icon'] ?? '💬'} ${r['name']}', style: const TextStyle(fontSize: 11.5)),
+                            onPressed: () {
+                              Navigator.pop(context);
+                              widget.app.openRoomById((r['id'] as num).toInt());
+                            },
+                          ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: () async {
-                        try {
-                          if (_isBlocked) {
-                            await widget.app.api.delete('/community/blocks/${u.id}');
-                          } else {
-                            await widget.app.api.post('/community/blocks', {'userId': u.id});
-                          }
-                          if (context.mounted) Navigator.pop(context);
-                        } catch (_) {}
-                      },
-                      icon: Icon(_isBlocked ? Icons.lock_open_rounded : Icons.block_rounded, size: 16, color: const Color(0xFFDC2626)),
-                      label: Text(_isBlocked ? 'Unblock' : 'Block', style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800)),
-                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  ProfileDetails(
+                    data: _data,
+                    baseUrl: api.baseUrl,
+                    onPerson: (id) {
+                      final navigator = Navigator.of(context);
+                      navigator.pop();
+                      showUserProfileSheet(navigator.context, widget.app, id);
+                    },
                   ),
                 ],
               ),
-            ],
+            ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _stat(MigPalette pal, String k, String v) {
-    return Column(
-      children: [
-        Text(v, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: pal.brandText)),
-        Text(k, style: TextStyle(fontSize: 11.5, color: pal.muted)),
-      ],
     );
   }
 }
