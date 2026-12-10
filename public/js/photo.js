@@ -1,6 +1,8 @@
 // Photo sharing: pick from camera or gallery, shrink on-device, upload, preview full screen.
+import { icon } from './icons.js';
 import { api } from './api.js';
 import { el, toast } from './ui.js';
+import { openCamera } from './camera.js';
 
 export const isPhotoUrl = (u) => /^\/uploads\/photos\/[\w.-]+$/.test(String(u || ''));
 
@@ -15,23 +17,23 @@ async function shrink(file) {
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
-function choose(camera) {
+function choose() {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
-    if (camera) input.capture = 'environment';
     input.onchange = () => resolve(input.files?.[0] || null);
     input.oncancel = () => resolve(null);
     input.click();
   });
 }
 
-async function upload(file) {
-  if (!file) return null;
+// Takes a picked File, or the camera's ready-made data URL.
+async function upload(source) {
+  if (!source) return null;
   try {
     toast('Uploading photo…');
-    const { url } = await api.post('/uploads/image', { data: await shrink(file) });
+    const { url } = await api.post('/uploads/image', { data: typeof source === 'string' ? source : await shrink(source) });
     return url;
   } catch (e) {
     toast(e.message || 'Could not upload that photo', 'err');
@@ -43,8 +45,8 @@ async function upload(file) {
 export function pickPhoto() {
   return new Promise((resolve) => {
     const sheet = el(`<div class="nx-sheet-bg"><div class="nx-sheet" role="dialog" aria-label="Share a photo">
-      <button data-src="camera"><span>📷</span>Camera</button>
-      <button data-src="gallery"><span>🖼️</span>Gallery</button>
+      <button data-src="camera"><span>${icon('camera')}</span>Camera</button>
+      <button data-src="gallery"><span>${icon('image')}</span>Gallery</button>
       <button data-src="" class="nx-cancel">Cancel</button>
     </div></div>`);
     document.body.appendChild(sheet);
@@ -53,9 +55,14 @@ export function pickPhoto() {
       if (!btn && e.target !== sheet) return;
       const src = btn?.dataset.src;
       sheet.remove();
-      resolve(src ? await upload(await choose(src === 'camera')) : null);
+      resolve(src ? await upload(src === 'camera' ? await openCamera() : await choose()) : null);
     };
   });
+}
+
+// Straight to the camera, for stories.
+export async function snapPhoto() {
+  return upload(await openCamera());
 }
 
 export function viewPhoto(url) {

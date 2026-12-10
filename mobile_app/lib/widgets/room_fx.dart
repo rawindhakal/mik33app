@@ -90,7 +90,7 @@ class _HypeBarState extends State<HypeBar> {
         reverse: true,
         child: Row(
           children: [
-            pill(Text('📊 Poll', style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w800)), widget.onPoll),
+            pill(Text('Poll', style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w800)), widget.onPoll),
             for (final e in _emojis) pill(Text(e, style: const TextStyle(fontSize: 15)), () => widget.app.sendHype(widget.roomId, e)),
           ],
         ),

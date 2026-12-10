@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import 'mig_icons.dart';
 import 'mig_widgets.dart';
 import 'photo_tools.dart';
+import 'story_radar.dart';
 
 /// Horizontal rail of friends' 24-hour stories, with "Add story" first.
 class StoryRail extends StatefulWidget {
@@ -58,6 +60,11 @@ class _StoryRailState extends State<StoryRail> {
     await _load();
   }
 
+  Future<void> _radar() async {
+    final index = await Navigator.of(context, rootNavigator: true).push<int>(MaterialPageRoute(builder: (_) => StoryRadar(groups: _groups)));
+    if (index != null && mounted) await _view(index);
+  }
+
   Widget _bubble(MigPalette pal, {required Widget child, required String label, required bool unseen, required VoidCallback onTap}) {
     return Padding(
       padding: const EdgeInsets.only(right: 12),
@@ -99,7 +106,8 @@ class _StoryRailState extends State<StoryRail> {
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
-          _bubble(pal, label: 'Add story', unseen: false, onTap: _compose, child: const Icon(Icons.add_rounded, color: MigColors.brand, size: 26)),
+          _bubble(pal, label: 'Add story', unseen: false, onTap: _compose, child: const MigIcon('camera', color: MigColors.brand, size: 24)),
+          _bubble(pal, label: 'Story radar', unseen: false, onTap: _radar, child: const MigIcon('radar', color: MigColors.brand, size: 24)),
           for (var i = 0; i < _groups.length; i++)
             _bubble(
               pal,
@@ -131,10 +139,14 @@ class _StoryComposerState extends State<_StoryComposer> {
   String _photo = '';
   String _error = '';
   bool _busy = false;
+  bool _locating = false;
+  (double, double)? _spot;
+  final _place = TextEditingController();
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _place.dispose();
     super.dispose();
   }
 
@@ -144,7 +156,11 @@ class _StoryComposerState extends State<_StoryComposer> {
       _error = '';
     });
     try {
-      await widget.app.api.post('/stories', {'text': _ctrl.text.trim(), 'imageUrl': _photo});
+      await widget.app.api.post('/stories', {
+        'text': _ctrl.text.trim(),
+        'imageUrl': _photo,
+        if (_spot != null) ...{'lat': _spot!.$1, 'lng': _spot!.$2, 'place': _place.text.trim()},
+      });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -171,16 +187,34 @@ class _StoryComposerState extends State<_StoryComposer> {
               const SizedBox(height: 10),
               if (_photo.isNotEmpty) MigPhoto(app: widget.app, url: _photo, maxHeight: 180),
               TextField(controller: _ctrl, maxLength: 200, maxLines: 3, minLines: 1, decoration: const InputDecoration(hintText: 'Say something…')),
+              TextButton.icon(
+                onPressed: _locating
+                    ? null
+                    : () async {
+                        if (_spot != null) return setState(() => _spot = null);
+                        setState(() => _locating = true);
+                        final spot = await myPosition();
+                        if (!mounted) return;
+                        setState(() {
+                          _locating = false;
+                          _spot = spot;
+                          _error = spot == null ? 'Could not get your location' : '';
+                        });
+                      },
+                icon: const MigIcon('pin', size: 18),
+                label: Text(_locating ? 'Finding you…' : _spot == null ? 'Add my location' : 'Location added (about 1 km) · remove'),
+              ),
+              if (_spot != null) TextField(controller: _place, maxLength: 40, decoration: const InputDecoration(hintText: 'Name this place (optional)')),
               if (_error.isNotEmpty) Text(_error, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12.5)),
               Row(
                 children: [
                   TextButton.icon(
                     onPressed: () async {
-                      final url = await pickAndUploadPhoto(context, widget.app);
+                      final url = await snapAndUploadPhoto(context, widget.app);
                       if (url != null && mounted) setState(() => _photo = url);
                     },
-                    icon: const Icon(Icons.photo_camera_rounded, size: 18),
-                    label: const Text('Photo'),
+                    icon: const MigIcon('camera', size: 18),
+                    label: const Text('Camera'),
                   ),
                   const Spacer(),
                   FilledButton(onPressed: _busy ? null : _share, child: Text(_busy ? '…' : 'Share story')),
@@ -312,6 +346,15 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                     IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: Colors.white)),
                   ],
                 ),
+                if (_story['lat'] != null || '${_story['place'] ?? ''}'.isNotEmpty)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const MigIcon('pin', size: 15, color: Colors.white70),
+                      const SizedBox(width: 5),
+                      Text('${_story['place'] ?? ''}'.isEmpty ? 'Shared a location' : '${_story['place']}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    ],
+                  ),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -333,7 +376,9 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                 if (group['mine'] == true)
                   Row(
                     children: [
-                      Text('👁 ${_story['views'] ?? 0}', style: const TextStyle(color: Colors.white70)),
+                      const MigIcon('eye', size: 16, color: Colors.white70),
+                      const SizedBox(width: 5),
+                      Text('${_story['views'] ?? 0}', style: const TextStyle(color: Colors.white70)),
                       const Spacer(),
                       TextButton(onPressed: _delete, child: const Text('Delete', style: TextStyle(color: Color(0xFFFCA5A5)))),
                     ],

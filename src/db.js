@@ -411,6 +411,11 @@ CREATE TABLE IF NOT EXISTS room_points (
 );
 `);
 
+// Optional, deliberately coarse (about 1 km) and only ever set by the author.
+ensureColumn('stories', 'lat', 'lat REAL');
+ensureColumn('stories', 'lng', 'lng REAL');
+ensureColumn('stories', 'place', "place TEXT DEFAULT ''");
+
 db.exec(`CREATE TABLE IF NOT EXISTS buzz_comments (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   buzz_id    INTEGER NOT NULL REFERENCES buzz_feed(id) ON DELETE CASCADE,

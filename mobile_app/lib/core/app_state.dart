@@ -104,7 +104,7 @@ class AppState extends ChangeNotifier {
 
   void _announceDm(int fromId, String from, MigMessage msg) {
     if (!isAppForeground || fromId <= 0) return;
-    _dmNoticeController.add(DmNotice(fromId, from, msg.imageUrl.isNotEmpty && msg.content.isEmpty ? '📷 Photo' : msg.content));
+    _dmNoticeController.add(DmNotice(fromId, from, msg.imageUrl.isNotEmpty && msg.content.isEmpty ? 'Photo' : msg.content));
   }
 
   Timer? _friendsDebounce;

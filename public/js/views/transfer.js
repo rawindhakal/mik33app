@@ -31,7 +31,7 @@ function buildTransferCardHtml(prefill = '') {
 
       ${!hasPin ? `
       <div class="v2-card" style="background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35);padding:12px;margin-bottom:12px">
-        <b style="display:block;font-size:13px;color:#b45309;margin-bottom:4px">🔒 Set your 4–6 digit MPIN first</b>
+        <b style="display:block;font-size:13px;color:#b45309;margin-bottom:4px">Set your 4–6 digit MPIN first</b>
         <div class="muted" style="font-size:12px;margin-bottom:8px">For account safety, every credit transfer requires your MPIN.</div>
         <div class="field"><label>Account Password</label><input id="xf-setup-pw" type="password" placeholder="Enter your password"/></div>
         <div class="field"><label>Choose 4–6 Digit MPIN</label><input id="xf-setup-pin" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 1234"/></div>
@@ -48,7 +48,7 @@ function buildTransferCardHtml(prefill = '') {
         <input id="xf-amt" type="number" min="1" step="1" placeholder="Enter amount e.g. 5000"/>
       </div>
       <div class="field">
-        <label>🔒 Enter 4–6 Digit MPIN</label>
+        <label>Enter 4–6 Digit MPIN</label>
         <input id="xf-pin" type="password" inputmode="numeric" maxlength="6" placeholder="Your MPIN" ${!hasPin ? 'disabled' : ''}/>
       </div>
       <div id="xf-msg" style="display:none;margin-bottom:10px"></div>

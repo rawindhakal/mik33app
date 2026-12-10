@@ -309,7 +309,7 @@ async function paintSettings() {
           ${sw('live_started', '🔔', '#f1f5f9', 'Live started')}
         </div>
 
-        <div class="v2-lock-note">🔒 Coins you receive and direct messages always come through. Those cannot be switched off.</div>
+        <div class="v2-lock-note">Coins you receive and direct messages always come through. Those cannot be switched off.</div>
       </div>
     </div>
   `;

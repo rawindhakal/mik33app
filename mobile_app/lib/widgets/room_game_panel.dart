@@ -845,12 +845,12 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
               onPressed: (selInfo != null && isBetting) ? () => widget.onCommand('!bet $_rbSelected $_rbChip') : null,
               child: Text(
                 selInfo != null && isBetting
-                    ? '🪙 Bet $_rbChip on ${selInfo.$1} (${selInfo.$2})'
+                    ? 'Bet $_rbChip on ${selInfo.$1} (${selInfo.$2})'
                     : isBetting
-                        ? '🪙 Tap an option, then bet'
+                        ? 'Tap an option, then bet'
                         : revealComplete
                             ? (noWinners ? 'No one wins' : '🏆 ${(rev['winSide'] ?? '').toString().toUpperCase()} won (${rev['winHandName'] ?? ''})')
-                            : '🃏 Revealing cards…',
+                            : 'Revealing cards…',
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 10.5),
               ),
             ),
@@ -874,7 +874,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
           ? Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '🎯 Live bids: No bets placed yet',
+                'Live bids: No bets placed yet',
                 style: TextStyle(color: pal.muted, fontSize: 8.5, fontWeight: FontWeight.w600),
               ),
             )
@@ -886,7 +886,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 if (idx == 0) {
                   return Center(
                     child: Text(
-                      '🎯 Bids (${list.length}):',
+                      'Bids (${list.length}):',
                       style: TextStyle(color: pal.muted, fontSize: 8.5, fontWeight: FontWeight.w800),
                     ),
                   );
@@ -1279,7 +1279,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
               onPressed: () => widget.onCommand(state == 'joining' ? '!j' : '!d'),
-              child: Text(state == 'joining' ? 'Join LowCard ($bet)' : '🃏 Draw Card', style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Text(state == 'joining' ? 'Join LowCard ($bet)' : 'Draw Card', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -1328,7 +1328,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
               onPressed: () => widget.onCommand('!dj'),
-              child: Text('🎲 Join & Roll ($bet)', style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Text('Join & Roll ($bet)', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -1375,7 +1375,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: const Color(0x73FACC15)),
                       ),
-                      child: Text('🪙 Pot $pot', style: const TextStyle(color: Color(0xFFFEF08A), fontWeight: FontWeight.w900, fontSize: 12)),
+                      child: Text('Pot $pot', style: const TextStyle(color: Color(0xFFFEF08A), fontWeight: FontWeight.w900, fontSize: 12)),
                     ),
                     const SizedBox(width: 8),
                     Text('Stake $stake', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
@@ -1431,7 +1431,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             children: state == 'joining'
                 ? [_tpPillBtn('Join ($boot)', _Mx.coral, () => widget.onCommand('!j'))]
                 : [
-                    _tpPillBtn('👁 See', const Color(0xFF0EA5E9), () => widget.onCommand('!see')),
+                    _tpPillBtn('See', const Color(0xFF0EA5E9), () => widget.onCommand('!see')),
                     _tpPillBtn('Bet', _Mx.coral, () => widget.onCommand('!bet')),
                     _tpPillBtn('Raise', const Color(0xFFF59E0B), () => widget.onCommand('!raise')),
                     _tpPillBtn('Show', const Color(0xFF22C55E), () => widget.onCommand('!show')),
@@ -1511,7 +1511,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                       showDialog(
                         context: context,
                         builder: (dCtx) => AlertDialog(
-                          title: const Text('📖 Quick Rules — Game Arena'),
+                          title: const Text('Quick Rules — Game Arena'),
                           content: const Text(
                             '• Each round deals 3 cards to Red and 3 to Blue.\n'
                             '• Bet Red or Blue (1.8×) or predict the winning hand category (2.5× to 150×).\n'
@@ -1533,7 +1533,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                       showDialog(
                         context: context,
                         builder: (dCtx) => AlertDialog(
-                          title: const Text('❓ How to Play — Full Guide'),
+                          title: const Text('How to Play — Full Guide'),
                           content: const Text(
                             '1. Side Bets: Pick Red or Blue (1.8× payout).\n\n'
                             '2. Hand Multipliers (Highest → Lowest):\n'
@@ -1598,7 +1598,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     showDialog(
       context: context,
       builder: (dCtx) => AlertDialog(
-        title: const Text('📊 Live Score — Game Arena'),
+        title: const Text('Live Score — Game Arena'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1637,7 +1637,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     showDialog(
       context: context,
       builder: (dCtx) => AlertDialog(
-        title: const Text("🪙 Everyone's Bets"),
+        title: const Text("Everyone's Bets"),
         content: SizedBox(
           width: 300,
           child: list.isEmpty
@@ -1701,7 +1701,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             pal: pal,
             secs: secs,
             totalSecs: _totalSecs,
-            title: '🏏 Cricket',
+            title: 'Cricket',
             pill: g['isSuperOver'] == true ? 'Super Over' : (state == 'joining' ? 'Bet $bet' : 'Over $maxBalls balls'),
             meta: '${players.length} players · pot ${_fmtK(pot)}',
           ),
@@ -1767,9 +1767,9 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (canJoin)
-                _tpPillBtn('🏏 Join Cricket ($bet)', _Mx.coral, () => widget.onCommand('!j'))
+                _tpPillBtn('Join Cricket ($bet)', _Mx.coral, () => widget.onCommand('!j'))
               else if (canBat)
-                _tpPillBtn('🏏 Swing Bat (!bat)', _Mx.coral, () => widget.onCommand('!bat'))
+                _tpPillBtn('Swing Bat (!bat)', _Mx.coral, () => widget.onCommand('!bat'))
               else
                 Text(
                   state == 'joining'

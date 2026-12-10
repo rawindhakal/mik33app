@@ -1,10 +1,12 @@
 // mig33 service worker — app-shell caching for offline launch.
-const CACHE = 'mig33-v71';
+const CACHE = 'mig33-v72';
 const SHELL = [
   '/',
   '/index.html',
   '/css/style.css',
   '/css/modern.css',
+  '/js/icons.js',
+  '/js/camera.js',
   '/js/photo.js',
   '/js/banner.js',
   '/js/stories.js',

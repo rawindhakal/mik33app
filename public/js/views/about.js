@@ -30,10 +30,10 @@ export function renderAbout(root) {
 
         <div class="v2-card v2-dl-banner" style="margin-top:12px">
           <div class="v2-dl-left">
-            <div class="v2-dl-title">📱 Download Android App <span class="v2-chip accent">BETA</span></div>
+            <div class="v2-dl-title">Download Android App <span class="v2-chip accent">BETA</span></div>
             <div class="v2-dl-sub">v${esc(ver)}${rel.apkSizeMb ? ` · ${rel.apkSizeMb} MB` : ''} · Direct APK</div>
           </div>
-          <a class="v2-pill-btn primary" href="/api/releases/download/latest" download style="text-decoration:none">⬇️ Download</a>
+          <a class="v2-pill-btn primary" href="/api/releases/download/latest" download style="text-decoration:none">Download</a>
         </div>
 
         <div class="v2-sec-lbl">Legal</div>

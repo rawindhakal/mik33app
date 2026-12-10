@@ -122,21 +122,21 @@ class NotificationService {
         final room = (alert.body['roomName'] ?? '').toString();
         return room.isNotEmpty ? 'Mentioned in #$room' : 'New Mention on mig33';
       case 'gift':
-        return fromName.isNotEmpty ? '🎁 Gift from @$fromName' : '🎁 Gift Received!';
+        return fromName.isNotEmpty ? 'Gift from @$fromName' : 'Gift Received!';
       case 'credit':
-        return '💳 Coins Received!';
+        return 'Coins Received!';
       case 'friend_request':
-        return fromName.isNotEmpty ? '👋 Friend Request from @$fromName' : '👋 New Friend Request';
+        return fromName.isNotEmpty ? 'Friend Request from @$fromName' : 'New Friend Request';
       case 'friend_accept':
-        return fromName.isNotEmpty ? '🤝 @$fromName accepted your request' : '🤝 Friend Request Accepted';
+        return fromName.isNotEmpty ? '🤝 @$fromName accepted your request' : 'Friend Request Accepted';
       case 'footprint':
-        return fromName.isNotEmpty ? '👁 @$fromName visited your profile' : '👁 New Profile Visit';
+        return fromName.isNotEmpty ? '👁 @$fromName visited your profile' : 'New Profile Visit';
       case 'buzz_like':
-        return '❤️ New Like on mig33';
+        return 'New Like on mig33';
       case 'level_up':
-        return '🏆 Level Up!';
+        return 'Level Up!';
       case 'achievement':
-        return '🏆 Achievement Unlocked!';
+        return 'Achievement Unlocked!';
       case 'announcement':
         final t = (alert.body['title'] ?? '').toString();
         return t.isNotEmpty ? '📣 $t' : '📣 mig33 Announcement';

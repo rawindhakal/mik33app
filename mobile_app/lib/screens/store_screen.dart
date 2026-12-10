@@ -515,7 +515,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                   if (claimed)
                     Chip(
                       visualDensity: VisualDensity.compact,
-                      label: Text('✓ Done', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: pal.muted)),
+                      label: Text('Done', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: pal.muted)),
                     )
                   else if (ready)
                     MigGlossyButton(
@@ -562,7 +562,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('☀️ DAILY ACTIVITY REWARDS · $_today',
+                Text('DAILY ACTIVITY REWARDS · $_today',
                     style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 Text('Earn up to $_dailyMax Coins Daily!',
@@ -591,7 +591,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                       ),
                       onPressed: () => _claimMission('claim_all'),
-                      child: Text('✨ Claim All Ready ($readyBundle)', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      child: Text('Claim All Ready ($readyBundle)', style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),
                   ),
                 ],
@@ -611,7 +611,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                 children: [
                   Row(
                     children: [
-                      Text('🎡 Free Daily Lucky Spin', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+                      Text('Free Daily Lucky Spin', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 14)),
                       const Spacer(),
                       Text(spinClaimed ? 'Used today' : '1 Free Spin',
                           style: const TextStyle(color: MigColors.orange, fontSize: 11, fontWeight: FontWeight.w800)),
@@ -648,8 +648,8 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                     width: double.infinity,
                     child: MigGlossyButton(
                       label: spinClaimed
-                          ? '✓ Won $spinLastWin coins today'
-                          : (_spinning ? '🎰 Spinning…' : '🎰 Spin Now (FREE!)'),
+                          ? 'Won $spinLastWin coins today'
+                          : (_spinning ? 'Spinning…' : 'Spin Now (FREE!)'),
                       onPressed: (spinClaimed || _spinning) ? null : _spinWheel,
                     ),
                   ),
@@ -708,7 +708,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                   SizedBox(
                     width: double.infinity,
                     child: MigGlossyButton(
-                      label: streakClaimed ? '✓ Streak Claimed Today' : '🔥 Claim Day $streakDay (+${_fmtK(streakReward)} 💳)',
+                      label: streakClaimed ? 'Streak Claimed Today' : 'Claim Day $streakDay (+${_fmtK(streakReward)} 💳)',
                       onPressed: streakClaimed ? null : () => _claimMission('streak_bonus'),
                     ),
                   ),
@@ -719,7 +719,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
 
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text("⚡ Today's Activity Missions",
+            child: Text("Today's Activity Missions",
                 style: TextStyle(color: pal.ink, fontSize: 13.5, fontWeight: FontWeight.w900)),
           ),
           ..._missions.map((m) => missionCard(m)),
@@ -727,7 +727,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('🏅 Bonus Milestone Rewards (Up to 1,200,000 Coins)',
+            child: Text('Bonus Milestone Rewards (Up to 1,200,000 Coins)',
                 style: TextStyle(color: pal.ink, fontSize: 13.5, fontWeight: FontWeight.w900)),
           ),
           ..._milestones.map((m) => missionCard(m, lockedText: 'Locked')),

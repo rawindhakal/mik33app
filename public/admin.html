@@ -19,7 +19,7 @@
     <div class="adm-auth-card">
       <div class="adm-brand">
         <img src="/icons/logo.png" alt="mig33" class="adm-brand-logo-img" />
-        <span class="adm-badge">🛡️ SUPER ADMIN CONTROL CENTER</span>
+        <span class="adm-badge">SUPER ADMIN CONTROL CENTER</span>
         <h1>mig33 Social OS</h1>
         <p>Sign in with an administrator or moderator account.</p>
       </div>
@@ -32,8 +32,8 @@
       <div class="adm-auth-foot">
         <a href="/" class="adm-back">← Return to mig33 App</a>
         <div class="adm-theme-seg compact" data-theme-seg>
-          <button type="button" data-adm-theme="light" title="Light Mode">☀️</button>
-          <button type="button" data-adm-theme="dark" title="Dark Mode">🌙</button>
+          <button type="button" data-adm-theme="light" title="Light Mode"><span data-icon="sun" data-size="15"></span></button>
+          <button type="button" data-adm-theme="dark" title="Dark Mode"><span data-icon="moon" data-size="15"></span></button>
           <button type="button" data-adm-theme="auto" title="Auto">Auto</button>
         </div>
       </div>
@@ -53,53 +53,53 @@
             <div class="adm-sub" id="adm-ver-sub">Super Admin · v1.0.0-beta.1</div>
           </div>
         </div>
-        <button class="adm-side-close" id="adm-side-close" title="Close menu">✕</button>
+        <button class="adm-side-close" id="adm-side-close" title="Close menu"><span data-icon="close" data-size="18"></span></button>
       </div>
 
       <nav class="adm-nav" id="adm-nav">
         <div class="adm-nav-group">Dashboard</div>
-        <button class="adm-nav-btn active" data-tab="overview"><span class="ni">📊</span><span>Analytics &amp; Overview</span></button>
+        <button class="adm-nav-btn active" data-tab="overview"><span class="ni" data-icon="chart" data-size="18"></span><span>Analytics &amp; Overview</span></button>
 
         <div class="adm-nav-group">Social &amp; Community</div>
-        <button class="adm-nav-btn" data-tab="users"><span class="ni">👥</span><span>Users &amp; Roles</span></button>
-        <button class="adm-nav-btn" data-tab="audience"><span class="ni">🎯</span><span>Audience &amp; Ad Data</span></button>
-        <button class="adm-nav-btn" data-tab="rooms"><span class="ni">💬</span><span>Chatrooms</span></button>
-        <button class="adm-nav-btn" data-tab="bots"><span class="ni">🤖</span><span>Bot Army (24/7)</span><span class="nav-pill" id="nav-bot-cnt" style="background:rgba(16,185,129,.22);color:var(--green)">5k</span></button>
-        <button class="adm-nav-btn" data-tab="buzz"><span class="ni">⚡</span><span>Buzz &amp; Social Feed</span></button>
-        <button class="adm-nav-btn" data-tab="messages"><span class="ni">🗨️</span><span>Live Chat Logs</span></button>
+        <button class="adm-nav-btn" data-tab="users"><span class="ni" data-icon="friends" data-size="18"></span><span>Users &amp; Roles</span></button>
+        <button class="adm-nav-btn" data-tab="audience"><span class="ni" data-icon="target" data-size="18"></span><span>Audience &amp; Ad Data</span></button>
+        <button class="adm-nav-btn" data-tab="rooms"><span class="ni" data-icon="rooms" data-size="18"></span><span>Chatrooms</span></button>
+        <button class="adm-nav-btn" data-tab="bots"><span class="ni" data-icon="bot" data-size="18"></span><span>Bot Army (24/7)</span><span class="nav-pill" id="nav-bot-cnt" style="background:rgba(16,185,129,.22);color:var(--green)">5k</span></button>
+        <button class="adm-nav-btn" data-tab="buzz"><span class="ni" data-icon="buzz" data-size="18"></span><span>Buzz &amp; Social Feed</span></button>
+        <button class="adm-nav-btn" data-tab="messages"><span class="ni" data-icon="chats" data-size="18"></span><span>Live Chat Logs</span></button>
 
         <div class="adm-nav-group">Economy &amp; Games</div>
-        <button class="adm-nav-btn" data-tab="games"><span class="ni">⚔️</span><span>Games &amp; Game Arena</span></button>
-        <button class="adm-nav-btn" data-tab="gifts"><span class="ni">🎁</span><span>Virtual Gifts Catalog</span></button>
-        <button class="adm-nav-btn" data-tab="rewards"><span class="ni">☀️</span><span>Rewards &amp; Coin Drops</span></button>
-        <button class="adm-nav-btn" data-tab="accounting"><span class="ni">📒</span><span>Credit Ledger</span></button>
+        <button class="adm-nav-btn" data-tab="games"><span class="ni" data-icon="game" data-size="18"></span><span>Games &amp; Game Arena</span></button>
+        <button class="adm-nav-btn" data-tab="gifts"><span class="ni" data-icon="gift" data-size="18"></span><span>Virtual Gifts Catalog</span></button>
+        <button class="adm-nav-btn" data-tab="rewards"><span class="ni" data-icon="coin" data-size="18"></span><span>Rewards &amp; Coin Drops</span></button>
+        <button class="adm-nav-btn" data-tab="accounting"><span class="ni" data-icon="ledger" data-size="18"></span><span>Credit Ledger</span></button>
 
         <div class="adm-nav-group">Moderation &amp; Ops</div>
-        <button class="adm-nav-btn" data-tab="moderation"><span class="ni">🛡️</span><span>Bans &amp; Mutes</span><span class="nav-pill hidden" id="nav-ban-cnt">0</span></button>
-        <button class="adm-nav-btn" data-tab="announcements"><span class="ni">📣</span><span>Announcements</span></button>
-        <button class="adm-nav-btn" data-tab="broadcast"><span class="ni">📢</span><span>Broadcast Center</span></button>
-        <button class="adm-nav-btn" data-tab="roles"><span class="ni">🔑</span><span>Role Access</span></button>
-        <button class="adm-nav-btn" data-tab="audit"><span class="ni">📜</span><span>Audit &amp; Activity</span></button>
+        <button class="adm-nav-btn" data-tab="moderation"><span class="ni" data-icon="shield" data-size="18"></span><span>Bans &amp; Mutes</span><span class="nav-pill hidden" id="nav-ban-cnt">0</span></button>
+        <button class="adm-nav-btn" data-tab="announcements"><span class="ni" data-icon="megaphone" data-size="18"></span><span>Announcements</span></button>
+        <button class="adm-nav-btn" data-tab="broadcast"><span class="ni" data-icon="send" data-size="18"></span><span>Broadcast Center</span></button>
+        <button class="adm-nav-btn" data-tab="roles"><span class="ni" data-icon="key" data-size="18"></span><span>Role Access</span></button>
+        <button class="adm-nav-btn" data-tab="audit"><span class="ni" data-icon="scroll" data-size="18"></span><span>Audit &amp; Activity</span></button>
 
         <div class="adm-nav-group">System</div>
-        <button class="adm-nav-btn" data-tab="releases"><span class="ni">📦</span><span>Releases &amp; APK Builds</span><span class="nav-pill" id="nav-rel-ver" style="background:rgba(245,158,11,.2);color:var(--amber)">BETA</span></button>
-        <button class="adm-nav-btn" data-tab="settings"><span class="ni">⚙️</span><span>Platform Settings</span></button>
-        <button class="adm-nav-btn" data-tab="legal"><span class="ni">📜</span><span>Terms &amp; Privacy</span></button>
-        <button class="adm-nav-btn" data-tab="system"><span class="ni">🖥️</span><span>System Health</span></button>
+        <button class="adm-nav-btn" data-tab="releases"><span class="ni" data-icon="box" data-size="18"></span><span>Releases &amp; APK Builds</span><span class="nav-pill" id="nav-rel-ver" style="background:rgba(245,158,11,.2);color:var(--amber)">BETA</span></button>
+        <button class="adm-nav-btn" data-tab="settings"><span class="ni" data-icon="settings" data-size="18"></span><span>Platform Settings</span></button>
+        <button class="adm-nav-btn" data-tab="legal"><span class="ni" data-icon="lock" data-size="18"></span><span>Terms &amp; Privacy</span></button>
+        <button class="adm-nav-btn" data-tab="system"><span class="ni" data-icon="server" data-size="18"></span><span>System Health</span></button>
       </nav>
 
       <div class="adm-side-foot">
-        <a href="/" class="adm-foot-btn">⚡ Open mig33 App</a>
-        <button class="adm-foot-btn danger" id="adm-logout">⏏ Sign out</button>
+        <a href="/" class="adm-foot-btn">Open mig33 App</a>
+        <button class="adm-foot-btn danger" id="adm-logout">Sign out</button>
       </div>
     </aside>
 
     <main class="adm-main">
       <header class="adm-topbar">
         <div class="adm-top-left">
-          <button class="adm-ic-btn" id="adm-menu-toggle" title="Toggle sidebar">☰</button>
+          <button class="adm-ic-btn" id="adm-menu-toggle" title="Toggle sidebar"><span data-icon="menu" data-size="20"></span></button>
           <div class="adm-search-wrap">
-            <span class="adm-search-ic">🔍</span>
+            <span class="adm-search-ic" data-icon="search" data-size="16"></span>
             <input id="adm-global-search" type="search" placeholder="Search users, rooms, buzz…" autocomplete="off" />
             <div id="adm-search-drop" class="adm-search-drop hidden"></div>
           </div>
@@ -112,13 +112,13 @@
           </div>
 
           <div class="adm-theme-seg" data-theme-seg title="Appearance mode">
-            <button type="button" data-adm-theme="light">☀️ Light</button>
-            <button type="button" data-adm-theme="dark">🌙 Dark</button>
+            <button type="button" data-adm-theme="light">Light</button>
+            <button type="button" data-adm-theme="dark">Dark</button>
             <button type="button" data-adm-theme="auto">Auto</button>
           </div>
 
-          <button class="adm-ic-btn" id="adm-refresh" title="Refresh data">🔄</button>
-          <button class="adm-ic-btn" id="adm-quick-broadcast" title="Quick Broadcast">📢</button>
+          <button class="adm-ic-btn" id="adm-refresh" title="Refresh data"><span data-icon="refresh" data-size="18"></span></button>
+          <button class="adm-ic-btn" id="adm-quick-broadcast" title="Quick Broadcast"><span data-icon="megaphone" data-size="18"></span></button>
 
           <div class="adm-profile-pill" id="adm-me-pill">
             <span class="adm-ava" id="adm-ava">A</span>
@@ -137,7 +137,7 @@
           <span class="crumb-sub" id="adm-page-sub">Analytics &amp; Overview</span>
         </div>
         <div class="adm-sub-actions">
-          <button class="btn-primary btn-sm" id="adm-quick-settings">⚙️ Settings</button>
+          <button class="btn-primary btn-sm" id="adm-quick-settings">Settings</button>
         </div>
       </div>
 

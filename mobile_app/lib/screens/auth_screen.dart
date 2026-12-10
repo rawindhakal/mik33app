@@ -211,7 +211,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 border: Border.all(color: const Color(0x6BF59E0B)),
                               ),
                               child: const Text(
-                                '🎁 Sign up & get 1,000,000 FREE coins + up to 1M daily rewards!',
+                                'Sign up & get 1,000,000 FREE coins + up to 1M daily rewards!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w800),
                               ),

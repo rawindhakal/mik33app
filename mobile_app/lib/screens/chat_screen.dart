@@ -1,5 +1,6 @@
 import '../widgets/photo_tools.dart';
 import '../widgets/room_fx.dart';
+import '../widgets/emote_sheet.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/room_game_panel.dart';
 import '../widgets/user_profile_sheet.dart';
+import '../widgets/mig_icons.dart';
 
 /// Exact MigX-themed Dark Obsidian Chatroom & Private DM screen.
 /// Games can ONLY be started by typing commands (/royalebattle, /lowcard, /dice, /teenpatti);
@@ -227,38 +229,19 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottom(force: true);
   }
 
+  // Stays open so several emoticons can be picked; closes with Done, a swipe or a tap outside.
   void _showEmotePicker() {
-    final pal = MigPalette.of(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Classic Emoticons', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _quickEmotes.map((e) {
-                return ActionChip(
-                  backgroundColor: pal.surfaceSoft,
-                  side: BorderSide(color: pal.border),
-                  label: Text(e, style: TextStyle(fontSize: 15, color: pal.ink)),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _inputCtrl.text = '${_inputCtrl.text}${_inputCtrl.text.isEmpty ? '' : ' '}$e ';
-                    _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: _inputCtrl.text.length));
-                  },
-                );
-              }).toList(),
-            ),
-          ],
-        ),
+      showDragHandle: true,
+      barrierColor: Colors.black26,
+      backgroundColor: MigPalette.of(context).card,
+      builder: (_) => EmoteSheet(
+        emotes: _quickEmotes,
+        onPick: (e) {
+          _inputCtrl.text = '${_inputCtrl.text}${_inputCtrl.text.isEmpty ? '' : ' '}$e ';
+          _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: _inputCtrl.text.length));
+        },
       ),
     );
   }
@@ -289,7 +272,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('🎁 Send Virtual Gift', style: TextStyle(color: pal.ink, fontSize: 16, fontWeight: FontWeight.w900)),
+                      Text('Send Virtual Gift', style: TextStyle(color: pal.ink, fontSize: 16, fontWeight: FontWeight.w900)),
                       const Spacer(),
                       Text('${widget.app.me?.mikCredit ?? 0} migCredit', style: TextStyle(fontWeight: FontWeight.w800, color: pal.isDark ? const Color(0xFFFCD34D) : MigColors.orangeBottom)),
                     ],
@@ -641,7 +624,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _circleHeaderBtn({
-    required IconData icon,
+    required String icon,
     required MigPalette pal,
     required VoidCallback onTap,
     String? tooltip,
@@ -657,7 +640,7 @@ class _ChatScreenState extends State<ChatScreen> {
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
-        child: Icon(icon, size: 16, color: pal.isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+        child: MigIcon(icon, size: 17, color: pal.isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
       ),
     );
     return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
@@ -676,7 +659,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _composerCircleBtn({
-    required String emoji,
+    required String icon,
     required MigPalette pal,
     required VoidCallback onTap,
     String? tooltip,
@@ -692,7 +675,7 @@ class _ChatScreenState extends State<ChatScreen> {
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
-        child: Text(emoji, style: const TextStyle(fontSize: 17)),
+        child: MigIcon(icon, size: 20, color: pal.isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
       ),
     );
     return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
@@ -967,7 +950,14 @@ class _ChatScreenState extends State<ChatScreen> {
                     _filterToggle(pal),
                     const SizedBox(width: 4),
                     _circleHeaderBtn(
-                      icon: Icons.people_outline_rounded,
+                      icon: 'gift',
+                      pal: pal,
+                      tooltip: 'Send a gift',
+                      onTap: _showGiftPicker,
+                    ),
+                    const SizedBox(width: 3),
+                    _circleHeaderBtn(
+                      icon: 'friends',
                       pal: pal,
                       tooltip: 'People in room',
                       onTap: _showParticipantsSheet,
@@ -976,7 +966,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   if (canDeleteRoom) ...[
                     const SizedBox(width: 3),
                     _circleHeaderBtn(
-                      icon: Icons.delete_outline_rounded,
+                      icon: 'trash',
                       pal: pal,
                       tooltip: 'Delete room',
                       onTap: () => _confirmDeleteRoom(room),
@@ -984,7 +974,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                   const SizedBox(width: 3),
                   _circleHeaderBtn(
-                    icon: Icons.close_rounded,
+                    icon: 'close',
                     pal: pal,
                     tooltip: 'Leave room',
                     onTap: () => widget.app.closeRoom(room.id),
@@ -1195,7 +1185,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                '🪙 Pool ${s.gameState!['pool'] ?? s.gameState!['pot']}',
+                                'Pool ${s.gameState!['pool'] ?? s.gameState!['pot']}',
                                 style: TextStyle(
                                   color: pal.isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309),
                                   fontSize: 11,
@@ -1240,11 +1230,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   child: Row(
                     children: [
-                      _composerCircleBtn(emoji: '😊', pal: pal, tooltip: 'Emoticons & Emojis', onTap: _showEmotePicker),
+                      _composerCircleBtn(icon: 'smile', pal: pal, tooltip: 'Emoticons & Emojis', onTap: _showEmotePicker),
                       const SizedBox(width: 4),
-                      _composerCircleBtn(emoji: '🎁', pal: pal, tooltip: 'Send Virtual Gift', onTap: _showGiftPicker),
-                      const SizedBox(width: 4),
-                      _composerCircleBtn(emoji: '📷', pal: pal, tooltip: 'Send a photo', onTap: _sendPhoto),
+                      _composerCircleBtn(icon: 'camera', pal: pal, tooltip: 'Send a photo', onTap: _sendPhoto),
                       const SizedBox(width: 2),
                       Expanded(
                         child: TextField(
@@ -1283,7 +1271,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           height: 36,
                           decoration: const BoxDecoration(color: _mxCoral, shape: BoxShape.circle),
                           alignment: Alignment.center,
-                          child: const Icon(Icons.send_rounded, color: Colors.white, size: 17),
+                          child: const MigIcon('send', color: Colors.white, size: 18),
                         ),
                       ),
                     ],
@@ -1465,7 +1453,7 @@ class _ChatScreenState extends State<ChatScreen> {
               children: [
                 if (m.gameTag == 'private_warn')
                   const TextSpan(
-                    text: '🔒 Only visible to you · ',
+                    text: 'Only visible to you · ',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                   ),
                 TextSpan(text: m.content),

@@ -12,7 +12,7 @@ export async function renderAdmin(main) {
   }
   main.innerHTML = `
     <div class="view-head">
-      <h2>🛡️ Admin Console</h2>
+      <h2>Admin Console</h2>
       <span class="spacer"></span>
       <div class="pill-row">
         <button class="btn-ghost btn-sm" data-t="overview">Overview</button>
@@ -49,7 +49,7 @@ async function overview() {
     ${cell(s.rooms, 'Rooms')}
     ${cell(s.messages, 'Messages')}
     ${cell(s.items, 'Market items')}
-    ${cell(s.volume, '💳 Credit volume')}
+    ${cell(s.volume, 'Credit volume')}
   </div>`;
 }
 
@@ -119,8 +119,8 @@ function manageUser(u) {
         <label class="flex"><input type="checkbox" id="merch-chk" style="width:auto" ${u.isMerchant?'checked':''}/> Merchant</label>
         ` : ''}
         <hr style="border-color:var(--line)"/>
-        <button class="${u.isBanned ? 'btn-ok' : 'btn-danger'}" id="ban-go">${u.isBanned ? '✓ Unban user' : '🚫 Ban user'}</button>
-        ${admin ? '<button class="btn-danger" id="del-go">🗑 Delete user</button>' : ''}
+        <button class="${u.isBanned ? 'btn-ok' : 'btn-danger'}" id="ban-go">${u.isBanned ? 'Unban user' : 'Ban user'}</button>
+        ${admin ? '<button class="btn-danger" id="del-go">Delete user</button>' : ''}
       </div>
       <div class="row"><button class="btn-ghost" id="close-m" style="flex:1">Close</button></div>
     </div>`;
@@ -222,15 +222,15 @@ async function paintAccounting(q) {
   const cell = (n, l) => `<div class="stat"><div class="n">${Number(n).toLocaleString()}</div><div class="l">${l}</div></div>`;
   body.innerHTML = `
     <div class="stat-grid" style="margin-bottom:16px">
-      ${cell(summary.circulation, '💳 In circulation')}
-      ${cell(summary.minted, '⬆ Minted (approved)')}
-      ${cell(summary.transferred, '💸 Transferred')}
-      ${cell(summary.lowcardCommission, '🃏 LowCard commission')}
-      ${cell(summary.merchants, '🏪 Merchants')}
-      ${cell(summary.pendingRequests, '⏳ Pending requests')}
-      ${cell(summary.totalLogEntries, '📒 Ledger entries')}
+      ${cell(summary.circulation, 'In circulation')}
+      ${cell(summary.minted, 'Minted (approved)')}
+      ${cell(summary.transferred, 'Transferred')}
+      ${cell(summary.lowcardCommission, 'LowCard commission')}
+      ${cell(summary.merchants, 'Merchants')}
+      ${cell(summary.pendingRequests, 'Pending requests')}
+      ${cell(summary.totalLogEntries, 'Ledger entries')}
     </div>
-    <div class="field"><input id="ledger-search" placeholder="🔍 Search by username or reason…" value="${esc(q)}"/></div>
+    <div class="field"><input id="ledger-search" placeholder="Search by username or reason…" value="${esc(q)}"/></div>
     <table>
       <thead><tr><th>User</th><th>Amount</th><th>Reason</th><th>When</th></tr></thead>
       <tbody>${ledger.length ? ledger.map((l) => `

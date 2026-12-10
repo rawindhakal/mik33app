@@ -3,6 +3,7 @@ import { State } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime } from '../ui.js';
 import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
+import { icon } from '../icons.js';
 import { createGamePanelController } from '../room-game-ui.js';
 import { pickPhoto, isPhotoUrl } from '../photo.js';
 import { dmBanner } from '../banner.js';
@@ -242,13 +243,14 @@ export function mountRoomView(root, room) {
               </div>
               <div class="mx-head-actions">
                 ${filterToggleHtml}
-                ${dm ? '' : '<button class="mx-ic-btn members-toggle" data-parts-toggle title="People in room">👥</button>'}
+                <button class="mx-ic-btn" data-gift-btn title="Send a gift" aria-label="Send a gift">${icon('gift', 19)}</button>
+                ${dm ? '' : `<button class="mx-ic-btn members-toggle" data-parts-toggle title="People in room">${icon('friends', 19)}</button>`}
                 <div class="flex" data-actions></div>
               </div>
             </div>
           </div>
           <div class="mx-chat-subhead hidden" data-gamesubhead>
-            <span class="mx-cs-title">💬 Chat</span>
+            <span class="mx-cs-title">Chat</span>
             <span class="mx-cs-room">· ${esc(room.name)}</span>
             <span class="spacer"></span>
             ${filterToggleHtml}
@@ -262,11 +264,10 @@ export function mountRoomView(root, room) {
             <div class="mx-reply-bar hidden" data-replybar></div>
             <div class="mx-mini-gamebar hidden" data-minigame></div>
             <div class="composer mx-composer">
-              <button class="mx-comp-ic" data-emote-btn title="Emoticons &amp; Emojis">😊</button>
-              <button class="mx-comp-ic" data-gift-btn title="Send Virtual Gift">🎁</button>
-              <button class="mx-comp-ic" data-photo-btn title="Share a photo" aria-label="Share a photo">📷</button>
+              <button class="mx-comp-ic" data-emote-btn title="Emoticons &amp; Emojis">${icon('smile', 22)}</button>
+              <button class="mx-comp-ic" data-photo-btn title="Share a photo" aria-label="Share a photo">${icon('camera', 22)}</button>
               <input data-input placeholder="Type a message…" maxlength="2000" autocomplete="off"/>
-              <button class="mx-send-btn" data-send title="Send">➤</button>
+              <button class="mx-send-btn" data-send title="Send">${icon('send', 20)}</button>
             </div>
           </div>
         </div>
@@ -379,11 +380,14 @@ export function mountRoomView(root, room) {
     e.stopPropagation();
     openEmotePicker(e.currentTarget, (code) => {
       input.value = (input.value ? input.value + ' ' : '') + code + ' ';
-      input.focus();
+      // Don't pop the phone keyboard over the picker.
+      if (matchMedia('(pointer: fine)').matches) input.focus();
     }, State.ownedEmotePacks || []);
   };
 
-  $('[data-gift-btn]', root).onclick = () => openGiftModal(view);
+  // Gifts live in the room header, out of the message box.
+  const giftBtn = $('[data-gift-btn]', root);
+  if (giftBtn) giftBtn.onclick = () => openGiftModal(view);
   $('[data-photo-btn]', root).onclick = async () => {
     const imageUrl = await pickPhoto();
     if (!imageUrl) return;
@@ -569,7 +573,7 @@ function openRoomGamesModal(roomId) {
   let entryBet = 50;
   const root = $('#modal-root');
   const bg = el(`<div class="modal-bg"><div class="modal" style="max-width:440px">
-    <h3>🎮 Start a Game</h3>
+    <h3>Start a Game</h3>
     <div class="field">
       <label>Entry / Boot Bet (for LowCard, Dice &amp; Teen Patti)</label>
       <div class="pill-row" id="rg-bets">
@@ -579,7 +583,7 @@ function openRoomGamesModal(roomId) {
     <div class="rg-grid" style="grid-template-columns:1fr 1fr">
       ${QUICK_GAMES.map((g) => `<button class="rg-btn" data-gcmd="${g.cmd}" data-nb="${g.needsBet ? '1' : '0'}"><span>${g.icon}</span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`).join('')}
     </div>
-    <div class="row" style="gap:8px"><button class="btn-primary" data-poll style="flex:1">📊 Start a Poll</button><button class="btn-ghost" data-close style="flex:1">Close</button></div>
+    <div class="row" style="gap:8px"><button class="btn-primary" data-poll style="flex:1">Start a Poll</button><button class="btn-ghost" data-close style="flex:1">Close</button></div>
   </div></div>`);
   root.appendChild(bg);
   const close = () => bg.remove();
@@ -615,10 +619,10 @@ async function openGiftModal(view) {
 
   const root = $('#modal-root');
   const bg = el(`<div class="modal-bg"><div class="modal" style="max-width:480px">
-    <h3>🎁 Send a Virtual Gift (💳 ${cat.mikCredit.toLocaleString()})</h3>
+    <h3>Send a Virtual Gift (💳 ${cat.mikCredit.toLocaleString()})</h3>
     <div class="field"><label>Recipient</label>
       <select id="gm-to">
-        ${!view.room.isDm ? '<option value="ALL">🎉 Everyone in the room (Gift Shower)</option>' : ''}
+        ${!view.room.isDm ? '<option value="ALL">Everyone in the room (Gift Shower)</option>' : ''}
         ${others.map((p) => `<option value="${p.id}">@${esc(p.username)}</option>`).join('')}
       </select>
     </div>
@@ -629,7 +633,7 @@ async function openGiftModal(view) {
     <div class="field" style="margin-top:8px"><label>Message (optional)</label><input id="gm-msg" maxlength="120" placeholder="Add a personal note…"/></div>
     <div class="row">
       <button class="btn-ghost" data-close style="flex:1">Cancel</button>
-      <button class="btn-primary" id="gm-send" style="flex:1">🎁 Send Gift</button>
+      <button class="btn-primary" id="gm-send" style="flex:1">Send Gift</button>
     </div>
   </div></div>`);
   root.appendChild(bg);
@@ -697,8 +701,8 @@ function renderActions(view) {
   const r = view.room;
   const canDelete = !r.is_system && !r.isDm && (r.owner_id === State.me.id || State.me.unlocks.isAdmin);
   host.innerHTML = `
-    ${canDelete ? '<button class="mx-ic-btn" data-del title="Delete room">🗑</button>' : ''}
-    <button class="mx-ic-btn" data-leave title="Leave room">✕</button>`;
+    ${canDelete ? `<button class="mx-ic-btn" data-del title="Delete room">${icon('trash', 18)}</button>` : ''}
+    <button class="mx-ic-btn" data-leave title="Leave room">${icon('close', 18)}</button>`;
   $('[data-leave]', host).onclick = () => Tabs.close('room:' + r.id);
   if (canDelete) $('[data-del]', host).onclick = async () => {
     if (!confirm(`Delete room "${r.name}"?`)) return;
@@ -735,10 +739,10 @@ function openMessageSheet(m, view) {
         </div>
         <div class="mx-ms-list">
           ${!m.isDeleted ? '<button type="button" class="mx-ms-btn" data-ms-act="reply">↩️ Reply to this text</button>' : ''}
-          ${!m.isDeleted ? '<button type="button" class="mx-ms-btn" data-ms-act="copy">📋 Copy text</button>' : ''}
-          ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="tag">🏷️ Tag @${esc(author)}</button>` : ''}
-          ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="profile">👤 View @${esc(author)}</button>` : ''}
-          ${canDelete ? '<button type="button" class="mx-ms-btn danger" data-ms-act="delete">🗑️ Delete message</button>' : ''}
+          ${!m.isDeleted ? '<button type="button" class="mx-ms-btn" data-ms-act="copy">Copy text</button>' : ''}
+          ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="tag">Tag @${esc(author)}</button>` : ''}
+          ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="profile">View @${esc(author)}</button>` : ''}
+          ${canDelete ? '<button type="button" class="mx-ms-btn danger" data-ms-act="delete">Delete message</button>' : ''}
         </div>
       </div>
     </div>`);
@@ -943,7 +947,7 @@ function emitTyping(roomId) {
 function sysLine(view, text, isPrivate = false) {
   const isWarn = isPrivate || /^[⚠️❌🚫🔇🔒⏳⚔️]/.test(String(text || '').trim());
   const move = /\] has entered\.$/.test(String(text)) ? 'is-join' : /\] has left\.$/.test(String(text)) ? 'is-leave' : '';
-  const node = el(`<div class="sys-line ${move} ${isWarn ? 'is-private-warn' : ''}">${isPrivate ? '<span class="priv-tag">🔒 Only visible to you</span> ' : ''}${esc(text)}</div>`);
+  const node = el(`<div class="sys-line ${move} ${isWarn ? 'is-private-warn' : ''}">${isPrivate ? '<span class="priv-tag">Only visible to you</span> ' : ''}${esc(text)}</div>`);
   view.messagesEl.appendChild(node);
   scrollToBottom(view, false);
 }
@@ -1005,11 +1009,11 @@ function memberMenu(room, userId, name, iAmOwner) {
     <div class="modal-bg"><div class="modal">
       <h3>Manage ${esc(name)}</h3>
       <div class="flex-col">
-        <button class="btn-warn" data-act="mute">🔇 Mute 10 min</button>
-        <button class="btn-ghost" data-act="unmute">🔊 Unmute</button>
-        <button class="btn-danger" data-act="kick">👢 Kick from room</button>
+        <button class="btn-warn" data-act="mute">Mute 10 min</button>
+        <button class="btn-ghost" data-act="unmute">Unmute</button>
+        <button class="btn-danger" data-act="kick">Kick from room</button>
         ${iAmOwner ? `<hr style="border-color:var(--line)"/>
-          <button class="btn-ghost" data-act="mod">🛡 Make room moderator</button>
+          <button class="btn-ghost" data-act="mod">Make room moderator</button>
           <button class="btn-ghost" data-act="member">↩ Remove as moderator</button>` : ''}
       </div>
       <div class="row"><button class="btn-ghost" data-cancel style="flex:1">Close</button></div>

@@ -244,8 +244,8 @@ class _BuzzComposerState extends State<BuzzComposer> {
                 dropdownColor: pal.card,
                 style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5),
                 items: const [
-                  DropdownMenuItem(value: 'friends', child: Text('👥 Friends')),
-                  DropdownMenuItem(value: 'public', child: Text('🌍 Everyone')),
+                  DropdownMenuItem(value: 'friends', child: Text('Friends')),
+                  DropdownMenuItem(value: 'public', child: Text('Everyone')),
                 ],
                 onChanged: (v) => setState(() => _audience = v ?? 'friends'),
               ),

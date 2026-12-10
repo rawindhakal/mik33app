@@ -14,12 +14,12 @@ let items = [];
 let bound = false;
 
 const FILTERS = [
-  ['all', '⚡ All Buzz'],
-  ['friends', '👥 Friends'],
-  ['photos', '📸 Photos'],
-  ['gift', '🎁 Gifts'],
-  ['level', '⭐ Levels'],
-  ['post', '📣 Shoutouts'],
+  ['all', 'All Buzz'],
+  ['friends', 'Friends'],
+  ['photos', 'Photos'],
+  ['gift', 'Gifts'],
+  ['level', 'Levels'],
+  ['post', 'Shoutouts'],
 ];
 
 const KIND_BADGE = {
@@ -43,8 +43,8 @@ export async function renderBuzz(root) {
         <input id="bz-input" maxlength="220" placeholder="What's happening? Share it…"/>
         <div class="nx-draft hidden" id="bz-draft"><img alt="Photo to post"/><button class="btn-ghost btn-sm" id="bz-draft-x">Remove photo</button></div>
         <div class="nx-compose-row">
-          <button class="btn-ghost btn-sm" id="bz-photo">📷 Photo</button>
-          <select id="bz-audience" aria-label="Who can see this"><option value="friends">👥 Friends</option><option value="public">🌍 Everyone</option></select>
+          <button class="btn-ghost btn-sm" id="bz-photo">Photo</button>
+          <select id="bz-audience" aria-label="Who can see this"><option value="friends">Friends</option><option value="public">Everyone</option></select>
           <button class="btn-primary" id="bz-post">Post</button>
         </div>
       </div>

@@ -1,3 +1,5 @@
+import { icon, hydrateIcons } from './icons.js';
+hydrateIcons();
 // Standalone mig33 Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
 // Supports Dark / Light / Auto themes, real-time analytics charts, and 14 full social media modules.
 
@@ -407,18 +409,18 @@ async function overview() {
     <div class="mx-dash-top">
       <div class="mx-card mx-welcome-card">
         <div>
-          <div class="mx-w-title">Welcome back, @${esc(ME.username)} 🎉</div>
+          <div class="mx-w-title">Welcome back, @${esc(ME.username)}</div>
           <div class="mx-w-sub">mig33 Social Platform · Live Control Center</div>
           <div class="mx-w-big">💳 ${fmtCompact(s.circulation)}</div>
           <div class="mx-w-meta">Total coins in circulation · ${s.activeGames} live game${s.activeGames === 1 ? '' : 's'} running</div>
           <button class="btn-grad" id="ov-go-users">Manage Community →</button>
         </div>
-        <div class="mx-w-art">🎁</div>
+        <div class="mx-w-art">${icon('chart', 96)}</div>
       </div>
 
       <div class="mx-card mx-kpi-card">
         <div class="mx-kpi-top">
-          <span class="mx-kpi-ic blue">👥</span>
+          <span class="mx-kpi-ic blue">${icon('friends', 22)}</span>
           <span class="mx-delta up">+${s.newUsersToday} today ↑</span>
         </div>
         <div>
@@ -430,7 +432,7 @@ async function overview() {
 
       <div class="mx-card mx-kpi-card">
         <div class="mx-kpi-top">
-          <span class="mx-kpi-ic green">💬</span>
+          <span class="mx-kpi-ic green">${icon('rooms', 22)}</span>
           <span class="mx-delta up">+${s.messagesToday} today ↑</span>
         </div>
         <div>
@@ -442,7 +444,7 @@ async function overview() {
 
       <div class="mx-card mx-kpi-card">
         <div class="mx-kpi-top">
-          <span class="mx-kpi-ic cyan">🌐</span>
+          <span class="mx-kpi-ic cyan">${icon('globe', 22)}</span>
           <span class="mx-delta up">${s.rooms} rooms</span>
         </div>
         <div>
@@ -454,7 +456,7 @@ async function overview() {
 
       <div class="mx-card mx-kpi-card">
         <div class="mx-kpi-top">
-          <span class="mx-kpi-ic amber">☀️</span>
+          <span class="mx-kpi-ic amber">${icon('coin', 22)}</span>
           <span class="mx-delta warn">${s.rewardsClaimsToday} claims ↑</span>
         </div>
         <div>
@@ -501,8 +503,8 @@ async function overview() {
         <div class="row-between" style="margin-bottom:4px">
           <h3 style="margin:0">7-Day Engagement &amp; Social Activity</h3>
           <div class="flex" style="gap:6px">
-            <button class="btn-ghost btn-sm" id="ov-go-buzz">⚡ Buzz (${s.buzzPosts})</button>
-            <button class="btn-ghost btn-sm" id="ov-go-games">⚔️ Game Arena</button>
+            <button class="btn-ghost btn-sm" id="ov-go-buzz">Buzz (${s.buzzPosts})</button>
+            <button class="btn-ghost btn-sm" id="ov-go-games">Game Arena</button>
           </div>
         </div>
 
@@ -555,10 +557,10 @@ async function overview() {
         </div>
         <div class="flex">
           <button class="btn-orange btn-sm" id="qa-add-user">＋ Add User</button>
-          <button class="btn-primary btn-sm" id="qa-drop">🎉 Coin Drop</button>
-          <button class="btn-ghost btn-sm" id="qa-bc">📢 Broadcast</button>
-          <button class="btn-ghost btn-sm" id="qa-msgs">🗨️ Chat Logs</button>
-          <button class="btn-ghost btn-sm" id="qa-sys">🖥️ Health</button>
+          <button class="btn-primary btn-sm" id="qa-drop">Coin Drop</button>
+          <button class="btn-ghost btn-sm" id="qa-bc">Broadcast</button>
+          <button class="btn-ghost btn-sm" id="qa-msgs">Chat Logs</button>
+          <button class="btn-ghost btn-sm" id="qa-sys">Health</button>
         </div>
       </div>
     </div>`;
@@ -629,7 +631,7 @@ function openAddUserModal() {
     </div>
     <div class="flex" style="gap:8px;margin-top:12px">
       <button class="btn-ghost" id="nu-cancel" style="flex:1">Cancel</button>
-      <button class="btn-grad" id="nu-create" style="flex:1">✓ Create User</button>
+      <button class="btn-grad" id="nu-create" style="flex:1">Create User</button>
     </div>
   </div>`;
   $('#adm-modal').appendChild(bg);
@@ -678,7 +680,7 @@ async function loadUsers() {
       <td>Lvl <b>${u.level}</b><div class="muted" style="font-size:11px">💳 ${(u.mikCredit ?? 0).toLocaleString()}</div></td>
       <td>${rolePill(u.role)} ${u.isBanned ? '<span class="pill bad">banned</span>' : '<span class="pill ok">active</span>'}</td>
       <td class="flex" style="gap:6px">
-        <button class="btn-ghost btn-sm" data-dossier="${u.id}">📋 Dossier</button>
+        <button class="btn-ghost btn-sm" data-dossier="${u.id}">Dossier</button>
         <button class="btn-primary btn-sm" data-m='${esc(JSON.stringify(u))}'>Manage</button>
       </td>
     </tr>`;
@@ -692,8 +694,8 @@ async function openUserDossier(userId) {
   bg.className = 'modal-bg';
   bg.innerHTML = `<div class="modal" style="max-width:860px;width:95vw;max-height:90vh;overflow-y:auto">
     <div class="row-between" style="margin-bottom:10px">
-      <h3 style="margin:0">📋 Loading User Dossier…</h3>
-      <button class="btn-ghost btn-sm" id="dos-x">✕</button>
+      <h3 style="margin:0">Loading User Dossier…</h3>
+      <button class="btn-ghost btn-sm" id="dos-x">${icon('close', 15)}</button>
     </div>
     <div class="muted">Fetching full structured profile, location, device &amp; ad telemetry…</div>
   </div>`;
@@ -715,17 +717,17 @@ async function openUserDossier(userId) {
       <div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <div>
           <h3 style="margin:0">📋 @${esc(id.username)} <span class="muted" style="font-size:13px;font-weight:600">#${id.id}</span></h3>
-          <div class="muted" style="font-size:12px">${esc(id.email)} · ${rolePill(id.role)} ${id.online ? '<span class="pill ok">Online Now</span>' : '<span class="pill">Offline</span>'} ${dev.hasActiveSession ? '<span class="pill ok">🔒 Single-Device Active</span>' : '<span class="pill">No Active Session</span>'}</div>
+          <div class="muted" style="font-size:12px">${esc(id.email)} · ${rolePill(id.role)} ${id.online ? '<span class="pill ok">Online Now</span>' : '<span class="pill">Offline</span>'} ${dev.hasActiveSession ? '<span class="pill ok">Single-Device Active</span>' : '<span class="pill">No Active Session</span>'}</div>
         </div>
         <div class="flex" style="gap:6px">
-          ${has('users.manage') && dev.hasActiveSession ? '<button class="btn-danger btn-sm" id="dos-kick">⚡ Force Sign Out Device</button>' : ''}
-          <button class="btn-ghost btn-sm" id="dos-close">✕ Close</button>
+          ${has('users.manage') && dev.hasActiveSession ? '<button class="btn-danger btn-sm" id="dos-kick">Force Sign Out Device</button>' : ''}
+          <button class="btn-ghost btn-sm" id="dos-close">Close</button>
         </div>
       </div>
 
       ${(d.adSegments || []).length ? `
       <div style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--border)">
-        <div class="muted" style="font-size:11px;font-weight:800;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">🎯 Auto-Computed Ad Targeting Segments</div>
+        <div class="muted" style="font-size:11px;font-weight:800;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Auto-Computed Ad Targeting Segments</div>
         <div class="flex" style="flex-wrap:wrap;gap:6px">
           ${d.adSegments.map((s) => `<span class="pill ok">${esc(s)}</span>`).join('')}
         </div>
@@ -733,7 +735,7 @@ async function openUserDossier(userId) {
 
       <div class="two-col" style="margin-bottom:12px">
         <div class="card" style="margin:0;padding:12px">
-          <h4 style="margin:0 0 8px">👤 Identity &amp; Demographics</h4>
+          <h4 style="margin:0 0 8px">Identity &amp; Demographics</h4>
           ${kv('Display Name', id.displayName)}
           ${kv('Email', id.email)}
           ${kv('Gender', id.gender || 'Not set')}
@@ -746,7 +748,7 @@ async function openUserDossier(userId) {
         </div>
 
         <div class="card" style="margin:0;padding:12px">
-          <h4 style="margin:0 0 8px">📍 Location &amp; Network Intelligence</h4>
+          <h4 style="margin:0 0 8px">Location &amp; Network Intelligence</h4>
           ${kv('Geo Country', loc.geoCountry ? `${loc.geoCountry}${loc.geoCountryCode ? ` (${loc.geoCountryCode})` : ''}` : 'Pending / Local')}
           ${kv('Region / State', loc.geoRegion)}
           ${kv('City', loc.geoCity || loc.profileLocationName)}
@@ -759,7 +761,7 @@ async function openUserDossier(userId) {
         </div>
 
         <div class="card" style="margin:0;padding:12px">
-          <h4 style="margin:0 0 8px">📱 Active Device &amp; Single-Device Lock</h4>
+          <h4 style="margin:0 0 8px">Active Device &amp; Single-Device Lock</h4>
           ${kv('Session Status', dev.hasActiveSession ? `Active (${dev.activeSessionMask})` : 'Signed out')}
           ${kv('Active Device', dev.activeDeviceLabel)}
           ${kv('Device Type', dev.deviceType)}
@@ -771,7 +773,7 @@ async function openUserDossier(userId) {
         </div>
 
         <div class="card" style="margin:0;padding:12px">
-          <h4 style="margin:0 0 8px">📊 Engagement, Monetization &amp; Attribution</h4>
+          <h4 style="margin:0 0 8px">Engagement, Monetization &amp; Attribution</h4>
           ${kv('Level & XP', `Lv.${id.level} (${(id.xp || 0).toLocaleString()} XP)`)}
           ${kv('Coin Balance', `💳 ${(id.mikCredit || 0).toLocaleString()}`)}
           ${kv('Coins In / Out', `+${(eng.creditEarned || 0).toLocaleString()} / -${(eng.creditSpent || 0).toLocaleString()}`)}
@@ -786,14 +788,14 @@ async function openUserDossier(userId) {
 
       ${(d.rooms || []).length ? `
       <div class="card" style="margin:0 0 12px;padding:12px">
-        <h4 style="margin:0 0 8px">💬 Joined Chatrooms (${d.rooms.length})</h4>
+        <h4 style="margin:0 0 8px">Joined Chatrooms (${d.rooms.length})</h4>
         <div class="flex" style="flex-wrap:wrap;gap:6px">
           ${d.rooms.map((r) => `<span class="pill user">${esc(r.icon || '💬')} ${esc(r.name)}</span>`).join('')}
         </div>
       </div>` : ''}
 
       <div class="card" style="margin:0;padding:12px">
-        <h4 style="margin:0 0 8px">🕒 Login &amp; Device Session History (${(d.loginHistory || []).length})</h4>
+        <h4 style="margin:0 0 8px">Login &amp; Device Session History (${(d.loginHistory || []).length})</h4>
         <div class="tbl-wrap"><table>
           <thead><tr><th>Status</th><th>Device / OS</th><th>IP Address</th><th>Location &amp; ISP</th><th>App / Screen</th><th>Signed In</th></tr></thead>
           <tbody>${(d.loginHistory || []).map((h) => `<tr>
@@ -866,12 +868,12 @@ function manageUser(u) {
         <button class="btn-primary btn-sm" id="m-prof-go">Save Info</button>
       </div>
     </div>
-    ${u.hasTransferPin ? `<div class="field"><button class="btn-ghost btn-sm" id="m-pin-clr" style="width:100%">🔓 Clear User's Transfer PIN</button></div>` : ''}
+    ${u.hasTransferPin ? `<div class="field"><button class="btn-ghost btn-sm" id="m-pin-clr" style="width:100%">Clear User's Transfer PIN</button></div>` : ''}
     ` : ''}
     <hr style="border:none;border-top:1px solid var(--border);margin:12px 0"/>
     <div class="flex">
-      <button class="${u.isBanned ? 'btn-ok' : 'btn-danger'}" id="m-ban" style="flex:1">${u.isBanned ? '✓ Unban' : '🚫 Ban User'}</button>
-      ${has('users.manage') ? '<button class="btn-danger" id="m-del">🗑 Delete</button>' : ''}
+      <button class="${u.isBanned ? 'btn-ok' : 'btn-danger'}" id="m-ban" style="flex:1">${u.isBanned ? 'Unban' : 'Ban User'}</button>
+      ${has('users.manage') ? '<button class="btn-danger" id="m-del">Delete</button>' : ''}
     </div>
     <div style="margin-top:10px"><button class="btn-ghost" id="m-close" style="width:100%">Close</button></div>
   </div>`;
@@ -956,10 +958,10 @@ async function rooms() {
         <td><b>${r.live}</b> / ${r.capacity}</td>
         <td>${r.is_locked ? '<span class="pill bad">locked</span>' : '<span class="pill ok">open</span>'}</td>
         <td class="flex" style="gap:6px">
-          <button class="btn-primary btn-sm" data-redit='${esc(JSON.stringify(r))}'>✏️ Edit</button>
-          <button class="btn-ghost btn-sm" data-lock="${r.id}" data-cur="${r.is_locked ? 1 : 0}">${r.is_locked ? '🔓 Unlock' : '🔒 Lock'}</button>
-          <button class="btn-ghost btn-sm" data-ann="${r.id}">📢 Announce</button>
-          ${has('rooms.manage') && r.slug !== 'lobby' ? `<button class="btn-danger btn-sm" data-rdel="${r.id}">🗑</button>` : ''}
+          <button class="btn-primary btn-sm" data-redit='${esc(JSON.stringify(r))}'>Edit</button>
+          <button class="btn-ghost btn-sm" data-lock="${r.id}" data-cur="${r.is_locked ? 1 : 0}">${r.is_locked ? 'Unlock' : 'Lock'}</button>
+          <button class="btn-ghost btn-sm" data-ann="${r.id}">Announce</button>
+          ${has('rooms.manage') && r.slug !== 'lobby' ? `<button class="btn-danger btn-sm" data-rdel="${r.id}">${icon('trash', 15)}</button>` : ''}
         </td>
       </tr>`).join('')}</tbody></table></div>`;
 
@@ -996,7 +998,7 @@ function openEditRoomModal(r) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
   bg.innerHTML = `<div class="modal">
-    <h3>✏️ Manage Room: ${esc(r.name)}</h3>
+    <h3>Manage Room: ${esc(r.name)}</h3>
     <div class="field"><label>Room Name</label><input id="er-name" value="${esc(r.name)}"/></div>
     <div class="field"><label>Description / Welcome Message</label><textarea id="er-desc" rows="3">${esc(r.description || '')}</textarea></div>
     <div class="field"><label>Announcement (📢 shown on join)</label><textarea id="er-ann" rows="2">${esc(r.announcement || '')}</textarea></div>
@@ -1006,7 +1008,7 @@ function openEditRoomModal(r) {
     </div>
     <div class="flex" style="gap:8px;margin-top:12px">
       <button class="btn-ghost" id="er-cancel" style="flex:1">Cancel</button>
-      <button class="btn-grad" id="er-save" style="flex:1">✓ Save Room</button>
+      <button class="btn-grad" id="er-save" style="flex:1">Save Room</button>
     </div>
   </div>`;
   $('#adm-modal').appendChild(bg);
@@ -1037,7 +1039,7 @@ async function buzz(kind = 'all', q = '') {
   host.innerHTML = `
     ${has('broadcast') ? `
     <div class="card">
-      <h3>⚡ Post Official Buzz Announcement</h3>
+      <h3>Post Official Buzz Announcement</h3>
       <div class="flex">
         <input id="bz-ic" value="📢" style="width:66px"/>
         <input id="bz-hl" placeholder="Headline (e.g. Weekend 2× Coin Event is LIVE!)" style="flex:2;min-width:200px"/>
@@ -1059,7 +1061,7 @@ async function buzz(kind = 'all', q = '') {
         <td>@${esc(b.actor_name || 'system')}</td>
         <td>❤️ ${b.likes || 0}</td>
         <td class="muted">${esc((b.created_at || '').slice(0, 16))}</td>
-        <td><button class="btn-danger btn-sm" data-bdel="${b.id}">🗑 Delete</button></td>
+        <td><button class="btn-danger btn-sm" data-bdel="${b.id}">Delete</button></td>
       </tr>`).join('') || '<tr><td colspan="6" class="muted">No Buzz items match.</td></tr>'}</tbody></table></div>`;
 
   if ($('#bz-post')) {
@@ -1096,7 +1098,7 @@ async function messages(q = '', roomId = 0) {
         ${roomList.map((r) => `<option value="${r.id}" ${Number(roomId) === r.id ? 'selected' : ''}>${esc(r.icon)} ${esc(r.name)}</option>`).join('')}
       </select>
       <input id="mg-purge-u" placeholder="Purge @username" style="width:160px"/>
-      <button class="btn-danger btn-sm" id="mg-purge-btn">🧹 Purge User Msgs</button>
+      <button class="btn-danger btn-sm" id="mg-purge-btn">Purge User Msgs</button>
     </div>
     <div class="tbl-wrap"><table>
       <thead><tr><th>Room</th><th>Author</th><th>Message</th><th>When</th><th>Action</th></tr></thead>
@@ -1105,7 +1107,7 @@ async function messages(q = '', roomId = 0) {
         <td><b>@${esc(m.username || 'bot')}</b> ${m.is_bot ? '<span class="pill ok">BOT</span>' : ''}</td>
         <td style="max-width:440px;white-space:pre-wrap;word-break:break-word">${esc(m.content)}</td>
         <td class="muted" style="white-space:nowrap">${esc((m.created_at || '').slice(0, 16))}</td>
-        <td><button class="btn-danger btn-sm" data-mdel="${m.id}">🗑</button></td>
+        <td><button class="btn-danger btn-sm" data-mdel="${m.id}">${icon('trash', 15)}</button></td>
       </tr>`).join('') || '<tr><td colspan="5" class="muted">No messages found.</td></tr>'}</tbody></table></div>`;
 
   let t;
@@ -1149,8 +1151,8 @@ async function gifts() {
             <input id="g-icon" value="🎁" maxlength="200" placeholder="🎁 or upload image"/>
           </div>
           <input id="g-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none"/>
-          <button type="button" class="btn-ghost btn-sm" id="g-icon-upload" title="Upload PNG/JPG/WebP/GIF (max 2MB)">🖼️ Upload</button>
-          <button type="button" class="btn-ghost btn-sm" id="g-icon-clear" title="Reset to emoji" style="display:none">✕</button>
+          <button type="button" class="btn-ghost btn-sm" id="g-icon-upload" title="Upload PNG/JPG/WebP/GIF (max 2MB)">Upload</button>
+          <button type="button" class="btn-ghost btn-sm" id="g-icon-clear" title="Reset to emoji" style="display:none">${icon('close', 15)}</button>
         </div>
         <div class="field" style="flex:2;min-width:140px;margin:0"><label>Gift Name</label><input id="g-name" placeholder="e.g. Dragon, Momo, Pizza"/></div>
         <div class="field" style="flex:1;min-width:110px;margin:0"><label>Code</label><input id="g-code" placeholder="auto-slug"/></div>
@@ -1175,9 +1177,9 @@ async function gifts() {
         <td>${g.isActive ? '<span class="pill ok">active</span>' : '<span class="pill bad">hidden</span>'}</td>
         <td class="flex" style="gap:6px">
           ${has('gifts.manage') ? `
-            <button class="btn-primary btn-sm" data-gedit='${esc(JSON.stringify(g))}'>✏️ Edit</button>
+            <button class="btn-primary btn-sm" data-gedit='${esc(JSON.stringify(g))}'>Edit</button>
             <button class="btn-ghost btn-sm" data-gtog="${esc(g.code)}" data-cur="${g.isActive ? 1 : 0}">${g.isActive ? 'Hide' : 'Show'}</button>
-            <button class="btn-danger btn-sm" data-gdel="${esc(g.code)}">🗑</button>
+            <button class="btn-danger btn-sm" data-gdel="${esc(g.code)}">${icon('trash', 15)}</button>
           ` : ''}
         </td>
       </tr>`).join('')}</tbody></table></div>`;
@@ -1203,7 +1205,7 @@ async function gifts() {
         syncPreview();
         toast('Gift image uploaded!', 'ok');
       } catch (err) { toast(err.message, 'err'); }
-      finally { btn.disabled = false; btn.textContent = '🖼️ Upload'; }
+      finally { btn.disabled = false; btn.textContent = 'Upload'; }
     };
     $('#g-create').onclick = async () => {
       try {
@@ -1231,7 +1233,7 @@ function openEditGiftModal(g) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
   bg.innerHTML = `<div class="modal">
-    <h3 style="display:flex;align-items:center;gap:8px">✏️ Edit Gift: ${giftIconHtml(g.icon, 26)} ${esc(g.name)}</h3>
+    <h3 style="display:flex;align-items:center;gap:8px">Edit Gift: ${giftIconHtml(g.icon, 26)} ${esc(g.name)}</h3>
     <div class="flex" style="align-items:center;gap:10px;margin-bottom:10px">
       <div id="eg-icon-preview" style="width:56px;height:56px;border-radius:12px;border:1px solid var(--border);background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">
         ${giftIconHtml(g.icon, 42)}
@@ -1239,7 +1241,7 @@ function openEditGiftModal(g) {
       <div style="flex:1">
         <div class="flex" style="gap:6px;margin-bottom:6px">
           <input id="eg-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none"/>
-          <button type="button" class="btn-primary btn-sm" id="eg-icon-upload">🖼️ Upload Image</button>
+          <button type="button" class="btn-primary btn-sm" id="eg-icon-upload">Upload Image</button>
           <button type="button" class="btn-ghost btn-sm" id="eg-icon-clear" style="${isGiftImg(g.icon) ? '' : 'display:none'}">Use Emoji</button>
         </div>
         <input id="eg-icon" value="${esc(g.icon)}" maxlength="200" placeholder="🎁 emoji or uploaded /uploads/gifts/…"/>
@@ -1249,7 +1251,7 @@ function openEditGiftModal(g) {
     <div class="flex"><div class="field" style="flex:1"><label>Price</label><input id="eg-price" type="number" min="1" value="${g.price}"/></div>
       <div class="field" style="flex:1"><label>Bonus</label><input id="eg-rew" type="number" min="0" value="${g.reward || 0}"/></div></div>
     <div class="field"><label>Category</label><select id="eg-cat">${['Popular', 'Special', 'Event', 'Premium'].map((c) => `<option ${g.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-    <div class="flex" style="margin-top:12px"><button class="btn-ghost" id="eg-cancel" style="flex:1">Cancel</button><button class="btn-grad" id="eg-save" style="flex:1">✓ Save Gift</button></div>
+    <div class="flex" style="margin-top:12px"><button class="btn-ghost" id="eg-cancel" style="flex:1">Cancel</button><button class="btn-grad" id="eg-save" style="flex:1">Save Gift</button></div>
   </div>`;
   $('#adm-modal').appendChild(bg);
   const close = () => bg.remove();
@@ -1275,7 +1277,7 @@ function openEditGiftModal(g) {
       syncEditPreview();
       toast('Gift image uploaded!', 'ok');
     } catch (err) { toast(err.message, 'err'); }
-    finally { btn.disabled = false; btn.textContent = '🖼️ Upload Image'; }
+    finally { btn.disabled = false; btn.textContent = 'Upload Image'; }
   };
   $('#eg-save', bg).onclick = async () => {
     try {
@@ -1300,11 +1302,11 @@ async function games() {
   const isOverride = rc.side !== 'auto' || rc.hand !== 'auto';
 
   const rateList = [
-    ['royalebattle', '⚔️ Game Arena', 'Human win bias vs house'],
-    ['lowcard', '🃏 LowCard / Big Game', 'Human win bias vs bots'],
-    ['dice', '🎲 Dice', 'Human high-roll bias'],
-    ['teenpatti', '👑 Teen Patti', 'Human showdown bias'],
-    ['cricket', '🏏 Cricket', 'Human boundary & wicket bias'],
+    ['royalebattle', 'Game Arena', 'Human win bias vs house'],
+    ['lowcard', 'LowCard / Big Game', 'Human win bias vs bots'],
+    ['dice', 'Dice', 'Human high-roll bias'],
+    ['teenpatti', 'Teen Patti', 'Human showdown bias'],
+    ['cricket', 'Cricket', 'Human boundary & wicket bias'],
   ];
 
   host.innerHTML = `
@@ -1312,7 +1314,7 @@ async function games() {
     <div class="card">
       <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
         <div>
-          <h3 style="margin:0">🎛️ Win Rate Control — All Games</h3>
+          <h3 style="margin:0">Win Rate Control — All Games</h3>
           <div class="muted" style="font-size:12.5px">Adjust player win rate percentage for every game (<b>50%</b> = purely fair random; &gt;50% favors players; &lt;50% favors house/bots).</div>
         </div>
         <button class="btn-ghost btn-sm" id="wr-reset">Reset All to 50% Fair</button>
@@ -1328,18 +1330,18 @@ async function games() {
           </div>`).join('')}
         <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface)">
           <div class="row-between" style="margin-bottom:6px">
-            <div><b>🃏 Big Game Minimum Bid</b><div class="muted" style="font-size:11px">Always-on LowCard room minimum entry</div></div>
+            <div><b>Big Game Minimum Bid</b><div class="muted" style="font-size:11px">Always-on LowCard room minimum entry</div></div>
             <span class="pill ok">${Number(bigGameMinBet || 20000).toLocaleString()}</span>
           </div>
           <input id="wr-biggame-min" type="number" min="1000" max="10000000" value="${Number(bigGameMinBet || 20000)}" style="width:100%"/>
         </div>
       </div>
-      <button class="btn-grad" id="wr-save" style="width:100%">💾 Save Win Rates &amp; Big Game Settings</button>
+      <button class="btn-grad" id="wr-save" style="width:100%">Save Win Rates &amp; Big Game Settings</button>
     </div>
 
     <div class="card" style="border-color:${isOverride ? '#f59e0b' : 'var(--border)'}">
       <div class="row-between" style="margin-bottom:10px">
-        <h3 style="margin:0">⚔️ Game Arena — Manual Outcome Control</h3>
+        <h3 style="margin:0">Game Arena — Manual Outcome Control</h3>
         <span class="pill ${isOverride ? 'bad' : 'ok'}">${isOverride ? `OVERRIDE ACTIVE (${rc.side.toUpperCase()} / ${rc.hand.toUpperCase()} · ${rc.mode})` : 'AUTO (RANDOM)'}</span>
       </div>
       <div class="muted" style="margin-bottom:12px">Pick the winning side and/or 3-card hand for Game Arena. Takes effect on the resolving round.</div>
@@ -1347,8 +1349,8 @@ async function games() {
         <div class="field" style="flex:1;min-width:160px;margin:0"><label>Winning Side</label>
           <select id="rb-side">
             <option value="auto" ${rc.side === 'auto' ? 'selected' : ''}>Auto (Random)</option>
-            <option value="red" ${rc.side === 'red' ? 'selected' : ''}>🔴 Red (1.8×)</option>
-            <option value="blue" ${rc.side === 'blue' ? 'selected' : ''}>🔵 Blue (1.8×)</option>
+            <option value="red" ${rc.side === 'red' ? 'selected' : ''}>Red (1.8×)</option>
+            <option value="blue" ${rc.side === 'blue' ? 'selected' : ''}>Blue (1.8×)</option>
           </select>
         </div>
         <div class="field" style="flex:1;min-width:180px;margin:0"><label>Winning Hand</label>
@@ -1449,12 +1451,12 @@ async function rewards() {
     <div class="stat-grid">
       ${st(`💳 ${fmtCompact(r.todayCoins)}`, 'Rewards Paid Today', 'org')}
       ${st(r.todayClaims.toLocaleString(), 'Claims Today')}
-      ${st(`${r.spinsTodayCount} (${fmtCompact(r.spinsTodayCoins)})`, '🎡 Lucky Spins Today', 'pink')}
+      ${st(`${r.spinsTodayCount} (${fmtCompact(r.spinsTodayCoins)})`, 'Lucky Spins Today', 'pink')}
       ${st(`💳 ${fmtCompact(r.allTimeCoins)}`, 'All-Time Rewards Paid')}
     </div>
     ${has('users.credit') ? `
     <div class="card">
-      <h3>🎉 Community Bulk Coin Drop</h3>
+      <h3>Community Bulk Coin Drop</h3>
       <div class="muted" style="margin-bottom:10px">Instantly reward online users or the entire active community with bonus coins + a migAlert!</div>
       <div class="flex" style="align-items:flex-end">
         <div class="field" style="width:160px;margin:0"><label>Coins per User</label><input id="bd-amt" type="number" min="1" max="5000000" value="50000"/></div>
@@ -1462,7 +1464,7 @@ async function rewards() {
           <select id="bd-scope"><option value="online">Online Users Now</option><option value="all">All Active Members</option></select>
         </div>
         <div class="field" style="flex:1;min-width:180px;margin:0"><label>Event Reason</label><input id="bd-reason" value="Community Bonus Drop 🎉"/></div>
-        <button class="btn-grad btn-sm" id="bd-go">🎁 Send Coin Drop</button>
+        <button class="btn-grad btn-sm" id="bd-go">Send Coin Drop</button>
       </div>
     </div>` : ''}
     <div class="card">
@@ -1502,11 +1504,11 @@ async function accounting(q = '') {
   const c = (n, l, cls = '') => `<div class="stat ${cls}"><div class="n">${Number(n || 0).toLocaleString()}</div><div class="l">${l}</div></div>`;
   host.innerHTML = `
     <div class="stat-grid">
-      ${c(summary.circulation, '💳 In Circulation', 'org')}
-      ${c(summary.transferred, '💸 P2P Transferred')}
-      ${c(summary.giftsVolume, '🎁 Gift Volume', 'pink')}
-      ${c(summary.gameCommission, '🎮 House Commission')}
-      ${c(summary.totalLogEntries, '📒 Ledger Entries')}
+      ${c(summary.circulation, 'In Circulation', 'org')}
+      ${c(summary.transferred, 'P2P Transferred')}
+      ${c(summary.giftsVolume, 'Gift Volume', 'pink')}
+      ${c(summary.gameCommission, 'House Commission')}
+      ${c(summary.totalLogEntries, 'Ledger Entries')}
     </div>
     <div class="card">
       <div class="field"><input id="ac-q" placeholder="Filter ledger by username or reason…" value="${esc(q)}"/></div>
@@ -1533,14 +1535,14 @@ async function moderation() {
   host.innerHTML = `
     <div class="card row-between">
       <div>
-        <h3 style="margin:0">🤖 AutoMod Anti-Abuse &amp; Spam Shield</h3>
+        <h3 style="margin:0">AutoMod Anti-Abuse &amp; Spam Shield</h3>
         <div class="muted">Automatically warns privately, mutes, and protects chatrooms from abuse &amp; spam.</div>
       </div>
-      ${has('settings.edit') ? `<button class="${m.automodEnabled ? 'btn-ok' : 'btn-danger'} btn-sm" id="mod-am-tog">${m.automodEnabled ? '✓ AutoMod ACTIVE' : '✕ AutoMod OFF'}</button>` : `<span class="pill ${m.automodEnabled ? 'ok' : 'bad'}">${m.automodEnabled ? 'ACTIVE' : 'OFF'}</span>`}
+      ${has('settings.edit') ? `<button class="${m.automodEnabled ? 'btn-ok' : 'btn-danger'} btn-sm" id="mod-am-tog">${m.automodEnabled ? 'AutoMod ACTIVE' : 'AutoMod OFF'}</button>` : `<span class="pill ${m.automodEnabled ? 'ok' : 'bad'}">${m.automodEnabled ? 'ACTIVE' : 'OFF'}</span>`}
     </div>
     <div class="two-col">
       <div class="card">
-        <h3>🚫 Banned Accounts (${m.banned.length})</h3>
+        <h3>Banned Accounts (${m.banned.length})</h3>
         <div class="tbl-wrap"><table><thead><tr><th>User</th><th>Reason</th><th></th></tr></thead><tbody>
           ${m.banned.map((u) => `<tr>
             <td><b>@${esc(u.username)}</b><div class="muted" style="font-size:11px">${esc(u.email)}</div></td>
@@ -1550,7 +1552,7 @@ async function moderation() {
         </tbody></table></div>
       </div>
       <div class="card">
-        <h3>🔇 Active Room Mutes (${m.muted.length})</h3>
+        <h3>Active Room Mutes (${m.muted.length})</h3>
         <div class="tbl-wrap"><table><thead><tr><th>User</th><th>Room</th><th>Until</th><th></th></tr></thead><tbody>
           ${m.muted.map((u) => `<tr>
             <td><b>@${esc(u.username)}</b></td>
@@ -1591,7 +1593,7 @@ async function broadcast() {
   if (!has('broadcast')) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
   host.innerHTML = `
     <div class="card" style="max-width:600px">
-      <h3>📢 Platform-Wide Broadcast Center</h3>
+      <h3>Platform-Wide Broadcast Center</h3>
       <div class="muted" style="margin-bottom:12px">Reach every member simultaneously via migAlerts, live chatrooms, and the Live Buzz feed.</div>
       <div class="field"><label>Announcement Message</label><textarea id="bc-msg" rows="4" maxlength="300" placeholder="Write an official platform announcement…"></textarea></div>
       <div class="flex" style="margin-bottom:16px;gap:14px">
@@ -1599,7 +1601,7 @@ async function broadcast() {
         <label class="flex"><input type="checkbox" id="bc-rooms" checked style="width:auto"/> Post in active chatrooms</label>
         <label class="flex"><input type="checkbox" id="bc-buzz" checked style="width:auto"/> Pin to Live Buzz feed</label>
       </div>
-      <button class="btn-grad" id="bc-send">🚀 Send Broadcast Now</button>
+      <button class="btn-grad" id="bc-send">Send Broadcast Now</button>
     </div>`;
   $('#bc-send').onclick = async () => {
     try {
@@ -1624,7 +1626,7 @@ async function audit() {
   const [{ logs }, act] = await Promise.all([api.get('/admin/audit'), api.get('/admin/activity')]);
   host.innerHTML = `
     <div class="card">
-      <h3>📜 Admin Audit Trail (${logs.length})</h3>
+      <h3>Admin Audit Trail (${logs.length})</h3>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Admin</th><th>Action</th><th>Target</th><th>Details</th><th>When</th></tr></thead>
         <tbody>${logs.map((l) => `<tr>
@@ -1637,13 +1639,13 @@ async function audit() {
     </div>
     <div class="two-col">
       <div class="card">
-        <h3>⭐ Recent XP Grants</h3>
+        <h3>Recent XP Grants</h3>
         <div class="tbl-wrap"><table><tbody>
           ${act.xp.map((x) => `<tr><td><b>@${esc(x.username)}</b></td><td style="color:var(--green);font-weight:800">${x.amount >= 0 ? '+' : ''}${x.amount} XP</td><td class="muted">${esc(x.reason)}</td></tr>`).join('') || '<tr><td class="muted">None</td></tr>'}
         </tbody></table></div>
       </div>
       <div class="card">
-        <h3>🎁 Recent Virtual Gifts</h3>
+        <h3>Recent Virtual Gifts</h3>
         <div class="tbl-wrap"><table><tbody>
           ${act.gifts.map((g) => `<tr><td><span style="display:inline-flex;align-items:center;gap:6px">${giftIconHtml(g.icon, 22)}<b>${esc(g.name)}</b></span></td><td>@${esc(g.sender || '?')} → @${esc(g.recipient || '?')}</td><td class="muted">💳 ${g.price}</td></tr>`).join('') || '<tr><td class="muted">None</td></tr>'}
         </tbody></table></div>
@@ -1672,11 +1674,11 @@ async function settings() {
     ['level_to_private_room', 'Min Level for Private Room', 'number'],
   ];
   host.innerHTML = `<div class="card" style="max-width:620px">
-    <h3>⚙️ Platform Configuration</h3>
+    <h3>Platform Configuration</h3>
     <div class="two-col">
       ${fields.map(([k, l, t]) => `<div class="field"><label>${l}</label><input data-k="${k}" type="${t}" value="${esc(s[k] ?? '')}"/></div>`).join('')}
     </div>
-    <button class="btn-grad" id="st-save" style="width:100%;margin-top:6px">✓ Save Platform Settings</button>
+    <button class="btn-grad" id="st-save" style="width:100%;margin-top:6px">Save Platform Settings</button>
   </div>`;
   $('#st-save').onclick = async () => {
     const payload = {};
@@ -1728,15 +1730,15 @@ async function system() {
   const st = (n, l, c = '') => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
   host.innerHTML = `
     <div class="stat-grid">
-      ${st(`${hrs}h ${mins}m`, '⏱ Server Uptime', 'org')}
+      ${st(`${hrs}h ${mins}m`, 'Server Uptime', 'org')}
       ${st(`${sys.rssMb} MB`, `RAM RSS (Heap ${sys.heapUsedMb}/${sys.heapTotalMb} MB)`)}
-      ${st(`${sys.dbSizeMb} MB`, '🗄️ SQLite Database Size', 'pink')}
-      ${st(`${sys.sockets}`, `🔌 WebSockets (${sys.onlineUsers} users)`)}
-      ${st(`${sys.activeGames}`, '⚔️ Running Games')}
+      ${st(`${sys.dbSizeMb} MB`, 'SQLite Database Size', 'pink')}
+      ${st(`${sys.sockets}`, `WebSockets (${sys.onlineUsers} users)`)}
+      ${st(`${sys.activeGames}`, 'Running Games')}
       ${st(esc(sys.nodeVersion), `Node.js (${esc(sys.platform)})`)}
     </div>
     <div class="card">
-      <h3>🗄️ Database Table Counts</h3>
+      <h3>Database Table Counts</h3>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Table</th><th>Rows</th><th>Status</th></tr></thead>
         <tbody>
@@ -1771,105 +1773,105 @@ async function bots() {
   const roomOpts = (sel = '', includeAll = true) =>
     (includeAll ? `<option value="">All Public Rooms</option>` : '') +
     roomList.map((r) => `<option value="${r.id}" ${String(r.id) === String(sel) ? 'selected' : ''}>${esc(r.icon || '💬')} ${esc(r.name)} (${r.active_bots.toLocaleString()})</option>`).join('');
-  const giftOpts = `<option value="">🎁 Random Gift</option>` +
+  const giftOpts = `<option value="">Random Gift</option>` +
     giftsCatalog.map((g) => `<option value="${esc(g.code)}">${isGiftImg(g.icon) ? '🖼️' : esc(g.icon || '🎁')} ${esc(g.name)} (${g.price})</option>`).join('');
 
   host.innerHTML = `
     <div class="stat-grid">
-      ${st(summary.total.toLocaleString(), '🤖 Total Bots Created')}
-      ${st(summary.liveOnline.toLocaleString(), cfg.enabled ? '🟢 Active 24/7 in Rooms' : '⏸ Engine Paused', cfg.enabled ? 'ok' : 'org')}
-      ${st((summary.runtimeGamesPlayed || 0).toLocaleString(), '🎮 Games Played (Session)')}
-      ${st((summary.runtimeGiftsSent || 0).toLocaleString(), '🎁 Gifts Sent (Session)', 'pink')}
-      ${st(summary.totalMessagesSent.toLocaleString(), '💬 Total Human-Like Msgs', 'org')}
+      ${st(summary.total.toLocaleString(), 'Total Bots Created')}
+      ${st(summary.liveOnline.toLocaleString(), cfg.enabled ? 'Active 24/7 in Rooms' : 'Engine Paused', cfg.enabled ? 'ok' : 'org')}
+      ${st((summary.runtimeGamesPlayed || 0).toLocaleString(), 'Games Played (Session)')}
+      ${st((summary.runtimeGiftsSent || 0).toLocaleString(), 'Gifts Sent (Session)', 'pink')}
+      ${st(summary.totalMessagesSent.toLocaleString(), 'Total Human-Like Msgs', 'org')}
     </div>
 
     ${has('bots.manage') ? `
     <div class="card" style="border:1px solid rgba(0,166,232,0.35)">
-      <h3>🧪 Live Bot Testing Lab &amp; Room Control Console</h3>
+      <h3>Live Bot Testing Lab &amp; Room Control Console</h3>
       <div class="muted" style="margin-bottom:14px">Enter or remove bots from any room, trigger natural multi-turn Nepali/English conversations, send custom text, run stress-test text floods, play room games, or send virtual gifts live.</div>
 
       <div class="two-col" style="margin-bottom:14px">
         <!-- 1. Room Entry & Removal -->
         <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
-          <div style="font-weight:900;margin-bottom:10px">🚪 Enter / Remove Bots from Room</div>
+          <div style="font-weight:900;margin-bottom:10px">Enter / Remove Bots from Room</div>
           <div class="two-col" style="margin-bottom:8px">
             <div class="field" style="margin:0"><label>Target Room</label><select id="lab-rm-room">${roomOpts('', false)}</select></div>
             <div class="field" style="margin:0"><label>Number of Bots</label><input id="lab-rm-cnt" type="number" min="1" max="2000" value="25"/></div>
           </div>
           <div class="flex" style="margin-top:10px">
-            <button class="btn-grad btn-sm" id="lab-enter-go">➕ Enter Room</button>
-            <button class="btn-orange btn-sm" id="lab-remove-go">➖ Remove from Room</button>
-            <button class="btn-danger btn-sm" id="lab-empty-go">🚫 Empty All Bots</button>
+            <button class="btn-grad btn-sm" id="lab-enter-go">Enter Room</button>
+            <button class="btn-orange btn-sm" id="lab-remove-go">Remove from Room</button>
+            <button class="btn-danger btn-sm" id="lab-empty-go">Empty All Bots</button>
           </div>
         </div>
 
         <!-- 2. Send Custom Text & Multi-Turn Convo -->
         <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
-          <div style="font-weight:900;margin-bottom:10px">💬 Send Bot Text &amp; Start Human Convo</div>
+          <div style="font-weight:900;margin-bottom:10px">Send Bot Text &amp; Start Human Convo</div>
           <div class="two-col" style="margin-bottom:8px">
             <div class="field" style="margin:0"><label>Target Room</label><select id="lab-txt-room">${roomOpts('', false)}</select></div>
             <div class="field" style="margin:0"><label>Message Text (with live typing)</label><input id="lab-txt-val" placeholder="Namaste sabai lai! K xa halkhabar? 😊"/></div>
           </div>
           <div class="flex" style="margin-top:10px">
-            <button class="btn-grad btn-sm" id="lab-txt-go">💬 Send as Bot</button>
-            <button class="btn-ghost btn-sm" id="lab-convo-ne">🗣️ Nepali Convo</button>
-            <button class="btn-ghost btn-sm" id="lab-convo-en">🗣️ English Convo</button>
+            <button class="btn-grad btn-sm" id="lab-txt-go">Send as Bot</button>
+            <button class="btn-ghost btn-sm" id="lab-convo-ne">Nepali Convo</button>
+            <button class="btn-ghost btn-sm" id="lab-convo-en">English Convo</button>
           </div>
         </div>
 
         <!-- 3. Flood / Stress Tester -->
         <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
-          <div style="font-weight:900;margin-bottom:10px">🌊 Text Flood / Load Stress Tester</div>
+          <div style="font-weight:900;margin-bottom:10px">Text Flood / Load Stress Tester</div>
           <div class="two-col" style="margin-bottom:8px">
             <div class="field" style="margin:0"><label>Target Room</label><select id="lab-fl-room">${roomOpts('', false)}</select></div>
             <div class="field" style="margin:0"><label>Message Count (1–200)</label><input id="lab-fl-cnt" type="number" min="1" max="200" value="30"/></div>
             <div class="field" style="margin:0"><label>Interval (ms)</label>
               <select id="lab-fl-ms">
-                <option value="60">⚡ Extreme (60ms)</option>
-                <option value="150" selected>🔥 Fast (150ms)</option>
-                <option value="350">💬 Medium (350ms)</option>
-                <option value="800">🌿 Slow (800ms)</option>
+                <option value="60">Extreme (60ms)</option>
+                <option value="150" selected>Fast (150ms)</option>
+                <option value="350">Medium (350ms)</option>
+                <option value="800">Slow (800ms)</option>
               </select>
             </div>
             <div class="field" style="margin:0"><label>Custom Flood Text (optional, {n})</label><input id="lab-fl-txt" placeholder="Leave blank for mixed test lines"/></div>
           </div>
           <div class="flex" style="margin-top:10px">
-            <button class="btn-orange btn-sm" id="lab-fl-go">🌊 Start Text Flood</button>
-            <button class="btn-danger btn-sm" id="lab-fl-stop">🛑 Stop All Floods${(summary.activeFloodRooms || []).length ? ` (${summary.activeFloodRooms.length})` : ''}</button>
+            <button class="btn-orange btn-sm" id="lab-fl-go">Start Text Flood</button>
+            <button class="btn-danger btn-sm" id="lab-fl-stop">Stop All Floods${(summary.activeFloodRooms || []).length ? ` (${summary.activeFloodRooms.length})` : ''}</button>
           </div>
         </div>
 
         <!-- 4. Force Bot Gameplay & Gift Rain -->
         <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
-          <div style="font-weight:900;margin-bottom:10px">🎮 Force Bots to Play Games</div>
+          <div style="font-weight:900;margin-bottom:10px">Force Bots to Play Games</div>
           <div class="two-col" style="margin-bottom:8px">
             <div class="field" style="margin:0"><label>Room</label><select id="lab-gm-room">${roomOpts('', false)}</select></div>
             <div class="field" style="margin:0"><label>Game</label>
               <select id="lab-gm-type">
-                <option value="lowcard">🃏 LowCard</option>
-                <option value="dice">🎲 Dice</option>
-                <option value="cricket">🏏 Cricket</option>
-                <option value="teenpatti">👑 Teen Patti</option>
-                <option value="royalebattle">⚔️ Game Arena (Bets)</option>
+                <option value="lowcard">LowCard</option>
+                <option value="dice">Dice</option>
+                <option value="cricket">Cricket</option>
+                <option value="teenpatti">Teen Patti</option>
+                <option value="royalebattle">Game Arena (Bets)</option>
               </select>
             </div>
             <div class="field" style="margin:0"><label>Bots Joining (1–12)</label><input id="lab-gm-cnt" type="number" min="1" max="12" value="4"/></div>
             <div class="field" style="margin:0"><label>Bet Amount (coins)</label><input id="lab-gm-bet" type="number" min="10" max="500000" value="100"/></div>
           </div>
-          <button class="btn-grad btn-sm" id="lab-gm-go" style="width:100%">🎮 Start / Join Game with Bots</button>
+          <button class="btn-grad btn-sm" id="lab-gm-go" style="width:100%">Start / Join Game with Bots</button>
         </div>
       </div>
 
       <!-- 5. Gift Rain Tester -->
       <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)">
-        <div style="font-weight:900;margin-bottom:10px">🎁 Bot Gift Sender &amp; Gift Rain Tester</div>
+        <div style="font-weight:900;margin-bottom:10px">Bot Gift Sender &amp; Gift Rain Tester</div>
         <div class="flex" style="align-items:flex-end">
           <div class="field" style="min-width:160px;flex:1;margin:0"><label>Room</label><select id="lab-gf-room">${roomOpts('', false)}</select></div>
           <div class="field" style="min-width:160px;flex:1;margin:0"><label>Virtual Gift</label><select id="lab-gf-code">${giftOpts}</select></div>
           <div class="field" style="width:100px;margin:0"><label>Count</label><input id="lab-gf-cnt" type="number" min="1" max="25" value="3"/></div>
           <div class="field" style="min-width:140px;flex:1;margin:0"><label>Target @user (blank = room)</label><input id="lab-gf-user" placeholder="optional username"/></div>
           <div class="field" style="min-width:160px;flex:1;margin:0"><label>Gift Note</label><input id="lab-gf-msg" placeholder="Enjoy! 😊"/></div>
-          <button class="btn-grad btn-sm" id="lab-gf-go">🎁 Send Gifts</button>
+          <button class="btn-grad btn-sm" id="lab-gf-go">Send Gifts</button>
         </div>
       </div>
     </div>
@@ -1880,8 +1882,8 @@ async function bots() {
         <div class="two-col" style="margin-bottom:10px">
           <div class="field"><label>24/7 Bot Engine</label>
             <select id="bt-enabled">
-              <option value="1" ${cfg.enabled ? 'selected' : ''}>🟢 Running 24/7 (Active)</option>
-              <option value="0" ${!cfg.enabled ? 'selected' : ''}>⏸ Paused / Offline</option>
+              <option value="1" ${cfg.enabled ? 'selected' : ''}>Running 24/7 (Active)</option>
+              <option value="0" ${!cfg.enabled ? 'selected' : ''}>Paused / Offline</option>
             </select>
           </div>
           <div class="field"><label>Language Mode</label>
@@ -1893,54 +1895,54 @@ async function bots() {
           </div>
           <div class="field"><label>Auto-Welcome Entering Users</label>
             <select id="bt-welcome">
-              <option value="1" ${cfg.welcomeEnabled ? 'selected' : ''}>✅ Enabled (Greet on Join)</option>
-              <option value="0" ${!cfg.welcomeEnabled ? 'selected' : ''}>❌ Disabled</option>
+              <option value="1" ${cfg.welcomeEnabled ? 'selected' : ''}>Enabled (Greet on Join)</option>
+              <option value="0" ${!cfg.welcomeEnabled ? 'selected' : ''}>Disabled</option>
             </select>
           </div>
           <div class="field"><label>Smart Human Replies</label>
             <select id="bt-reply">
-              <option value="1" ${cfg.replyEnabled ? 'selected' : ''}>✅ Enabled (Contextual Replies)</option>
-              <option value="0" ${!cfg.replyEnabled ? 'selected' : ''}>❌ Disabled</option>
+              <option value="1" ${cfg.replyEnabled ? 'selected' : ''}>Enabled (Contextual Replies)</option>
+              <option value="0" ${!cfg.replyEnabled ? 'selected' : ''}>Disabled</option>
             </select>
           </div>
           <div class="field"><label>Auto-Play Room Games</label>
             <select id="bt-games">
-              <option value="1" ${cfg.gamesEnabled !== false ? 'selected' : ''}>🎮 Enabled (RB, LowCard, Dice, TP)</option>
-              <option value="0" ${cfg.gamesEnabled === false ? 'selected' : ''}>❌ Disabled</option>
+              <option value="1" ${cfg.gamesEnabled !== false ? 'selected' : ''}>Enabled (RB, LowCard, Dice, TP)</option>
+              <option value="0" ${cfg.gamesEnabled === false ? 'selected' : ''}>Disabled</option>
             </select>
           </div>
           <div class="field"><label>Auto-Send Virtual Gifts</label>
             <select id="bt-gifts">
-              <option value="1" ${cfg.giftsEnabled !== false ? 'selected' : ''}>🎁 Enabled (Friendly Gifting)</option>
-              <option value="0" ${cfg.giftsEnabled === false ? 'selected' : ''}>❌ Disabled</option>
+              <option value="1" ${cfg.giftsEnabled !== false ? 'selected' : ''}>Enabled (Friendly Gifting)</option>
+              <option value="0" ${cfg.giftsEnabled === false ? 'selected' : ''}>Disabled</option>
             </select>
           </div>
         </div>
         <div class="field"><label>Conversation Pacing (Interval between natural human threads)</label>
           <select id="bt-speed">
-            <option value="4000" ${cfg.intervalMs <= 4500 ? 'selected' : ''}>⚡ Fast (every 4s)</option>
-            <option value="7000" ${cfg.intervalMs > 4500 && cfg.intervalMs <= 8000 ? 'selected' : ''}>🔥 Lively (every 7s)</option>
-            <option value="10000" ${cfg.intervalMs > 8000 && cfg.intervalMs <= 12000 ? 'selected' : ''}>💬 Natural Human Pace (every 10s)</option>
-            <option value="18000" ${cfg.intervalMs > 12000 && cfg.intervalMs <= 22000 ? 'selected' : ''}>🌿 Relaxed (every 18s)</option>
-            <option value="30000" ${cfg.intervalMs > 22000 ? 'selected' : ''}>🌙 Calm (every 30s)</option>
+            <option value="4000" ${cfg.intervalMs <= 4500 ? 'selected' : ''}>Fast (every 4s)</option>
+            <option value="7000" ${cfg.intervalMs > 4500 && cfg.intervalMs <= 8000 ? 'selected' : ''}>Lively (every 7s)</option>
+            <option value="10000" ${cfg.intervalMs > 8000 && cfg.intervalMs <= 12000 ? 'selected' : ''}>Natural Human Pace (every 10s)</option>
+            <option value="18000" ${cfg.intervalMs > 12000 && cfg.intervalMs <= 22000 ? 'selected' : ''}>Relaxed (every 18s)</option>
+            <option value="30000" ${cfg.intervalMs > 22000 ? 'selected' : ''}>Calm (every 30s)</option>
           </select>
         </div>
-        <button class="btn-grad" id="bt-save-cfg" style="width:100%">✓ Save &amp; Apply Engine Settings</button>
+        <button class="btn-grad" id="bt-save-cfg" style="width:100%">Save &amp; Apply Engine Settings</button>
       </div>
 
       <div class="card">
-        <h3>🚀 Fleet Bulk Actions &amp; Custom Scripts</h3>
+        <h3>Fleet Bulk Actions &amp; Custom Scripts</h3>
         <div class="muted" style="margin-bottom:12px">Control all ${summary.total.toLocaleString()} bots in one click (${(summary.unassigned || 0).toLocaleString()} currently outside rooms).</div>
         <div class="flex" style="margin-bottom:10px">
           <button class="btn-grad btn-sm" id="bt-act-all">▶ Activate All</button>
-          <button class="btn-orange btn-sm" id="bt-pause-all">⏸ Pause All</button>
-          <button class="btn-ghost btn-sm" id="bt-rebal">⚖️ Rebalance All Rooms</button>
-          <button class="btn-ghost btn-sm" id="bt-wave-all">🗣️ Start Convos All Rooms</button>
+          <button class="btn-orange btn-sm" id="bt-pause-all">Pause All</button>
+          <button class="btn-ghost btn-sm" id="bt-rebal">Rebalance All Rooms</button>
+          <button class="btn-ghost btn-sm" id="bt-wave-all">Start Convos All Rooms</button>
         </div>
         <div class="flex" style="margin-bottom:12px">
           <button class="btn-ghost btn-sm" id="bt-new-one">+ Create Custom Bot</button>
           <button class="btn-ghost btn-sm" id="bt-spawn-500">+ Spawn 500 Bots</button>
-          <button class="btn-danger btn-sm" id="bt-del-paused">🗑 Delete Paused</button>
+          <button class="btn-danger btn-sm" id="bt-del-paused">Delete Paused</button>
         </div>
         <div style="border-top:1px solid var(--border);padding-top:10px">
           <div style="font-size:12px;font-weight:800;margin-bottom:6px">Custom Welcome &amp; Conversation Scripts (1 per line)</div>
@@ -1952,13 +1954,13 @@ async function bots() {
               <textarea id="bt-custom-msg" rows="3" placeholder="Chiya khanu bhayo sabai le? ☕">${esc((cfg.customMessages || []).join('\n'))}</textarea>
             </div>
           </div>
-          <button class="btn-ghost btn-sm" id="bt-save-scripts" style="margin-top:8px">💾 Save Custom Scripts</button>
+          <button class="btn-ghost btn-sm" id="bt-save-scripts" style="margin-top:8px">Save Custom Scripts</button>
         </div>
       </div>
     </div>` : ''}
 
     <div class="card">
-      <h3>💬 Live Bot Distribution by Room</h3>
+      <h3>Live Bot Distribution by Room</h3>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Room</th><th>Active Bots</th><th>Total Assigned</th><th>Share</th><th>Quick Room Controls</th></tr></thead>
         <tbody>${roomList.map((r) => {
@@ -1974,7 +1976,7 @@ async function bots() {
                 <button class="btn-grad btn-sm" data-bt-enter50="${r.id}" data-rname="${esc(r.name)}">+50 In</button>
                 <button class="btn-orange btn-sm" data-bt-rem50="${r.id}" data-rname="${esc(r.name)}">-50 Out</button>
                 <button class="btn-danger btn-sm" data-bt-clear="${r.id}" data-rname="${esc(r.name)}">Clear</button>
-                <button class="btn-ghost btn-sm" data-bt-wave="${r.id}">🗣️ Convo</button>
+                <button class="btn-ghost btn-sm" data-bt-wave="${r.id}">Convo</button>
               ` : ''}
             </td>
           </tr>`;
@@ -1983,7 +1985,7 @@ async function bots() {
     </div>
 
     <div class="card">
-      <h3>🤖 Bot Roster (${pagination.total.toLocaleString()} matching · Page ${pagination.page} of ${pagination.pages})</h3>
+      <h3>Bot Roster (${pagination.total.toLocaleString()} matching · Page ${pagination.page} of ${pagination.pages})</h3>
       <div class="toolbar">
         <input id="bt-q" placeholder="Search bot username or bio…" value="${esc(botFilterState.q)}" style="flex:1;min-width:180px"/>
         <select id="bt-f-room">${roomOpts(botFilterState.roomId)}</select>
@@ -2013,10 +2015,10 @@ async function bots() {
           <td>${b.is_active && b.room_id ? '<span class="pill ok">Active</span>' : '<span class="pill ban">Paused/Out</span>'}</td>
           <td class="flex">
             ${has('bots.manage') ? `
-              <button class="btn-grad btn-sm" data-bt-say="${b.id}" data-bname="${esc(b.username)}" data-broom="${b.room_id || ''}">💬 Say</button>
-              <button class="btn-ghost btn-sm" data-bt-toggle="${b.id}" data-active="${b.is_active ? 1 : 0}">${b.is_active ? '⏸ Pause' : '▶ Resume'}</button>
+              <button class="btn-grad btn-sm" data-bt-say="${b.id}" data-bname="${esc(b.username)}" data-broom="${b.room_id || ''}">Say</button>
+              <button class="btn-ghost btn-sm" data-bt-toggle="${b.id}" data-active="${b.is_active ? 1 : 0}">${b.is_active ? 'Pause' : '▶ Resume'}</button>
               <button class="btn-ghost btn-sm" data-bt-edit="${b.id}">Edit</button>
-              <button class="btn-danger btn-sm" data-bt-del="${b.id}" data-bname="${esc(b.username)}">✕</button>
+              <button class="btn-danger btn-sm" data-bt-del="${b.id}" data-bname="${esc(b.username)}">${icon('close', 15)}</button>
             ` : '<span class="muted">View only</span>'}
           </td>
         </tr>`).join('') || '<tr><td colspan="8" class="muted">No bots match this filter.</td></tr>'}</tbody>
@@ -2074,7 +2076,7 @@ async function bots() {
     if (!confirm('Remove ALL bots from the selected room?')) return;
     try {
       const r = await api.post('/admin/bots/room-remove', { roomId: Number($('#lab-rm-room').value), all: true });
-      toast(`🚫 Removed all ${r.removed} bots from ${r.roomName}`, 'ok'); bots();
+      toast(`Removed all ${r.removed} bots from ${r.roomName}`, 'ok'); bots();
     } catch (e) { toast(e.message, 'err'); }
   };
 
@@ -2088,11 +2090,11 @@ async function bots() {
     } catch (e) { toast(e.message, 'err'); }
   };
   $('#lab-convo-ne').onclick = async () => {
-    try { await api.post('/admin/bots/convo', { roomId: Number($('#lab-txt-room').value), lang: 'nepali' }); toast('🗣️ Nepali multi-turn conversation started!', 'ok'); }
+    try { await api.post('/admin/bots/convo', { roomId: Number($('#lab-txt-room').value), lang: 'nepali' }); toast('Nepali multi-turn conversation started!', 'ok'); }
     catch (e) { toast(e.message, 'err'); }
   };
   $('#lab-convo-en').onclick = async () => {
-    try { await api.post('/admin/bots/convo', { roomId: Number($('#lab-txt-room').value), lang: 'english' }); toast('🗣️ English multi-turn conversation started!', 'ok'); }
+    try { await api.post('/admin/bots/convo', { roomId: Number($('#lab-txt-room').value), lang: 'english' }); toast('English multi-turn conversation started!', 'ok'); }
     catch (e) { toast(e.message, 'err'); }
   };
 
@@ -2104,11 +2106,11 @@ async function bots() {
         intervalMs: Number($('#lab-fl-ms').value),
         text: $('#lab-fl-txt').value.trim(),
       });
-      toast(`🌊 Flooding ${r.scheduled} messages (every ${r.intervalMs}ms)!`, 'ok');
+      toast(`Flooding ${r.scheduled} messages (every ${r.intervalMs}ms)!`, 'ok');
     } catch (e) { toast(e.message, 'err'); }
   };
   $('#lab-fl-stop').onclick = async () => {
-    try { const r = await api.post('/admin/bots/flood-stop', {}); toast(`🛑 Stopped ${r.stopped} active flood(s)`, 'ok'); bots(); }
+    try { const r = await api.post('/admin/bots/flood-stop', {}); toast(`Stopped ${r.stopped} active flood(s)`, 'ok'); bots(); }
     catch (e) { toast(e.message, 'err'); }
   };
 
@@ -2133,7 +2135,7 @@ async function bots() {
         targetUsername: $('#lab-gf-user').value.trim(),
         message: $('#lab-gf-msg').value.trim(),
       });
-      toast(`🎁 Sending ${r.scheduled} bot gifts live!`, 'ok');
+      toast(`Sending ${r.scheduled} bot gifts live!`, 'ok');
     } catch (e) { toast(e.message, 'err'); }
   };
 
@@ -2201,11 +2203,11 @@ async function bots() {
   }));
   $$('[data-bt-clear]', host).forEach((btn) => (btn.onclick = async () => {
     if (!confirm(`Remove ALL bots from ${btn.dataset.rname}?`)) return;
-    try { const r = await api.post('/admin/bots/room-remove', { roomId: Number(btn.dataset.btClear), all: true }); toast(`🚫 Cleared ${r.removed} bots from ${btn.dataset.rname}`, 'ok'); bots(); }
+    try { const r = await api.post('/admin/bots/room-remove', { roomId: Number(btn.dataset.btClear), all: true }); toast(`Cleared ${r.removed} bots from ${btn.dataset.rname}`, 'ok'); bots(); }
     catch (e) { toast(e.message, 'err'); }
   }));
   $$('[data-bt-wave]', host).forEach((btn) => (btn.onclick = async () => {
-    try { await api.post('/admin/bots/convo', { roomId: Number(btn.dataset.btWave) }); toast('🗣️ Multi-turn human convo started!', 'ok'); }
+    try { await api.post('/admin/bots/convo', { roomId: Number(btn.dataset.btWave) }); toast('Multi-turn human convo started!', 'ok'); }
     catch (e) { toast(e.message, 'err'); }
   }));
 
@@ -2246,7 +2248,7 @@ async function bots() {
       <div class="field"><label>Message (Nepali or English)</label>
         <input id="bs-txt" placeholder="Namaste sabai lai! K xa halkhabar? 😊"/>
       </div>
-      <button class="btn-grad" id="bs-go" style="width:100%">💬 Send Live Message</button>`, (m) => {
+      <button class="btn-grad" id="bs-go" style="width:100%">Send Live Message</button>`, (m) => {
       $('#bs-go', m).onclick = async () => {
         try {
           await api.post(`/admin/bots/${btn.dataset.btSay}/say`, {
@@ -2286,7 +2288,7 @@ async function bots() {
         </div>
       </div>
       <div class="field"><label>Bio</label><input id="eb-bio" value="${esc(b.bio || '')}"/></div>
-      <button class="btn-grad" id="eb-go" style="width:100%">✓ Save Bot</button>`, (m) => {
+      <button class="btn-grad" id="eb-go" style="width:100%">Save Bot</button>`, (m) => {
       $('#eb-go', m).onclick = async () => {
         try {
           await api.patch(`/admin/bots/${b.id}`, {
@@ -2328,37 +2330,37 @@ async function releases() {
   const st = (n, l, c = '') => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
   host.innerHTML = `
     <div class="stat-grid">
-      ${st(`v${esc(r.version)}`, r.isBeta ? '🧪 Current Beta Version' : '🚀 Current Release', 'org')}
-      ${st(`#${r.buildNumber}`, '🔨 Build Number')}
-      ${st(r.apkAvailable ? `${r.apkSizeMb} MB` : 'Not uploaded', '📱 Active Android APK', r.apkAvailable ? 'ok' : 'pink')}
-      ${st(Number(r.totalDownloads || 0).toLocaleString(), '⬇️ Total APK Downloads')}
+      ${st(`v${esc(r.version)}`, r.isBeta ? 'Current Beta Version' : 'Current Release', 'org')}
+      ${st(`#${r.buildNumber}`, 'Build Number')}
+      ${st(r.apkAvailable ? `${r.apkSizeMb} MB` : 'Not uploaded', 'Active Android APK', r.apkAvailable ? 'ok' : 'pink')}
+      ${st(Number(r.totalDownloads || 0).toLocaleString(), 'Total APK Downloads')}
     </div>
 
     <div class="card">
       <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:8px">
         <div>
-          <h3 style="margin:0">📱 Current Public Beta Download</h3>
+          <h3 style="margin:0">Current Public Beta Download</h3>
           <div class="muted" style="margin-top:4px">${esc(r.notes || 'Beta Release')}</div>
           ${r.apkSha256 ? `<div class="muted" style="font-size:11px;margin-top:4px">SHA-256: <code>${esc(r.apkSha256.slice(0, 32))}…</code></div>` : ''}
         </div>
         <div class="flex">
-          <a class="btn-grad btn-sm" href="/api/releases/download/latest" download style="text-decoration:none">⬇️ Download Latest APK</a>
-          <button class="btn-ghost btn-sm" id="rel-copy-url">📋 Copy Download URL</button>
+          <a class="btn-grad btn-sm" href="/api/releases/download/latest" download style="text-decoration:none">Download Latest APK</a>
+          <button class="btn-ghost btn-sm" id="rel-copy-url">Copy Download URL</button>
         </div>
       </div>
     </div>
 
     ${has('releases.manage') ? `
     <div class="card">
-      <h3>⬆️ Upload New Android Beta APK Release</h3>
+      <h3>Upload New Android Beta APK Release</h3>
       <div class="muted" style="margin-bottom:12px">Upload a freshly built <code>.apk</code> directly here (or run <code>npm run release</code> from terminal to auto-bump version, git tag, build APK, and upload to production).</div>
       <div class="two-col" style="margin-bottom:10px">
         <div class="field"><label>Version Tag</label><input id="rel-ver" value="${esc(nextBeta)}" placeholder="1.0.0-beta.2"/></div>
         <div class="field"><label>Build Number</label><input id="rel-build" type="number" min="1" value="${(r.buildNumber || 1) + 1}"/></div>
         <div class="field"><label>Release Channel</label>
           <select id="rel-chan">
-            <option value="beta" selected>🧪 Beta Release</option>
-            <option value="stable">🚀 Stable Release</option>
+            <option value="beta" selected>Beta Release</option>
+            <option value="stable">Stable Release</option>
           </select>
         </div>
         <div class="field"><label>Select APK File (.apk)</label><input id="rel-file" type="file" accept=".apk,application/vnd.android.package-archive"/></div>
@@ -2372,11 +2374,11 @@ async function releases() {
         </div>
         <div id="rel-prog-txt" class="muted" style="font-size:11.5px;margin-top:4px">Uploading…</div>
       </div>
-      <button class="btn-grad" id="rel-upload-go" style="width:100%">🚀 Upload &amp; Publish Beta Release</button>
+      <button class="btn-grad" id="rel-upload-go" style="width:100%">Upload &amp; Publish Beta Release</button>
     </div>` : ''}
 
     <div class="card">
-      <h3>📜 Release History (${(r.history || []).length})</h3>
+      <h3>Release History (${(r.history || []).length})</h3>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Version</th><th>Channel</th><th>Size</th><th>Downloads</th><th>Notes</th><th>Published</th><th>Actions</th></tr></thead>
         <tbody>${(r.history || []).map((h) => `<tr>
@@ -2387,9 +2389,9 @@ async function releases() {
           <td class="muted" style="max-width:260px">${esc(h.notes || '')}</td>
           <td class="muted">${esc((h.releasedAt || '').slice(0, 16))}</td>
           <td class="flex">
-            ${h.apkAvailable ? `<a class="btn-ghost btn-sm" href="${esc(h.downloadUrl)}" download style="text-decoration:none">⬇️ APK</a>` : ''}
+            ${h.apkAvailable ? `<a class="btn-ghost btn-sm" href="${esc(h.downloadUrl)}" download style="text-decoration:none">APK</a>` : ''}
             ${has('releases.manage') && !h.isCurrent ? `<button class="btn-grad btn-sm" data-rel-act="${h.id}">Set Active</button>` : ''}
-            ${has('releases.manage') && !h.isCurrent ? `<button class="btn-danger btn-sm" data-rel-del="${h.id}" data-rver="${esc(h.version)}">✕</button>` : ''}
+            ${has('releases.manage') && !h.isCurrent ? `<button class="btn-danger btn-sm" data-rel-del="${h.id}" data-rver="${esc(h.version)}">${icon('close', 15)}</button>` : ''}
           </td>
         </tr>`).join('') || '<tr><td colspan="7" class="muted">No releases yet.</td></tr>'}</tbody>
       </table></div>
@@ -2481,7 +2483,7 @@ async function announcements() {
 
     ${has('broadcast') ? `
     <div class="card">
-      <h3>📣 Publish New Announcement</h3>
+      <h3>Publish New Announcement</h3>
       <div class="muted" style="margin-bottom:12px">Announcements appear immediately in the <b>Announcements</b> screen on Web and Android Mobile App, and can optionally send a real-time push notification to all users.</div>
       <div class="two-col" style="margin-bottom:10px">
         <div class="field" style="margin:0">
@@ -2502,13 +2504,13 @@ async function announcements() {
       </div>
       <label class="flex" style="gap:8px;align-items:center;margin-bottom:12px;cursor:pointer;font-size:13px;font-weight:700">
         <input id="ann-notify" type="checkbox" checked style="width:16px;height:16px"/>
-        <span>🔔 Also send live notification &amp; mobile push alert to all active users</span>
+        <span>Also send live notification &amp; mobile push alert to all active users</span>
       </label>
-      <button class="btn-grad" id="ann-create-btn" style="width:100%">📣 Publish Announcement</button>
+      <button class="btn-grad" id="ann-create-btn" style="width:100%">Publish Announcement</button>
     </div>` : ''}
 
     <div class="card">
-      <h3>📋 All Announcements (${list.length})</h3>
+      <h3>All Announcements (${list.length})</h3>
       ${!list.length
         ? '<div class="muted" style="padding:18px 0">No announcements published yet.</div>'
         : `<div class="tbl-wrap"><table>
@@ -2522,8 +2524,8 @@ async function announcements() {
               <td class="muted">${a.author_username ? `@${esc(a.author_username)}` : 'System'}</td>
               <td class="muted" style="white-space:nowrap">${esc((a.created_at || '').slice(0, 16))}</td>
               <td class="flex" style="gap:6px">
-                ${has('broadcast') ? `<button class="btn-ghost btn-sm" data-ann-edit="${a.id}">✏️ Edit</button>` : ''}
-                ${has('broadcast') ? `<button class="btn-danger btn-sm" data-ann-del="${a.id}" data-atitle="${esc(a.title)}">🗑 Delete</button>` : ''}
+                ${has('broadcast') ? `<button class="btn-ghost btn-sm" data-ann-edit="${a.id}">Edit</button>` : ''}
+                ${has('broadcast') ? `<button class="btn-danger btn-sm" data-ann-del="${a.id}" data-atitle="${esc(a.title)}">Delete</button>` : ''}
               </td>
             </tr>`).join('')}</tbody>
           </table></div>`}
@@ -2561,7 +2563,7 @@ async function announcements() {
         <div class="field"><label>Icon</label><input id="ea-icon" maxlength="12" value="${esc(item.icon || '📢')}"/></div>
       </div>
       <div class="field"><label>Message</label><textarea id="ea-body" rows="5" maxlength="2000">${esc(item.body)}</textarea></div>
-      <button class="btn-grad" id="ea-save" style="width:100%">💾 Save Changes</button>
+      <button class="btn-grad" id="ea-save" style="width:100%">Save Changes</button>
     `);
     $('#ea-save').onclick = async () => {
       try {
@@ -2622,13 +2624,13 @@ async function audience() {
     <div class="card" style="margin-bottom:14px">
       <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
         <div>
-          <h3 style="margin:0">🎯 Audience Builder &amp; Structured Ad-Targeting Data</h3>
+          <h3 style="margin:0">Audience Builder &amp; Structured Ad-Targeting Data</h3>
           <div class="muted" style="font-size:12.5px">Filter real users by country, age bracket, gender, device &amp; level, then export structured CSV/JSON for Meta, Google, or TikTok Ads.</div>
         </div>
         ${has('audience.export') ? `
         <div class="flex" style="gap:8px">
-          <button class="btn-grad btn-sm" id="aud-exp-csv">⬇️ Export CSV (${s.matchedUsers || 0})</button>
-          <button class="btn-ghost btn-sm" id="aud-exp-json">⬇️ Export JSON</button>
+          <button class="btn-grad btn-sm" id="aud-exp-csv">Export CSV (${s.matchedUsers || 0})</button>
+          <button class="btn-ghost btn-sm" id="aud-exp-json">Export JSON</button>
         </div>` : ''}
       </div>
 
@@ -2664,24 +2666,24 @@ async function audience() {
     </div>
 
     <div class="two-col" style="margin-bottom:14px">
-      ${barCard('🌍 Countries (Geo + Profile)', b.countries)}
-      ${barCard('🏙️ Top Cities', b.cities, 'Cities populate automatically as users log in')}
-      ${barCard('🎂 Age Brackets (Ad Targeting)', b.ageBrackets)}
-      ${barCard('👤 Gender Breakdown', b.genders)}
-      ${barCard('📱 Device & Platform', b.devices)}
-      ${barCard('📣 Acquisition Sources (UTM) & Languages', [...(b.sources || []).slice(0, 5), ...(b.languages || []).slice(0, 5)])}
+      ${barCard('Countries (Geo + Profile)', b.countries)}
+      ${barCard('Top Cities', b.cities, 'Cities populate automatically as users log in')}
+      ${barCard('Age Brackets (Ad Targeting)', b.ageBrackets)}
+      ${barCard('Gender Breakdown', b.genders)}
+      ${barCard('Device & Platform', b.devices)}
+      ${barCard('Acquisition Sources (UTM) & Languages', [...(b.sources || []).slice(0, 5), ...(b.languages || []).slice(0, 5)])}
     </div>
 
     ${(b.segments || []).length ? `
     <div class="card" style="margin-bottom:14px">
-      <h4 style="margin:0 0 8px">🏷️ Top Auto-Tagged Ad Segments</h4>
+      <h4 style="margin:0 0 8px">Top Auto-Tagged Ad Segments</h4>
       <div class="flex" style="flex-wrap:wrap;gap:6px">
         ${b.segments.map((sg) => `<button class="btn-ghost btn-sm" data-aud-seg="${esc(sg.label)}">${esc(sg.label)} <b>(${sg.count})</b></button>`).join('')}
       </div>
     </div>` : ''}
 
     <div class="card">
-      <h3>📋 Structured User Intelligence Directory (${list.length}${s.matchedUsers > list.length ? ` of ${s.matchedUsers}` : ''})</h3>
+      <h3>Structured User Intelligence Directory (${list.length}${s.matchedUsers > list.length ? ` of ${s.matchedUsers}` : ''})</h3>
       <div class="tbl-wrap"><table>
         <thead><tr><th>User</th><th>Age / Gender</th><th>Location &amp; ISP</th><th>Device / App</th><th>Acquisition</th><th>Activity &amp; Value</th><th>Ad Segments</th><th>Dossier</th></tr></thead>
         <tbody>${list.map((u) => `<tr>
@@ -2692,7 +2694,7 @@ async function audience() {
           <td style="font-size:11.5px"><div>${esc(u.utmSource || 'direct')}</div><div class="muted">${esc([u.utmMedium, u.utmCampaign].filter(Boolean).join(' / ') || u.language || '—')}</div></td>
           <td style="font-size:11.5px"><div>Lv.${u.level} · 💳 ${u.mikCredit.toLocaleString()}</div><div class="muted">${u.messagesSent}m · ${u.giftsSent}g · ${u.gamesPlayed}gm</div></td>
           <td style="max-width:200px"><div class="flex" style="flex-wrap:wrap;gap:3px">${(u.adSegments || []).slice(0, 4).map((tg) => `<span class="pill user" style="font-size:10px">${esc(tg)}</span>`).join('')}</div></td>
-          <td><button class="btn-ghost btn-sm" data-aud-dos="${u.id}">📋 View</button></td>
+          <td><button class="btn-ghost btn-sm" data-aud-dos="${u.id}">View</button></td>
         </tr>`).join('') || '<tr><td colspan="8" class="muted">No users match these filters.</td></tr>'}</tbody>
       </table></div>
     </div>`;
@@ -2751,22 +2753,22 @@ async function legal() {
     <div class="card">
       <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
         <div>
-          <h3 style="margin:0">📜 Terms of Use (EULA) &amp; Privacy Policy</h3>
+          <h3 style="margin:0">Terms of Use (EULA) &amp; Privacy Policy</h3>
           <div class="muted" style="font-size:12.5px">Changes apply immediately in the dedicated Terms &amp; Privacy windows on both Web and Android App.</div>
         </div>
         ${data.updatedAt ? `<span class="pill user">Updated ${esc(data.updatedAt.slice(0, 19).replace('T', ' '))}</span>` : ''}
       </div>
       <div class="two-col" style="margin-bottom:12px">
         <div class="field" style="margin:0">
-          <label>📄 Terms of Use (EULA)</label>
+          <label>Terms of Use (EULA)</label>
           <textarea id="leg-terms" rows="16" style="font-family:inherit;line-height:1.5">${esc(data.terms || '')}</textarea>
         </div>
         <div class="field" style="margin:0">
-          <label>🛡️ Privacy Policy</label>
+          <label>Privacy Policy</label>
           <textarea id="leg-priv" rows="16" style="font-family:inherit;line-height:1.5">${esc(data.privacy || '')}</textarea>
         </div>
       </div>
-      ${has('legal.edit') ? '<button class="btn-grad" id="leg-save" style="width:100%">💾 Save &amp; Publish Terms &amp; Privacy</button>' : ''}
+      ${has('legal.edit') ? '<button class="btn-grad" id="leg-save" style="width:100%">Save &amp; Publish Terms &amp; Privacy</button>' : ''}
     </div>`;
 
   if ($('#leg-save')) {

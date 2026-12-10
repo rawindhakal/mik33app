@@ -12,6 +12,7 @@ import 'hub_screen.dart';
 import 'profile_screen.dart';
 import 'rooms_screen.dart';
 import 'store_screen.dart';
+import '../widgets/mig_icons.dart';
 
 /// mig33 v2 Mobile Shell — exact layout & placements from the 22 reference screenshots:
 /// - Curved gradient header (mig33 Blue default + 5 user-selectable Theme Colors + Night View)
@@ -160,7 +161,7 @@ class _MainShellState extends State<MainShell> {
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
-                            child: const Icon(Icons.menu_rounded, color: Colors.white, size: 23),
+                            child: const MigIcon('menu', color: Colors.white, size: 23),
                           ),
                         ),
                         GestureDetector(
@@ -177,7 +178,7 @@ class _MainShellState extends State<MainShell> {
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
-                                child: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 22),
+                                child: const MigIcon('bell', color: Colors.white, size: 22),
                               ),
                               if (app.unreadAlerts > 0)
                                 Positioned(
@@ -221,13 +222,13 @@ class _MainShellState extends State<MainShell> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            _pillTab(0, Icons.home_outlined, Icons.home_rounded, 'Home', !inChatRoom && curTab == 0, pal, acc),
+                            _pillTab(0, 'home', 'Home', !inChatRoom && curTab == 0, pal, acc),
                             const SizedBox(width: 4),
-                            _pillTab(1, Icons.people_outline_rounded, Icons.people_alt_rounded, 'Friends', !inChatRoom && curTab == 1, pal, acc),
+                            _pillTab(1, 'friends', 'Friends', !inChatRoom && curTab == 1, pal, acc),
                             const SizedBox(width: 4),
-                            _pillTab(2, Icons.forum_outlined, Icons.forum_rounded, 'Chatrooms', !inChatRoom && curTab == 2, pal, acc),
+                            _pillTab(2, 'rooms', 'Chatrooms', !inChatRoom && curTab == 2, pal, acc),
                             const SizedBox(width: 4),
-                            _pillTab(3, Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chats', !inChatRoom && curTab == 3, pal, acc, hasDot: openRooms.isNotEmpty, dotRed: hasUnreadChats),
+                            _pillTab(3, 'chats', 'Chats', !inChatRoom && curTab == 3, pal, acc, hasDot: openRooms.isNotEmpty, dotRed: hasUnreadChats),
                             if (openRooms.isNotEmpty) ...[
                               Container(width: 1, height: 22, margin: const EdgeInsets.symmetric(horizontal: 6), color: pal.border),
                               for (int i = 0; i < openRooms.length; i++)
@@ -361,8 +362,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _pillTab(
     int idx,
-    IconData icon,
-    IconData activeIcon,
+    String icon,
     String label,
     bool active,
     MigPalette pal,
@@ -388,7 +388,7 @@ class _MainShellState extends State<MainShell> {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(active ? activeIcon : icon, size: 19, color: active ? Colors.white : pal.muted),
+                MigIcon(icon, size: 20, color: active ? Colors.white : pal.muted),
                 if (active) ...[
                   const SizedBox(width: 6),
                   Text(
@@ -484,7 +484,7 @@ class _MigDrawerState extends State<MigDrawer> {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(9)),
-                child: Text(icon, style: const TextStyle(fontSize: 15)),
+                child: MigIcon(icon, size: 18, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: pal.ink))),
@@ -574,7 +574,7 @@ class _MigDrawerState extends State<MigDrawer> {
                       ),
                       GestureDetector(
                         onTap: _saveStatus,
-                        child: const Icon(Icons.edit_rounded, color: Colors.white, size: 16),
+                        child: const MigIcon('edit', color: Colors.white, size: 16),
                       ),
                     ],
                   ),
@@ -616,7 +616,7 @@ class _MigDrawerState extends State<MigDrawer> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('🥚 Level ${u.level}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12.5)),
+                    Text('Level ${u.level}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12.5)),
                     Text('$xpLeft XP to Lv ${u.level + 1}', style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ],
                 ),
@@ -654,7 +654,7 @@ class _MigDrawerState extends State<MigDrawer> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('☀️ Daily Rewards · 🔥 ${rwStreak}d', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            Text('Daily Rewards · 🔥 ${rwStreak}d', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
                             Text('$rwClaimed / $rwMax', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
                           ],
                         ),
@@ -682,7 +682,7 @@ class _MigDrawerState extends State<MigDrawer> {
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
               children: [
                 cardGroup([
-                  navRow('🛒', const Color(0xFF0EA5E9), 'Store & Rewards', () {
+                  navRow('store', const Color(0xFF0EA5E9), 'Store & Rewards', () {
                     app.storeInitialTab = 3;
                     widget.onNavigate(Scaffold(
                       appBar: AppBar(title: const Text('Store & Rewards'), backgroundColor: acc.primary),
@@ -695,7 +695,7 @@ class _MigDrawerState extends State<MigDrawer> {
                         decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(999)),
                         child: Text('💳 ${u.mikCredit}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: acc.dark)),
                       )),
-                  navRow('🎨', const Color(0xFFF97316), 'Avatar Maker', () {
+                  navRow('palette', const Color(0xFFF97316), 'Avatar Maker', () {
                     app.storeInitialTab = 0;
                     widget.onNavigate(Scaffold(
                       appBar: AppBar(title: const Text('Avatar Maker'), backgroundColor: acc.primary),
@@ -703,18 +703,18 @@ class _MigDrawerState extends State<MigDrawer> {
                       body: StoreScreen(app: app),
                     ));
                   }),
-                  navRow('👥', const Color(0xFF3B82F6), 'Peoples', () => widget.onNavigate(PeoplesScreen(app: app))),
-                  navRow('🏆', const Color(0xFFF59E0B), 'Leaderboards', () => widget.onNavigate(LeaderboardsV2Screen(app: app))),
-                  navRow('📢', const Color(0xFF14B8A6), 'Announcements', () => widget.onNavigate(AnnouncementsScreen(app: app))),
+                  navRow('friends', const Color(0xFF3B82F6), 'Peoples', () => widget.onNavigate(PeoplesScreen(app: app))),
+                  navRow('trophy', const Color(0xFFF59E0B), 'Leaderboards', () => widget.onNavigate(LeaderboardsV2Screen(app: app))),
+                  navRow('megaphone', const Color(0xFF14B8A6), 'Announcements', () => widget.onNavigate(AnnouncementsScreen(app: app))),
                 ]),
                 Padding(padding: const EdgeInsets.fromLTRB(6, 14, 6, 6), child: Text('YOU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: pal.muted, letterSpacing: 0.7))),
                 cardGroup([
-                  navRow('👤', const Color(0xFF6366F1), 'My Profile', () => widget.onNavigate(Scaffold(
+                  navRow('user', const Color(0xFF6366F1), 'My Profile', () => widget.onNavigate(Scaffold(
                     appBar: AppBar(title: const Text('My Profile'), backgroundColor: acc.primary),
                     drawer: MigDrawer(app: app, onNavigate: widget.onNavigate),
                     body: ProfileScreen(app: app),
                   ))),
-                  navRow('💳', const Color(0xFF10B981), 'Transfer Credits', () => widget.onNavigate(TransferCreditsScreen(app: app)),
+                  navRow('wallet', const Color(0xFF10B981), 'Transfer Credits', () => widget.onNavigate(TransferCreditsScreen(app: app)),
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(color: const Color(0x2010B981), borderRadius: BorderRadius.circular(999)),
@@ -723,9 +723,9 @@ class _MigDrawerState extends State<MigDrawer> {
                 ]),
                 Padding(padding: const EdgeInsets.fromLTRB(6, 14, 6, 6), child: Text('HELP & SETTINGS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: pal.muted, letterSpacing: 0.7))),
                 cardGroup([
-                  navRow('⚙️', const Color(0xFF64748B), 'Settings', () => widget.onNavigate(SettingsV2Screen(app: app))),
-                  navRow('❓', const Color(0xFF0EA5E9), 'Help & Support', () => widget.onNavigate(HelpSupportScreen(app: app))),
-                  navRow('ℹ️', const Color(0xFF94A3B8), 'About', () => widget.onNavigate(AboutV2Screen(app: app))),
+                  navRow('settings', const Color(0xFF64748B), 'Settings', () => widget.onNavigate(SettingsV2Screen(app: app))),
+                  navRow('help', const Color(0xFF0EA5E9), 'Help & Support', () => widget.onNavigate(HelpSupportScreen(app: app))),
+                  navRow('scroll', const Color(0xFF94A3B8), 'About', () => widget.onNavigate(AboutV2Screen(app: app))),
                 ]),
                 const SizedBox(height: 14),
                 SizedBox(
@@ -735,7 +735,7 @@ class _MigDrawerState extends State<MigDrawer> {
                       Navigator.of(context).pop();
                       app.logout();
                     },
-                    icon: const Icon(Icons.logout_rounded, color: Color(0xFFDC2626), size: 18),
+                    icon: const MigIcon('logout', color: Color(0xFFDC2626), size: 18),
                     label: const Text('Log out', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800, fontSize: 14)),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: pal.card,

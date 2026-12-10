@@ -67,7 +67,7 @@ export async function renderAvatarMakerScreen(root) {
 
           <div class="v2-chip-scroll" style="margin-top:6px">
             <button class="v2-fchip ${packFilter === 'all' ? 'active' : ''}" data-pk="all">⊞ All packs</button>
-            <button class="v2-fchip ${packFilter === 'basics' ? 'active' : ''}" data-pk="basics">🗃 Basics</button>
+            <button class="v2-fchip ${packFilter === 'basics' ? 'active' : ''}" data-pk="basics">Basics</button>
           </div>
 
           <div class="v2-av-grid">

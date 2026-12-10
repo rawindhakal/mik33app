@@ -32,8 +32,8 @@ export async function renderHub(root) {
     <div class="v2-page">
       <div class="nx-stories" id="hm-stories" aria-label="Stories"></div>
       <div class="nx-daily">
-        <button class="v2-card nx-streak" id="hm-streak"><b>🔥 Daily streak</b><small>Loading…</small></button>
-        <button class="v2-card nx-tour-mini" id="hm-tour"><b>🏟️ Room vs Room</b><small>Loading…</small></button>
+        <button class="v2-card nx-streak" id="hm-streak"><b>Daily streak</b><small>Loading…</small></button>
+        <button class="v2-card nx-tour-mini" id="hm-tour"><b>Room vs Room</b><small>Loading…</small></button>
       </div>
       <!-- Social Post / Buzz Composer Card (matching background of Screenshot 1) -->
       <div class="v2-card v2-composer-card">
@@ -44,12 +44,12 @@ export async function renderHub(root) {
         </div>
         <div class="nx-draft hidden" id="hm-draft"><img alt="Photo to post"/><button class="btn-ghost btn-sm" id="hm-draft-x">Remove photo</button></div>
         <div class="v2-comp-shortcuts">
-          <button class="v2-comp-chip" id="hm-photo">📷 Photo</button>
-          <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this"><option value="friends">👥 Friends</option><option value="public">🌍 Everyone</option></select>
-          <button class="v2-comp-chip" id="hm-go-rewards">🎁 Daily Rewards</button>
-          <button class="v2-comp-chip" id="hm-go-leaders">🏆 Leaders</button>
-          <button class="v2-comp-chip" id="hm-go-announcements">📢 Announcements</button>
-          <button class="v2-comp-chip" id="hm-go-peoples">👥 Peoples</button>
+          <button class="v2-comp-chip" id="hm-photo">Photo</button>
+          <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this"><option value="friends">Friends</option><option value="public">Everyone</option></select>
+          <button class="v2-comp-chip" id="hm-go-rewards">Daily Rewards</button>
+          <button class="v2-comp-chip" id="hm-go-leaders">Leaders</button>
+          <button class="v2-comp-chip" id="hm-go-announcements">Announcements</button>
+          <button class="v2-comp-chip" id="hm-go-peoples">Peoples</button>
         </div>
       </div>
 
@@ -59,12 +59,12 @@ export async function renderHub(root) {
           <div class="v2-dl-title">📱 mig33 Android App <span class="v2-chip accent">${rel?.isBeta === false ? 'RELEASE' : 'BETA'} v${esc(rel?.version || '1.0.0-beta.4')}</span></div>
           <div class="v2-dl-sub">${rel?.apkSizeMb ? `${rel.apkSizeMb} MB · ` : ''}Direct APK download · Auto-updated on every build</div>
         </div>
-        <a class="v2-pill-btn primary" href="/api/releases/download/latest" download style="text-decoration:none">⬇️ APK</a>
+        <a class="v2-pill-btn primary" href="/api/releases/download/latest" download style="text-decoration:none">APK</a>
       </div>
 
       <!-- Feed Filter Chips -->
       <div class="v2-chip-scroll">
-        ${[['all', '⚡ All Feed'], ['post', '📣 Posts'], ['gift', '🎁 Gifts'], ['level', '⭐ Levels']].map(([k, lbl]) => `
+        ${[['all', 'All Feed'], ['post', 'Posts'], ['gift', 'Gifts'], ['level', 'Levels']].map(([k, lbl]) => `
           <button class="v2-fchip ${feedFilter === k ? 'active' : ''}" data-hf="${k}">${lbl}</button>`).join('')}
       </div>
 
@@ -127,7 +127,7 @@ async function loadDaily(root) {
   try {
     const t = await api.get('/community/tournament');
     const top = t.rooms[0];
-    $('#hm-tour', root).innerHTML = `<b>🏟️ Room vs Room</b><small>${top ? `🥇 ${esc(top.name)} · ${top.points} pts` : 'No leader yet'} · ${esc(timeLeft(t.endsAt))}</small>`;
+    $('#hm-tour', root).innerHTML = `<b>Room vs Room</b><small>${top ? `🥇 ${esc(top.name)} · ${top.points} pts` : 'No leader yet'} · ${esc(timeLeft(t.endsAt))}</small>`;
   } catch {}
 }
 

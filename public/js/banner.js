@@ -11,7 +11,7 @@ export function dmBanner({ from, text, onOpen }) {
   node = el(`<div class="nx-banner" role="status">
     <button class="nx-banner-main">
       <span class="nx-banner-ava">${esc(initial)}</span>
-      <span class="nx-banner-txt"><b>@${esc(from)}</b><span>${esc(text || '📷 Photo')}</span></span>
+      <span class="nx-banner-txt"><b>@${esc(from)}</b><span>${esc(text || 'Photo')}</span></span>
       <span class="nx-banner-cta">Reply</span>
     </button>
     <button class="nx-banner-x" aria-label="Dismiss">✕</button>

@@ -536,7 +536,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: [('all', 'All'), ('royale', '⚔️ Royale'), ('lowcard', '🃏 LowCard'), ('teenpatti', '👑 Teen Patti'), ('dice', '🎲 Dice')].map((f) {
+                    children: [('all', 'All'), ('royale', 'Royale'), ('lowcard', 'LowCard'), ('teenpatti', 'Teen Patti'), ('dice', 'Dice')].map((f) {
                       final active = _gameFilter == f.$1;
                       return Padding(
                         padding: const EdgeInsets.only(right: 8, bottom: 10),

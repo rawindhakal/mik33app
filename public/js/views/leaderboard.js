@@ -117,9 +117,9 @@ function paintOverview() {
       <div class="v2-page v2-sub-body">
         <div class="v2-chip-scroll">
           <button class="v2-fchip ${catFilter === 'all' ? 'active' : ''}" data-cf="all">⊞ All</button>
-          <button class="v2-fchip ${catFilter === 'gifts_rooms' ? 'active' : ''}" data-cf="gifts_rooms">🎁 Gifts &amp; rooms</button>
-          <button class="v2-fchip ${catFilter === 'games' ? 'active' : ''}" data-cf="games">🎮 Games</button>
-          <button class="v2-fchip ${catFilter === 'levels' ? 'active' : ''}" data-cf="levels">⭐ Levels</button>
+          <button class="v2-fchip ${catFilter === 'gifts_rooms' ? 'active' : ''}" data-cf="gifts_rooms">Gifts &amp; rooms</button>
+          <button class="v2-fchip ${catFilter === 'games' ? 'active' : ''}" data-cf="games">Games</button>
+          <button class="v2-fchip ${catFilter === 'levels' ? 'active' : ''}" data-cf="levels">Levels</button>
         </div>
 
         ${featured ? `

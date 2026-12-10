@@ -219,14 +219,16 @@ export function renderEmoticonsHtml(escapedHtml) {
   return out;
 }
 
+let lastTab = 'classic';
+
 // Popover emoticon & emoji picker anchored above the chat composer.
 export function openEmotePicker(anchor, onPick, ownedPacks = []) {
   document.querySelector('.emote-pop')?.remove();
   const ownedSet = new Set(ownedPacks);
-  let activeTab = 'classic';
+  let activeTab = lastTab;
 
   const pop = el(`<div class="emote-pop">
-    <div class="emote-tabs" data-etabs></div>
+    <div class="emote-head"><div class="emote-tabs" data-etabs></div><button type="button" class="emote-x" data-ex aria-label="Close emoticons">✕</button></div>
     <div class="emote-grid" data-egrid></div>
   </div>`);
   document.body.appendChild(pop);
@@ -246,7 +248,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = []) {
     ).join('');
     $$('[data-et]', tHost).forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
-      activeTab = b.dataset.et;
+      activeTab = lastTab = b.dataset.et;
       render();
     }));
 
@@ -268,11 +270,17 @@ export function openEmotePicker(anchor, onPick, ownedPacks = []) {
     $$('[data-ins]', gHost).forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
       onPick(b.dataset.ins);
-      pop.remove();
     }));
   };
 
   render();
+  const close = () => { pop.remove(); document.removeEventListener('click', outside); };
+  $('[data-ex]', pop).onclick = (e) => { e.stopPropagation(); close(); };
+  function outside(e) {
+    if (!pop.isConnected) return close();
+    // Typing in the message box keeps the picker open.
+    if (!pop.contains(e.target) && e.target !== anchor && !e.target.closest('input[data-input]')) close();
+  }
 
   // Position neatly above the anchor button
   const r = anchor.getBoundingClientRect();
@@ -281,10 +289,5 @@ export function openEmotePicker(anchor, onPick, ownedPacks = []) {
   pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
   pop.style.bottom = `${Math.max(12, window.innerHeight - r.top + 8)}px`;
 
-  setTimeout(() => document.addEventListener('click', function h(e) {
-    if (!pop.contains(e.target) && e.target !== anchor) {
-      pop.remove();
-      document.removeEventListener('click', h);
-    }
-  }), 0);
+  setTimeout(() => document.addEventListener('click', outside), 0);
 }

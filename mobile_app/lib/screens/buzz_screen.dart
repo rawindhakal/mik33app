@@ -19,13 +19,13 @@ class _BuzzScreenState extends State<BuzzScreen> {
   String _filter = 'all';
 
   static const _filters = [
-    ('all', '⚡ All'),
-    ('friends', '👥 Friends'),
-    ('photos', '📷 Photos'),
-    ('gift', '🎁 Gifts'),
-    ('game', '🏆 Wins'),
-    ('level', '⭐ Levels'),
-    ('post', '📣 Shoutouts'),
+    ('all', 'All'),
+    ('friends', 'Friends'),
+    ('photos', 'Photos'),
+    ('gift', 'Gifts'),
+    ('game', 'Wins'),
+    ('level', 'Levels'),
+    ('post', 'Shoutouts'),
   ];
 
   @override
@@ -84,7 +84,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
               children: [
                 Row(
                   children: [
-                    Text('⚡ Live Buzz', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink)),
+                    Text('Live Buzz', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text('Gifts, wins & updates', style: TextStyle(fontSize: 12, color: pal.muted)),

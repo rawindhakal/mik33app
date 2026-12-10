@@ -1,3 +1,4 @@
+import { hydrateIcons } from './icons.js';
 import { api, auth, collectClientMeta } from './api.js';
 import { $, $$, el, esc, avatarHtml, toast } from './ui.js';
 import { initTheme } from './theme.js';
@@ -43,7 +44,7 @@ async function loadReleaseInfo() {
     State.release = r;
     const badge = $('#auth-beta-badge');
     if (badge && r?.version) {
-      badge.textContent = `${r.isBeta ? '🧪 BETA RELEASE' : '🚀 RELEASE'} · v${r.version}`;
+      badge.textContent = `${r.isBeta ? 'BETA RELEASE' : 'RELEASE'} · v${r.version}`;
     }
     const meta = $('#auth-dl-meta');
     if (meta && r?.version) {
@@ -147,6 +148,7 @@ async function onAuthed(user) {
     tournament: renderTournament,
     room: (elm, tab) => mountRoomView(elm, tab.room),
   };
+  hydrateIcons();
   Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
 
   // Pinned 4 primary pill tabs: Home, Friends, Chatrooms, Chats (Screenshots 3-10)
@@ -430,7 +432,7 @@ function showOfflineDMs(list) {
   const root = $('#modal-root');
   const bg = el(`
     <div class="modal-bg"><div class="modal">
-      <h3>💬 Messages while you were away</h3>
+      <h3>Messages while you were away</h3>
       <div class="flex-col" style="max-height:50vh;overflow-y:auto">
         ${list.map((m) => `
           <div class="card" style="padding:10px">

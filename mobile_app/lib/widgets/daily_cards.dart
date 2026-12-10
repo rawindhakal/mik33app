@@ -14,7 +14,7 @@ class DailyCards extends StatefulWidget {
 }
 
 class _DailyCardsState extends State<DailyCards> {
-  String _streakTitle = '🔥 Daily streak';
+  String _streakTitle = 'Daily streak';
   String _streakSub = 'Loading…';
   String _tourSub = 'Loading…';
 
@@ -76,7 +76,7 @@ class _DailyCardsState extends State<DailyCards> {
       children: [
         card(_streakTitle, _streakSub, widget.onOpenRewards),
         const SizedBox(width: 8),
-        card('🏟️ Room vs Room', _tourSub, () async {
+        card('Room vs Room', _tourSub, () async {
           await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TournamentScreen(app: widget.app)));
           _load();
         }),

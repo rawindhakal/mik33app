@@ -230,7 +230,7 @@ class _WorldScreenState extends State<WorldScreen> with SingleTickerProviderStat
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Text('🏆 Top Game Winners', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: pal.brandText)),
+          Text('Top Game Winners', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: pal.brandText)),
           const SizedBox(height: 6),
           if (_gameBoard.isEmpty)
             Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('No game winners yet.', style: TextStyle(color: pal.muted))))
@@ -249,7 +249,7 @@ class _WorldScreenState extends State<WorldScreen> with SingleTickerProviderStat
               );
             }),
           const SizedBox(height: 14),
-          Text('💝 Top Gift Senders', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: pal.brandText)),
+          Text('Top Gift Senders', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: pal.brandText)),
           const SizedBox(height: 6),
           if (_giftSenders.isEmpty)
             Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('No gift senders yet.', style: TextStyle(color: pal.muted))))
@@ -268,7 +268,7 @@ class _WorldScreenState extends State<WorldScreen> with SingleTickerProviderStat
               );
             }),
           const SizedBox(height: 14),
-          Text('🏅 Top Gift Receivers', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: pal.brandText)),
+          Text('Top Gift Receivers', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: pal.brandText)),
           const SizedBox(height: 6),
           if (_giftReceivers.isEmpty)
             Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('No gift receivers yet.', style: TextStyle(color: pal.muted))))
@@ -505,7 +505,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                                 runSpacing: 6,
                                                 children: [
                                                   if (a.type == 'friend_request' && pending && reqId != null) ...[
-                                                    _actBtn('✓ Accept', MigColors.online, () async {
+                                                    _actBtn('Accept', MigColors.online, () async {
                                                       try {
                                                         await widget.app.api.post('/friends/accept', {'reqId': reqId});
                                                         await widget.app.markAlertRead(a.id);
@@ -517,7 +517,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                                       }
                                                     }),
                                                     if (fromId != null)
-                                                      _actBtn('✕ Decline', pal.muted, () async {
+                                                      _actBtn('Decline', pal.muted, () async {
                                                         try {
                                                           await widget.app.api.post('/friends/remove', {'userId': fromId});
                                                           await widget.app.markAlertRead(a.id);
@@ -530,31 +530,31 @@ class _AlertsScreenState extends State<AlertsScreen> {
                                                       }, outlined: true, pal: pal),
                                                   ],
                                                   if ((a.type == 'friend_accept' || a.type == 'dm') && fromId != null)
-                                                    _actBtn('💬 Message', MigColors.brand, () {
+                                                    _actBtn('Message', MigColors.brand, () {
                                                       widget.app.markAlertRead(a.id);
                                                       Navigator.pop(context);
                                                       widget.app.openDmWith(fromId);
                                                     }),
                                                   if ((a.type == 'gift' || a.type == 'mention') && roomId != null)
-                                                    _actBtn('💬 Open Room', MigColors.brand, () {
+                                                    _actBtn('Open Room', MigColors.brand, () {
                                                       widget.app.markAlertRead(a.id);
                                                       Navigator.pop(context);
                                                       widget.app.openRoomById(roomId);
                                                     }),
                                                   if (a.type == 'credit' || a.type == 'level_up')
-                                                    _actBtn(a.type == 'credit' ? '💳 Wallet' : '🏅 Profile', MigColors.brand, () {
+                                                    _actBtn(a.type == 'credit' ? 'Wallet' : 'Profile', MigColors.brand, () {
                                                       widget.app.markAlertRead(a.id);
                                                       Navigator.pop(context);
                                                       widget.app.selectBottomTab(6);
                                                     }),
                                                   if (a.type == 'buzz_like')
-                                                    _actBtn('⚡ Buzz', MigColors.orange, () {
+                                                    _actBtn('Buzz', MigColors.orange, () {
                                                       widget.app.markAlertRead(a.id);
                                                       Navigator.pop(context);
                                                       widget.app.selectBottomTab(2);
                                                     }),
                                                   if (fromId != null)
-                                                    _actBtn('👤 Profile', pal.brandText, () {
+                                                    _actBtn('Profile', pal.brandText, () {
                                                       widget.app.markAlertRead(a.id);
                                                       showUserProfileSheet(context, widget.app, fromId);
                                                     }, outlined: true, pal: pal),

@@ -19,7 +19,7 @@ export async function renderTournament(root) {
   root.innerHTML = `
     <div class="v2-page">
       <div class="v2-card nx-tour-hero">
-        <b>🏟️ Room vs Room</b><span>${esc(timeLeft(t.endsAt))}</span>
+        <b>Room vs Room</b><span>${esc(timeLeft(t.endsAt))}</span>
         <p>Play games in a room to score for it: 1 point a round, 2 more for a win (up to 60 a day per room).
           Each player with ${t.minPoints}+ points in a top-3 room gets ${t.prizes.map((p) => p.toLocaleString()).join(' / ')} 💳.</p>
       </div>

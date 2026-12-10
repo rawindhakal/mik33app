@@ -26,12 +26,12 @@ export async function renderMarket(main) {
       <span class="spacer"></span>
       <button class="btn-ghost btn-sm" data-open-drawer title="Menu">☰</button>
       <div class="pill-row">
-        <button class="btn-ghost btn-sm" data-st="maker">🎨 Avatar Maker</button>
-        <button class="btn-ghost btn-sm" data-st="frames">🖼️ Frames</button>
-        <button class="btn-ghost btn-sm" data-st="avatar">👕 Wardrobe</button>
-        <button class="btn-ghost btn-sm" data-st="emotes">😎 Emotes</button>
-        <button class="btn-ghost btn-sm" data-st="gifts">🎁 Gifts</button>
-        <button class="btn-ghost btn-sm" data-st="rewards">☀️ Daily Rewards</button>
+        <button class="btn-ghost btn-sm" data-st="maker">Avatar Maker</button>
+        <button class="btn-ghost btn-sm" data-st="frames">Frames</button>
+        <button class="btn-ghost btn-sm" data-st="avatar">Wardrobe</button>
+        <button class="btn-ghost btn-sm" data-st="emotes">Emotes</button>
+        <button class="btn-ghost btn-sm" data-st="gifts">Gifts</button>
+        <button class="btn-ghost btn-sm" data-st="rewards">Daily Rewards</button>
       </div>
     </div>
     <div class="view-body" id="store-body"><div class="muted">Loading store…</div></div>`;
@@ -88,7 +88,7 @@ function paintFrames(body) {
             <h3>${f.icon} ${esc(f.name)}</h3>
             <div class="muted" style="margin-bottom:10px">${isOwned ? 'Owned' : `💳 ${f.price.toLocaleString()} migCredit`}</div>
             ${isEq
-              ? '<button class="btn-ok btn-sm" disabled style="width:100%">✓ Equipped</button>'
+              ? '<button class="btn-ok btn-sm" disabled style="width:100%">Equipped</button>'
               : isOwned
               ? `<button class="btn-cyan btn-sm" data-equip="${f.code}" style="width:100%">Equip Frame</button>`
               : `<button class="btn-primary btn-sm" data-buy-type="frame" data-buy-code="${f.code}" style="width:100%">Buy · ${f.price}</button>`}
@@ -113,7 +113,7 @@ function paintAvatarItems(body) {
   body.innerHTML = `
     <div class="row-between" style="margin-bottom:12px">
       <div class="muted">Unlock premium outfits, headgear, pets, props &amp; scenes for the <b>Avatar Maker</b>!</div>
-      <button class="btn-cyan btn-sm" id="go-maker">🎨 Open Avatar Maker</button>
+      <button class="btn-cyan btn-sm" id="go-maker">Open Avatar Maker</button>
     </div>
     <div class="grid">
       ${catalog.avatarItems.map((it) => {
@@ -124,7 +124,7 @@ function paintAvatarItems(body) {
             <h3>${esc(it.name)}</h3>
             <div class="muted" style="font-size:12px;margin-bottom:10px">${esc(it.category)} · ${isOwned ? 'Unlocked' : `💳 ${it.price}`}</div>
             ${isOwned
-              ? '<button class="btn-ok btn-sm" disabled style="width:100%">✓ Owned</button>'
+              ? '<button class="btn-ok btn-sm" disabled style="width:100%">Owned</button>'
               : `<button class="btn-primary btn-sm" data-buy-type="avatar_item" data-buy-code="${it.code}" style="width:100%">Unlock · ${it.price}</button>`}
           </div>`;
       }).join('')}
@@ -146,7 +146,7 @@ function paintEmotes(body) {
             <h3>${esc(p.name)}</h3>
             <div class="muted" style="font-size:12px;margin-bottom:10px">${p.count} emoticons · ${p.free ? 'Free' : `💳 ${p.price}`}</div>
             ${isOwned
-              ? '<button class="btn-ok btn-sm" disabled style="width:100%">✓ Available in Chat</button>'
+              ? '<button class="btn-ok btn-sm" disabled style="width:100%">Available in Chat</button>'
               : `<button class="btn-primary btn-sm" data-buy-type="emote_pack" data-buy-code="${p.code}" style="width:100%">Unlock Pack · ${p.price}</button>`}
           </div>`;
       }).join('')}
@@ -192,12 +192,12 @@ async function paintRewards(body) {
       <div class="rw-hero">
         <div class="row-between" style="gap:10px;flex-wrap:wrap">
           <div>
-            <div class="rw-hero-badge">☀️ DAILY ACTIVITY REWARDS · ${esc(data.today)}</div>
+            <div class="rw-hero-badge">DAILY ACTIVITY REWARDS · ${esc(data.today)}</div>
             <h3 style="margin:4px 0 2px;color:#fff;font-size:18px">Earn up to ${(data.dailyMax || 1000000).toLocaleString()} Coins Daily!</h3>
             <div style="font-size:12.5px;color:rgba(255,255,255,.9)">Claimed today: <b>${(data.dailyClaimed || 0).toLocaleString()} / ${(data.dailyMax || 1000000).toLocaleString()} 💳</b> · 🔥 ${data.streak?.days || 1}-day streak</div>
           </div>
           ${claimableBundleCount > 0
-            ? `<button class="rw-claim-all" id="rw-claim-all">✨ Claim All Ready (${claimableBundleCount})</button>`
+            ? `<button class="rw-claim-all" id="rw-claim-all">Claim All Ready (${claimableBundleCount})</button>`
             : '<span class="rw-hero-pill">Keep playing to unlock more!</span>'}
         </div>
         <div class="rw-track"><div class="rw-fill" style="width:${dailyPct}%"></div></div>
@@ -207,7 +207,7 @@ async function paintRewards(body) {
       <div class="rw-top-grid">
         <div class="card rw-spin-card">
           <div class="row-between" style="margin-bottom:6px">
-            <h4 style="margin:0">🎡 Free Daily Lucky Spin</h4>
+            <h4 style="margin:0">Free Daily Lucky Spin</h4>
             <span class="rw-tag">${data.spin?.claimed ? 'Used Today' : '1 Free Spin'}</span>
           </div>
           <div class="muted" style="font-size:12px;margin-bottom:8px">Win <b>25,000 to 500,000</b> bonus coins every single day!</div>
@@ -215,7 +215,7 @@ async function paintRewards(body) {
             ${(data.spin?.prizes || []).map((p, idx) => `<span class="rw-sp-pill ${data.spin?.claimed && data.spin?.lastWin === p.amount ? 'hit' : ''}" data-sp="${idx}">${esc(p.label)}</span>`).join('')}
           </div>
           <button class="${data.spin?.claimed ? 'btn-ghost' : 'btn-primary'}" id="rw-spin-btn" style="width:100%;margin-top:8px" ${data.spin?.claimed ? 'disabled' : ''}>
-            ${data.spin?.claimed ? `✓ Won ${(data.spin.lastWin || 0).toLocaleString()} coins today` : '🎰 Spin Now (FREE!)'}
+            ${data.spin?.claimed ? `Won ${(data.spin.lastWin || 0).toLocaleString()} coins today` : 'Spin Now (FREE!)'}
           </button>
         </div>
 
@@ -234,13 +234,13 @@ async function paintRewards(body) {
             }).join('')}
           </div>
           <button class="${data.streak?.claimed ? 'btn-ghost' : 'btn-primary'}" data-claim="streak_bonus" style="width:100%;margin-top:8px" ${data.streak?.claimed ? 'disabled' : ''}>
-            ${data.streak?.claimed ? '✓ Streak Bonus Claimed Today' : `🔥 Claim Day ${data.streak?.dayInCycle || 1} (+${(data.streak?.reward || 0).toLocaleString()} 💳)`}
+            ${data.streak?.claimed ? 'Streak Bonus Claimed Today' : `Claim Day ${data.streak?.dayInCycle || 1} (+${(data.streak?.reward || 0).toLocaleString()} 💳)`}
           </button>
         </div>
       </div>
 
       <!-- Daily Activity Missions -->
-      <h4 class="rw-sec-hd">⚡ Today's Activity Missions</h4>
+      <h4 class="rw-sec-hd">Today's Activity Missions</h4>
       <div class="flex-col" style="margin-bottom:16px">
         ${(data.missions || []).map((m) => {
           const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
@@ -256,7 +256,7 @@ async function paintRewards(body) {
                 </div>
               </div>
               ${m.claimed
-                ? '<button class="btn-ghost btn-sm" disabled>✓ Claimed</button>'
+                ? '<button class="btn-ghost btn-sm" disabled>Claimed</button>'
                 : m.ready
                 ? `<button class="btn-primary btn-sm" data-claim="${m.code}">Claim +${fmtK(m.reward)}</button>`
                 : '<button class="btn-ghost btn-sm" disabled>In progress</button>'}
@@ -265,7 +265,7 @@ async function paintRewards(body) {
       </div>
 
       <!-- One-Time Milestone Rewards -->
-      <h4 class="rw-sec-hd">🏅 Bonus Milestone Rewards (Up to 1,200,000 Coins)</h4>
+      <h4 class="rw-sec-hd">Bonus Milestone Rewards (Up to 1,200,000 Coins)</h4>
       <div class="flex-col">
         ${(data.milestones || []).map((m) => {
           const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
@@ -281,7 +281,7 @@ async function paintRewards(body) {
                 </div>
               </div>
               ${m.claimed
-                ? '<button class="btn-ghost btn-sm" disabled>✓ Claimed</button>'
+                ? '<button class="btn-ghost btn-sm" disabled>Claimed</button>'
                 : m.ready
                 ? `<button class="btn-primary btn-sm" data-claim="${m.code}">Claim +${fmtK(m.reward)}</button>`
                 : '<button class="btn-ghost btn-sm" disabled>Locked</button>'}
@@ -306,7 +306,7 @@ async function paintRewards(body) {
     if (spinBtn && !data.spin?.claimed) {
       spinBtn.onclick = async () => {
         spinBtn.disabled = true;
-        spinBtn.textContent = '🎰 Spinning…';
+        spinBtn.textContent = 'Spinning…';
         const pills = $$('[data-sp]', body);
         let idx = 0;
         const anim = setInterval(() => {
@@ -324,7 +324,7 @@ async function paintRewards(body) {
           clearInterval(anim);
           toast(e.message, 'err');
           spinBtn.disabled = false;
-          spinBtn.textContent = '🎰 Spin Now (FREE!)';
+          spinBtn.textContent = 'Spin Now (FREE!)';
         }
       };
     }

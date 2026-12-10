@@ -37,7 +37,7 @@ async function loadContests() {
       tickTimer = setInterval(() => {
         if (!container?.isConnected) { clearInterval(tickTimer); tickTimer = null; return; }
         $$('[data-ends]', container).forEach((el) => {
-          el.textContent = `⏱ Ends in ${formatCountdown(el.dataset.ends)}`;
+          el.textContent = `Ends in ${formatCountdown(el.dataset.ends)}`;
         });
       }, 1000);
     }
@@ -59,8 +59,8 @@ function contestCardHtml(c) {
   const statusPill = c.status === 'live'
     ? '<span class="v2-ct-pill live">● Live</span>'
     : c.status === 'upcoming'
-      ? '<span class="v2-ct-pill up">🕒 Upcoming</span>'
-      : '<span class="v2-ct-pill end">🏳️ Ended</span>';
+      ? '<span class="v2-ct-pill up">Upcoming</span>'
+      : '<span class="v2-ct-pill end">Ended</span>';
 
   return `
     <div class="v2-card v2-ct-card">
@@ -69,10 +69,10 @@ function contestCardHtml(c) {
         <div class="v2-ct-banner-pills">
           ${statusPill}
           ${c.status === 'live'
-            ? `<span class="v2-ct-pill time" data-ends="${esc(c.endsAt)}">⏱ Ends in ${formatCountdown(c.endsAt)}</span>`
+            ? `<span class="v2-ct-pill time" data-ends="${esc(c.endsAt)}">Ends in ${formatCountdown(c.endsAt)}</span>`
             : c.status === 'upcoming'
-              ? '<span class="v2-ct-pill time">🕒 Starting soon</span>'
-              : '<span class="v2-ct-pill time">⏱ Completed</span>'}
+              ? '<span class="v2-ct-pill time">Starting soon</span>'
+              : '<span class="v2-ct-pill time">Completed</span>'}
         </div>
       </div>
       <div class="v2-ct-body">
@@ -116,10 +116,10 @@ function paint() {
 
       <div class="v2-page v2-sub-body">
         <div class="v2-chip-scroll">
-          <button class="v2-fchip ${filter === 'all' ? 'active' : ''}" data-cf="all">🏆 All</button>
-          <button class="v2-fchip ${filter === 'live' ? 'active' : ''}" data-cf="live">⚡ Live <span>${live.length}</span></button>
-          <button class="v2-fchip ${filter === 'upcoming' ? 'active' : ''}" data-cf="upcoming">🕒 Upcoming <span>${upcoming.length}</span></button>
-          <button class="v2-fchip ${filter === 'ended' ? 'active' : ''}" data-cf="ended">🏳️ Ended</button>
+          <button class="v2-fchip ${filter === 'all' ? 'active' : ''}" data-cf="all">All</button>
+          <button class="v2-fchip ${filter === 'live' ? 'active' : ''}" data-cf="live">Live <span>${live.length}</span></button>
+          <button class="v2-fchip ${filter === 'upcoming' ? 'active' : ''}" data-cf="upcoming">Upcoming <span>${upcoming.length}</span></button>
+          <button class="v2-fchip ${filter === 'ended' ? 'active' : ''}" data-cf="ended">Ended</button>
         </div>
 
         ${(filter === 'all' || filter === 'live') && live.length ? `

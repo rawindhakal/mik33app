@@ -116,3 +116,10 @@
 - `origin` is https://github.com/rawindhakal/mik33app.git. The old server password was scrubbed from all history before the first push (commit hashes changed; backup bundle kept outside the repo).
 - `scripts/release.sh` refuses to run if GitHub is ahead, adds a `CHANGELOG.md` entry, then pushes `main`, the tag and a GitHub release with the APK.
 - `scripts/hotfix.sh` requires a clean, synced tree and pushes before deploying. The server's `REVISION` file names the commit it runs.
+
+### 2026-12-10 — Camera, story radar, icon set, admin refresh
+- Gift button moved from the message box to the room header; the emoticon picker stays open while picking.
+- `scripts/gen-icons.py` draws mig33's own icons for web (`public/js/icons.js`) and Android (`widgets/mig_icons.dart`); emoji removed from UI labels.
+- In-app camera with eight colour filters on web (WebGL) and Android (`camera` plugin). `camera=(self)` allowed in Permissions-Policy.
+- Stories take an optional location, rounded to about 1 km and visible to friends only; "Story radar" plots them relative to the viewer, whose position is never sent.
+- Admin panel: icon sidebar, new depth, type and motion styling.

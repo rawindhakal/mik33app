@@ -83,18 +83,18 @@ class _HubScreenState extends State<HubScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _shortcutChip(pal, '🎁 Daily Rewards', () {
+                      _shortcutChip(pal, 'Daily Rewards', () {
                         app.storeInitialTab = 3;
                         Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store & Rewards'), backgroundColor: acc.primary), body: StoreScreen(app: app)),
                         ));
                       }),
                       const SizedBox(width: 6),
-                      _shortcutChip(pal, '🏆 Leaders', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeaderboardsV2Screen(app: app)))),
+                      _shortcutChip(pal, 'Leaders', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeaderboardsV2Screen(app: app)))),
                       const SizedBox(width: 6),
-                      _shortcutChip(pal, '📢 Announcements', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementsScreen(app: app)))),
+                      _shortcutChip(pal, 'Announcements', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementsScreen(app: app)))),
                       const SizedBox(width: 6),
-                      _shortcutChip(pal, '👥 Peoples', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PeoplesScreen(app: app)))),
+                      _shortcutChip(pal, 'Peoples', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PeoplesScreen(app: app)))),
                     ],
                   ),
                 ),
@@ -107,7 +107,7 @@ class _HubScreenState extends State<HubScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [('all', '⚡ All Feed'), ('friends', '👥 Friends'), ('photos', '📷 Photos'), ('post', '📣 Posts'), ('gift', '🎁 Gifts'), ('level', '⭐ Levels')].map((f) {
+              children: [('all', 'All Feed'), ('friends', 'Friends'), ('photos', 'Photos'), ('post', 'Posts'), ('gift', 'Gifts'), ('level', 'Levels')].map((f) {
                 final active = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 7),

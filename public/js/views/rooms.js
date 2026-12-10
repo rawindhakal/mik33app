@@ -1,5 +1,6 @@
 // Chatrooms Discovery Tab — exact layout & 6 subtabs from Screenshots 4–10, in mig33 theme.
 // Subtabs: ✨ For you | 🎮 Games | 🛡️ Official | 🌐 Countries | 🔥 Popular | 👤 Mine (Starred)
+import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -40,7 +41,7 @@ export async function renderRooms(root) {
   root.innerHTML = `
     <div class="v2-page v2-rooms-page">
       <div class="v2-search-wrap">
-        <span class="v2-search-ic">🔍</span>
+        <span class="v2-search-ic">${icon('search', 16)}</span>
         <input id="rm-search" class="v2-search-in" placeholder="Search chatrooms…" value="${esc(searchQ)}" autocomplete="off"/>
       </div>
 
@@ -89,13 +90,13 @@ function isRoomOpen(roomId) {
 }
 
 function roomAvatarTile(r) {
-  const icon = r.countryFlag || r.icon || '';
-  if (r.gameTag?.code === 'royale') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff">⚔️</div>`;
-  if (r.gameTag?.code === 'lowcard') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff">🃏</div>`;
-  if (r.gameTag?.code === 'teenpatti') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff">👑</div>`;
-  if (r.gameTag?.code === 'dice') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#10b981,#047857);color:#fff">🎲</div>`;
-  if (r.gameTag?.code === 'cricket') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#059669,#065f46);color:#fff">🏏</div>`;
-  if (icon && icon !== '💬') return `<div class="v2-rm-tile soft">${esc(icon)}</div>`;
+  const mark = r.countryFlag || r.icon || '';
+  if (r.gameTag?.code === 'royale') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff">${icon('swords', 24)}</div>`;
+  if (r.gameTag?.code === 'lowcard') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff">${icon('cards', 24)}</div>`;
+  if (r.gameTag?.code === 'teenpatti') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff">${icon('crown', 24)}</div>`;
+  if (r.gameTag?.code === 'dice') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#10b981,#047857);color:#fff">${icon('dice', 24)}</div>`;
+  if (r.gameTag?.code === 'cricket') return `<div class="v2-rm-tile" style="background:linear-gradient(135deg,#059669,#065f46);color:#fff">${icon('bat', 24)}</div>`;
+  if (mark && mark !== '💬') return `<div class="v2-rm-tile soft">${esc(mark)}</div>`;
   const ch = (r.name || 'R').trim().charAt(0).toUpperCase();
   return `<div class="v2-rm-tile letter">${esc(ch)}</div>`;
 }
@@ -244,10 +245,10 @@ function paintBody() {
     body.innerHTML = `
       <div class="v2-chip-scroll">
         <button class="v2-fchip ${gameFilter === 'all' ? 'active' : ''}" data-gf="all">All</button>
-        <button class="v2-fchip ${gameFilter === 'royale' ? 'active' : ''}" data-gf="royale">⚔️ Royale Battle <span>${counts.royale}</span></button>
-        <button class="v2-fchip ${gameFilter === 'lowcard' ? 'active' : ''}" data-gf="lowcard">🃏 LowCard <span>${counts.lowcard}</span></button>
-        <button class="v2-fchip ${gameFilter === 'teenpatti' ? 'active' : ''}" data-gf="teenpatti">👑 Teen Patti <span>${counts.teenpatti}</span></button>
-        <button class="v2-fchip ${gameFilter === 'dice' ? 'active' : ''}" data-gf="dice">🎲 Dice <span>${counts.dice}</span></button>
+        <button class="v2-fchip ${gameFilter === 'royale' ? 'active' : ''}" data-gf="royale">Royale Battle <span>${counts.royale}</span></button>
+        <button class="v2-fchip ${gameFilter === 'lowcard' ? 'active' : ''}" data-gf="lowcard">LowCard <span>${counts.lowcard}</span></button>
+        <button class="v2-fchip ${gameFilter === 'teenpatti' ? 'active' : ''}" data-gf="teenpatti">Teen Patti <span>${counts.teenpatti}</span></button>
+        <button class="v2-fchip ${gameFilter === 'dice' ? 'active' : ''}" data-gf="dice">Dice <span>${counts.dice}</span></button>
       </div>
       <div class="v2-sec-head"><h3>Playing now <span class="muted">${filtered.length}</span></h3></div>
       <div class="v2-card v2-list-card">

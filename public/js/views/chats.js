@@ -1,4 +1,5 @@
 // Chats Tab (4th primary pill tab) — Open Chatrooms + Direct Messages Inbox.
+import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, openRoomTab, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -13,7 +14,7 @@ export async function renderChats(root) {
   root.innerHTML = `
     <div class="v2-page">
       <div class="v2-search-wrap">
-        <span class="v2-search-ic">🔍</span>
+        <span class="v2-search-ic">${icon('search', 16)}</span>
         <input id="ch-search" class="v2-search-in" placeholder="Search open rooms and direct chats…" value="${esc(query)}" autocomplete="off"/>
       </div>
       <div id="ch-body"><div class="v2-empty">Loading conversations…</div></div>

@@ -746,7 +746,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       _group(pal, [_row(pal, acc, 'live_started', '🔔', const Color(0xFFF1F5F9), 'Live started')]),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
-                        child: Text('🔒 Coins you receive and direct messages always come through. Those cannot be switched off.', style: TextStyle(fontSize: 12, color: pal.muted)),
+                        child: Text('Coins you receive and direct messages always come through. Those cannot be switched off.', style: TextStyle(fontSize: 12, color: pal.muted)),
                       ),
                     ],
                   ),
@@ -779,7 +779,7 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
   String _query = '';
   bool _loading = true;
 
-  static const _tabs = [('mostActive', '🔥 Most active'), ('onlineNow', '🟢 Online'), ('newMembers', '✨ New'), ('team', '🛡️ Team')];
+  static const _tabs = [('mostActive', 'Most active'), ('onlineNow', 'Online'), ('newMembers', 'New'), ('team', 'Team')];
 
   @override
   void initState() {
@@ -854,7 +854,7 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('🏅 Lv. ${list[i]['level'] ?? 1}${list[i]['score'] != null ? ' · ⚡ ${list[i]['score']} this week' : ''}${(list[i]['country'] ?? '').toString().isNotEmpty ? ' · ${list[i]['country']}' : ''}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                      Text('Lv. ${list[i]['level'] ?? 1}${list[i]['score'] != null ? ' · ⚡ ${list[i]['score']} this week' : ''}${(list[i]['country'] ?? '').toString().isNotEmpty ? ' · ${list[i]['country']}' : ''}', style: TextStyle(fontSize: 12, color: pal.muted)),
                       if ((list[i]['statusMessage'] ?? '').toString().isNotEmpty)
                         Text(list[i]['statusMessage'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: pal.ink)),
                     ],
@@ -1043,7 +1043,7 @@ class _LeaderboardsV2ScreenState extends State<LeaderboardsV2Screen> {
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: [('all', '⊞ All'), ('gifts_rooms', '🎁 Gifts & rooms'), ('games', '🎮 Games'), ('levels', '⭐ Levels')].map((f) {
+                          children: [('all', '⊞ All'), ('gifts_rooms', 'Gifts & rooms'), ('games', 'Games'), ('levels', 'Levels')].map((f) {
                             final active = _catFilter == f.$1;
                             return Padding(
                               padding: const EdgeInsets.only(right: 8),
@@ -1674,7 +1674,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                     onPressed: _toggleDeleteAccount,
                                     style: TextButton.styleFrom(backgroundColor: const Color(0x1FEF4444), foregroundColor: const Color(0xFFDC2626), padding: const EdgeInsets.symmetric(vertical: 12)),
                                     child: Text(
-                                      _sec['delete_requested_at'] != null ? '↩ Cancel scheduled deletion' : '🗑️ Delete my account',
+                                      _sec['delete_requested_at'] != null ? '↩ Cancel scheduled deletion' : 'Delete my account',
                                       style: const TextStyle(fontWeight: FontWeight.w900),
                                     ),
                                   ),
@@ -2411,7 +2411,7 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                hasPin ? '🔒 MPIN Active' : '⚠️ Set MPIN',
+                                hasPin ? 'MPIN Active' : 'Set MPIN',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
@@ -2435,7 +2435,7 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Text('🔒 Set your 4–6 digit MPIN first', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFFB45309))),
+                              const Text('Set your 4–6 digit MPIN first', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFFB45309))),
                               const SizedBox(height: 4),
                               Text('For your safety, all credit transfers require your MPIN.', style: TextStyle(fontSize: 12, color: pal.muted)),
                               const SizedBox(height: 10),

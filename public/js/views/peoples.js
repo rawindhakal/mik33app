@@ -5,7 +5,7 @@ import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, roleColorClass, toast } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
-const TABS = [['active', '🔥 Most active'], ['online', '🟢 Online'], ['new', '✨ New'], ['team', '🛡️ Team']];
+const TABS = [['active', 'Most active'], ['online', 'Online'], ['new', 'New'], ['team', 'Team']];
 let tab = 'active';
 let query = '';
 
@@ -55,7 +55,7 @@ function personRow(u, rank) {
           ${u.verified ? '<span class="v2-ver-check" title="Verified">✓</span>' : ''}
           <b class="uname ${roleColorClass(u)}">${esc(u.username)}</b>
         </div>
-        <div class="v2-pp-lvl">🏅 Lv. ${u.level || 1}${u.country ? ` · ${esc(u.country.slice(0, 14))}` : ''}${u.score ? ` · ⚡ ${u.score} this week` : ''}</div>
+        <div class="v2-pp-lvl">Lv. ${u.level || 1}${u.country ? ` · ${esc(u.country.slice(0, 14))}` : ''}${u.score ? ` · ⚡ ${u.score} this week` : ''}</div>
         ${u.statusMessage ? `<div class="v2-pp-bio">${esc(u.statusMessage)}</div>` : ''}
       </div>
       <button class="v2-dm-circle" data-dm="${u.id}" title="Message @${esc(u.username)}">💬</button>

@@ -32,7 +32,7 @@ export async function renderFunZone(root) {
   root.innerHTML = `
     <div class="view-head">
       <button class="v2-inline-back" id="fz-back" aria-label="Back">←</button>
-      <h2>🎮 Fun Zone</h2>
+      <h2>Fun Zone</h2>
       <div class="sub">Balance: <b>${(State.me.mikCredit ?? 0).toLocaleString()} migCredit</b></div>
       <span class="spacer"></span>
       <button class="btn-cyan btn-sm" id="gm-rooms">Browse Rooms</button>
@@ -52,7 +52,7 @@ export async function renderFunZone(root) {
             <div class="row-between" style="gap:8px;flex-wrap:wrap">
               <code class="cmd-hint">Type ${g.cmd} ${g.roomSlug ? 'in Royale Battle room' : 'in chatroom'}</code>
               ${g.roomSlug
-                ? `<button class="btn-primary btn-sm" data-openroom="${g.roomSlug}">⚔️ Open Arena</button>`
+                ? `<button class="btn-primary btn-sm" data-openroom="${g.roomSlug}">Open Arena</button>`
                 : `<button class="btn-cyan btn-sm" data-copycmd="${g.cmd}">Copy Command</button>`}
             </div>
           </div>`).join('')}

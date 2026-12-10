@@ -363,7 +363,7 @@ export function createGamePanelController(view, sendCmd) {
           ${countdownRing(secs, uiState.totalSecs)}
           <span class="mx-mini-title">${esc(g.label)} · ${esc(g.state === 'betting' ? 'Bets open' : g.state)}</span>
           <span class="spacer"></span>
-          ${pool ? `<span class="mx-mini-pool">🪙 Pool ${fmtK(pool)}</span>` : ''}
+          ${pool ? `<span class="mx-mini-pool">Pool ${fmtK(pool)}</span>` : ''}
           <button class="mx-mini-up" data-expand title="Open game table">▲</button>`;
         $('[data-expand]', mini).onclick = () => { uiState.collapsed = false; render(); };
       }
@@ -491,7 +491,7 @@ export function createGamePanelController(view, sendCmd) {
       if (act === 'live_score') {
         const t = curG.tallies || { red: 0, blue: 0 };
         const hs = curG.handStats || {};
-        modal('📊 Live Score — Game Arena', `
+        modal('Live Score — Game Arena', `
           <div class="row-between card" style="padding:10px 14px;margin-bottom:10px">
             <span><b style="color:#dc2626">Red: ${t.red || 0}</b></span>
             <span><b style="color:#2563eb">Blue: ${t.blue || 0}</b></span>
@@ -504,7 +504,7 @@ export function createGamePanelController(view, sendCmd) {
           <button class="btn-primary" data-close style="width:100%;margin-top:12px">Close</button>`);
       } else if (act === 'all_bets') {
         const list = curG.allBettors || curG.bettorsSummary || [];
-        modal("🪙 Everyone's Bets", list.length ? `
+        modal("Everyone's Bets", list.length ? `
           <div class="v2-card v2-list-card" style="max-height:55vh;overflow-y:auto">
             ${list.map((x) => `
               <div class="v2-fr-row">
@@ -515,7 +515,7 @@ export function createGamePanelController(view, sendCmd) {
           <button class="btn-primary" data-close style="width:100%;margin-top:12px">Close</button>`
           : '<div class="muted" style="text-align:center;padding:18px">No bets placed yet this round.</div><button class="btn-primary" data-close style="width:100%;margin-top:10px">Close</button>');
       } else if (act === 'quick_rules') {
-        modal('📖 Quick Rules — Game Arena', `
+        modal('Quick Rules — Game Arena', `
           <ul style="margin:0 0 14px;padding-left:18px;font-size:13.5px;line-height:1.55">
             <li>Each round deals 3 Teen Patti cards to <b>Red</b> and <b>Blue</b> (deck sealed before betting opens).</li>
             <li>Bet on <b>Red (1.8×)</b> or <b>Blue (1.8×)</b>, or predict the winning hand category.</li>
@@ -524,7 +524,7 @@ export function createGamePanelController(view, sendCmd) {
           </ul>
           <button class="btn-primary" data-close style="width:100%">Got it</button>`);
       } else if (act === 'full_guide') {
-        modal('❓ How to Play — Full Guide', `
+        modal('How to Play — Full Guide', `
           <div style="font-size:13.2px;line-height:1.58">
             <p><b>1. Side Bets:</b> Pick <b>Red</b> or <b>Blue</b> for a <b>1.8×</b> return if that side beats the other.</p>
             <p><b>2. Winning Hand Multipliers (Highest → Lowest):</b></p>
@@ -641,9 +641,9 @@ export function createGamePanelController(view, sendCmd) {
 
           <div class="rb-live-bets">
             ${(g.bettorsSummary && g.bettorsSummary.length)
-              ? `<span class="rb-lb-lbl">🎯 Bids (${g.bettorsSummary.length}):</span>` +
+              ? `<span class="rb-lb-lbl">Bids (${g.bettorsSummary.length}):</span>` +
                 g.bettorsSummary.map((b) => `<span class="rb-lb-pill ${b.userId === State.me?.id ? 'mine' : ''}"><b>${esc(b.name)}</b> ${esc(b.parts)}</span>`).join('')
-              : `<span class="rb-lb-empty">🎯 Live bids: No bets placed yet</span>`}
+              : `<span class="rb-lb-empty">Live bids: No bets placed yet</span>`}
           </div>
 
           <div class="rb-chips-row">
@@ -654,15 +654,15 @@ export function createGamePanelController(view, sendCmd) {
 
           <button class="rb-place-btn ${selInfo && isBetting ? 'ready' : ''}" data-place-bet ${!selInfo || !isBetting ? 'disabled' : ''}>
             ${selInfo && isBetting
-              ? `🪙 Bet ${uiState.rbChip.toLocaleString()} on ${selInfo.name} (${selInfo.mult})`
+              ? `Bet ${uiState.rbChip.toLocaleString()} on ${selInfo.name} (${selInfo.mult})`
               : isBetting
-                ? '🪙 Tap an option, then bet'
+                ? 'Tap an option, then bet'
                 : revealComplete
                   ? (noWinners ? 'No one wins' : `🏆 ${esc(rev?.winSide?.toUpperCase())} won (${esc(rev?.winHandName)})`)
-                  : '🃏 Revealing cards…'}
+                  : 'Revealing cards…'}
           </button>
 
-          <div class="rb-footer-line">🃏 Bet on a side or a hand type</div>
+          <div class="rb-footer-line">Bet on a side or a hand type</div>
         </div>
       </div>`;
 
@@ -763,13 +763,13 @@ export function createGamePanelController(view, sendCmd) {
 
           <div class="mx-felt-cta-row">
             ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">Join LowCard (${g.bet})</button>` : ''}
-            ${canDraw ? `<button class="rb-place-btn ready" data-gcmd="!d">🃏 Draw Card</button>` : ''}
+            ${canDraw ? `<button class="rb-place-btn ready" data-gcmd="!d">Draw Card</button>` : ''}
             ${!canJoin && !canDraw ? `<div class="mx-watch-pill">${
               g.state === 'joining' && me
-                ? `✓ You joined (${g.players.length} in) — waiting for players…`
+                ? `You joined (${g.players.length} in) — waiting for players…`
                 : g.state === 'drawing' && me && me.drawn
-                  ? `✓ You drew ${esc(me.card || '')} — waiting for others`
-                  : `👁 You're watching — start next game with /lowcard or !start`
+                  ? `You drew ${esc(me.card || '')} — waiting for others`
+                  : `You're watching — start next game with /lowcard or !start`
             }</div>` : ''}
           </div>
         </div>
@@ -817,8 +817,8 @@ export function createGamePanelController(view, sendCmd) {
           </div>
           <div class="mx-felt-cta-row">
             ${canJoin
-              ? `<button class="rb-place-btn ready" data-gcmd="!j">🎲 Join Dice (${g.bet})</button>`
-              : `<div class="mx-watch-pill">✓ Joined — auto-rolling when timer ends</div>`}
+              ? `<button class="rb-place-btn ready" data-gcmd="!j">Join Dice (${g.bet})</button>`
+              : `<div class="mx-watch-pill">Joined — auto-rolling when timer ends</div>`}
           </div>
         </div>
       </div>`;
@@ -849,7 +849,7 @@ export function createGamePanelController(view, sendCmd) {
         <div class="mx-felt-board">
           <div class="mx-tp-oval">
             <div class="mx-tp-center-pot">
-              <span class="mx-tp-pot-pill">🪙 Pot <b>${Number(g.pot || 0).toLocaleString()}</b></span>
+              <span class="mx-tp-pot-pill">Pot <b>${Number(g.pot || 0).toLocaleString()}</b></span>
               <span class="mx-tp-stake">Stake ${g.stake}</span>
             </div>
             <div class="mx-tp-seats">
@@ -871,7 +871,7 @@ export function createGamePanelController(view, sendCmd) {
                   ${tpCardsHtml}
                   <div class="mx-tp-name">${esc(p.name)}</div>
                   <span class="mx-tp-tag ${p.packed ? 'packed' : p.seen ? 'seen' : ''}">
-                    ${p.packed ? '✕ Packed' : p.seen ? '👁 Seen' : 'Blind'}
+                    ${p.packed ? 'Packed' : p.seen ? 'Seen' : 'Blind'}
                   </span>
                 </div>`;
               }).join('')}
@@ -879,9 +879,9 @@ export function createGamePanelController(view, sendCmd) {
           </div>
 
           <div class="mx-felt-cta-row">
-            ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">👑 Join Teen Patti (${g.boot})</button>` : ''}
+            ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">Join Teen Patti (${g.boot})</button>` : ''}
             ${g.state === 'playing' && me && !me.packed && hand && !hand.seen
-              ? `<button class="mx-tp-btn cyan" data-gcmd="!see">👁 See</button>` : ''}
+              ? `<button class="mx-tp-btn cyan" data-gcmd="!see">See</button>` : ''}
             ${myTurn ? `
               <button class="mx-tp-btn coral" data-gcmd="!bet">Bet ${g.stake}</button>
               <button class="mx-tp-btn amber" data-gcmd="!raise">Raise ${(g.stake * 2).toLocaleString()}</button>
@@ -909,7 +909,7 @@ export function createGamePanelController(view, sendCmd) {
       <div class="mx-game-shell">
         <div class="mx-game-capsule">
           ${countdownRing(secs, uiState.totalSecs)}
-          <span class="mx-g-title">🏏 Cricket</span>
+          <span class="mx-g-title">Cricket</span>
           <span class="mx-g-pill open">${g.isSuperOver ? 'Super Over' : g.state === 'joining' ? `Bet ${fmtK(g.bet)}` : `Over ${maxBalls} balls`}</span>
           <span class="mx-g-meta">${(g.players || []).length} players · pot ${fmtK(g.pot)}</span>
           <span class="spacer"></span>
@@ -925,7 +925,7 @@ export function createGamePanelController(view, sendCmd) {
                   <div class="crk-seat-top">
                     <span class="mx-lc-av">${esc((p.name || 'P').slice(0, 1).toUpperCase())}</span>
                     <b class="crk-name">${esc(p.name)}</b>
-                    ${p.out ? '<span class="crk-badge out">OUT</span>' : p.id === g.turnUserId ? '<span class="crk-badge bat">🏏 BAT</span>' : ''}
+                    ${p.out ? '<span class="crk-badge out">OUT</span>' : p.id === g.turnUserId ? '<span class="crk-badge bat">BAT</span>' : ''}
                   </div>
                   <div class="crk-score">${p.runs || 0} runs · ${p.balls || 0}/${maxBalls} balls</div>
                 </div>`).join('')}
@@ -933,8 +933,8 @@ export function createGamePanelController(view, sendCmd) {
             <div class="mx-felt-bottom"><span class="mx-felt-rule">${g.lastOutcome ? esc(g.lastOutcome) : 'Highest score wins! Avoid OUT balls.'}</span></div>
           </div>
           <div class="mx-felt-cta-row">
-            ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">🏏 Join Cricket (${g.bet})</button>` : ''}
-            ${canBat ? `<button class="rb-place-btn ready" data-gcmd="!bat">🏏 Swing Bat (!bat)${myTurn ? ' — YOUR TURN' : ''}</button>` : ''}
+            ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">Join Cricket (${g.bet})</button>` : ''}
+            ${canBat ? `<button class="rb-place-btn ready" data-gcmd="!bat">Swing Bat (!bat)${myTurn ? ' — YOUR TURN' : ''}</button>` : ''}
             ${!canJoin && !canBat ? `<div class="mx-watch-pill">${g.state === 'joining' ? 'Joined — waiting for toss…' : g.turnName ? `⏳ ${esc(g.turnName)} batting` : 'Match in progress'}</div>` : ''}
           </div>
         </div>

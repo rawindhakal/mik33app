@@ -54,7 +54,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
         );
     return Scaffold(
       backgroundColor: pal.bg,
-      appBar: AppBar(title: const Text('🏟️ Room vs Room')),
+      appBar: AppBar(title: const Text('Room vs Room')),
       body: data == null
           ? Center(child: _error.isEmpty ? const CircularProgressIndicator() : Text(_error, style: TextStyle(color: pal.muted)))
           : RefreshIndicator(

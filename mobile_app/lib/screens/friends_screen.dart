@@ -259,7 +259,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Text('👥 FRIENDS ${filtered.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
+              Text('FRIENDS ${filtered.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
               const Spacer(),
               GestureDetector(
                 onTap: _showCreateGroupDialog,

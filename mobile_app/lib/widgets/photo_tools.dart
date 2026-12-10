@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../screens/camera_screen.dart';
+import 'mig_icons.dart';
 
 String photoUrl(AppState app, String url) => url.startsWith('/') ? '${app.api.baseUrl}$url' : url;
 
@@ -25,12 +27,12 @@ Future<String?> pickAndUploadPhoto(BuildContext context, AppState app) async {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const Icon(Icons.photo_camera_rounded, color: MigColors.brand),
+            leading: const MigIcon('camera', color: MigColors.brand),
             title: Text('Camera', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
             onTap: () => Navigator.pop(ctx, ImageSource.camera),
           ),
           ListTile(
-            leading: const Icon(Icons.photo_library_rounded, color: MigColors.brand),
+            leading: const MigIcon('image', color: MigColors.brand),
             title: Text('Gallery', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
             onTap: () => Navigator.pop(ctx, ImageSource.gallery),
           ),
@@ -39,11 +41,26 @@ Future<String?> pickAndUploadPhoto(BuildContext context, AppState app) async {
       ),
     ),
   );
-  if (source == null) return null;
+  if (source == null || !context.mounted) return null;
+  if (source == ImageSource.camera) return snapAndUploadPhoto(context, app);
   try {
     final file = await ImagePicker().pickImage(source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 80);
     if (file == null) return null;
-    final bytes = await file.readAsBytes();
+    return await _upload(app, await file.readAsBytes());
+  } catch (e) {
+    app.showToast(e.toString(), isError: true);
+    return null;
+  }
+}
+
+/// Straight to the in-app camera, for stories.
+Future<String?> snapAndUploadPhoto(BuildContext context, AppState app) async {
+  final bytes = await CameraScreen.open(context);
+  return bytes == null ? null : _upload(app, bytes);
+}
+
+Future<String?> _upload(AppState app, List<int> bytes) async {
+  try {
     if (bytes.length > 2 * 1024 * 1024) {
       app.showToast('That photo is too large (max 2 MB)', isError: true);
       return null;
@@ -85,7 +102,7 @@ class MigPhoto extends StatelessWidget {
             full,
             width: width,
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(16), child: Text('📷 Photo unavailable')),
+            errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(16), child: Text('Photo unavailable')),
           ),
         ),
       ),

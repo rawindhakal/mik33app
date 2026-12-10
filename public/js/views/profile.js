@@ -76,9 +76,9 @@ export async function renderProfile(root) {
               <span class="pf-ava-cam">📷</span>
             </div>
             <div class="flex" style="gap:6px;margin-top:6px;flex-wrap:wrap;justify-content:center">
-              <button class="btn-cyan btn-sm" id="pf-upload-gallery">🖼️ Gallery</button>
-              <button class="btn-ghost btn-sm" id="pf-upload-camera">📸 Camera</button>
-              <button class="btn-ghost btn-sm" id="pf-open-maker">🎨 Chibi</button>
+              <button class="btn-cyan btn-sm" id="pf-upload-gallery">Gallery</button>
+              <button class="btn-ghost btn-sm" id="pf-upload-camera">Camera</button>
+              <button class="btn-ghost btn-sm" id="pf-open-maker">Chibi</button>
             </div>
             <input type="file" id="pf-file-gallery" accept="image/*" class="hidden"/>
             <input type="file" id="pf-file-camera" accept="image/*" capture="user" class="hidden"/>
@@ -102,16 +102,16 @@ export async function renderProfile(root) {
           <div class="pf-stat"><b>${u.footprints ?? 0}</b><span>Visitors</span></div>
           <div class="pf-stat"><b>${u.giftsReceived ?? 0}</b><span>Gifts</span></div>
           <div class="pf-stat"><b>${u.loginStreak ?? 0}d</b><span>Streak</span></div>
-          <div class="pf-stat"><b>${u.hasTransferPin ? '🔒 ON' : '🔓 OFF'}</b><span>PIN Lock</span></div>
+          <div class="pf-stat"><b>${u.hasTransferPin ? 'ON' : 'OFF'}</b><span>PIN Lock</span></div>
         </div>
       </div>
 
       <!-- Inner Interactive Profile Tabs -->
       <div class="pf-tabs">
-        <button class="pf-tab ${activeSub === 'overview' ? 'active' : ''}" data-pftab="overview">👤 Profile &amp; Badges</button>
-        <button class="pf-tab ${activeSub === 'wallet' ? 'active' : ''}" data-pftab="wallet">💳 Wallet &amp; PIN</button>
-        <button class="pf-tab ${activeSub === 'visitors' ? 'active' : ''}" data-pftab="visitors">👣 Visitors</button>
-        <button class="pf-tab ${activeSub === 'settings' ? 'active' : ''}" data-pftab="settings">⚙️ Appearance &amp; Security</button>
+        <button class="pf-tab ${activeSub === 'overview' ? 'active' : ''}" data-pftab="overview">Profile &amp; Badges</button>
+        <button class="pf-tab ${activeSub === 'wallet' ? 'active' : ''}" data-pftab="wallet">Wallet &amp; PIN</button>
+        <button class="pf-tab ${activeSub === 'visitors' ? 'active' : ''}" data-pftab="visitors">Visitors</button>
+        <button class="pf-tab ${activeSub === 'settings' ? 'active' : ''}" data-pftab="settings">Appearance &amp; Security</button>
       </div>
 
       <div id="pf-panel"></div>
@@ -239,7 +239,7 @@ async function paintSubPanel(panel, root) {
       panel.innerHTML = `
         <div class="two-col">
           <div class="card">
-            <h3>💸 Transfer Coins (migCredit)</h3>
+            <h3>Transfer Coins (migCredit)</h3>
             <div class="muted" style="font-size:12.5px;margin-bottom:10px">
               Balance: <b>💳 ${(u.mikCredit ?? 0).toLocaleString()}</b> · Daily transfer limit · MPIN required
             </div>
@@ -251,7 +251,7 @@ async function paintSubPanel(panel, root) {
           </div>
 
           <div class="card">
-            <h3>🔒 MPIN Safety Lock</h3>
+            <h3>MPIN Safety Lock</h3>
             <div class="muted" style="font-size:12.5px;margin-bottom:10px">
               Status: <b style="color:${hasPin ? 'var(--ok)' : '#dc2626'}">${hasPin ? 'Enabled (Required for every transfer)' : 'Required — set a 4–6 digit MPIN to send credits'}</b>
             </div>
@@ -265,7 +265,7 @@ async function paintSubPanel(panel, root) {
         </div>
 
         <div class="card" style="margin-top:12px">
-          <h3>📒 Recent Coin Activity</h3>
+          <h3>Recent Coin Activity</h3>
           ${hist.history?.length ? hist.history.slice(0, 15).map((h) => `
             <div class="row-between" style="padding:7px 0;border-bottom:1px solid var(--border);font-size:13px">
               <span>${esc(h.reason || 'activity')}</span>
@@ -310,7 +310,7 @@ async function paintSubPanel(panel, root) {
     try {
       const { visitors } = await api.get('/users/me/visitors');
       panel.innerHTML = `<div class="card">
-        <h3>👣 Recent Profile Visitors (${visitors.length})</h3>
+        <h3>Recent Profile Visitors (${visitors.length})</h3>
         ${visitors.length ? visitors.map((v) => `
           <div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer" data-vis="${v.id}">
             <div class="flex" style="gap:10px">
@@ -332,13 +332,13 @@ async function paintSubPanel(panel, root) {
   panel.innerHTML = `
     <div class="two-col">
       <div class="card">
-        <h3>🎨 Appearance</h3>
+        <h3>Appearance</h3>
         <div class="muted" style="font-size:12.5px;margin-bottom:12px">Choose Light, Night (sleek dark slate), or Auto to match your device theme across all chatrooms, games, and screens.</div>
         ${themeSwitcherHtml(false)}
       </div>
 
       <div class="card">
-        <h3>🔑 Change Password</h3>
+        <h3>Change Password</h3>
         <div class="field"><label>Current Password</label><input id="pw-cur" type="password"/></div>
         <div class="field"><label>New Password (min 6)</label><input id="pw-new" type="password"/></div>
         <button class="btn-primary" id="pw-save" style="width:100%">Update Password</button>

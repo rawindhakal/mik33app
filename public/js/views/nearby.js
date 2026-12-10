@@ -7,7 +7,7 @@ import { countryLabel } from '../countries.js';
 let container = null;
 let locating = false;
 
-const GENDER_LABEL = { male: '♂ Male', female: '♀ Female', other: '⚧ Other', prefer_not: '' };
+const GENDER_LABEL = { male: 'Male', female: 'Female', other: 'Other', prefer_not: '' };
 
 export async function renderNearby(root) {
   container = root;
@@ -15,7 +15,7 @@ export async function renderNearby(root) {
     <div class="view-head"><button class="v2-inline-back" id="nb-back" aria-label="Back">←</button><h2>🌍 migWorld · Find Nearby</h2><div class="sub">Meet a random person near you</div></div>
     <div class="view-body" style="display:flex;flex-direction:column;align-items:center;gap:16px">
       <div id="nearby-card" style="width:100%;max-width:380px"></div>
-      <button class="btn-primary" id="nearby-find">🧭 Find someone</button>
+      <button class="btn-primary" id="nearby-find">Find someone</button>
       <p class="muted" style="font-size:12px;text-align:center;max-width:340px">
         We'll use your location to find people nearby. If location is off, we'll surface a random online member instead.</p>
     </div>`;
@@ -42,7 +42,7 @@ async function find() {
   locating = true;
   const btn = $('#nearby-find', container);
   const card = $('#nearby-card', container);
-  btn.disabled = true; btn.textContent = '📍 Locating…';
+  btn.disabled = true; btn.textContent = 'Locating…';
   card.innerHTML = `<div class="muted" style="text-align:center;padding:20px">Searching…</div>`;
   try {
     await ensureLocation();
@@ -52,7 +52,7 @@ async function find() {
     card.innerHTML = `<div class="muted">${esc(e.message)}</div>`;
   } finally {
     locating = false;
-    btn.disabled = false; btn.textContent = '🔄 Find another';
+    btn.disabled = false; btn.textContent = 'Find another';
   }
 }
 
@@ -78,7 +78,7 @@ function paintCard(u, distanceKm, source) {
       <div class="muted" style="margin-top:6px">${meta || (source === 'random' ? 'a random member' : '')}</div>
       ${u.statusMessage ? `<div style="margin-top:6px;font-style:italic">"${esc(u.statusMessage)}"</div>` : ''}
       <div class="row" style="margin-top:14px">
-        <button class="btn-primary" id="nb-msg" style="flex:1">💬 Message</button>
+        <button class="btn-primary" id="nb-msg" style="flex:1">Message</button>
         <button class="btn-ghost" id="nb-add" style="flex:1">＋ Add friend</button>
       </div>
     </div>`;

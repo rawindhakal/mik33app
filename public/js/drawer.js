@@ -1,4 +1,5 @@
 // Slide-Out Profile & Navigation Drawer (mig33 theme).
+import { icon } from './icons.js';
 import { api } from './api.js';
 import { State, openTab, logout } from './app.js';
 import { focusStoreRewardsTab } from './views/market.js';
@@ -69,9 +70,9 @@ export function renderDrawer() {
       </div>
 
       <div class="drw-status-pill">
-        <span class="drw-sp-ic">💬</span>
+        <span class="drw-sp-ic">${icon('chats', 18)}</span>
         <input id="drw-status-input" maxlength="100" value="${esc(u.statusMessage || '')}" placeholder="Set a status message"/>
-        <button id="drw-status-save" class="drw-sp-edit" title="Save status">✏️</button>
+        <button id="drw-status-save" class="drw-sp-edit" title="Save status">${icon('edit', 16)}</button>
       </div>
 
       <div class="drw-presence-bar">
@@ -89,7 +90,7 @@ export function renderDrawer() {
 
       <button type="button" class="drw-rw-box" id="drw-daily-rw">
         <div class="drw-rw-top">
-          <span>☀️ Daily Rewards${rw?.streak?.days ? ` · 🔥 ${rw.streak.days}d` : ''}</span>
+          <span>Daily Rewards${rw?.streak?.days ? ` · 🔥 ${rw.streak.days}d` : ''}</span>
           <b id="drw-rw-lbl">${rw ? (rwReadyCount > 0 ? `${rwReadyCount} Ready!` : `${(rw.dailyClaimed || 0).toLocaleString()} / ${(rw.dailyMax || 1000000).toLocaleString()}`) : 'Loading…'}</b>
         </div>
         <div class="drw-xp-track"><div class="drw-rw-fill" id="drw-rw-fill" style="width:${Math.max(4, rwPct)}%"></div></div>
@@ -99,24 +100,24 @@ export function renderDrawer() {
     <div class="drw-body">
       <div class="drw-card">
         <button class="drw-item" data-go="market">
-          <span class="drw-ic" style="background:#0ea5e9">🛒</span>
+          <span class="drw-ic" style="background:#0ea5e9">${icon('store')}</span>
           <span class="drw-lbl">Store &amp; Rewards</span>
           <span class="drw-credit-pill">💳 ${(u.mikCredit ?? 0).toLocaleString()}</span>
         </button>
         <button class="drw-item" data-go="avatar_maker">
-          <span class="drw-ic" style="background:#f97316">🎨</span>
+          <span class="drw-ic" style="background:#f97316">${icon('palette')}</span>
           <span class="drw-lbl">Avatar Maker</span>
         </button>
         <button class="drw-item" data-go="peoples">
-          <span class="drw-ic" style="background:#3b82f6">👥</span>
+          <span class="drw-ic" style="background:#3b82f6">${icon('friends')}</span>
           <span class="drw-lbl">Peoples</span>
         </button>
         <button class="drw-item" data-go="leaderboard">
-          <span class="drw-ic" style="background:#f59e0b">🏆</span>
+          <span class="drw-ic" style="background:#f59e0b">${icon('trophy')}</span>
           <span class="drw-lbl">Leaderboards</span>
         </button>
         <button class="drw-item" data-go="announcements">
-          <span class="drw-ic" style="background:#14b8a6">📢</span>
+          <span class="drw-ic" style="background:#14b8a6">${icon('megaphone')}</span>
           <span class="drw-lbl">Announcements</span>
         </button>
       </div>
@@ -124,17 +125,17 @@ export function renderDrawer() {
       <div class="drw-sec-lbl">YOU</div>
       <div class="drw-card">
         <button class="drw-item" data-go="profile">
-          <span class="drw-ic" style="background:#6366f1">👤</span>
+          <span class="drw-ic" style="background:#6366f1">${icon('user')}</span>
           <span class="drw-lbl">My Profile</span>
         </button>
         <button class="drw-item" data-go="transfer">
-          <span class="drw-ic" style="background:#10b981">💳</span>
+          <span class="drw-ic" style="background:#10b981">${icon('wallet')}</span>
           <span class="drw-lbl">Transfer Credits</span>
           <span class="drw-credit-pill">MPIN</span>
         </button>
         ${isStaff ? `
         <a class="drw-item" href="/admin" style="text-decoration:none">
-          <span class="drw-ic" style="background:#4cbb17">🛡️</span>
+          <span class="drw-ic" style="background:#4cbb17">${icon('shield')}</span>
           <span class="drw-lbl">Super Admin Panel</span>
         </a>` : ''}
       </div>
@@ -142,23 +143,23 @@ export function renderDrawer() {
       <div class="drw-sec-lbl">HELP &amp; SETTINGS</div>
       <div class="drw-card">
         <button class="drw-item" data-go="settings">
-          <span class="drw-ic" style="background:#64748b">⚙️</span>
+          <span class="drw-ic" style="background:#64748b">${icon('settings')}</span>
           <span class="drw-lbl">Settings</span>
         </button>
         <button class="drw-item" data-go="help">
-          <span class="drw-ic" style="background:#0ea5e9">❓</span>
+          <span class="drw-ic" style="background:#0ea5e9">${icon('help')}</span>
           <span class="drw-lbl">Help &amp; Support</span>
         </button>
         <button class="drw-item" data-go="about">
-          <span class="drw-ic" style="background:#94a3b8">ℹ️</span>
+          <span class="drw-ic" style="background:#94a3b8">${icon('scroll')}</span>
           <span class="drw-lbl">About</span>
         </button>
       </div>
 
       <div class="drw-social-row">
-        <a class="drw-soc-btn" href="/api/releases/download/latest" download title="Download Android APK">📱</a>
-        <button class="drw-soc-btn" id="drw-copy-link" title="Copy mig33 invite link">🔗</button>
-        <button class="drw-soc-btn" data-go="buzz" title="Live Buzz">⚡</button>
+        <a class="drw-soc-btn" href="/api/releases/download/latest" download title="Download Android APK">${icon('phone')}</a>
+        <button class="drw-soc-btn" id="drw-copy-link" title="Copy mig33 invite link">${icon('link')}</button>
+        <button class="drw-soc-btn" data-go="buzz" title="Live Buzz">${icon('buzz')}</button>
       </div>
 
       <button class="drw-logout-btn" id="drw-logout">↪ Log out</button>

@@ -271,3 +271,50 @@
 .nx-tour-pts { font-weight: 900; font-size: 18px; color: #f97316; }
 .nx-daily .v2-card, .v2-card.nx-tour-row, .v2-card.nx-tour-hero { padding: 12px; }
 .nx-daily b { font-size: 14px; }
+
+.emote-head { display: flex; align-items: center; }
+.emote-head .emote-tabs { flex: 1; min-width: 0; }
+.emote-x { flex: none; width: 34px; height: 34px; font-weight: 800; color: var(--nx-soft); }
+
+/* mig33 icon set */
+.mi { display: inline-block; vertical-align: middle; flex: none; fill: none; }
+.mi-line { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mi-tint { fill: currentColor; opacity: .2; }
+[data-icon] { display: inline-flex; }
+.drw-ic .mi { color: #fff; }
+.mx-comp-ic, .mx-ic-btn { display: inline-flex; align-items: center; justify-content: center; }
+.mx-comp-ic .mi { color: var(--nx-soft); }
+.mx-comp-ic:hover .mi { color: #189bd0; }
+.mx-send-btn .mi { color: #fff; }
+
+/* In-app camera */
+.cam { position: fixed; inset: 0; z-index: 1400; background: #05070b; display: flex; align-items: center; justify-content: center; color: #fff; }
+.cam-view { width: 100%; height: 100%; object-fit: contain; }
+.cam-hint { position: absolute; left: 24px; right: 24px; text-align: center; font-weight: 700; opacity: .85; pointer-events: none; }
+.cam-top { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; }
+.cam-top button, .cam-actions button { width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(15,23,42,.55); color: #fff; backdrop-filter: blur(10px); }
+.cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.72)); }
+.cam-filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 14px; }
+.cam-filters button { flex: none; padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font-size: 12.5px; font-weight: 700; }
+.cam-filters button.on { background: #fff; color: #0b1220; }
+.cam-actions { display: flex; align-items: center; justify-content: center; gap: 34px; }
+.cam-actions .cam-shutter { width: 76px; height: 76px; background: #fff; border: 5px solid rgba(255,255,255,.4); background-clip: padding-box; }
+.cam-actions .cam-shutter:active { transform: scale(.92); }
+.cam-actions .cam-use { width: 76px; height: 76px; background: linear-gradient(135deg, #189bd0, #22c55e); }
+
+/* Story location */
+.nx-place { width: 100%; margin: 6px 0; }
+.nx-sheet em { font-style: normal; }
+.nx-viewer-place { display: inline-flex; align-items: center; gap: 5px; align-self: center; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.14); font-size: 12px; font-weight: 700; }
+.nx-radar { position: fixed; inset: 0; z-index: 1300; display: flex; flex-direction: column; gap: 14px; padding: calc(12px + env(safe-area-inset-top)) 14px 14px; background: radial-gradient(circle at 50% 35%, #0f3a52, #060b14 75%); color: #fff; overflow-y: auto; }
+.nx-radar .nx-viewer-head { display: flex; align-items: center; gap: 10px; }
+.nx-radar .nx-viewer-head span { flex: 1; opacity: .7; font-size: 12px; }
+.nx-scope { position: relative; flex: none; width: min(92vw, 52vh, 460px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; border: 1px solid rgba(94,234,212,.4); background: repeating-radial-gradient(circle, transparent 0 15.8%, rgba(94,234,212,.2) 16% 16.4%); overflow: hidden; }
+.nx-scope i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgba(94,234,212,.28), transparent 22%); animation: nx-sweep 4s linear infinite; }
+@keyframes nx-sweep { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nx-scope i { animation: none; } }
+.nx-me { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 0 7px rgba(94,234,212,.22); }
+.nx-blip { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #5eead4; padding: 1px; background: #0b1220; line-height: 0; }
+.nx-radar-list { list-style: none; margin: 0; padding: 0; }
+.nx-radar-list button { width: 100%; display: flex; align-items: center; gap: 9px; padding: 11px 12px; margin-bottom: 6px; border-radius: 12px; background: rgba(255,255,255,.08); color: #fff; text-align: left; }
+.nx-radar-list span { margin-left: auto; opacity: .7; font-size: 12px; }

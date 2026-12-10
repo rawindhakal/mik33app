@@ -5,7 +5,7 @@ import { openTransferModal } from './transfer.js';
 import { $, $$, el, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass } from '../ui.js';
 import { countryLabel } from '../countries.js';
 
-const GENDER = { male: '♂ Male', female: '♀ Female', other: '⚧ Other', prefer_not: '' };
+const GENDER = { male: 'Male', female: 'Female', other: 'Other', prefer_not: '' };
 const STATUS = { online: 'Online', busy: 'DND', away: 'Away', dnd: 'DND', offline: 'Offline' };
 
 // Open a popup showing any user's profile, with Message / Add-friend actions.
@@ -55,14 +55,14 @@ export async function viewUser(userId) {
         : ''}
     </div>
     <div class="row" style="margin-top:16px">
-      <button class="btn-primary" data-msg style="flex:1">💬 Message</button>
-      ${rel === 'friend' ? '<button class="btn-ghost" disabled style="flex:1">✓ Friends</button>'
+      <button class="btn-primary" data-msg style="flex:1">Message</button>
+      ${rel === 'friend' ? '<button class="btn-ghost" disabled style="flex:1">Friends</button>'
         : rel === 'pending' ? '<button class="btn-ghost" disabled style="flex:1">Request pending</button>'
         : '<button class="btn-ok" data-add style="flex:1">＋ Add friend</button>'}
     </div>
     <div class="row" style="margin-top:8px">
-      <button class="btn-ghost" data-xfer style="flex:1">💳 Send Credits</button>
-      <button class="btn-ghost" data-blk style="flex:1;color:#dc2626">${data.isBlocked ? '🔓 Unblock' : '🚫 Block'}</button>
+      <button class="btn-ghost" data-xfer style="flex:1">Send Credits</button>
+      <button class="btn-ghost" data-blk style="flex:1;color:#dc2626">${data.isBlocked ? 'Unblock' : 'Block'}</button>
       <button class="btn-ghost" data-close style="flex:1">Close</button>
     </div>`;
 

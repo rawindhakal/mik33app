@@ -1,4 +1,5 @@
 // Friends Tab — exact layout & placements from Screenshot 3, styled in mig33 theme.
+import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, openRoomTab, openTab } from '../app.js';
 import { $, $$, esc, avatarHtml, roleColorClass, toast, modal } from '../ui.js';
@@ -17,22 +18,22 @@ export async function renderHome(root) {
   root.innerHTML = `
     <div class="v2-page">
       <div class="v2-search-wrap">
-        <span class="v2-search-ic">🔍</span>
+        <span class="v2-search-ic">${icon('search', 16)}</span>
         <input id="fr-search" class="v2-search-in" placeholder="Search friends and chats" value="${esc(query)}" autocomplete="off"/>
       </div>
 
       <div class="v2-quick-pills">
         <button class="v2-qpill" id="fr-mail-btn">
-          <span class="v2-qp-ic">✉️</span>
+          <span class="v2-qp-ic">${icon('send', 18)}</span>
           <span>Mail</span>
           <span class="v2-red-pill ${unreadMail > 0 ? '' : 'hidden'}" id="fr-mail-cnt">${unreadMail > 99 ? '99+' : unreadMail}</span>
         </button>
         <button class="v2-qpill" id="fr-groups-btn">
-          <span class="v2-qp-ic">👥</span>
+          <span class="v2-qp-ic">${icon('friends', 18)}</span>
           <span>Groups</span>
         </button>
         <button class="v2-qpill ${showFindBox ? 'active' : ''}" id="fr-find-btn">
-          <span class="v2-qp-ic">👤+</span>
+          <span class="v2-qp-ic">${icon('plus', 18)}</span>
           <span>Find friends</span>
         </button>
       </div>
@@ -43,7 +44,7 @@ export async function renderHome(root) {
           <button class="v2-text-btn" id="fr-find-close">Done</button>
         </div>
         <div class="v2-search-wrap compact" style="margin-top:8px">
-          <span class="v2-search-ic">🔍</span>
+          <span class="v2-search-ic">${icon('search', 16)}</span>
           <input id="fr-global-search" class="v2-search-in" placeholder="Search by @username or display name…" autocomplete="off"/>
         </div>
         <div id="fr-global-results" style="margin-top:8px"></div>
@@ -59,7 +60,7 @@ export async function renderHome(root) {
       </div>
 
       <div class="v2-eyebrow-row" style="margin-top:14px">
-        <span class="v2-eyebrow">👥 FRIENDS <b id="fr-total-cnt">0</b></span>
+        <span class="v2-eyebrow">FRIENDS <b id="fr-total-cnt">0</b></span>
         <button class="v2-accent-link" id="fr-new-group">＋ New group</button>
       </div>
 

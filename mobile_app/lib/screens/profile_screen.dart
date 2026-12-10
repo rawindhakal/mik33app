@@ -179,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('💸 Transfer Coins'),
+        title: const Text('Transfer Coins'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -197,7 +197,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 obscureText: true,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                decoration: const InputDecoration(labelText: '🔒 Transfer PIN (4–6 digits)', counterText: ''),
+                decoration: const InputDecoration(labelText: 'Transfer PIN (4–6 digits)', counterText: ''),
               ),
             ],
           ],
@@ -226,7 +226,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(hasPin ? '🔒 Manage Transfer PIN' : '🔒 Enable Transfer PIN'),
+        title: Text(hasPin ? 'Manage Transfer PIN' : 'Enable Transfer PIN'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -507,7 +507,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _miniStat('Visitors', '${u.footprints}', pal),
                         _miniStat('Gifts', '${u.giftsReceived}', pal),
                         _miniStat('Streak', '${u.loginStreak}d', pal),
-                        _miniStat('PIN', hasPin ? '🔒 ON' : 'OFF', pal),
+                        _miniStat('PIN', hasPin ? 'ON' : 'OFF', pal),
                       ],
                     ),
                   ),
@@ -522,10 +522,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _subChip(0, '💳 Wallet & PIN', pal),
-                  _subChip(1, '🎨 Appearance', pal),
-                  _subChip(2, '👣 Visitors', pal),
-                  _subChip(3, '🔒 Security', pal),
+                  _subChip(0, 'Wallet & PIN', pal),
+                  _subChip(1, 'Appearance', pal),
+                  _subChip(2, 'Visitors', pal),
+                  _subChip(3, 'Security', pal),
                 ],
               ),
             ),
@@ -571,7 +571,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Text('Coin Wallet & PIN', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: pal.ink)),
                     const Spacer(),
                     Text(
-                      hasPin ? '🔒 PIN Active' : '🔓 No PIN',
+                      hasPin ? 'PIN Active' : 'No PIN',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: hasPin ? MigColors.online : MigColors.orange),
                     ),
                   ],

@@ -13,6 +13,15 @@ export const storiesRouter = Router();
 const MAX_ACTIVE = 20;
 const LIVE = "s.created_at > datetime('now','-24 hours')";
 
+// Two decimals is roughly a kilometre: enough for "nearby", not enough to find a door.
+function coarse(lat, lng) {
+  if (lat === null || lng === null || lat === undefined || lng === undefined) return [null, null];
+  const a = Number(lat);
+  const b = Number(lng);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) return [null, null];
+  return [Math.round(a * 100) / 100, Math.round(b * 100) / 100];
+}
+
 function parseAvatar(raw) {
   try { return JSON.parse(raw || '{}'); } catch { return {}; }
 }
@@ -61,7 +70,7 @@ storiesRouter.get('/', authRequired, (req, res) => {
     const seen = r.user_id === me || !!r.viewed;
     if (!seen) g.unseen++;
     g.latest = r.id;
-    g.stories.push({ id: r.id, imageUrl: r.image_url, text: r.text, createdAt: r.created_at, viewed: seen, views: r.user_id === me ? r.views : undefined });
+    g.stories.push({ id: r.id, imageUrl: r.image_url, text: r.text, place: r.place || '', lat: r.lat, lng: r.lng, createdAt: r.created_at, viewed: seen, views: r.user_id === me ? r.views : undefined });
     groups.set(r.user_id, g);
   }
   // Own first, then unseen, then newest.
@@ -74,7 +83,9 @@ storiesRouter.post('/', authRequired, writeLimiter, (req, res) => {
   if (!imageUrl && !text) return res.status(400).json({ error: 'Add a photo or write something.' });
   const active = db.prepare(`SELECT COUNT(*) c FROM stories s WHERE s.user_id = ? AND ${LIVE}`).get(req.user.id).c;
   if (active >= MAX_ACTIVE) return res.status(429).json({ error: `You can have up to ${MAX_ACTIVE} stories at once.` });
-  const id = db.prepare('INSERT INTO stories (user_id, image_url, text) VALUES (?, ?, ?)').run(req.user.id, imageUrl, text).lastInsertRowid;
+  const [lat, lng] = coarse(req.body?.lat, req.body?.lng);
+  const place = String(req.body?.place || '').trim().slice(0, 40);
+  const id = db.prepare('INSERT INTO stories (user_id, image_url, text, lat, lng, place) VALUES (?, ?, ?, ?, ?, ?)').run(req.user.id, imageUrl, text, lat, lng, place).lastInsertRowid;
   for (const fid of friendIds(req.user.id)) io?.to(`user:${fid}`).emit('story:new', { userId: req.user.id });
   res.json({ ok: true, id });
 });
