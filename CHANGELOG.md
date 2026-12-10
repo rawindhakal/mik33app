@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.19 (build 19) — 2026-12-10
+
+Beta 19 — Super Admin entrance, Double Run and Tirel celebrations, real cards, cricket batting fix, new game sounds, Game Arena minimum bet 500
+
 ## v1.0.0-beta.18 (build 18) — 2026-12-10
 
 Beta 18 — chat holds your reading position with a jump-to-latest button, 20 small emoji packs, keyboard no longer covers the chat

@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.18",
-  "buildNumber": 18,
+  "version": "1.0.0-beta.19",
+  "buildNumber": 19,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T15:46:59.497Z",
-  "notes": "Beta 18 — chat holds your reading position with a jump-to-latest button, 20 small emoji packs, keyboard no longer covers the chat",
-  "apkFilename": "mig33-v1.0.0-beta.18.apk",
-  "apkSize": 63182095,
-  "apkSha256": "c5f036e5bc87792fa4930e5dd9e76d15899bf352d0ffede2b65f312fe6b4805e"
+  "releasedAt": "2026-12-10T16:35:39.874Z",
+  "notes": "Beta 19 — Super Admin entrance, Double Run and Tirel celebrations, real cards, cricket batting fix, new game sounds, Game Arena minimum bet 500",
+  "apkFilename": "mig33-v1.0.0-beta.19.apk",
+  "apkSize": 64460647,
+  "apkSha256": "93ca2576dfb1c6f6b7b7c8dd0fa5ccab0c05fcff74cf8a789c13899156236483"
 }
