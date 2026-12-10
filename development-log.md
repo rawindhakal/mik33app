@@ -107,3 +107,7 @@
 - **Streaks/missions:** already existed in Store → Daily Rewards. Added a Home card and two missions (`story_1`, `tourney_3`, 50k each; daily max now 1.1M).
 - **Tournament:** `src/tournament.js`; weeks Monday–Sunday UTC; 1 point a round + 2 a win, 60/day per player per room; bots and private rooms excluded; top 3 rooms pay 100k/50k/25k to each player with 10+ points.
 - **Checks:** stories, mission claim and a dice-game score on a throwaway DB; weekly payout and daily cap by script; web viewed at 375px; Android analyze, layout smoke test and release build (not run on a device).
+
+### 2026-12-10 — Release script: failed APK upload now stops the release
+- During beta.12 the APK upload failed three times and the script carried on, serving a truncated APK until re-uploaded by hand.
+- `scripts/release.sh` now uploads the APK first to `*.part`, checks its SHA-256, then renames it and deploys code. On failure it exits before touching production; rerun with `--current`.

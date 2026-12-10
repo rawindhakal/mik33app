@@ -154,8 +154,33 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git tag -f "v${NEW_VER}" -m "mig33 v${NEW_VER} (${NEW_CHAN}) — ${NOTES}"
 fi
 
-# 5. Deploy code + upload new APK to production (preserving DB, uploads, and prior APKs!)
-echo "☁️ Deploying web, backend, and APK to ${REMOTE_HOST}:${REMOTE_DIR}..."
+# 5. Upload the APK first and verify it, then deploy code. A failed upload leaves production untouched.
+echo "☁️ Deploying APK, web and backend to ${REMOTE_HOST}:${REMOTE_DIR}..."
+# >>> apk-upload
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=6"
+REMOTE_APK="${REMOTE_DIR}/public/downloads/${APK_NAME}"
+ssh $SSH_OPTS "$REMOTE_HOST" "mkdir -p ${REMOTE_DIR}/public/downloads"
+UPLOADED=0
+for attempt in 1 2 3 4 5; do
+  if rsync -a --partial --inplace --progress -e "ssh $SSH_OPTS" \
+    "public/downloads/${APK_NAME}" "${REMOTE_HOST}:${REMOTE_APK}.part"; then
+    UPLOADED=1
+    break
+  fi
+  echo "⚠️ APK upload interrupted (attempt ${attempt}/5) — resuming..."
+  sleep "${MIG33_RETRY_WAIT:-10}"
+done
+if [[ "$UPLOADED" != 1 ]]; then
+  echo "❌ APK upload failed. Nothing on production was changed; rerun with: ./scripts/release.sh --current" >&2
+  exit 1
+fi
+# Only a byte-for-byte match gets the real filename.
+ssh $SSH_OPTS "$REMOTE_HOST" "set -e
+  echo '${APK_SHA}  ${REMOTE_APK}.part' | sha256sum -c - >/dev/null
+  chmod 644 '${REMOTE_APK}.part'
+  mv -f '${REMOTE_APK}.part' '${REMOTE_APK}'"
+# <<< apk-upload
+
 rsync -az --delete \
   --exclude 'node_modules' \
   --exclude '.git' \
@@ -167,20 +192,8 @@ rsync -az --delete \
   --exclude 'public/downloads' \
   "${ROOT_DIR}/" "${REMOTE_HOST}:${REMOTE_DIR}/"
 
-ssh -o BatchMode=yes "$REMOTE_HOST" "mkdir -p ${REMOTE_DIR}/public/downloads"
-for attempt in 1 2 3; do
-  if rsync -a --partial --inplace --progress \
-    -e "ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=6" \
-    "public/downloads/${APK_NAME}" \
-    "${REMOTE_HOST}:${REMOTE_DIR}/public/downloads/${APK_NAME}"; then
-    break
-  fi
-  echo "⚠️ APK rsync interrupted (attempt ${attempt}/3) — resuming..."
-  sleep 2
-done
-
-ssh -o BatchMode=yes "$REMOTE_HOST" \
-  "cp -f ${REMOTE_DIR}/public/downloads/${APK_NAME} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mik33 --update-env && sleep 2 && pm2 logs mik33 --err --lines 5 --nostream"
+ssh $SSH_OPTS "$REMOTE_HOST" \
+  "cp -f ${REMOTE_APK} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mik33 --update-env && sleep 2 && pm2 logs mik33 --err --lines 5 --nostream"
 
 # 6. Verify live version & download endpoint
 echo "🔎 Verifying live release at ${PUBLIC_URL}..."
