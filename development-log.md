@@ -158,3 +158,7 @@
 - Games make sound only on card reveal and win (new synthesized sounds); other game events are a soft vibration.
 - New profile screens (web and Android) with stats, game record, badges, gifts, mutual friends.
 - Friend requests: fixed web popup crash after sending, no Accept on a profile, block leaving the friendship, no live refresh; Android pop-up messages were all being dropped.
+
+### 2026-12-10 — Released v1.0.0-beta.17
+- Pre-release server backup: `/root/mik33-pre-beta17-20261210-153340.db` and `.tgz`.
+- Checked live: pages, new profile script and sounds load, APK checksum matches, 12 card pictures (J, Q, K) on the server, pm2 online.
