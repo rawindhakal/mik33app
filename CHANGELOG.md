@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.16 (build 16) — 2026-12-10
+
+Beta 16 — 20 animated Nepali sticker packs in migStore (web and Android), from 5 lakh migCredit
+
 ## v1.0.0-beta.15 (build 15) — 2026-12-10
 
 Beta 15 — auto-leave after 30 idle minutes, game sounds and vibration, real playing cards, new avatar maker, ask before exit; reaction icons and polls removed
