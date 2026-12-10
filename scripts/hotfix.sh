@@ -7,6 +7,15 @@ REMOTE_HOST="${MIG33_REMOTE_HOST:-root@147.93.19.1}"
 REMOTE_DIR="${MIG33_REMOTE_DIR:-/var/www/mik33}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
+cd "$ROOT_DIR"
+source scripts/sync.sh
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "❌ Commit your changes first, so the server only runs code that is in git." >&2
+  exit 1
+fi
+require_synced
+git push --quiet origin HEAD:main
+
 echo "🔎 Syntax check..."
 for f in "$ROOT_DIR"/server.js "$ROOT_DIR"/src/*.js "$ROOT_DIR"/src/routes/*.js "$ROOT_DIR"/public/js/*.js "$ROOT_DIR"/public/js/views/*.js; do
   node --check "$f"
@@ -17,6 +26,7 @@ ssh -o ControlMaster=auto -o ControlPath=/tmp/mik33-%r@%h -o ControlPersist=120 
   "tar czf /root/mik33-code-${STAMP}.tgz -C ${REMOTE_DIR} --exclude=node_modules --exclude='mik33.db*' --exclude=public/uploads --exclude=public/downloads --exclude='*.apk' ."
 
 echo "☁️ Syncing code..."
+write_revision
 rsync -az --delete -e "ssh -o ControlPath=/tmp/mik33-%r@%h" \
   --exclude 'node_modules' --exclude '.git' --exclude 'mik33.db*' --exclude '.env*' \
   --exclude 'mobile_app' --exclude '*.apk' --exclude 'public/uploads' --exclude 'public/downloads' \

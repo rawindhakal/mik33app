@@ -1,0 +1,51 @@
+# Changelog
+
+Every mig33 release, newest first. Written by `scripts/release.sh`.
+
+## v1.0.0-beta.12 (build 12) — 2026-12-10
+
+Beta 12 — 24-hour stories for friends, daily streak card and new missions, weekly room-vs-room tournament
+
+## v1.0.0-beta.11 (build 11) — 2026-12-10
+
+Beta 11 — Chatroom and game redesign, room history, photo sharing in rooms/DMs/Buzz, Buzz comments and friends feed, most-active Peoples, DM top banner, role access control, polls and hype reactions
+
+## v1.0.0-beta.10 (build 10) — 2026-12-10
+
+Beta 10 — Social-game only: no real-money buying or cash-out, daily credit transfer limit, merchant program retired
+
+## v1.0.0-beta.9 (build 9) — 2026-12-09
+
+Beta 9 — Game Arena, Cricket 1-10, Big Game 20K LowCard, Unified Horizontal Chat Bar, Notification Archive, All-Game Win Rates, Legal Editor & Unlimited MPIN Transfers
+
+## v1.0.0-beta.8 (build 8) — 2026-12-08
+
+Beta 8 — Strict Single-Device Login Enforcement, Full Structured User Dossier & Ad/Location Audience Intelligence + CSV/JSON Export
+
+## v1.0.0-beta.7 (build 7) — 2026-12-08
+
+Beta 7 — Admin Announcements Manager, Full Mobile Notifications (Android Local Push + Interactive Inbox), Removed Contests/Fun Zone/Merchant
+
+## v1.0.0-beta.6 (build 6) — 2026-12-08
+
+Beta 6 — Show exact peer @username (instead of room/DM label) in all private DMs across Web and Android
+
+## v1.0.0-beta.5 (build 5) — 2026-12-08
+
+Beta 5 — Full v2 UI (Web + Android), Slide-Out Drawer, 6-Subtab Chatrooms, Swipe Left/Right Room Switching, Leaderboards Podium, Contests, Peoples, Announcements & Full Privacy/Security Settings
+
+## v1.0.0-beta.4 (build 4) — 2026-12-08
+
+Beta 4 — Custom Gift Image Upload in Super Admin Panel (Web + Android) & Spoiler-Free Royale Rounds
+
+## v1.0.0-beta.3 (build 3) — 2026-12-08
+
+Beta 3 — Fix Royale Battle countdown timer freeze, jitter & phase ring sync across Web and Android
+
+## v1.0.0-beta.2 (build 2) — 2026-12-08
+
+Beta 2 — Stealth Admin/Super Admin room entry & exit, user-only message replies, clean long-press-only actions (no inline icons)
+
+## v1.0.0-beta.1 (build 1) — 2026-12-08
+
+Public Beta 1 — Official mig33 logo, Super Admin Control Center, 5,000 Human-Like 24/7 Bots, Long-Press Chat Actions, @mention Picker & migAlert Tagging

@@ -111,3 +111,8 @@
 ### 2026-12-10 — Release script: failed APK upload now stops the release
 - During beta.12 the APK upload failed three times and the script carried on, serving a truncated APK until re-uploaded by hand.
 - `scripts/release.sh` now uploads the APK first to `*.part`, checks its SHA-256, then renames it and deploys code. On failure it exits before touching production; rerun with `--current`.
+
+### 2026-12-10 — GitHub sync and version tracking
+- `origin` is https://github.com/rawindhakal/mik33app.git. The old server password was scrubbed from all history before the first push (commit hashes changed; backup bundle kept outside the repo).
+- `scripts/release.sh` refuses to run if GitHub is ahead, adds a `CHANGELOG.md` entry, then pushes `main`, the tag and a GitHub release with the APK.
+- `scripts/hotfix.sh` requires a clean, synced tree and pushes before deploying. The server's `REVISION` file names the commit it runs.

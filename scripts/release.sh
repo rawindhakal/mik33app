@@ -9,6 +9,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
+source scripts/sync.sh
+require_synced
 
 REMOTE_HOST="${MIG33_REMOTE_HOST:-root@147.93.19.1}"
 REMOTE_DIR="${MIG33_REMOTE_DIR:-/var/www/mik33}"
@@ -144,7 +146,8 @@ fs.writeFileSync('version.json', JSON.stringify(vj, null, 2) + '\n');
 APK_MB=$(node -e "console.log((Number(process.argv[1])/1048576).toFixed(1))" "$APK_SIZE")
 echo "✅ APK built: ${APK_NAME} (${APK_MB} MB, SHA256=${APK_SHA:0:16}...)"
 
-# 4. Git commit & tag release
+# 4. Changelog, then git commit & tag release
+node scripts/changelog.mjs add
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "🏷️ Committing and tagging Git release v${NEW_VER}..."
   git add -A
@@ -181,6 +184,7 @@ ssh $SSH_OPTS "$REMOTE_HOST" "set -e
   mv -f '${REMOTE_APK}.part' '${REMOTE_APK}'"
 # <<< apk-upload
 
+write_revision
 rsync -az --delete \
   --exclude 'node_modules' \
   --exclude '.git' \
@@ -202,3 +206,8 @@ echo ""
 DL_CODE=$(curl -s -o /dev/null -w "%{http_code}" -I "${PUBLIC_URL}/api/releases/download/latest")
 echo "⬇️ Download endpoint HTTP status: ${DL_CODE} (${PUBLIC_URL}/api/releases/download/latest)"
 echo "🎉 Release v${NEW_VER} is LIVE!"
+
+# 7. Record the release on GitHub
+echo "🐙 Pushing to GitHub..."
+git push origin HEAD:main && git push -f origin "refs/tags/v${NEW_VER}" && publish_release "$NEW_VER" "public/downloads/${APK_NAME}" \
+  || { echo "⚠️ Live, but GitHub is NOT updated. Retry: git push origin main v${NEW_VER}" >&2; exit 1; }
