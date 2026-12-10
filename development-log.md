@@ -186,3 +186,7 @@
 - Official (system) rooms: only staff can stop a game.
 - New synthesized sounds for round start, turn, tick, loss, dice, bat, six, out, jackpot and Super Admin entrance (`scripts/gen-sounds.py`); bidding stays vibration only.
 - Not released yet. Sounds not listened to; not tried on a physical phone.
+
+### 2026-12-10 — Released v1.0.0-beta.19
+- Pre-release server backup: `/root/mik33-pre-beta19-20261210-163528.db` and `.tgz`.
+- Checked live: pages, celebration script, new sounds and card pictures load, APK and GitHub asset checksums match, pm2 online.
