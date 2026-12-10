@@ -135,10 +135,25 @@ creditsRouter.get('/limit', authRequired, (req, res) => {
   });
 });
 
-// Own migCredit ledger.
+// Own migCredit ledger, newest first. Pass the returned nextBefore to get the following page.
 creditsRouter.get('/history', authRequired, (req, res) => {
-  const rows = db
-    .prepare('SELECT amount, reason, created_at FROM credit_log WHERE user_id = ? ORDER BY id DESC LIMIT 50')
-    .all(req.user.id);
-  res.json({ history: rows });
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit)) || 30));
+  const before = Math.floor(Number(req.query.before)) || Number.MAX_SAFE_INTEGER;
+  const sign = { in: 'AND amount > 0', out: 'AND amount < 0' }[req.query.type] || '';
+  const history = db
+    .prepare(`SELECT id, amount, reason, created_at FROM credit_log WHERE user_id = ? AND id < ? ${sign} ORDER BY id DESC LIMIT ?`)
+    .all(req.user.id, before, limit);
+  const totals = db
+    .prepare(
+      `SELECT COALESCE(SUM(CASE WHEN amount > 0 THEN amount END), 0) AS received,
+              COALESCE(-SUM(CASE WHEN amount < 0 THEN amount END), 0) AS spent
+       FROM credit_log WHERE user_id = ? AND created_at > datetime('now','-30 days')`
+    )
+    .get(req.user.id);
+  res.json({
+    history,
+    nextBefore: history.length === limit ? history[history.length - 1].id : null,
+    balance: getCredit(req.user.id),
+    month: totals,
+  });
 });

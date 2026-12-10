@@ -61,10 +61,9 @@ class _ChatsScreenState extends State<ChatsScreen> {
         // Active Chatrooms
         Row(
           children: [
-            Text('Active Chatrooms', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
-            const SizedBox(width: 6),
-            Text('${openRooms.length}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: pal.muted)),
-            const Spacer(),
+            Expanded(
+              child: Text('Active Chatrooms ${openRooms.length}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
+            ),
             GestureDetector(
               onTap: () => widget.app.selectBottomTab(2),
               child: Text('Browse rooms ›', style: TextStyle(color: acc.primary, fontWeight: FontWeight.w800, fontSize: 13)),
@@ -183,8 +182,9 @@ class _ChatsScreenState extends State<ChatsScreen> {
         const SizedBox(height: 16),
         Row(
           children: [
-            Text('Quick Message Friends', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
-            const Spacer(),
+            Expanded(
+              child: Text('Quick Message Friends', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
+            ),
             GestureDetector(
               onTap: () => widget.app.selectBottomTab(1),
               child: Text('All friends ›', style: TextStyle(color: acc.primary, fontWeight: FontWeight.w800, fontSize: 13)),

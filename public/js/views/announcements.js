@@ -10,7 +10,6 @@ export async function renderAnnouncements(root) {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="an-back">←</button>
           <h2>Announcements</h2>
-          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
       <div class="v2-page v2-sub-body" id="an-body"><div class="v2-empty">Loading announcements…</div></div>

@@ -56,6 +56,7 @@ messagesRouter.get('/:roomId', authRequired, (req, res) => {
   }
 
   const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const cleared = db.prepare('SELECT cleared_id FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, req.user.id)?.cleared_id || 0;
   const rows = db
     .prepare(
       `SELECT msg.*, u.username, u.display_name, u.avatar, u.level, u.role AS author_role, u.is_bot,
@@ -63,10 +64,10 @@ messagesRouter.get('/:roomId', authRequired, (req, res) => {
        FROM messages msg
        LEFT JOIN users u ON u.id = msg.user_id
        LEFT JOIN room_members rm ON rm.room_id = msg.room_id AND rm.user_id = msg.user_id
-       WHERE msg.room_id = ? AND msg.id < ?
+       WHERE msg.room_id = ? AND msg.id < ? AND msg.id > ?
        ORDER BY msg.id DESC LIMIT 50`
     )
-    .all(roomId, before)
+    .all(roomId, before, cleared)
     .reverse();
 
   if (!rows.length) return res.json({ messages: [] });

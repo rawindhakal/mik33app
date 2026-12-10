@@ -20,7 +20,6 @@ export async function renderSettings(root) {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="st-back">←</button>
           <h2>Settings</h2>
-          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
       <div class="v2-page v2-sub-body" id="st-body"><div class="v2-empty">Loading settings…</div></div>

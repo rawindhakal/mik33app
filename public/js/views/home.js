@@ -23,15 +23,6 @@ export async function renderHome(root) {
       </div>
 
       <div class="v2-quick-pills">
-        <button class="v2-qpill" id="fr-mail-btn">
-          <span class="v2-qp-ic">${icon('send', 18)}</span>
-          <span>Mail</span>
-          <span class="v2-red-pill ${unreadMail > 0 ? '' : 'hidden'}" id="fr-mail-cnt">${unreadMail > 99 ? '99+' : unreadMail}</span>
-        </button>
-        <button class="v2-qpill" id="fr-groups-btn">
-          <span class="v2-qp-ic">${icon('friends', 18)}</span>
-          <span>Groups</span>
-        </button>
         <button class="v2-qpill ${showFindBox ? 'active' : ''}" id="fr-find-btn">
           <span class="v2-qp-ic">${icon('plus', 18)}</span>
           <span>Find friends</span>
@@ -74,8 +65,6 @@ export async function renderHome(root) {
     query = e.target.value;
     paintFriends();
   };
-  $('#fr-mail-btn', root).onclick = () => openTab('notifications');
-  $('#fr-groups-btn', root).onclick = () => openTab('rooms');
   $('#fr-new-group', root).onclick = () => {
     if (!State.me?.unlocks?.canCreateRoom && !['admin', 'platform_admin', 'super_admin'].includes(State.me?.role)) {
       return toast('Reach level 3 to create a group chatroom', 'err');

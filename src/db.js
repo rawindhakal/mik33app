@@ -411,6 +411,12 @@ CREATE TABLE IF NOT EXISTS room_points (
 );
 `);
 
+// Closing a chat hides what came before for that person only; nothing is deleted for others.
+ensureColumn('room_members', 'cleared_id', 'cleared_id INTEGER DEFAULT 0');
+ensureColumn('room_members', 'cleared_seq', 'cleared_seq INTEGER DEFAULT 0');
+// Live-event numbers restart with the server, so old marks no longer mean anything.
+db.exec('UPDATE room_members SET cleared_seq = 0 WHERE cleared_seq > 0');
+
 // Optional, deliberately coarse (about 1 km) and only ever set by the author.
 ensureColumn('stories', 'lat', 'lat REAL');
 ensureColumn('stories', 'lng', 'lng REAL');

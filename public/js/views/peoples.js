@@ -24,7 +24,6 @@ export async function renderPeoples(root) {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="pp-back" aria-label="Back">←</button>
           <h2>Peoples</h2>
-          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
       <div class="v2-page v2-sub-body" id="pp-body"><div class="v2-empty">Loading people…</div></div>

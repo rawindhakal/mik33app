@@ -123,3 +123,12 @@
 - In-app camera with eight colour filters on web (WebGL) and Android (`camera` plugin). `camera=(self)` allowed in Permissions-Policy.
 - Stories take an optional location, rounded to about 1 km and visible to friends only; "Story radar" plots them relative to the viewer, whose position is never sent.
 - Admin panel: icon sidebar, new depth, type and motion styling.
+
+### 2026-12-10 18:03 — New navigation, Wallet, profile; closed chats start empty
+- Closing a chat now hides its earlier messages for that person only (`room_members.cleared_id`/`cleared_seq`); nothing is deleted. This replaces beta.11's "history shows after reopening".
+- Wallet section: balance, 30-day totals, full `migCredit` history with All/Received/Spent filters and infinite scroll (`/api/credits/history?before=&type=`).
+- Bottom bar Home, Rooms, Chats (with Friends), Wallet, Me on web and Android. The side drawer is gone; Me, Edit profile and Visitors replace the old profile tabs.
+- Duplicate entry points removed (home shortcut chips, APK banner, Mail/Groups pills, second transfer history). Unused Buzz, contests and old Android screens deleted.
+- New flat visual style, light and dark (`public/css/ui.css`, `core/theme.dart`).
+- Checks: web flows at 375px; Android analyze, `test/shell_test.dart` and release APK build (not run on a device). Two older game-panel tests in `widget_test.dart` fail, as they did before this change.
+- Not deployed.

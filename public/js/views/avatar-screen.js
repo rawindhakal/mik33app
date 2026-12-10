@@ -44,7 +44,6 @@ export async function renderAvatarMakerScreen(root) {
             <div class="flex" style="gap:6px">
               <button class="v2-sh-act" id="av-rand" title="Randomize">↻</button>
               <button class="v2-sh-act" id="av-save" title="Save avatar">✓</button>
-              <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
             </div>
           </div>
         </div>

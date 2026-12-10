@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/modern.css" />
+  <link rel="stylesheet" href="/css/ui.css" />
 </head>
 <body>
   <!-- Auth screen (classic mig33 sky-cyan + glossy card) -->
@@ -54,41 +55,18 @@
 
   <!-- Main app shell: curved mig33 header + floating 4-tab pill bar + slide-out drawer -->
   <div id="app" class="app shell-v2 hidden">
-    <!-- Slide-out Profile & Navigation Drawer (Screenshot 1) -->
-    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
-    <aside id="nav-drawer" class="nav-drawer" aria-hidden="true"></aside>
-
     <div class="shell-column">
-      <!-- Primary Curved Header (shown on Home / Friends / Chatrooms / Chats) -->
       <header id="shell-header" class="shell-header">
         <div class="shell-top-row">
-          <button id="shell-menu-btn" class="shell-icon-btn" title="Menu" aria-label="Open menu"><span data-icon="menu" data-size="23"></span>
-          </button>
-          <div class="shell-brand" id="shell-brand-btn" title="mig33 Home">
-            <img src="/icons/logo.png" alt="mig33" class="shell-brand-logo" />
-          </div>
-          <button id="shell-bell-btn" class="shell-icon-btn" title="Notifications" aria-label="Notifications"><span data-icon="bell" data-size="23"></span>
-            <span class="shell-bell-badge hidden" id="alert-badge">0</span>
-          </button>
+          <button id="shell-back-btn" class="shell-icon-btn" aria-label="Back">←</button>
+          <h1 id="shell-title" class="shell-title">Home</h1>
+          <button id="shell-bell-btn" class="shell-icon-btn" title="Notifications" aria-label="Notifications"><span data-icon="bell" data-size="22"></span><span class="shell-bell-badge hidden" id="alert-badge">0</span></button>
         </div>
-
-        <!-- Floating Horizontal Pill Bar straddling the curved header (Primary Tabs + Open Rooms) -->
-        <nav class="shell-pill-nav" id="shell-pill-nav" aria-label="Primary navigation">
-          <button class="spn-btn active" data-primary="hub" title="Home"><span data-icon="home" data-size="20"></span>
-            <span class="spn-label">Home</span>
-          </button>
-          <button class="spn-btn" data-primary="home" title="Friends"><span data-icon="friends" data-size="20"></span>
-            <span class="spn-label">Friends</span>
-          </button>
-          <button class="spn-btn" data-primary="rooms" title="Chatrooms"><span data-icon="rooms" data-size="20"></span>
-            <span class="spn-label">Chatrooms</span>
-          </button>
-          <button class="spn-btn" data-primary="chats" title="Chats"><span data-icon="chats" data-size="20"></span>
-            <span class="spn-label">Chats</span>
-            <span class="spn-dot hidden" id="chats-open-dot"></span>
-          </button>
-          <div id="shell-open-pills" class="spn-rooms-strip"></div>
-        </nav>
+        <div id="shell-seg" class="ui-seg hidden">
+          <button type="button" data-seg="chats">Chats</button>
+          <button type="button" data-seg="home">Friends</button>
+        </div>
+        <div id="shell-open-pills" class="spn-rooms-strip"></div>
       </header>
 
       <!-- Legacy bar kept hidden (open rooms now live inline inside #shell-open-pills) -->
@@ -96,6 +74,13 @@
 
       <!-- Active View Pane Host -->
       <main class="tabarea" id="tabarea"></main>
+        <nav class="shell-pill-nav" id="shell-pill-nav" aria-label="Primary navigation">
+          <button class="spn-btn" data-primary="hub"><span data-icon="home" data-size="23"></span><span class="spn-label">Home</span></button>
+          <button class="spn-btn" data-primary="rooms"><span data-icon="rooms" data-size="23"></span><span class="spn-label">Rooms</span></button>
+          <button class="spn-btn" data-primary="chats"><span data-icon="chats" data-size="23"></span><span class="spn-label">Chats</span><span class="spn-dot hidden" id="chats-open-dot"></span></button>
+          <button class="spn-btn" data-primary="wallet"><span data-icon="wallet" data-size="23"></span><span class="spn-label">Wallet</span></button>
+          <button class="spn-btn" data-primary="profile"><span data-icon="user" data-size="23"></span><span class="spn-label">Me</span></button>
+        </nav>
     </div>
   </div>
 

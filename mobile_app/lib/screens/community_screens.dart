@@ -6,41 +6,8 @@ import '../core/theme.dart';
 import '../core/version.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
-import 'main_shell.dart';
 
-void _openGlobalMenu(BuildContext context, AppState app) {
-  final scaf = Scaffold.maybeOf(context);
-  if (scaf?.hasDrawer == true) {
-    scaf!.openDrawer();
-    return;
-  }
-  showGeneralDialog(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Menu',
-    barrierColor: Colors.black54,
-    transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (dCtx, _, _) => Align(
-      alignment: Alignment.centerLeft,
-      child: Material(
-        color: Colors.transparent,
-        child: MigDrawer(
-          app: app,
-          onNavigate: (Widget screen) {
-            Navigator.of(dCtx).pop();
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-          },
-        ),
-      ),
-    ),
-    transitionBuilder: (_, anim, _, child) => SlideTransition(
-      position: Tween(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-      child: child,
-    ),
-  );
-}
-
-/// Shared Curved Gradient Header for all v2 secondary screens (Screenshots 2, 11–22).
+/// Shared header for secondary screens.
 class MigCurvedHeader extends StatelessWidget {
   final AppState app;
   final String title;
@@ -57,81 +24,46 @@ class MigCurvedHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final acc = MigAccent.of(app.accentKey);
-    final topPad = MediaQuery.of(context).padding.top;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.fromLTRB(12, topPad + 8, 12, floatingBar != null ? 36 : 16),
-          margin: EdgeInsets.only(bottom: floatingBar != null ? 24 : 0),
-          decoration: BoxDecoration(
-            gradient: acc.gradient,
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-            boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 12, offset: Offset(0, 4))],
-          ),
-          child: Row(
+    final pal = MigPalette.of(context);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(color: pal.card, border: Border(bottom: BorderSide(color: pal.border))),
+      padding: EdgeInsets.fromLTRB(12, MediaQuery.of(context).padding.top + 8, 12, 10),
+      child: Column(
+        children: [
+          Row(
             children: [
-              _circleBtn(Icons.arrow_back_rounded, () => Navigator.of(context).pop()),
+              headerActionBtn(Icons.arrow_back_rounded, () => Navigator.of(context).pop(), padLeft: 0),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
-                ),
+                child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 18, fontWeight: FontWeight.w900)),
               ),
               ...actions,
-              headerActionBtn(Icons.menu_rounded, () => _openGlobalMenu(context, app)),
             ],
           ),
-        ),
-        if (floatingBar != null)
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 0,
-            child: floatingBar!,
-          ),
-      ],
-    );
-  }
-
-  static Widget _circleBtn(IconData icon, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: Colors.white, size: 20),
+          if (floatingBar != null) ...[const SizedBox(height: 10), floatingBar!],
+        ],
       ),
     );
   }
 }
 
-Widget headerActionBtn(IconData icon, VoidCallback onTap) {
+Widget headerActionBtn(IconData icon, VoidCallback onTap, {double padLeft = 6}) {
   return Padding(
-    padding: const EdgeInsets.only(left: 6),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: Colors.white, size: 20),
-      ),
+    padding: EdgeInsets.only(left: padLeft),
+    child: Builder(
+      builder: (context) {
+        final pal = MigPalette.of(context);
+        return Material(
+          color: pal.raised,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(width: 36, height: 36, child: Icon(icon, color: pal.ink, size: 20)),
+          ),
+        );
+      },
     ),
   );
 }
@@ -2269,7 +2201,6 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
   bool _statusOk = false;
   String? _setupMsg;
   bool _setupOk = false;
-  List<Map<String, dynamic>> _history = [];
 
   @override
   void initState() {
@@ -2277,7 +2208,6 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
     if (widget.prefillUsername != null && widget.prefillUsername!.isNotEmpty) {
       _toCtrl.text = widget.prefillUsername!.replaceFirst(RegExp(r'^@'), '');
     }
-    _loadHistory();
   }
 
   @override
@@ -2288,16 +2218,6 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
     _setupPwCtrl.dispose();
     _setupPinCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadHistory() async {
-    try {
-      final res = await widget.app.api.get('/credits/history');
-      if (!mounted) return;
-      setState(() {
-        _history = ((res['history'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      });
-    } catch (_) {}
   }
 
   Future<void> _saveMpin() async {
@@ -2349,7 +2269,6 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
         'pin': pin,
       });
       await widget.app.refreshMe();
-      await _loadHistory();
       if (mounted) {
         setState(() {
           _statusMsg = 'Sent $amount migCredit to @$username!';
@@ -2495,34 +2414,6 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 16),
-                      Text('Recent Transfers', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: pal.muted)),
-                      const SizedBox(height: 8),
-                      Container(
-                        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
-                        child: _history.isEmpty
-                            ? Padding(padding: const EdgeInsets.all(18), child: Center(child: Text('No transfers yet.', style: TextStyle(color: pal.muted))))
-                            : Column(
-                                children: [
-                                  for (int i = 0; i < _history.take(20).length; i++) ...[
-                                    if (i > 0) Divider(height: 1, color: pal.border),
-                                    Builder(builder: (_) {
-                                      final h = _history[i];
-                                      final sent = h['senderId'] == u?.id;
-                                      return ListTile(
-                                        dense: true,
-                                        title: Text(sent ? 'Sent to @${h['toUsername'] ?? ''}' : 'Received from @${h['fromUsername'] ?? ''}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 13)),
-                                        subtitle: Text((h['createdAt'] ?? '').toString(), style: TextStyle(color: pal.muted, fontSize: 11)),
-                                        trailing: Text(
-                                          '${sent ? '-' : '+'}${h['amount'] ?? 0}',
-                                          style: TextStyle(fontWeight: FontWeight.w900, color: sent ? const Color(0xFFDC2626) : const Color(0xFF16A34A)),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ],
-                              ),
-                      ),
                     ],
                   ),
                 ),

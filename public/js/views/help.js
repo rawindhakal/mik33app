@@ -113,7 +113,6 @@ function paint() {
           <h2>Help &amp; Support</h2>
           <div class="flex" style="gap:4px">
             <button class="v2-sh-act" id="hp-contact" title="Contact Support">🎧</button>
-            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
           </div>
         </div>
         <div class="v2-float-tabs three">

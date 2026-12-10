@@ -1,6 +1,7 @@
 // Weekly room-vs-room tournament standings.
 import { api } from '../api.js';
 import { openRoomTab } from '../app.js';
+import { Tabs } from '../tabs.js';
 import { $$, esc } from '../ui.js';
 
 export function timeLeft(iso) {
@@ -18,6 +19,7 @@ export async function renderTournament(root) {
   const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}.`;
   root.innerHTML = `
     <div class="v2-page">
+      <div class="ui-bar"><button type="button" data-back aria-label="Back">←</button><h2>Room tournament</h2></div>
       <div class="v2-card nx-tour-hero">
         <b>Room vs Room</b><span>${esc(timeLeft(t.endsAt))}</span>
         <p>Play games in a room to score for it: 1 point a round, 2 more for a win (up to 60 a day per room).
@@ -33,6 +35,7 @@ export async function renderTournament(root) {
       }).join('') || '<div class="v2-card v2-empty">No points yet this week. Start a game in any public room.</div>'}
       ${t.lastWeek.length ? `<div class="v2-card"><b>Last week</b>${t.lastWeek.map((r, i) => `<div>${medal(i)} ${esc(r.name)} · ${r.points} pts</div>`).join('')}</div>` : ''}
     </div>`;
+  $$('[data-back]', root).forEach((b) => (b.onclick = () => Tabs.goBack()));
   $$('[data-room]', root).forEach((b) => (b.onclick = () => {
     const r = t.rooms.find((x) => x.roomId === Number(b.dataset.room));
     openRoomTab({ id: r.roomId, name: r.name, icon: r.icon });

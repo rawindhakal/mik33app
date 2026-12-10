@@ -159,6 +159,18 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
   broadcastRoomCount(io, roomId, isPrivate, true);
 }
 
+// Where this person last closed the chat; older messages stay hidden from them.
+function clearedMark(roomId, userId) {
+  const m = db.prepare('SELECT cleared_id, cleared_seq FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, userId);
+  return { id: m?.cleared_id || 0, seq: m?.cleared_seq || 0 };
+}
+
+function markCleared(roomId, userId) {
+  const last = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM messages WHERE room_id = ?').get(roomId).id;
+  db.prepare('UPDATE room_members SET cleared_id = ?, cleared_seq = ? WHERE room_id = ? AND user_id = ?')
+    .run(last, latestRoomSeq(roomId), roomId, userId);
+}
+
 function loadDmHistory(roomId, limit = 80, sinceId = 0) {
   const s = Number(sinceId) || 0;
   if (s > 0) {
@@ -292,7 +304,8 @@ export function registerSocketHandlers(io) {
         const liveGame = getRoomGameState(rid);
         if (liveGame) games[rid] = liveGame;
         if (isDm) {
-          histories[rid] = loadDmHistory(rid, 80, Number(sinceIds[rid] || 0));
+          const mark = clearedMark(rid, userId);
+          histories[rid] = loadDmHistory(rid, 80, Number(sinceIds[rid] || 0)).filter((m) => m.id > mark.id);
         } else {
           histories[rid] = getRoomEventsSince(rid, Number(sinceSeqs[rid] || 0), 80);
           latestSyncSeqs[rid] = latestRoomSeq(rid);
@@ -378,8 +391,12 @@ export function registerSocketHandlers(io) {
       if (room.slug === 'big-game' && !getRoomGameState(roomId)) ensureBigGameRunning();
       const liveGame = getRoomGameState(roomId);
       if (liveGame) socket.emit('room:game', { roomId, game: liveGame });
-      const history = isDm ? loadDmHistory(roomId, 80) : [];
-      const recentEvents = isDm ? [] : roomTimeline(roomId);
+      const mark = clearedMark(roomId, userId);
+      const history = isDm ? loadDmHistory(roomId, 80).filter((m) => m.id > mark.id) : [];
+      const recentEvents = isDm ? [] : roomTimeline(roomId).filter((e) => {
+        const id = e.kind === 'message' ? Number(e.message?.id) : 0;
+        return id > 0 ? id > mark.id : (e.syncSeq || 0) > mark.seq;
+      });
       const roomInfo = buildRoomWelcomeInfo(room, userId);
       ack?.({
         ok: true,
@@ -407,7 +424,9 @@ export function registerSocketHandlers(io) {
     socket.on('room:leave', ({ roomId } = {}) => {
       const rid = Number(roomId);
       pendingDisconnects.get(userId)?.rooms.delete(rid);
+      const wasOpen = socket.roomIds?.has(rid);
       exitRoom(io, rid, userId, socket);
+      if (wasOpen) markCleared(rid, userId); // after exit, so the "has left" line is covered too
     });
 
     // --- Typing indicator (STRICTLY DM ONLY — completely disabled in public chatrooms!) ---

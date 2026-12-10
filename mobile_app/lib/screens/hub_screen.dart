@@ -7,7 +7,6 @@ import '../widgets/buzz_social.dart';
 import '../widgets/photo_tools.dart';
 import '../widgets/stories.dart';
 import '../widgets/daily_cards.dart';
-import 'community_screens.dart';
 import 'store_screen.dart';
 
 /// Home Tab (1st primary pill tab) — Modern social feed + Post composer + Quick shortcuts + Live Buzz stream!
@@ -65,7 +64,7 @@ class _HubScreenState extends State<HubScreen> {
             onOpenRewards: () {
               app.storeInitialTab = 3;
               Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store & Rewards'), backgroundColor: acc.primary), body: StoreScreen(app: app)),
+                builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store & Rewards')), body: StoreScreen(app: app)),
               ));
             },
           ),
@@ -78,26 +77,6 @@ class _HubScreenState extends State<HubScreen> {
             child: Column(
               children: [
                 BuzzComposer(app: app),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _shortcutChip(pal, 'Daily Rewards', () {
-                        app.storeInitialTab = 3;
-                        Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store & Rewards'), backgroundColor: acc.primary), body: StoreScreen(app: app)),
-                        ));
-                      }),
-                      const SizedBox(width: 6),
-                      _shortcutChip(pal, 'Leaders', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeaderboardsV2Screen(app: app)))),
-                      const SizedBox(width: 6),
-                      _shortcutChip(pal, 'Announcements', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnnouncementsScreen(app: app)))),
-                      const SizedBox(width: 6),
-                      _shortcutChip(pal, 'Peoples', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PeoplesScreen(app: app)))),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),
@@ -107,7 +86,7 @@ class _HubScreenState extends State<HubScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [('all', 'All Feed'), ('friends', 'Friends'), ('photos', 'Photos'), ('post', 'Posts'), ('gift', 'Gifts'), ('level', 'Levels')].map((f) {
+              children: [('all', 'All'), ('friends', 'Friends'), ('photos', 'Photos'), ('post', 'Posts'), ('gift', 'Gifts'), ('level', 'Levels')].map((f) {
                 final active = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 7),
@@ -238,13 +217,4 @@ class _HubScreenState extends State<HubScreen> {
       ),
     );
   }
-
-  Widget _shortcutChip(MigPalette pal, String label, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-          decoration: BoxDecoration(color: pal.raised, borderRadius: BorderRadius.circular(999)),
-          child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: pal.ink)),
-        ),
-      );
 }

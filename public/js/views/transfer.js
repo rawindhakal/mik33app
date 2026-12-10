@@ -1,8 +1,8 @@
 // User-to-User Credit Transfer (daily cap, no cash value) + Mandatory MPIN safety.
 import { api } from '../api.js';
-import { State, refreshMe } from '../app.js';
+import { State, refreshMe, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, esc, modal, fmtDate } from '../ui.js';
+import { $, esc, modal } from '../ui.js';
 
 function statusBox(box, msg, ok = false) {
   if (!box) return;
@@ -126,31 +126,15 @@ export async function renderTransfer(root) {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="xf-back" aria-label="Back">←</button>
           <h2>Transfer Credits</h2>
-          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
       <div class="v2-page v2-sub-body" id="xf-body">
         ${buildTransferCardHtml()}
-        <div class="v2-sec-head" style="margin-top:14px"><h3>Recent Transfers</h3></div>
-        <div class="v2-card v2-list-card" id="xf-hist"><div class="v2-empty">Loading history…</div></div>
+        <button type="button" class="ui-logout" style="color:inherit;width:100%;margin-top:12px" id="xf-wallet">See your history in Wallet</button>
       </div>
     </div>`;
   $('#xf-back', root).onclick = () => Tabs.goBack();
   wireTransferCard(root, () => renderTransfer(root));
 
-  try {
-    const { history = [] } = await api.get('/credits/history');
-    const histEl = $('#xf-hist', root);
-    if (!histEl) return;
-    histEl.innerHTML = history.length
-      ? history.slice(0, 20).map((h) => `
-          <div class="v2-fr-row">
-            <div class="v2-fr-mid">
-              <b>${h.senderId === State.me.id ? `Sent to @${esc(h.toUsername)}` : `Received from @${esc(h.fromUsername)}`}</b>
-              <small>${fmtDate(h.createdAt)}</small>
-            </div>
-            <b style="color:${h.senderId === State.me.id ? '#dc2626' : '#16a34a'}">${h.senderId === State.me.id ? '-' : '+'}${Number(h.amount || 0).toLocaleString()}</b>
-          </div>`).join('')
-      : '<div class="v2-empty">No transfers yet.</div>';
-  } catch {}
+  $('#xf-wallet', root).onclick = () => openTab('wallet');
 }

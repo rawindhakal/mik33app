@@ -14,7 +14,6 @@ export function renderAbout(root) {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="ab-back">←</button>
           <h2>About</h2>
-          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
 

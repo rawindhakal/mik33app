@@ -46,25 +46,12 @@ export async function renderHub(root) {
         <div class="v2-comp-shortcuts">
           <button class="v2-comp-chip" id="hm-photo">Photo</button>
           <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this"><option value="friends">Friends</option><option value="public">Everyone</option></select>
-          <button class="v2-comp-chip" id="hm-go-rewards">Daily Rewards</button>
-          <button class="v2-comp-chip" id="hm-go-leaders">Leaders</button>
-          <button class="v2-comp-chip" id="hm-go-announcements">Announcements</button>
-          <button class="v2-comp-chip" id="hm-go-peoples">Peoples</button>
         </div>
-      </div>
-
-      <!-- Compact Android Beta APK Download Banner -->
-      <div class="v2-card v2-dl-banner">
-        <div class="v2-dl-left">
-          <div class="v2-dl-title">📱 mig33 Android App <span class="v2-chip accent">${rel?.isBeta === false ? 'RELEASE' : 'BETA'} v${esc(rel?.version || '1.0.0-beta.4')}</span></div>
-          <div class="v2-dl-sub">${rel?.apkSizeMb ? `${rel.apkSizeMb} MB · ` : ''}Direct APK download · Auto-updated on every build</div>
-        </div>
-        <a class="v2-pill-btn primary" href="/api/releases/download/latest" download style="text-decoration:none">APK</a>
       </div>
 
       <!-- Feed Filter Chips -->
       <div class="v2-chip-scroll">
-        ${[['all', 'All Feed'], ['post', 'Posts'], ['gift', 'Gifts'], ['level', 'Levels']].map(([k, lbl]) => `
+        ${[['all', 'All'], ['friends', 'Friends'], ['photos', 'Photos'], ['post', 'Posts'], ['gift', 'Gifts'], ['level', 'Levels']].map(([k, lbl]) => `
           <button class="v2-fchip ${feedFilter === k ? 'active' : ''}" data-hf="${k}">${lbl}</button>`).join('')}
       </div>
 
@@ -72,10 +59,6 @@ export async function renderHub(root) {
     </div>
   `;
 
-  $('#hm-go-rewards', root).onclick = () => { focusStoreRewardsTab(); openTab('market'); };
-  $('#hm-go-leaders', root).onclick = () => openTab('leaderboard');
-  $('#hm-go-announcements', root).onclick = () => openTab('announcements');
-  $('#hm-go-peoples', root).onclick = () => openTab('peoples');
 
   const submitPost = async () => {
     const inp = $('#hm-post-in', root);
@@ -211,7 +194,8 @@ function bindEvents() {
   document.addEventListener('mik:buzz:new', (e) => {
     const item = e.detail;
     if (!item || !container?.isConnected) return;
-    if (feedFilter !== 'all' && item.kind !== feedFilter) return;
+    if (feedFilter === 'friends') return loadFeed();
+    if (feedFilter === 'photos' ? !item.imageUrl : feedFilter !== 'all' && item.kind !== feedFilter) return;
     feedItems = [item, ...feedItems.filter((x) => x.id !== item.id)].slice(0, 50);
     paintFeed();
   });

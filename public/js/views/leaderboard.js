@@ -105,7 +105,6 @@ function paintOverview() {
           <h2>Leaderboards</h2>
           <div class="flex" style="gap:4px">
             <button class="v2-sh-act" id="lb-ref" title="Refresh">↻</button>
-            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
           </div>
         </div>
         <div class="v2-float-tabs three">
@@ -172,7 +171,6 @@ function paintDetail() {
           <div class="flex" style="gap:4px">
             <button class="v2-sh-act" id="lbd-ref" title="Refresh">↻</button>
             <button class="v2-sh-act" id="lbd-info" title="About rankings">?</button>
-            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
           </div>
         </div>
         <div class="v2-float-tabs three">

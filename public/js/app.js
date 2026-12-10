@@ -3,16 +3,15 @@ import { api, auth, collectClientMeta } from './api.js';
 import { $, $$, el, esc, avatarHtml, toast } from './ui.js';
 import { initTheme } from './theme.js';
 import { Tabs } from './tabs.js';
-import { initDrawerShell, renderDrawer } from './drawer.js';
 import { renderHub } from './views/hub.js';
 import { renderHome } from './views/home.js';
 import { renderRooms } from './views/rooms.js';
 import { renderChats } from './views/chats.js';
-import { renderBuzz } from './views/buzz.js';
 import { renderMarket } from './views/market.js';
 import { renderLeaderboard } from './views/leaderboard.js';
 import { renderTournament } from './views/tournament.js';
-import { renderProfile, promptCompleteProfile } from './views/profile.js';
+import { renderProfile, renderEditProfile, renderVisitors, promptCompleteProfile } from './views/profile.js';
+import { renderWallet } from './views/wallet.js';
 import { renderNotifications, renderNotifSettings } from './views/notifications.js';
 import { renderNearby } from './views/nearby.js';
 import { renderPeoples } from './views/peoples.js';
@@ -129,13 +128,15 @@ async function onAuthed(user) {
     home: renderHome,
     rooms: renderRooms,
     chats: renderChats,
-    buzz: renderBuzz,
     notifications: renderNotifications,
     notif_settings: renderNotifSettings,
     market: renderMarket,
     nearby: renderNearby,
     leaderboard: renderLeaderboard,
     profile: renderProfile,
+    edit_profile: renderEditProfile,
+    visitors: renderVisitors,
+    wallet: renderWallet,
     peoples: renderPeoples,
     announcements: renderAnnouncements,
     settings: renderSettings,
@@ -151,17 +152,8 @@ async function onAuthed(user) {
   hydrateIcons();
   Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
 
-  // Pinned 4 primary pill tabs: Home, Friends, Chatrooms, Chats (Screenshots 3-10)
-  Tabs.open({ id: 'hub', type: 'hub', title: 'Home', icon: '🏠', pinned: true });
-  Tabs.open({ id: 'home', type: 'home', title: 'Friends', icon: '👥', pinned: true });
-  Tabs.open({ id: 'rooms', type: 'rooms', title: 'Chatrooms', icon: '💬', pinned: true });
-  Tabs.open({ id: 'chats', type: 'chats', title: 'Chats', icon: '🗨️', pinned: true });
-  Tabs.activate('rooms', { fromBack: true });
-  Tabs.activate('hub', { fromBack: true });
-
+  Tabs.open({ id: 'hub', type: 'hub', title: 'Home', pinned: true });
   wireShellNav();
-  initDrawerShell();
-  renderRailUser();
   api.post('/auth/telemetry', collectClientMeta()).catch(() => {});
   api.get('/store/catalog').then((c) => { State.ownedEmotePacks = c.owned?.emotePacks || []; }).catch(() => {});
   await loadAlerts();
@@ -175,8 +167,9 @@ function wireShellNav() {
   $$('[data-primary]').forEach((b) => (b.onclick = () => openTab(b.dataset.primary)));
   const bell = $('#shell-bell-btn');
   if (bell) bell.onclick = () => openTab('notifications');
-  const brand = $('#shell-brand-btn');
-  if (brand) brand.onclick = () => openTab('hub');
+  const back = $('#shell-back-btn');
+  if (back) back.onclick = () => Tabs.goBack();
+  $$('[data-seg]').forEach((b) => (b.onclick = () => openTab(b.dataset.seg)));
 }
 
 const TAB_META = {
@@ -184,13 +177,15 @@ const TAB_META = {
   home: ['home', '👥', 'Friends', true],
   rooms: ['rooms', '💬', 'Chatrooms', true],
   chats: ['chats', '🗨️', 'Chats', true],
-  buzz: ['buzz', '⚡', 'Buzz', false],
   notifications: ['notifications', '🔔', 'Notifications', false],
   notif_settings: ['notif_settings', '⚙️', 'Notification Settings', false],
   market: ['market', '🛒', 'Store', false],
   nearby: ['nearby', '🌍', 'migWorld', false],
   leaderboard: ['leaderboard', '🏆', 'Leaderboards', false],
-  profile: ['profile', '👤', 'My Profile', false],
+  profile: ['profile', '👤', 'Me', true],
+  wallet: ['wallet', '💳', 'Wallet', true],
+  edit_profile: ['edit_profile', '👤', 'Edit profile', false],
+  visitors: ['visitors', '👣', 'Visitors', false],
   peoples: ['peoples', '👥', 'Peoples', false],
   announcements: ['announcements', '📢', 'Announcements', false],
   settings: ['settings', '⚙️', 'Settings', false],
@@ -209,8 +204,9 @@ export function openTab(type) {
   Tabs.open({ id: m[0], type, icon: m[1], title: m[2], pinned: m[3] });
 }
 
+// Repaints the Me tab after the account changes.
 export function renderRailUser() {
-  if ($('#nav-drawer')?.classList.contains('open')) renderDrawer();
+  if (Tabs.active === 'profile') Tabs.refresh('profile');
 }
 
 let sessionKickedHandling = false;

@@ -1,7 +1,8 @@
 import { icon } from './icons.js';
 import { $, esc } from './ui.js';
 
-const PRIMARY_TYPES = new Set(['hub', 'home', 'rooms', 'chats']);
+const PRIMARY_TYPES = new Set(['hub', 'home', 'rooms', 'chats', 'wallet', 'profile']);
+const TITLES = { hub: 'mig33', home: 'Friends', rooms: 'Rooms', chats: 'Chats', wallet: 'Wallet', profile: 'Me' };
 
 // Workspace manager supporting:
 // - 4 Primary Pill Tabs (Home, Friends, Chatrooms, Chats) with curved mig33 header
@@ -120,9 +121,19 @@ export const Tabs = {
     const showShell = isPrimary || tab.type === 'room';
     if (shellHeader) shellHeader.classList.toggle('hidden', !showShell);
 
-    // Highlight active primary pill tab
+    const inRoom = tab.type === 'room';
+    document.querySelector('#app')?.classList.toggle('in-room', inRoom);
+    document.querySelector('#app')?.classList.toggle('on-sub', !showShell);
+    const title = $('#shell-title');
+    if (title) title.textContent = TITLES[tab.type] || '';
+    // Friends lives inside the Chats tab.
+    const section = tab.type === 'home' ? 'chats' : tab.type;
+    $('#shell-seg')?.classList.toggle('hidden', section !== 'chats');
+    document.querySelectorAll('[data-seg]').forEach((b) => b.classList.toggle('on', b.dataset.seg === tab.type));
+
+    // Highlight the active section in the bottom bar
     document.querySelectorAll('.spn-btn[data-primary]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.primary === tab.type);
+      b.classList.toggle('active', b.dataset.primary === section);
     });
     document.querySelectorAll('[data-pill-room]').forEach((b) => {
       b.classList.toggle('active', b.dataset.pillRoom === tab.id);

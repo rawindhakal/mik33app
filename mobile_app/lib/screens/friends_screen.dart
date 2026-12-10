@@ -139,7 +139,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
       final rm = _roomMap[f.id] ?? '';
       return f.username.toLowerCase().contains(term) || f.statusMessage.toLowerCase().contains(term) || rm.toLowerCase().contains(term);
     }).toList();
-    final unreadMail = app.unreadAlerts + app.incomingRequests.length;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -169,15 +168,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
           ),
           const SizedBox(height: 10),
 
-          // 3 Quick Pills: Mail [N] | Groups | Find friends
+          // Find friends (alerts live on the bell, rooms in their own tab)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _qPill(pal, '✉️', 'Mail', widget.onOpenAlerts, badge: unreadMail),
-                const SizedBox(width: 8),
-                _qPill(pal, '👥', 'Groups', () => app.selectBottomTab(2)),
-                const SizedBox(width: 8),
                 _qPill(pal, '👤+', 'Find friends', _showFindFriendsSheet),
               ],
             ),

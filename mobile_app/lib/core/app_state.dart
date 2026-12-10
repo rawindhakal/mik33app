@@ -53,7 +53,7 @@ class AppState extends ChangeNotifier {
   String accentKey = 'blue'; // blue (mig33 default) | orange | green | red | purple
   MigUser? me;
 
-  // Navigation state: 0: Home, 1: Friends, 2: Chatrooms, 3: Chats
+  // Navigation state: 0: Home, 1: Friends, 2: Rooms, 3: Chats, 4: Wallet, 5: Me
   int bottomTab = 0;
   int storeInitialTab = 3; // Defaults to Daily Rewards tab when opening Store
   int? activeChatRoomId; // non-null when viewing an open room/DM tab
@@ -594,11 +594,6 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void openStoreRewards() {
-    storeInitialTab = 3;
-    selectBottomTab(5);
-  }
-
   Future<void> refreshBuzz({String filter = 'all'}) async {
     if (me == null) return;
     try {
@@ -803,7 +798,7 @@ class AppState extends ChangeNotifier {
   // --- Navigation helpers ---------------------------------------------------
   void selectBottomTab(int idx) {
     activeChatRoomId = null;
-    bottomTab = idx.clamp(0, 3);
+    bottomTab = idx.clamp(0, 5);
     notifyListeners();
   }
 

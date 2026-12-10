@@ -118,7 +118,6 @@ function paintList() {
           <h2>Notifications</h2>
           <div class="flex" style="gap:4px">
             <button class="v2-sh-act" id="nt-settings-btn" title="Notification Settings">⚙️</button>
-            <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
           </div>
         </div>
         <div class="v2-float-tabs">
@@ -258,7 +257,6 @@ async function paintSettings() {
         <div class="v2-sh-row">
           <button class="v2-back-btn" id="ns-back" aria-label="Back">←</button>
           <h2>Notification Settings</h2>
-          <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
       <div class="v2-page v2-sub-body">
