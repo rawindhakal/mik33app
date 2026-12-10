@@ -318,6 +318,8 @@ ensureColumn('users', 'status', "status TEXT DEFAULT 'online'");
 ensureColumn('users', 'status_message', "status_message TEXT DEFAULT ''");
 ensureColumn('users', 'mik_credit', 'mik_credit INTEGER DEFAULT 100');
 ensureColumn('users', 'is_bot', 'is_bot INTEGER DEFAULT 0');
+// NULL = not chosen yet: admins stay quiet by default, everyone else is announced.
+ensureColumn('users', 'silent_entry', 'silent_entry INTEGER');
 ensureColumn('rooms', 'capacity', 'capacity INTEGER DEFAULT 25');
 ensureColumn('messages', 'is_action', 'is_action INTEGER DEFAULT 0');
 ensureColumn('users', 'gender', "gender TEXT DEFAULT ''");

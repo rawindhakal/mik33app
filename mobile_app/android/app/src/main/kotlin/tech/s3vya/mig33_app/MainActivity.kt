@@ -34,7 +34,6 @@ class MainActivity : FlutterActivity() {
             "six" to R.raw.mig_six,
             "out" to R.raw.mig_out,
             "jackpot" to R.raw.mig_jackpot,
-            "royal" to R.raw.mig_royal,
             "message" to R.raw.mig_message,
             "notify" to R.raw.mig_notify,
         ).mapValues { soundPool.load(this, it.value, 1) }

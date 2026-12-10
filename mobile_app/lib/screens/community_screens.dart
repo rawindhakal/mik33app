@@ -1366,6 +1366,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
   Map<String, dynamic> _priv = {};
   Map<String, dynamic> _sec = {};
   bool _hasPin = false;
+  Map<String, dynamic> _silent = {};
   bool _loading = true;
 
   @override
@@ -1380,6 +1381,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
       _priv = Map<String, dynamic>.from((res['privacy'] as Map?) ?? {});
       _sec = Map<String, dynamic>.from((res['security'] as Map?) ?? {});
       _hasPin = res['hasTransferPin'] == true;
+      _silent = Map<String, dynamic>.from((res['silentEntry'] as Map?) ?? {});
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
@@ -1389,6 +1391,17 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
     try {
       await widget.app.api.patch('/community/settings', {'privacy': {key: val}});
     } catch (_) {}
+  }
+
+  Future<void> _setSilent(bool val) async {
+    setState(() => _silent['enabled'] = val);
+    try {
+      await widget.app.api.patch('/community/settings', {'silentEntry': val});
+      widget.app.showToast(val ? 'Silent entry on' : 'Silent entry off');
+    } catch (_) {
+      if (mounted) setState(() => _silent['enabled'] = !val);
+      widget.app.showToast('Could not change silent entry');
+    }
   }
 
   @override
@@ -1457,6 +1470,19 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                               ],
                             ),
                           ),
+                          if (_silent['allowed'] == true) ...[
+                            _lbl('Chatroom presence', pal),
+                            Container(
+                              decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+                              child: SwitchListTile(
+                                value: _silent['enabled'] == true,
+                                activeTrackColor: acc.primary,
+                                title: Text('Silent entry', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                                subtitle: Text('Enter and leave rooms without an announcement', style: TextStyle(fontSize: 12, color: pal.muted)),
+                                onChanged: _setSilent,
+                              ),
+                            ),
+                          ],
                           _lbl('Sound & vibration', pal),
                           Container(
                             decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),

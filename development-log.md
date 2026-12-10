@@ -195,3 +195,8 @@
 - Admin panel → Badges & Colours: name colour and badge picture (PNG/JPG/WebP/GIF, 300 KB) for each role and room position; pushed live to open apps.
 - Chatrooms (web and Android) show the badge instead of the profile picture; DMs keep pictures.
 - Pictures are saved under `public/uploads/badges/`. Not released yet; Android not tried on a phone.
+
+### 2026-12-10 — Plain entrances, silent entry, room list (after beta.19)
+- Removed the Super Admin entrance celebration and its sound; they get the normal "has entered" line.
+- Settings (web and Android) → Silent entry for moderators, staff and admins. Admins stay quiet by default; others are announced. Stored in `users.silent_entry`.
+- "Currently in room" names no longer have "@". Not released yet.

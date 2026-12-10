@@ -137,7 +137,6 @@ SOUNDS = {
     'six': mix(bat_crack(), crowd(1300, 0.9, 90)),
     'out': mix(clack(0, 0.9, 0.7, seed=71), clack(55, 0.6, 1.3, seed=72), clack(120, 0.5, 1.0, seed=73), tone(262, 450, 0.25, delay=180, decay=3, bend=-0.3)),
     'jackpot': mix(fanfare(), [0.0] * int(RATE * 0.55) + coin_shower(), crowd(1500, 0.5, 450)),
-    'royal': mix(horn(392, 220, 0.3), horn(392, 220, 0.3, delay=200), horn(523, 900, 0.32, delay=400), horn(659, 900, 0.2, delay=400), horn(784, 900, 0.16, delay=400), tone(2093, 900, 0.08, delay=450, decay=3)),
     'message': tone(660, 130, 0.35, bend=0.35),
     'notify': mix(tone(988, 180, 0.5), tone(1319, 380, 0.5, delay=130, decay=4)),
 }

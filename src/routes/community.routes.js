@@ -7,7 +7,7 @@
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
 import { authRequired } from '../middleware.js';
-import { isAdmin } from '../perms.js';
+import { isAdmin, isStaff, entersSilently } from '../perms.js';
 import { publicUser } from '../auth.js';
 import { io, isOnline, onlineUserIds, roomCount, roomParticipants } from '../realtime.js';
 import { roomBotCount, totalActiveBotsCount } from '../chatbots.js';
@@ -502,6 +502,7 @@ communityRouter.get('/settings', authRequired, (req, res) => {
   const blockedCount = db.prepare('SELECT COUNT(*) AS c FROM user_blocks WHERE user_id = ?').get(req.user.id)?.c || 0;
   res.json({
     ...prefs,
+    silentEntry: { allowed: isStaff(req.user), enabled: entersSilently(req.user) },
     hasTransferPin: !!req.user.transfer_pin,
     blockedCount,
     verifyStatus: verifyReq?.status || null,
@@ -510,6 +511,10 @@ communityRouter.get('/settings', authRequired, (req, res) => {
 });
 
 communityRouter.patch('/settings', authRequired, (req, res) => {
+  if (typeof req.body?.silentEntry === 'boolean') {
+    if (!isStaff(req.user)) return res.status(403).json({ error: 'Silent entry is for staff, moderators and admins' });
+    db.prepare('UPDATE users SET silent_entry = ? WHERE id = ?').run(req.body.silentEntry ? 1 : 0, req.user.id);
+  }
   const cur = getPrefs(req.user.id);
   const nextNotif = req.body?.notifications ? { ...cur.notifications, ...req.body.notifications } : cur.notifications;
   const nextPriv = req.body?.privacy ? { ...cur.privacy, ...req.body.privacy } : cur.privacy;

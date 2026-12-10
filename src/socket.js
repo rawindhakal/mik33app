@@ -3,7 +3,7 @@ import { verifyToken, getUserById, isTokenRevoked, isSessionReplaced } from './a
 import { allowSocketEvent, clearSocketBuckets } from './security.js';
 import { awardXp, addCoins, grantAchievement } from './leveling.js';
 import { hydrateMessage } from './routes/messages.routes.js';
-import { can } from './perms.js';
+import { can, entersSilently } from './perms.js';
 import { ownPhotoUrl } from './uploads.js';
 import { memberRole } from './routes/rooms.routes.js';
 import { stickerError } from './routes/store.routes.js';
@@ -152,7 +152,6 @@ function sweepIdle(io) {
   }
 }
 
-const isStealth = (role) => can({ role }, 'chat.stealth');
 
 // Remove a user from a room: purge ephemeral messages (public rooms ONLY — DM history is preserved!), update presence.
 function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
@@ -167,7 +166,6 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
   const isDm = !!room?.slug?.startsWith('dm-');
   const isPrivate = !!(room?.is_private || isDm);
   const uRow = getUserById(userId);
-  const uRole = socket?.userRole || uRow?.role || 'user';
   const uLevel = uRow?.level || 1;
   const uName = usernameOverride || socket?.username || uRow?.username || 'user';
 
@@ -175,7 +173,7 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
 
   // Chat history is kept so reopening a room shows what happened; only presence changes here.
   if (!isDm) {
-    if (!isStealth(uRole)) {
+    if (!entersSilently(uRow)) {
       emitPublicRoomSystem(io, roomId, `${room?.name || 'Chatroom'}: ${uName} [${uLevel}] has left.`, 'leave');
     }
   }
@@ -412,20 +410,12 @@ export function registerSocketHandlers(io) {
       const dispCount = displayRoomCount(roomId, isPriv);
       const partsNow = participantList(roomId);
       io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: partsNow, count: dispCount });
-      // Never emit "entered" system lines in private DMs, don't double-announce, and keep admin/super_admin entry stealth!
-      if (!isDm && !already && !isStealth(user.role)) {
+      // Never emit "entered" system lines in private DMs, don't double-announce, and respect silent entry.
+      if (!isDm && !already && !entersSilently(getUserById(socket.userId))) {
         emitPublicRoomSystem(io, roomId, `${room.name}: ${socket.username} [${user.level || 1}] has entered.`, 'join');
         if (!room.is_private) {
           onUserEnteredRoom({ roomId, roomName: room.name, isDm: false, username: socket.username });
         }
-      }
-      // A Super Admin walks in to a celebration (other admins still enter quietly).
-      if (!isDm && !already && user.role === 'super_admin') {
-        emitPublicRoomSystem(io, roomId, `${room.name}: 👑 ${socket.username} [${user.level || 1}] has entered.`, 'join');
-        // A moment later, so the person entering has the room on screen too.
-        setTimeout(() => io.to(`room:${roomId}`).emit('room:fx', {
-          roomId, kind: 'royal', title: socket.username, subtitle: '👑 Super Admin has entered the room',
-        }), 700);
       }
       broadcastRoomCount(io, roomId, isPriv, true);
       if (room.slug === 'royale-battle' && !getRoomGameState(roomId)) bootContinuousGames();

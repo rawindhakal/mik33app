@@ -785,7 +785,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     for (int i = 0; i < s.participants.length; i++) ...[
                       if (i > 0) const TextSpan(text: ', '),
                       TextSpan(
-                        text: '@${s.participants[i].username}',
+                        text: s.participants[i].username,
                         style: TextStyle(
                           color: pal.isDark
                               ? _darkRoleColor(s.participants[i].role, s.participants[i].roomRole, false, s.participants[i].id == widget.app.me?.id)

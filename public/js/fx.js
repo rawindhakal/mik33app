@@ -3,7 +3,7 @@ const BUZZ = {
   bet: 12, card: 10, start: 12, turn: [20, 60, 20], tick: 8,
   win: [30, 60, 30, 60, 90], lose: 30, message: 18, notify: [40, 60, 40],
   dice: [15, 40, 15, 40, 20], bat: 25, six: [40, 50, 80], out: [60, 60, 60],
-  jackpot: [60, 60, 60, 60, 60, 80, 200], royal: [80, 80, 80, 80, 250],
+  jackpot: [60, 60, 60, 60, 60, 80, 200],
 };
 // Bidding is felt, not heard.
 const SILENT = new Set(['bet']);

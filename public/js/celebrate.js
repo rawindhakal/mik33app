@@ -2,7 +2,6 @@
 import { el, esc } from './ui.js';
 
 const COLORS = {
-  royal: ['#2ff924', '#facc15', '#ffffff', '#16a34a'],
   jackpot: ['#f43f5e', '#facc15', '#38bdf8', '#a855f7', '#22c55e'],
 };
 

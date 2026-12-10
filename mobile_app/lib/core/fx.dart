@@ -17,7 +17,6 @@ class Fx {
     'six': [40, 50, 80],
     'out': [60, 60, 60],
     'jackpot': [60, 60, 60, 60, 60, 80, 200],
-    'royal': [80, 80, 80, 80, 250],
   };
 
   // Bidding is felt, not heard.

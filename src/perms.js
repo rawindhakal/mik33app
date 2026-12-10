@@ -73,6 +73,13 @@ export function can(user, perm) {
   return !!permissionMatrix()[user.role]?.includes(perm);
 }
 
+// Staff, moderators and admins choose whether their arrivals and exits are announced.
+export function entersSilently(user) {
+  if (!isStaff(user)) return false;
+  if (user.silent_entry === 0 || user.silent_entry === 1) return user.silent_entry === 1;
+  return user.role !== 'super_admin' && can(user, 'chat.stealth');
+}
+
 export function permissionsOf(user) {
   return PERMISSIONS.map((p) => p[0]).filter((k) => can(user, k));
 }

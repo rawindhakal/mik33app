@@ -26,7 +26,6 @@ const SHELL = [
   '/sounds/mig_six.wav',
   '/sounds/mig_out.wav',
   '/sounds/mig_jackpot.wav',
-  '/sounds/mig_royal.wav',
   '/sounds/mig_message.wav',
   '/sounds/mig_notify.wav',
   '/css/ui.css',

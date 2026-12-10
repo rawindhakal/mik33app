@@ -76,6 +76,19 @@ function paint() {
       ${pSwitch('show_joined_chatrooms', '🚪', '#ccfbf1', 'Show joined chatrooms on profile', "Display the rooms you're currently in on your profile.")}
     </div>
 
+    ${cfg.silentEntry?.allowed ? `
+    <div class="v2-sec-lbl">Chatroom presence</div>
+    <div class="v2-card v2-list-card">
+      <label class="v2-set-row">
+        <span class="v2-set-ic" style="background:#e0e7ff">🤫</span>
+        <span class="v2-set-txt"><b>Silent entry</b><small>Enter and leave rooms without an announcement</small></span>
+        <span class="v2-switch">
+          <input type="checkbox" id="st-silent" ${cfg.silentEntry.enabled ? 'checked' : ''}/>
+          <span class="v2-sw-track"></span>
+        </span>
+      </label>
+    </div>` : ''}
+
     <div class="v2-sec-lbl">Appearance</div>
     <div class="v2-card v2-list-card">
       <button class="v2-set-row clickable" id="st-appear">
@@ -185,6 +198,14 @@ function paint() {
     setFxEnabled(inp.dataset.fx, inp.checked);
     if (inp.checked) fx(inp.dataset.fx === 'game' ? 'win' : 'notify');
   }));
+  const silent = $('#st-silent', body);
+  if (silent) silent.onchange = async () => {
+    try {
+      await api.patch('/community/settings', { silentEntry: silent.checked });
+      cfg.silentEntry.enabled = silent.checked;
+      toast(silent.checked ? 'Silent entry on' : 'Silent entry off', 'ok');
+    } catch (e) { silent.checked = !silent.checked; toast(e.message, 'err'); }
+  };
   $$('[data-priv]', body).forEach((inp) => (inp.onchange = async () => {
     const k = inp.dataset.priv;
     cfg.privacy[k] = inp.checked;

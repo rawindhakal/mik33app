@@ -998,7 +998,7 @@ function paintParticipants(view, participants, capacity, count) {
     const listHtml = view.participants.length
       ? view.participants.map((p) => {
           const c = unameClass({ id: p.id, role: p.role, roomRole: p.roomRole });
-          return `<span class="uname clickable ${c}" data-viewuser="${p.id}">@${esc(p.username)}</span>`;
+          return `<span class="uname clickable ${c}" data-viewuser="${p.id}">${esc(p.username)}</span>`;
         }).join(', ')
       : '<span class="muted">No one yet</span>';
     view.welcomePartsEl.innerHTML = `<b>Currently in room (${view.participants.length}):</b> ${listHtml}`;
