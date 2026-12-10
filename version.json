@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.14",
-  "buildNumber": 14,
+  "version": "1.0.0-beta.15",
+  "buildNumber": 15,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T12:26:32.624Z",
-  "notes": "Beta 14 — new bottom navigation (Home, Rooms, Chats, Wallet, Me), Wallet with full migCredit history, redesigned profile, closed chats start empty, duplicate options removed, new flat design",
-  "apkFilename": "mig33-v1.0.0-beta.14.apk",
-  "apkSize": 61590527,
-  "apkSha256": "b919aa1f245635c694d318f87bf845dfbc69bb74a6aeae48db3609e6da65a782"
+  "releasedAt": "2026-12-10T14:09:49.158Z",
+  "notes": "Beta 15 — auto-leave after 30 idle minutes, game sounds and vibration, real playing cards, new avatar maker, ask before exit; reaction icons and polls removed",
+  "apkFilename": "mig33-v1.0.0-beta.15.apk",
+  "apkSize": 63053295,
+  "apkSha256": "acda51112d0ce96f9e9b19716cde5099313cac218cb2c9f297e42d2dab00cd11"
 }

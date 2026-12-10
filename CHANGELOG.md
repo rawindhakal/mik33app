@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.15 (build 15) — 2026-12-10
+
+Beta 15 — auto-leave after 30 idle minutes, game sounds and vibration, real playing cards, new avatar maker, ask before exit; reaction icons and polls removed
+
 ## v1.0.0-beta.14 (build 14) — 2026-12-10
 
 Beta 14 — new bottom navigation (Home, Rooms, Chats, Wallet, Me), Wallet with full migCredit history, redesigned profile, closed chats start empty, duplicate options removed, new flat design
