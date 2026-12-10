@@ -1112,7 +1112,7 @@ export function enterBotsToRoom(roomId, count = 10, announce = true) {
   if (!room) return { error: 'Public room not found' };
 
   const candidates = db.prepare(
-    'SELECT id, username FROM chat_bots WHERE room_id IS NULL OR room_id != ? OR is_active = 0 ORDER BY (room_id IS NULL) DESC, RANDOM() LIMIT ?'
+    'SELECT id, username, level FROM chat_bots WHERE room_id IS NULL OR room_id != ? OR is_active = 0 ORDER BY (room_id IS NULL) DESC, RANDOM() LIMIT ?'
   ).all(rid, n);
   if (!candidates.length) return { ok: true, entered: 0, roomName: room.name };
 
@@ -1129,7 +1129,7 @@ export function enterBotsToRoom(roomId, count = 10, announce = true) {
     const show = candidates.slice(0, 12);
     show.forEach((c, idx) => {
       const t = setTimeout(() => {
-        io?.to(`room:${rid}`).emit('room:system', { roomId: rid, text: `${c.username} joined`, kind: 'join' });
+        io?.to(`room:${rid}`).emit('room:system', { roomId: rid, text: `${room.name}: ${c.username} [${c.level || 1}] has entered.`, kind: 'join' });
       }, idx * 280);
       t.unref?.();
     });
@@ -1144,8 +1144,8 @@ export function removeBotsFromRoom(roomId, count = 10, removeAll = false, announ
   if (!room) return { error: 'Room not found' };
 
   const targets = removeAll
-    ? db.prepare('SELECT id, username FROM chat_bots WHERE room_id = ?').all(rid)
-    : db.prepare('SELECT id, username FROM chat_bots WHERE room_id = ? ORDER BY RANDOM() LIMIT ?').all(rid, Math.max(1, Math.min(5000, Math.floor(Number(count) || 10))));
+    ? db.prepare('SELECT id, username, level FROM chat_bots WHERE room_id = ?').all(rid)
+    : db.prepare('SELECT id, username, level FROM chat_bots WHERE room_id = ? ORDER BY RANDOM() LIMIT ?').all(rid, Math.max(1, Math.min(5000, Math.floor(Number(count) || 10))));
 
   if (!targets.length) return { ok: true, removed: 0, roomName: room.name };
 
@@ -1161,7 +1161,7 @@ export function removeBotsFromRoom(roomId, count = 10, removeAll = false, announ
     const show = targets.slice(0, 12);
     show.forEach((c, idx) => {
       const t = setTimeout(() => {
-        io?.to(`room:${rid}`).emit('room:system', { roomId: rid, text: `${c.username} left`, kind: 'leave' });
+        io?.to(`room:${rid}`).emit('room:system', { roomId: rid, text: `${room.name}: ${c.username} [${c.level || 1}] has left.`, kind: 'leave' });
       }, idx * 240);
       t.unref?.();
     });

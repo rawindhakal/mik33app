@@ -1,31 +1,50 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware.js';
 import { writeLimiter } from '../security.js';
-import { listBuzz, postBuzz, toggleBuzzLike } from '../buzz.js';
+import { listBuzz, postBuzz, toggleBuzzLike, visibleBuzz, listComments, addComment } from '../buzz.js';
+import { ownPhotoUrl } from '../uploads.js';
 
 export const buzzRouter = Router();
 
 buzzRouter.get('/', authRequired, (req, res) => {
   const filter = String(req.query.filter || 'all');
   const limit = Number(req.query.limit || 50);
-  res.json({ items: listBuzz({ filter, limit, viewerId: req.user.id }) });
+  res.json({ items: listBuzz({ filter, limit, viewer: req.user }) });
 });
 
 buzzRouter.post('/', authRequired, writeLimiter, (req, res) => {
   const text = String(req.body?.text || '').trim().slice(0, 220);
-  if (text.length < 2) return res.status(400).json({ error: 'Write at least 2 characters to post a Buzz.' });
+  const imageUrl = ownPhotoUrl(req.body?.imageUrl, req.user.id);
+  if (!imageUrl && text.length < 2) return res.status(400).json({ error: 'Write at least 2 characters or add a photo.' });
   const item = postBuzz({
     kind: 'post',
     actor: req.user,
-    icon: '📣',
-    headline: `@${req.user.username} buzzed`,
+    icon: imageUrl ? '📸' : '📣',
+    headline: imageUrl ? `@${req.user.username} shared a photo` : `@${req.user.username} buzzed`,
     detail: text,
+    imageUrl,
+    audience: req.body?.audience,
   });
   res.json({ ok: true, item });
 });
 
 buzzRouter.post('/:id/like', authRequired, writeLimiter, (req, res) => {
-  const out = toggleBuzzLike(Number(req.params.id), req.user.id);
-  if (!out) return res.status(404).json({ error: 'Buzz item not found' });
-  res.json(out);
+  const row = visibleBuzz(Number(req.params.id), req.user);
+  if (!row) return res.status(404).json({ error: 'Buzz item not found' });
+  res.json(toggleBuzzLike(row.id, req.user.id));
+});
+
+buzzRouter.get('/:id/comments', authRequired, (req, res) => {
+  const row = visibleBuzz(Number(req.params.id), req.user);
+  if (!row) return res.status(404).json({ error: 'Buzz item not found' });
+  res.json({ comments: listComments(row.id) });
+});
+
+buzzRouter.post('/:id/comments', authRequired, writeLimiter, (req, res) => {
+  const row = visibleBuzz(Number(req.params.id), req.user);
+  if (!row) return res.status(404).json({ error: 'Buzz item not found' });
+  const content = String(req.body?.text || '').trim().slice(0, 220);
+  if (!content) return res.status(400).json({ error: 'Write a comment first' });
+  const count = addComment(row, req.user, content);
+  res.json({ ok: true, count, comments: listComments(row.id) });
 });

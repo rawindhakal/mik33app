@@ -5,7 +5,10 @@ import { fileURLToPath } from 'url';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { db, getAllSettings, setSetting, getSetting } from '../db.js';
-import { authRequired, adminOnly, staffOnly } from '../middleware.js';
+import { authRequired, superAdminOnly } from '../middleware.js';
+import {
+  requirePerm, can, outranks, rankOf, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
+} from '../perms.js';
 import { publicUser, hashPassword, ageFromDob } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
 import { io, isOnline, onlineUserIds, roomCount, kickUserOtherSessions } from '../realtime.js';
@@ -31,6 +34,36 @@ fs.mkdirSync(GIFT_IMG_DIR, { recursive: true });
 
 export const adminRouter = Router();
 
+// Any write aimed at a specific account requires outranking it (Super Admin excepted).
+adminRouter.param('id', (req, res, next, id) => {
+  if (!req.path.startsWith('/users/') || req.method === 'GET') return next();
+  authRequired(req, res, () => {
+    const target = db.prepare('SELECT role FROM users WHERE id = ?').get(id);
+    if (target && Number(id) !== req.user.id && !outranks(req.user, target)) {
+      return res.status(403).json({ error: 'You can only manage accounts ranked below yours' });
+    }
+    next();
+  });
+});
+
+adminRouter.get('/me-permissions', authRequired, requirePerm('panel.view'), (req, res) => {
+  res.json({ role: req.user.role, permissions: permissionsOf(req.user) });
+});
+
+adminRouter.get('/role-permissions', authRequired, superAdminOnly, (_req, res) => {
+  res.json({
+    roles: MANAGED_ROLES,
+    permissions: PERMISSIONS.map(([key, group, label]) => ({ key, group, label })),
+    matrix: permissionMatrix(),
+  });
+});
+
+adminRouter.put('/role-permissions', authRequired, superAdminOnly, (req, res) => {
+  const matrix = savePermissionMatrix(req.body?.matrix || {});
+  logAudit(req.user, 'roles:permissions', 'matrix', Object.entries(matrix).map(([r, l]) => `${r}:${l.length}`).join(' '));
+  res.json({ ok: true, matrix });
+});
+
 function logAudit(adminUser, action, target = '', detail = '') {
   try {
     db.prepare(
@@ -40,7 +73,7 @@ function logAudit(adminUser, action, target = '', detail = '') {
 }
 
 // Platform-wide statistics + 7-day analytics + role breakdown for the Super Admin dashboard.
-adminRouter.get('/stats', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/stats', authRequired, requirePerm('panel.view'), (req, res) => {
   const count = (sql, ...params) => db.prepare(sql).get(...params)?.c || 0;
   const users = count('SELECT COUNT(*) c FROM users WHERE is_bot = 0');
   const online = onlineUserIds().length;
@@ -120,7 +153,7 @@ adminRouter.get('/stats', authRequired, staffOnly, (req, res) => {
 });
 
 // Global instant search across users, rooms, and buzz posts.
-adminRouter.get('/search', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/search', authRequired, requirePerm('panel.view'), (req, res) => {
   const raw = String(req.query.q || '').trim();
   if (!raw) return res.json({ users: [], rooms: [], buzz: [] });
   const q = `%${raw.replace(/[%_]/g, '')}%`;
@@ -131,7 +164,7 @@ adminRouter.get('/search', authRequired, staffOnly, (req, res) => {
 });
 
 // Searchable, filterable user list (with structured location, device & session summary).
-adminRouter.get('/users', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/users', authRequired, requirePerm('panel.view'), (req, res) => {
   const q = `%${(req.query.q || '').replace(/[%_]/g, '')}%`;
   const role = req.query.role || '';
   const banned = req.query.banned || '';
@@ -182,7 +215,7 @@ adminRouter.get('/users', authRequired, staffOnly, (req, res) => {
 });
 
 // Structured full User Dossier (Identity, Demographics, Location, Device/Session, Engagement, Ad Segments, Login History)
-adminRouter.get('/users/:id/dossier', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/users/:id/dossier', authRequired, requirePerm('panel.view'), (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(req.params.id));
   if (!u) return res.status(404).json({ error: 'User not found' });
 
@@ -279,7 +312,7 @@ adminRouter.get('/users/:id/dossier', authRequired, staffOnly, (req, res) => {
 });
 
 // Force sign-out a user's active device immediately (Admin only)
-adminRouter.post('/users/:id/kick-session', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/users/:id/kick-session', authRequired, requirePerm('users.manage'), (req, res) => {
   const u = db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(Number(req.params.id));
   if (!u) return res.status(404).json({ error: 'User not found' });
   if (u.role === 'super_admin' && req.user.role !== 'super_admin') {
@@ -296,7 +329,7 @@ adminRouter.post('/users/:id/kick-session', authRequired, adminOnly, (req, res) 
 });
 
 // Create / Add a new user directly from the Super Admin Panel (any username length, lowercase).
-adminRouter.post('/users', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/users', authRequired, requirePerm('users.manage'), (req, res) => {
   const username = String(req.body?.username || '').trim().toLowerCase();
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
@@ -317,7 +350,7 @@ adminRouter.post('/users', authRequired, adminOnly, (req, res) => {
   if (!['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(role)) {
     return res.status(400).json({ error: 'Invalid role' });
   }
-  if (['admin', 'platform_admin', 'super_admin'].includes(role) && req.user.role !== 'super_admin') {
+  if (req.user.role !== 'super_admin' && rankOf(role) >= rankOf(req.user.role)) {
     return res.status(403).json({ error: 'Only a Super Admin can create Admin / Platform Admin / Super Admin accounts' });
   }
   const dup = db
@@ -350,7 +383,7 @@ adminRouter.post('/users', authRequired, adminOnly, (req, res) => {
 });
 
 // Edit a user's username, profile fields, or clear Transfer PIN (admin only).
-adminRouter.patch('/users/:id', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/users/:id', authRequired, requirePerm('users.manage'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User not found' });
   if (target.role === 'super_admin' && req.user.role !== 'super_admin') {
@@ -399,7 +432,7 @@ adminRouter.patch('/users/:id', authRequired, adminOnly, (req, res) => {
 });
 
 // Ban / unban (staff).
-adminRouter.post('/users/:id/ban', authRequired, staffOnly, (req, res) => {
+adminRouter.post('/users/:id/ban', authRequired, requirePerm('users.ban'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User not found' });
   if (target.role === 'super_admin') return res.status(403).json({ error: 'Cannot ban the super admin' });
@@ -418,13 +451,13 @@ adminRouter.post('/users/:id/ban', authRequired, staffOnly, (req, res) => {
 });
 
 // Change global role (admin only).
-adminRouter.post('/users/:id/role', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/users/:id/role', authRequired, requirePerm('users.manage'), (req, res) => {
   const { role } = req.body || {};
   if (!['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(role)) {
     return res.status(400).json({ error: 'Invalid role' });
   }
-  if (['admin', 'platform_admin', 'super_admin'].includes(role) && req.user.role !== 'super_admin') {
-    return res.status(403).json({ error: 'Only a Super Admin can assign Admin / Platform Admin / Super Admin roles' });
+  if (req.user.role !== 'super_admin' && rankOf(role) >= rankOf(req.user.role)) {
+    return res.status(403).json({ error: 'You can only assign roles ranked below your own' });
   }
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User not found' });
@@ -438,7 +471,7 @@ adminRouter.post('/users/:id/role', authRequired, adminOnly, (req, res) => {
 });
 
 // Reset a user's password (admin only).
-adminRouter.post('/users/:id/password', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/users/:id/password', authRequired, requirePerm('users.manage'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User not found' });
   if (target.role === 'super_admin' && req.user.role !== 'super_admin') {
@@ -455,7 +488,7 @@ adminRouter.post('/users/:id/password', authRequired, adminOnly, (req, res) => {
 });
 
 // Grant / deduct XP.
-adminRouter.post('/users/:id/xp', authRequired, staffOnly, (req, res) => {
+adminRouter.post('/users/:id/xp', authRequired, requirePerm('users.xp'), (req, res) => {
   const amount = Math.floor(Number(req.body.amount) || 0);
   const progress = awardXp(Number(req.params.id), amount, `admin grant by ${req.user.username}`);
   if (!progress) return res.status(404).json({ error: 'User not found' });
@@ -463,7 +496,7 @@ adminRouter.post('/users/:id/xp', authRequired, staffOnly, (req, res) => {
 });
 
 // Directly set a level.
-adminRouter.post('/users/:id/level', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/users/:id/level', authRequired, requirePerm('users.credit'), (req, res) => {
   let level = Math.floor(Number(req.body.level) || 1);
   level = Math.min(MAX_LEVEL, Math.max(1, level));
   const xp = xpForLevel(level);
@@ -473,7 +506,7 @@ adminRouter.post('/users/:id/level', authRequired, adminOnly, (req, res) => {
 });
 
 // Grant / deduct migCredit.
-adminRouter.post('/users/:id/credit', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/users/:id/credit', authRequired, requirePerm('users.credit'), (req, res) => {
   const mikCredit = addCredit(
     Number(req.params.id),
     Math.floor(Number(req.body.amount) || 0),
@@ -485,7 +518,7 @@ adminRouter.post('/users/:id/credit', authRequired, adminOnly, (req, res) => {
 });
 
 // Delete a user.
-adminRouter.delete('/users/:id', authRequired, adminOnly, (req, res) => {
+adminRouter.delete('/users/:id', authRequired, requirePerm('users.manage'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User not found' });
   if (target.id === req.user.id) return res.status(400).json({ error: 'You cannot delete yourself' });
@@ -499,7 +532,7 @@ adminRouter.delete('/users/:id', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Rooms Management (Super Admin) ----------------------------------------
-adminRouter.get('/rooms', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/rooms', authRequired, requirePerm('panel.view'), (req, res) => {
   const rows = db
     .prepare(
       `SELECT r.*, u.username AS owner_name,
@@ -512,7 +545,7 @@ adminRouter.get('/rooms', authRequired, staffOnly, (req, res) => {
   res.json({ rooms: rows.map((r) => ({ ...r, live: roomCount(r.id) })) });
 });
 
-adminRouter.post('/rooms', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/rooms', authRequired, requirePerm('rooms.manage'), (req, res) => {
   const { name, description, icon, capacity, isSystem, category } = req.body || {};
   if (!name || name.trim().length < 2) return res.status(400).json({ error: 'Room name required' });
   let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'room';
@@ -539,7 +572,7 @@ adminRouter.post('/rooms', authRequired, adminOnly, (req, res) => {
   res.json({ room });
 });
 
-adminRouter.patch('/rooms/:id', authRequired, staffOnly, (req, res) => {
+adminRouter.patch('/rooms/:id', authRequired, requirePerm('rooms.edit'), (req, res) => {
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
   if (!room) return res.status(404).json({ error: 'Room not found' });
   const { name, description, capacity, isLocked, announcement, category, ownerUsername } = req.body || {};
@@ -565,7 +598,7 @@ adminRouter.patch('/rooms/:id', authRequired, staffOnly, (req, res) => {
   res.json({ ok: true });
 });
 
-adminRouter.delete('/rooms/:id', authRequired, adminOnly, (req, res) => {
+adminRouter.delete('/rooms/:id', authRequired, requirePerm('rooms.manage'), (req, res) => {
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
   if (!room) return res.status(404).json({ error: 'Room not found' });
   if (room.slug === 'lobby') return res.status(400).json({ error: 'Cannot delete the main Lobby' });
@@ -575,12 +608,12 @@ adminRouter.delete('/rooms/:id', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Gifts Catalog Management (Super Admin) ---------------------------------
-adminRouter.get('/gifts', authRequired, staffOnly, (_req, res) => {
+adminRouter.get('/gifts', authRequired, requirePerm('panel.view'), (_req, res) => {
   res.json({ gifts: listAdminGifts() });
 });
 
 // Upload a custom gift image (PNG / JPEG / WebP / GIF, max 2 MB) to use in place of emoji icon.
-adminRouter.post('/gifts/upload-image', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/gifts/upload-image', authRequired, requirePerm('gifts.manage'), (req, res) => {
   const raw = String(req.body?.image || req.body?.dataUrl || '').trim();
   const match = raw.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i);
   if (!match) {
@@ -623,21 +656,21 @@ adminRouter.post('/gifts/upload-image', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true, url });
 });
 
-adminRouter.post('/gifts', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/gifts', authRequired, requirePerm('gifts.manage'), (req, res) => {
   const result = createAdminGift(req.body || {});
   if (result.error) return res.status(result.status || 400).json({ error: result.error });
   logAudit(req.user, 'gift:create', result.gift?.code || '', `${result.gift?.name} (${result.gift?.price} cr)`);
   res.json(result);
 });
 
-adminRouter.patch('/gifts/:code', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/gifts/:code', authRequired, requirePerm('gifts.manage'), (req, res) => {
   const result = updateAdminGift(req.params.code, req.body || {});
   if (result.error) return res.status(result.status || 400).json({ error: result.error });
   logAudit(req.user, 'gift:update', req.params.code, JSON.stringify(req.body || {}).slice(0, 120));
   res.json(result);
 });
 
-adminRouter.delete('/gifts/:code', authRequired, adminOnly, (req, res) => {
+adminRouter.delete('/gifts/:code', authRequired, requirePerm('gifts.manage'), (req, res) => {
   const result = deleteAdminGift(req.params.code);
   if (result.error) return res.status(result.status || 400).json({ error: result.error });
   logAudit(req.user, 'gift:delete', req.params.code, '');
@@ -645,7 +678,7 @@ adminRouter.delete('/gifts/:code', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Active Games Management & All-Game Win-Rate Controls -------------------
-adminRouter.get('/games', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/games', authRequired, requirePerm('panel.view'), (req, res) => {
   const active = getActiveGamesSummary();
   const totals = db
     .prepare('SELECT game, SUM(games) AS plays, SUM(wins) AS wins, SUM(won) AS total_won FROM game_stats GROUP BY game ORDER BY plays DESC')
@@ -659,7 +692,7 @@ adminRouter.get('/games', authRequired, staffOnly, (req, res) => {
   });
 });
 
-adminRouter.patch('/games/win-rates', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/games/win-rates', authRequired, requirePerm('games.manage'), (req, res) => {
   const rateInput = req.body?.winRates && typeof req.body.winRates === 'object' ? req.body.winRates : (req.body || {});
   const rates = setAllWinRates(rateInput);
   let bigGameMinBet = Number(getSetting('big_game_min_bet', 20000)) || 20000;
@@ -673,7 +706,7 @@ adminRouter.patch('/games/win-rates', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Terms of Use & Privacy Policy Management -------------------------------
-adminRouter.get('/legal', authRequired, staffOnly, (_req, res) => {
+adminRouter.get('/legal', authRequired, requirePerm('panel.view'), (_req, res) => {
   res.json({
     terms: getSetting('legal_terms', ''),
     privacy: getSetting('legal_privacy', ''),
@@ -681,7 +714,7 @@ adminRouter.get('/legal', authRequired, staffOnly, (_req, res) => {
   });
 });
 
-adminRouter.patch('/legal', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/legal', authRequired, requirePerm('legal.edit'), (req, res) => {
   const { terms, privacy } = req.body || {};
   if (typeof terms === 'string') setSetting('legal_terms', terms.slice(0, 20000));
   if (typeof privacy === 'string') setSetting('legal_privacy', privacy.slice(0, 20000));
@@ -696,7 +729,7 @@ adminRouter.patch('/legal', authRequired, adminOnly, (req, res) => {
   });
 });
 
-adminRouter.post('/games/royale-control', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/games/royale-control', authRequired, requirePerm('games.manage'), (req, res) => {
   const { side = 'auto', hand = 'auto', mode = 'once' } = req.body || {};
   const updated = setRoyaleControl({
     side: String(side),
@@ -708,13 +741,13 @@ adminRouter.post('/games/royale-control', authRequired, adminOnly, (req, res) =>
   res.json({ ok: true, royaleControl: updated });
 });
 
-adminRouter.post('/games/:roomId/stop', authRequired, staffOnly, (req, res) => {
+adminRouter.post('/games/:roomId/stop', authRequired, requirePerm('rooms.edit'), (req, res) => {
   const stopped = forceStopGame(Number(req.params.roomId), req.user);
   res.json({ ok: true, stopped });
 });
 
 // --- Global Broadcast Announcement -----------------------------------------
-adminRouter.post('/broadcast', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/broadcast', authRequired, requirePerm('broadcast'), (req, res) => {
   const message = String(req.body?.message || '').trim().slice(0, 300);
   const toRooms = !!req.body?.toRooms;
   const toAlerts = req.body?.toAlerts !== false;
@@ -757,7 +790,7 @@ adminRouter.post('/broadcast', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Buzz & Social Feed Moderation ------------------------------------------
-adminRouter.get('/buzz', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/buzz', authRequired, requirePerm('content.moderate'), (req, res) => {
   const kind = String(req.query.kind || '').trim();
   const q = `%${String(req.query.q || '').trim().replace(/[%_]/g, '')}%`;
   let sql = `SELECT b.*, u.username AS actor_name, u.role AS actor_role
@@ -769,7 +802,7 @@ adminRouter.get('/buzz', authRequired, staffOnly, (req, res) => {
   res.json({ items: db.prepare(sql).all(...params) });
 });
 
-adminRouter.post('/buzz', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/buzz', authRequired, requirePerm('broadcast'), (req, res) => {
   const headline = String(req.body?.headline || '').trim().slice(0, 200);
   const detail = String(req.body?.detail || '').trim().slice(0, 280);
   const icon = String(req.body?.icon || '📢').trim().slice(0, 8) || '📢';
@@ -779,7 +812,7 @@ adminRouter.post('/buzz', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true, item });
 });
 
-adminRouter.delete('/buzz/:id', authRequired, staffOnly, (req, res) => {
+adminRouter.delete('/buzz/:id', authRequired, requirePerm('content.moderate'), (req, res) => {
   const id = Number(req.params.id);
   const row = db.prepare('SELECT id, headline FROM buzz_feed WHERE id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Buzz post not found' });
@@ -789,7 +822,7 @@ adminRouter.delete('/buzz/:id', authRequired, staffOnly, (req, res) => {
 });
 
 // --- Live Chat Messages Moderation ------------------------------------------
-adminRouter.get('/messages', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/messages', authRequired, requirePerm('content.moderate'), (req, res) => {
   const q = `%${String(req.query.q || '').trim().replace(/[%_]/g, '')}%`;
   const roomId = Number(req.query.roomId) || 0;
   let sql = `SELECT m.id, m.room_id, m.user_id, m.content, m.is_deleted, m.is_action, m.created_at,
@@ -806,7 +839,7 @@ adminRouter.get('/messages', authRequired, staffOnly, (req, res) => {
   res.json({ messages: db.prepare(sql).all(...params), rooms });
 });
 
-adminRouter.delete('/messages/:id', authRequired, staffOnly, (req, res) => {
+adminRouter.delete('/messages/:id', authRequired, requirePerm('content.moderate'), (req, res) => {
   const id = Number(req.params.id);
   const m = db.prepare('SELECT m.id, m.room_id, m.content, u.username FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ?').get(id);
   if (!m) return res.status(404).json({ error: 'Message not found' });
@@ -816,7 +849,7 @@ adminRouter.delete('/messages/:id', authRequired, staffOnly, (req, res) => {
   res.json({ ok: true });
 });
 
-adminRouter.post('/messages/purge', authRequired, staffOnly, (req, res) => {
+adminRouter.post('/messages/purge', authRequired, requirePerm('content.moderate'), (req, res) => {
   const username = String(req.body?.username || '').trim().replace(/^@/, '').toLowerCase();
   const roomId = Number(req.body?.roomId) || 0;
   const u = db.prepare('SELECT id, username FROM users WHERE username = ? COLLATE NOCASE').get(username);
@@ -835,7 +868,7 @@ adminRouter.post('/messages/purge', authRequired, staffOnly, (req, res) => {
 });
 
 // --- Moderation Center (Bans, Mutes & AutoMod) ------------------------------
-adminRouter.get('/moderation', authRequired, staffOnly, (_req, res) => {
+adminRouter.get('/moderation', authRequired, requirePerm('content.moderate'), (_req, res) => {
   const banned = db.prepare('SELECT id, username, email, role, level, ban_reason, created_at FROM users WHERE is_banned = 1 ORDER BY id DESC LIMIT 100').all();
   const muted = db.prepare(`
     SELECT rm.room_id, rm.user_id, rm.muted_until, u.username, u.role, r.name AS room_name
@@ -852,7 +885,7 @@ adminRouter.get('/moderation', authRequired, staffOnly, (_req, res) => {
   });
 });
 
-adminRouter.post('/moderation/unmute', authRequired, staffOnly, (req, res) => {
+adminRouter.post('/moderation/unmute', authRequired, requirePerm('content.moderate'), (req, res) => {
   const roomId = Number(req.body?.roomId);
   const userId = Number(req.body?.userId);
   if (!roomId || !userId) return res.status(400).json({ error: 'roomId and userId required' });
@@ -863,7 +896,7 @@ adminRouter.post('/moderation/unmute', authRequired, staffOnly, (req, res) => {
 });
 
 // --- Rewards Analytics & Bulk Coin Drop -------------------------------------
-adminRouter.get('/rewards-stats', authRequired, staffOnly, (_req, res) => {
+adminRouter.get('/rewards-stats', authRequired, requirePerm('panel.view'), (_req, res) => {
   const todaySum = db.prepare("SELECT COALESCE(SUM(amount),0) s, COUNT(*) c FROM daily_claims WHERE claim_date = date('now')").get();
   const allTimeSum = db.prepare('SELECT COALESCE(SUM(amount),0) s, COUNT(*) c FROM daily_claims').get();
   const spinsToday = db.prepare("SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM daily_claims WHERE claim_date = date('now') AND reward_type = 'lucky_spin'").get();
@@ -883,7 +916,7 @@ adminRouter.get('/rewards-stats', authRequired, staffOnly, (_req, res) => {
   });
 });
 
-adminRouter.post('/bulk-credit', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bulk-credit', authRequired, requirePerm('users.credit'), (req, res) => {
   const amount = Math.floor(Number(req.body?.amount) || 0);
   const scope = req.body?.scope === 'all' ? 'all' : 'online';
   const reason = String(req.body?.reason || 'Special Admin Coin Drop').trim().slice(0, 120);
@@ -904,13 +937,13 @@ adminRouter.post('/bulk-credit', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Audit Trail ------------------------------------------------------------
-adminRouter.get('/audit', authRequired, staffOnly, (_req, res) => {
+adminRouter.get('/audit', authRequired, requirePerm('panel.view'), (_req, res) => {
   const logs = db.prepare('SELECT * FROM admin_audit_logs ORDER BY id DESC LIMIT 150').all();
   res.json({ logs });
 });
 
 // --- System Health & Diagnostics --------------------------------------------
-adminRouter.get('/system', authRequired, staffOnly, (_req, res) => {
+adminRouter.get('/system', authRequired, requirePerm('panel.view'), (_req, res) => {
   let dbBytes = 0;
   try { dbBytes = fs.statSync(config.dbPath).size; } catch {}
   const mem = process.memoryUsage();
@@ -940,11 +973,11 @@ adminRouter.get('/system', authRequired, staffOnly, (_req, res) => {
 });
 
 // --- Platform Settings ------------------------------------------------------
-adminRouter.get('/settings', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/settings', authRequired, requirePerm('panel.view'), (req, res) => {
   res.json({ settings: getAllSettings() });
 });
 
-adminRouter.patch('/settings', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/settings', authRequired, requirePerm('settings.edit'), (req, res) => {
   const allowed = [
     'platform_name', 'welcome_message', 'registration_open',
     'xp_per_message', 'daily_reward_xp', 'lowcard_commission_pct', 'lowcard_default_bet',
@@ -958,7 +991,7 @@ adminRouter.patch('/settings', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Full Credit Accounting -------------------------------------------------
-adminRouter.get('/credit-history', authRequired, adminOnly, (req, res) => {
+adminRouter.get('/credit-history', authRequired, requirePerm('users.credit'), (req, res) => {
   const q = `%${(req.query.q || '').replace(/[%_]/g, '')}%`;
   const ledger = db
     .prepare(
@@ -981,7 +1014,7 @@ adminRouter.get('/credit-history', authRequired, adminOnly, (req, res) => {
 });
 
 // --- 24/7 Community Bot Army Manager (5,000 Bots) ---------------------------
-adminRouter.get('/bots', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/bots', authRequired, requirePerm('panel.view'), (req, res) => {
   const q = String(req.query.q || '').trim().replace(/[%_]/g, '');
   const roomId = req.query.roomId ? Number(req.query.roomId) : null;
   const status = String(req.query.status || 'all');
@@ -1038,7 +1071,7 @@ adminRouter.get('/bots', authRequired, staffOnly, (req, res) => {
   });
 });
 
-adminRouter.patch('/bots/config', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/bots/config', authRequired, requirePerm('bots.manage'), (req, res) => {
   const cfg = updateBotConfig(req.body || {});
   broadcastAllRoomCounts();
   logAudit(req.user, 'bots:config', 'Bot Engine', `enabled=${cfg.enabled}, lang=${cfg.languageMode}, interval=${cfg.intervalMs}ms, welcome=${cfg.welcomeEnabled}, games=${cfg.gamesEnabled}, gifts=${cfg.giftsEnabled}`);
@@ -1046,7 +1079,7 @@ adminRouter.patch('/bots/config', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Admin Testing Lab & Fine-Grained Bot Room Controls ---------------------
-adminRouter.post('/bots/room-enter', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/room-enter', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { roomId, count = 10, announce = true } = req.body || {};
   const result = enterBotsToRoom(roomId, count, announce !== false);
   if (result.error) return res.status(400).json(result);
@@ -1054,7 +1087,7 @@ adminRouter.post('/bots/room-enter', authRequired, adminOnly, (req, res) => {
   res.json({ ...result, summary: getBotStatsSummary() });
 });
 
-adminRouter.post('/bots/room-remove', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/room-remove', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { roomId, count = 10, all = false, announce = true } = req.body || {};
   const result = removeBotsFromRoom(roomId, count, !!all, announce !== false);
   if (result.error) return res.status(400).json(result);
@@ -1062,7 +1095,7 @@ adminRouter.post('/bots/room-remove', authRequired, adminOnly, (req, res) => {
   res.json({ ...result, summary: getBotStatsSummary() });
 });
 
-adminRouter.post('/bots/send-text', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/send-text', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { roomId, text, botId, withTyping = true } = req.body || {};
   const rid = Number(roomId);
   const clean = String(text || '').trim().slice(0, 500);
@@ -1079,7 +1112,7 @@ adminRouter.post('/bots/send-text', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true, bot: bot.username });
 });
 
-adminRouter.post('/bots/flood', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/flood', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { roomId, count = 20, text = '', intervalMs = 200, botId = null } = req.body || {};
   const result = floodRoomText({ roomId, count, text, intervalMs, botId });
   if (result.error) return res.status(400).json(result);
@@ -1087,13 +1120,13 @@ adminRouter.post('/bots/flood', authRequired, adminOnly, (req, res) => {
   res.json(result);
 });
 
-adminRouter.post('/bots/flood-stop', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/flood-stop', authRequired, requirePerm('bots.manage'), (req, res) => {
   const stopped = stopRoomFlood(req.body?.roomId || null);
   logAudit(req.user, 'bots:flood-stop', req.body?.roomId ? `room #${req.body.roomId}` : 'All rooms', `stopped ${stopped}`);
   res.json({ ok: true, stopped });
 });
 
-adminRouter.post('/bots/play-game', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/play-game', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { roomId, game = 'lowcard', count = 4, bet = 50 } = req.body || {};
   const result = makeBotsPlayGame({ roomId, game, count, bet });
   if (result.error) return res.status(400).json(result);
@@ -1101,7 +1134,7 @@ adminRouter.post('/bots/play-game', authRequired, adminOnly, (req, res) => {
   res.json(result);
 });
 
-adminRouter.post('/bots/send-gift', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/send-gift', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { roomId, count = 3, giftCode = '', targetUsername = '', message = '' } = req.body || {};
   const result = makeBotsSendGifts({ roomId, count, giftCode, targetUsername, message });
   if (result.error) return res.status(400).json(result);
@@ -1109,7 +1142,7 @@ adminRouter.post('/bots/send-gift', authRequired, adminOnly, (req, res) => {
   res.json(result);
 });
 
-adminRouter.post('/bots/convo', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/convo', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { roomId, lang = null } = req.body || {};
   const ok = startConversationInRoom(roomId, lang, true);
   if (!ok) return res.status(400).json({ error: 'Need at least 2 active bots in an unlocked room (or wait for current thread to finish)' });
@@ -1117,7 +1150,7 @@ adminRouter.post('/bots/convo', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true });
 });
 
-adminRouter.post('/bots/bulk', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/bulk', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { action, count, roomId } = req.body || {};
   if (action === 'activate_all') {
     const info = db.prepare('UPDATE chat_bots SET is_active = 1').run();
@@ -1176,7 +1209,7 @@ adminRouter.post('/bots/bulk', authRequired, adminOnly, (req, res) => {
   return res.status(400).json({ error: 'Unknown bulk action' });
 });
 
-adminRouter.post('/bots', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots', authRequired, requirePerm('bots.manage'), (req, res) => {
   const { username, displayName, roomId, lang = 'both', personality = 'friendly', level = 5, bio = '' } = req.body || {};
   const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
   if (!/^[a-z0-9_]{4,20}$/.test(clean)) {
@@ -1198,7 +1231,7 @@ adminRouter.post('/bots', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true, bot });
 });
 
-adminRouter.patch('/bots/:id', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/bots/:id', authRequired, requirePerm('bots.manage'), (req, res) => {
   const id = Number(req.params.id);
   const bot = db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(id);
   if (!bot) return res.status(404).json({ error: 'Bot not found' });
@@ -1233,7 +1266,7 @@ adminRouter.patch('/bots/:id', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true, bot: db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(id) });
 });
 
-adminRouter.post('/bots/:id/say', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/bots/:id/say', authRequired, requirePerm('bots.manage'), (req, res) => {
   const id = Number(req.params.id);
   const bot = db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(id);
   if (!bot) return res.status(404).json({ error: 'Bot not found' });
@@ -1248,7 +1281,7 @@ adminRouter.post('/bots/:id/say', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true });
 });
 
-adminRouter.delete('/bots/:id', authRequired, adminOnly, (req, res) => {
+adminRouter.delete('/bots/:id', authRequired, requirePerm('bots.manage'), (req, res) => {
   const id = Number(req.params.id);
   const bot = db.prepare('SELECT id, username FROM chat_bots WHERE id = ?').get(id);
   if (!bot) return res.status(404).json({ error: 'Bot not found' });
@@ -1260,7 +1293,7 @@ adminRouter.delete('/bots/:id', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Announcements Management (Admin Panel) ---------------------------------
-adminRouter.get('/announcements', authRequired, staffOnly, (_req, res) => {
+adminRouter.get('/announcements', authRequired, requirePerm('panel.view'), (_req, res) => {
   const rows = db
     .prepare(
       `SELECT a.*, u.username AS author_username
@@ -1273,7 +1306,7 @@ adminRouter.get('/announcements', authRequired, staffOnly, (_req, res) => {
   res.json({ announcements: rows });
 });
 
-adminRouter.post('/announcements', authRequired, adminOnly, (req, res) => {
+adminRouter.post('/announcements', authRequired, requirePerm('broadcast'), (req, res) => {
   const title = String(req.body?.title || '').trim().slice(0, 140);
   const body = String(req.body?.body || '').trim().slice(0, 2000);
   const icon = String(req.body?.icon || '📢').trim().slice(0, 12) || '📢';
@@ -1312,7 +1345,7 @@ adminRouter.post('/announcements', authRequired, adminOnly, (req, res) => {
   res.status(201).json({ ok: true, announcement: row, notified });
 });
 
-adminRouter.patch('/announcements/:id', authRequired, adminOnly, (req, res) => {
+adminRouter.patch('/announcements/:id', authRequired, requirePerm('broadcast'), (req, res) => {
   const id = Number(req.params.id);
   const existing = db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'Announcement not found' });
@@ -1336,7 +1369,7 @@ adminRouter.patch('/announcements/:id', authRequired, adminOnly, (req, res) => {
   res.json({ ok: true, announcement: row });
 });
 
-adminRouter.delete('/announcements/:id', authRequired, adminOnly, (req, res) => {
+adminRouter.delete('/announcements/:id', authRequired, requirePerm('broadcast'), (req, res) => {
   const id = Number(req.params.id);
   const existing = db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'Announcement not found' });
@@ -1461,7 +1494,7 @@ function tallyBy(rows, fn) {
     .sort((a, b) => b.count - a.count);
 }
 
-adminRouter.get('/audience', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/audience', authRequired, requirePerm('panel.view'), (req, res) => {
   const { all, filtered } = buildStructuredAudienceRows(req.query);
   const now = Date.now();
   const isRecent = (ts, days) => {
@@ -1512,7 +1545,7 @@ adminRouter.get('/audience', authRequired, staffOnly, (req, res) => {
   });
 });
 
-adminRouter.get('/audience/export', authRequired, adminOnly, (req, res) => {
+adminRouter.get('/audience/export', authRequired, requirePerm('audience.export'), (req, res) => {
   const { filtered } = buildStructuredAudienceRows(req.query);
   const format = String(req.query.format || 'csv').toLowerCase();
   logAudit(req.user, 'audience:export', `${filtered.length} users`, `format=${format}`);
@@ -1543,7 +1576,7 @@ adminRouter.get('/audience/export', authRequired, adminOnly, (req, res) => {
 });
 
 // --- Recent Activity --------------------------------------------------------
-adminRouter.get('/activity', authRequired, staffOnly, (req, res) => {
+adminRouter.get('/activity', authRequired, requirePerm('panel.view'), (req, res) => {
   const xp = db
     .prepare(
       `SELECT x.amount, x.reason, x.created_at, u.username

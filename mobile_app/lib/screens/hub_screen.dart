@@ -3,6 +3,8 @@ import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
+import '../widgets/buzz_social.dart';
+import '../widgets/photo_tools.dart';
 import 'community_screens.dart';
 import 'store_screen.dart';
 
@@ -24,9 +26,7 @@ class HubScreen extends StatefulWidget {
 }
 
 class _HubScreenState extends State<HubScreen> {
-  final TextEditingController _postCtrl = TextEditingController();
   String _filter = 'all';
-  bool _posting = false;
 
   @override
   void initState() {
@@ -36,26 +36,7 @@ class _HubScreenState extends State<HubScreen> {
 
   @override
   void dispose() {
-    _postCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _submitPost() async {
-    final text = _postCtrl.text.trim();
-    if (text.length < 2) {
-      widget.app.showToast('Write a message to post!', isError: true);
-      return;
-    }
-    setState(() => _posting = true);
-    try {
-      await widget.app.postBuzzShoutout(text);
-      _postCtrl.clear();
-      widget.app.showToast('Posted to mig33 Home!');
-    } catch (e) {
-      widget.app.showToast(e.toString(), isError: true);
-    } finally {
-      if (mounted) setState(() => _posting = false);
-    }
   }
 
   @override
@@ -66,7 +47,7 @@ class _HubScreenState extends State<HubScreen> {
     final acc = MigAccent.of(app.accentKey);
     if (u == null) return const SizedBox.shrink();
 
-    final items = _filter == 'all'
+    final items = const ['all', 'friends', 'photos'].contains(_filter)
         ? app.buzzItems
         : app.buzzItems.where((b) => b.kind == _filter).toList();
 
@@ -81,45 +62,7 @@ class _HubScreenState extends State<HubScreen> {
             decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    MigAvatar(avatar: u.avatar, name: u.username, size: 36, activeFrame: u.activeFrame),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(color: pal.raised, borderRadius: BorderRadius.circular(999)),
-                        child: TextField(
-                          controller: _postCtrl,
-                          onSubmitted: (_) => _submitPost(),
-                          style: TextStyle(color: pal.ink, fontSize: 13.5),
-                          decoration: InputDecoration(
-                            hintText: "What's on your mind, @${u.username}?",
-                            hintStyle: TextStyle(color: pal.muted, fontSize: 13),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _posting ? null : _submitPost,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: acc.primary,
-                        foregroundColor: Colors.white,
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                        minimumSize: Size.zero,
-                      ),
-                      child: const Text('Post', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                    ),
-                  ],
-                ),
+                BuzzComposer(app: app),
                 const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -149,7 +92,7 @@ class _HubScreenState extends State<HubScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [('all', '⚡ All Feed'), ('post', '📣 Posts'), ('gift', '🎁 Gifts'), ('level', '⭐ Levels')].map((f) {
+              children: [('all', '⚡ All Feed'), ('friends', '👥 Friends'), ('photos', '📷 Photos'), ('post', '📣 Posts'), ('gift', '🎁 Gifts'), ('level', '⭐ Levels')].map((f) {
                 final active = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 7),
@@ -243,6 +186,10 @@ class _HubScreenState extends State<HubScreen> {
                         const SizedBox(height: 4),
                         Text(b.detail, style: TextStyle(fontSize: 12.5, color: pal.muted)),
                       ],
+                      if (b.imageUrl.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        MigPhoto(app: app, url: b.imageUrl, maxHeight: 300, width: double.infinity),
+                      ],
                       const SizedBox(height: 10),
                       Divider(height: 1, color: pal.border),
                       const SizedBox(height: 6),
@@ -258,6 +205,8 @@ class _HubScreenState extends State<HubScreen> {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 10),
+                          BuzzCommentButton(app: app, item: b),
                           const Spacer(),
                           if (b.amount > 0)
                             Container(

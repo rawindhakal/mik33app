@@ -4,6 +4,10 @@ import { Tabs } from '../tabs.js';
 import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime } from '../ui.js';
 import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
 import { createGamePanelController } from '../room-game-ui.js';
+import { pickPhoto, isPhotoUrl } from '../photo.js';
+import { dmBanner } from '../banner.js';
+
+const HYPE = ['🔥', '❤️', '😂', '👏', '🎉', '💯'];
 
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '😮'];
 
@@ -253,12 +257,14 @@ export function mountRoomView(root, room) {
           <button class="mx-scroll-btn hidden" data-scroll-bottom title="Jump to newest messages">↓ Latest</button>
           <div class="typing mx-typing" data-typing></div>
           <div class="mx-composer-wrap">
+            ${dm ? '' : `<div class="nx-hype" data-hype>${HYPE.map((h) => `<button type="button" data-hype-e="${h}" aria-label="React ${h}">${h}</button>`).join('')}</div>`}
             <div class="mx-mention-pop hidden" data-mentions></div>
             <div class="mx-reply-bar hidden" data-replybar></div>
             <div class="mx-mini-gamebar hidden" data-minigame></div>
             <div class="composer mx-composer">
               <button class="mx-comp-ic" data-emote-btn title="Emoticons &amp; Emojis">😊</button>
               <button class="mx-comp-ic" data-gift-btn title="Send Virtual Gift">🎁</button>
+              <button class="mx-comp-ic" data-photo-btn title="Share a photo" aria-label="Share a photo">📷</button>
               <input data-input placeholder="Type a message…" maxlength="2000" autocomplete="off"/>
               <button class="mx-send-btn" data-send title="Send">➤</button>
             </div>
@@ -378,6 +384,17 @@ export function mountRoomView(root, room) {
   };
 
   $('[data-gift-btn]', root).onclick = () => openGiftModal(view);
+  $('[data-photo-btn]', root).onclick = async () => {
+    const imageUrl = await pickPhoto();
+    if (!imageUrl) return;
+    const caption = input.value.trim();
+    const replyTo = view.replyTo ? { ...view.replyTo } : null;
+    input.value = '';
+    clearReply(view);
+    view.pinnedToBottom = true;
+    sendRaw(room.id, caption, replyTo, imageUrl);
+  };
+  $$('[data-hype-e]', root).forEach((b) => (b.onclick = () => State.socket.emit('room:hype', { roomId: room.id, emoji: b.dataset.hypeE })));
 
   renderActions(view);
   if (!dm) {
@@ -390,8 +407,18 @@ export function mountRoomView(root, room) {
   if (queued) { queued.forEach((m) => appendMessage(view, m)); pendingDm.delete(room.id); }
 }
 
-function sendRaw(roomId, text, replyTo = null) {
+function floatHype(view, emoji, username) {
+  const host = $('.chat-col', view.root);
+  if (!host || host.querySelectorAll('.nx-float').length > 24) return;
+  const node = el(`<div class="nx-float"><span>${esc(emoji)}</span><small>${esc(username)}</small></div>`);
+  node.style.left = `${8 + Math.random() * 76}%`;
+  host.appendChild(node);
+  setTimeout(() => node.remove(), 2200);
+}
+
+function sendRaw(roomId, text, replyTo = null, imageUrl = '') {
   const payload = { roomId, content: text };
+  if (imageUrl) payload.imageUrl = imageUrl;
   if (replyTo && replyTo.username) payload.replyTo = replyTo;
   State.socket.emit('message:send', payload, (res) => { if (res?.error) toast(res.error, 'err'); });
 }
@@ -552,11 +579,19 @@ function openRoomGamesModal(roomId) {
     <div class="rg-grid" style="grid-template-columns:1fr 1fr">
       ${QUICK_GAMES.map((g) => `<button class="rg-btn" data-gcmd="${g.cmd}" data-nb="${g.needsBet ? '1' : '0'}"><span>${g.icon}</span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`).join('')}
     </div>
-    <div class="row"><button class="btn-ghost" data-close style="flex:1">Close</button></div>
+    <div class="row" style="gap:8px"><button class="btn-primary" data-poll style="flex:1">📊 Start a Poll</button><button class="btn-ghost" data-close style="flex:1">Close</button></div>
   </div></div>`);
   root.appendChild(bg);
   const close = () => bg.remove();
   $('[data-close]', bg).onclick = close;
+  $('[data-poll]', bg).onclick = () => {
+    close();
+    const input = $('[data-input]', views.get(roomId)?.root);
+    if (!input) return;
+    input.value = '/poll Your question? | Yes | No';
+    input.focus();
+    input.setSelectionRange(6, 20);
+  };
   bg.onclick = (e) => { if (e.target === bg) close(); };
   $$('[data-eb]', bg).forEach((b) => (b.onclick = () => {
     entryBet = Number(b.dataset.eb);
@@ -813,13 +848,15 @@ function messageNode(m) {
   const authorCls = isBetTable ? 'uname u-bot mx-bet-bot' : `uname ${cls}`;
   const textCls = `msg-text ${m.isDeleted ? 'deleted' : ''} ${isBetTable ? 'mx-msg-bet' : ''}`;
   const node = el(`
-    <div class="msg ${m.isBot ? 'is-bot' : ''} ${isBetTable ? 'is-bet-table' : ''} ${filteredCls} ${gaHiddenCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" data-ga-bot-msg="${isGaBot ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
+    <div class="msg ${m.userId === State.me.id ? 'mine' : ''} ${m.isBot ? 'is-bot' : ''} ${isBetTable ? 'is-bet-table' : ''} ${filteredCls} ${gaHiddenCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" data-ga-bot-msg="${isGaBot ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
       ${replyHtml}
       <div class="msg-line">
+        ${m.isBot || isBetTable ? '' : `<span class="nx-ava" ${clickAttr}>${avatarHtml(m.avatar, m.username, 'sm')}</span>`}
         ${isBetTable ? '' : badgeHtml}
         <span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon">:</span>
         <span class="${textCls}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
       </div>
+      ${!m.isDeleted && isPhotoUrl(m.imageUrl) ? `<img class="msg-photo" data-photo src="${esc(m.imageUrl)}" alt="Photo from ${esc(m.username)}" loading="lazy"/>` : ''}
       <div class="reactions"></div>
     </div>`);
   renderReactions(node, m);
@@ -905,7 +942,8 @@ function emitTyping(roomId) {
 
 function sysLine(view, text, isPrivate = false) {
   const isWarn = isPrivate || /^[⚠️❌🚫🔇🔒⏳⚔️]/.test(String(text || '').trim());
-  const node = el(`<div class="sys-line ${isWarn ? 'is-private-warn' : ''}">${isPrivate ? '<span class="priv-tag">🔒 Only visible to you</span> ' : ''}${esc(text)}</div>`);
+  const move = /\] has entered\.$/.test(String(text)) ? 'is-join' : /\] has left\.$/.test(String(text)) ? 'is-leave' : '';
+  const node = el(`<div class="sys-line ${move} ${isWarn ? 'is-private-warn' : ''}">${isPrivate ? '<span class="priv-tag">🔒 Only visible to you</span> ' : ''}${esc(text)}</div>`);
   view.messagesEl.appendChild(node);
   scrollToBottom(view, false);
 }
@@ -1015,16 +1053,21 @@ function appendMessage(view, m, isReplay = false) {
 }
 
 const pendingDm = new Map();
+
+function notifyDm(room, message) {
+  dmBanner({
+    from: message.username || room.name,
+    text: message.content,
+    onOpen: () => openRoomTab(room, { activate: true }),
+  });
+}
+
+// Fired when a DM arrives and its tab is not open: tell the user, leave them where they are.
 export function receiveDmIncoming({ room, message }) {
   const view = views.get(room.id);
-  if (view) {
-    appendMessage(view, message);
-    Tabs.activate('room:' + room.id);
-  } else {
-    pendingDm.set(room.id, [...(pendingDm.get(room.id) || []), message]);
-    openRoomTab(room, { activate: true });
-  }
+  if (view) appendMessage(view, message);
   Tabs.blink('room:' + room.id);
+  notifyDm(room, message);
 }
 
 export function chatSocketHandlers(socket) {
@@ -1032,7 +1075,15 @@ export function chatSocketHandlers(socket) {
     const view = views.get(m.roomId);
     if (!view) return;
     appendMessage(view, m);
-    if (m.userId !== State.me.id) Tabs.blink('room:' + m.roomId);
+    if (m.userId !== State.me.id) {
+      Tabs.blink('room:' + m.roomId);
+      if (view.room?.isDm && Tabs.active !== 'room:' + m.roomId) notifyDm(view.room, m);
+    }
+  });
+
+  socket.on('room:hype', ({ roomId, emoji, username }) => {
+    const view = views.get(roomId);
+    if (view && Tabs.active === 'room:' + roomId) floatHype(view, emoji, username);
   });
 
   socket.on('room:game', ({ roomId, game }) => {
@@ -1058,6 +1109,7 @@ export function chatSocketHandlers(socket) {
     if (!view) return;
     const text = $(`.msg[data-id="${id}"] .msg-text`, view.root);
     if (text) { text.textContent = 'message deleted'; text.classList.add('deleted'); }
+    $(`.msg[data-id="${id}"] .msg-photo`, view.root)?.remove();
     const action = $(`.msg[data-id="${id}"] .msg-action`, view.root);
     if (action) { action.textContent = '✦ action removed'; action.classList.add('deleted'); }
   });

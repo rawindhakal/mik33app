@@ -774,10 +774,12 @@ class PeoplesScreen extends StatefulWidget {
 }
 
 class _PeoplesScreenState extends State<PeoplesScreen> {
-  List<Map<String, dynamic>> _staff = [];
-  List<Map<String, dynamic>> _admins = [];
-  List<Map<String, dynamic>> _mods = [];
+  Map<String, List<Map<String, dynamic>>> _lists = {};
+  String _tab = 'mostActive';
+  String _query = '';
   bool _loading = true;
+
+  static const _tabs = [('mostActive', '🔥 Most active'), ('onlineNow', '🟢 Online'), ('newMembers', '✨ New'), ('team', '🛡️ Team')];
 
   @override
   void initState() {
@@ -788,12 +790,17 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
   Future<void> _load() async {
     try {
       final res = await widget.app.api.get('/community/peoples');
-      _staff = ((res['staff'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      _admins = ((res['admins'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      _mods = ((res['moderators'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      _lists = {
+        for (final k in ['mostActive', 'onlineNow', 'newMembers', 'staff', 'admins', 'moderators'])
+          k: ((res[k] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
+      };
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
+
+  List<Map<String, dynamic>> _filtered(String key) => (_lists[key] ?? const [])
+      .where((u) => (u['username'] ?? '').toString().toLowerCase().contains(_query))
+      .toList();
 
   Widget _group(String title, List<Map<String, dynamic>> list, MigPalette pal, MigAccent acc) {
     if (list.isEmpty) return const SizedBox.shrink();
@@ -847,7 +854,7 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('🏅 Lv. ${list[i]['level'] ?? 1}${(list[i]['country'] ?? '').toString().isNotEmpty ? ' · ${list[i]['country']}' : ''}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                      Text('🏅 Lv. ${list[i]['level'] ?? 1}${list[i]['score'] != null ? ' · ⚡ ${list[i]['score']} this week' : ''}${(list[i]['country'] ?? '').toString().isNotEmpty ? ' · ${list[i]['country']}' : ''}', style: TextStyle(fontSize: 12, color: pal.muted)),
                       if ((list[i]['statusMessage'] ?? '').toString().isNotEmpty)
                         Text(list[i]['statusMessage'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: pal.ink)),
                     ],
@@ -884,9 +891,36 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
                     children: [
-                      _group('Staff', _staff, pal, acc),
-                      _group('Admins', _admins, pal, acc),
-                      _group('Moderators', _mods, pal, acc),
+                      TextField(
+                        onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                        decoration: const InputDecoration(hintText: 'Find someone…', prefixIcon: Icon(Icons.search_rounded), isDense: true),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 7,
+                        children: [
+                          for (final t in _tabs)
+                            ChoiceChip(
+                              label: Text(t.$2, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: _tab == t.$1 ? Colors.white : pal.ink)),
+                              selected: _tab == t.$1,
+                              showCheckmark: false,
+                              selectedColor: acc.primary,
+                              backgroundColor: pal.card,
+                              onSelected: (_) => setState(() => _tab = t.$1),
+                            ),
+                        ],
+                      ),
+                      if (_tab == 'team') ...[
+                        _group('Staff', _filtered('staff'), pal, acc),
+                        _group('Admins', _filtered('admins'), pal, acc),
+                        _group('Moderators', _filtered('moderators'), pal, acc),
+                      ] else
+                        _group(_tabs.firstWhere((t) => t.$1 == _tab).$2, _filtered(_tab), pal, acc),
+                      if (_tab != 'team' && _filtered(_tab).isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(child: Text('Nobody here yet.', style: TextStyle(color: pal.muted))),
+                        ),
                     ],
                   ),
           ),

@@ -242,6 +242,7 @@ class MigMessage {
   final int roomId;
   final int? userId;
   final String content;
+  final String imageUrl;
   final bool isAction;
   final bool isSystem;
   final bool isDeleted;
@@ -260,6 +261,7 @@ class MigMessage {
     required this.roomId,
     this.userId,
     required this.content,
+    this.imageUrl = '',
     this.isAction = false,
     this.isSystem = false,
     this.isDeleted = false,
@@ -284,6 +286,7 @@ class MigMessage {
         roomId: roomId,
         userId: userId,
         content: content ?? this.content,
+        imageUrl: imageUrl,
         isAction: isAction,
         isSystem: isSystem,
         isDeleted: isDeleted ?? this.isDeleted,
@@ -332,6 +335,7 @@ class MigMessage {
       roomId: _toInt(j['roomId'] ?? j['room_id']),
       userId: uid ?? author?.id,
       content: (j['content'] ?? '').toString(),
+      imageUrl: (j['imageUrl'] ?? j['image_url'] ?? '').toString(),
       isAction: j['isAction'] == true || j['is_action'] == 1,
       isSystem: j['isSystem'] == true,
       isDeleted: j['isDeleted'] == true || j['is_deleted'] == 1,
@@ -390,6 +394,9 @@ class MigBuzzItem {
   final int likes;
   final bool likedByMe;
   final String createdAt;
+  final String imageUrl;
+  final String audience;
+  final int comments;
 
   const MigBuzzItem({
     required this.id,
@@ -407,6 +414,9 @@ class MigBuzzItem {
     this.likes = 0,
     this.likedByMe = false,
     this.createdAt = '',
+    this.imageUrl = '',
+    this.audience = 'public',
+    this.comments = 0,
   });
 
   factory MigBuzzItem.fromJson(Map<String, dynamic> j) {
@@ -426,10 +436,13 @@ class MigBuzzItem {
       likes: _toInt(j['likes']),
       likedByMe: j['likedByMe'] == true,
       createdAt: (j['createdAt'] ?? '').toString(),
+      imageUrl: (j['imageUrl'] ?? '').toString(),
+      audience: (j['audience'] ?? 'public').toString(),
+      comments: _toInt(j['comments']),
     );
   }
 
-  MigBuzzItem copyWith({int? likes, bool? likedByMe}) => MigBuzzItem(
+  MigBuzzItem copyWith({int? likes, bool? likedByMe, int? comments}) => MigBuzzItem(
         id: id,
         kind: kind,
         actorId: actorId,
@@ -445,6 +458,9 @@ class MigBuzzItem {
         likes: likes ?? this.likes,
         likedByMe: likedByMe ?? this.likedByMe,
         createdAt: createdAt,
+        imageUrl: imageUrl,
+        audience: audience,
+        comments: comments ?? this.comments,
       );
 }
 

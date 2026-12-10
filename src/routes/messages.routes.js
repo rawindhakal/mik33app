@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { memberRole, canModerateRoom } from './rooms.routes.js';
-import { isStaff } from '../perms.js';
+import { can } from '../perms.js';
 import { io } from '../realtime.js';
 
 export const messagesRouter = Router();
@@ -35,6 +35,7 @@ export function hydrateMessage(id) {
     isBot: !!m.is_bot,
     isAction: !!m.is_action,
     content: m.is_deleted ? '' : m.content,
+    imageUrl: m.is_deleted ? '' : m.image_url || '',
     isDeleted: !!m.is_deleted,
     isEdited: !!m.is_edited,
     replyTo: m.reply_to_user ? { id: m.reply_to_id || null, username: m.reply_to_user, text: m.reply_to_text || '' } : null,
@@ -50,7 +51,7 @@ messagesRouter.get('/:roomId', authRequired, (req, res) => {
   if (!room) return res.status(404).json({ error: 'Room not found' });
 
   const isDm = !!room.slug?.startsWith('dm-');
-  if ((room.is_private || isDm) && !memberRole(roomId, req.user.id) && !isStaff(req.user)) {
+  if ((room.is_private || isDm) && !memberRole(roomId, req.user.id) && !can(req.user, isDm ? 'dm.review' : 'chat.enter_any')) {
     return res.status(403).json({ error: 'Not authorized to view this room' });
   }
 
@@ -101,6 +102,7 @@ messagesRouter.get('/:roomId', authRequired, (req, res) => {
       isBot: !!m.is_bot,
       isAction: !!m.is_action,
       content: m.is_deleted ? '' : m.content,
+      imageUrl: m.is_deleted ? '' : m.image_url || '',
       isDeleted: !!m.is_deleted,
       isEdited: !!m.is_edited,
       replyTo: m.reply_to_user ? { id: m.reply_to_id || null, username: m.reply_to_user, text: m.reply_to_text || '' } : null,

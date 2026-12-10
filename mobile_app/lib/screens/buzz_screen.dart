@@ -4,6 +4,8 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
+import '../widgets/buzz_social.dart';
+import '../widgets/photo_tools.dart';
 
 class BuzzScreen extends StatefulWidget {
   final AppState app;
@@ -15,11 +17,11 @@ class BuzzScreen extends StatefulWidget {
 
 class _BuzzScreenState extends State<BuzzScreen> {
   String _filter = 'all';
-  final _postCtrl = TextEditingController();
-  bool _posting = false;
 
   static const _filters = [
     ('all', '⚡ All'),
+    ('friends', '👥 Friends'),
+    ('photos', '📷 Photos'),
     ('gift', '🎁 Gifts'),
     ('game', '🏆 Wins'),
     ('level', '⭐ Levels'),
@@ -30,29 +32,6 @@ class _BuzzScreenState extends State<BuzzScreen> {
   void initState() {
     super.initState();
     widget.app.refreshBuzz(filter: _filter);
-  }
-
-  @override
-  void dispose() {
-    _postCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submitBuzz() async {
-    final txt = _postCtrl.text.trim();
-    if (txt.length < 2) {
-      widget.app.showToast('Write at least 2 characters to buzz', isError: true);
-      return;
-    }
-    setState(() => _posting = true);
-    try {
-      await widget.app.api.post('/buzz', {'text': txt});
-      _postCtrl.clear();
-      widget.app.showToast('Buzz posted!');
-    } catch (e) {
-      widget.app.showToast(e.toString(), isError: true);
-    }
-    if (mounted) setState(() => _posting = false);
   }
 
   Color _accentFor(String kind) {
@@ -84,7 +63,8 @@ class _BuzzScreenState extends State<BuzzScreen> {
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
-    final items = _filter == 'all'
+    // Friends and Photos are filtered by the server.
+    final items = const ['all', 'friends', 'photos'].contains(_filter)
         ? widget.app.buzzItems
         : widget.app.buzzItems.where((b) => b.kind == _filter).toList();
 
@@ -117,30 +97,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _postCtrl,
-                        maxLength: 220,
-                        decoration: const InputDecoration(
-                          counterText: '',
-                          hintText: 'Drop a public Buzz shoutout…',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
-                        onSubmitted: (_) => _submitBuzz(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    MigGlossyButton(
-                      label: 'Buzz',
-                      loading: _posting,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      onPressed: _submitBuzz,
-                    ),
-                  ],
-                ),
+                BuzzComposer(app: widget.app),
                 const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -281,6 +238,10 @@ class _BuzzScreenState extends State<BuzzScreen> {
                           const SizedBox(height: 3),
                           Text(b.detail, style: TextStyle(fontSize: 12.5, color: pal.muted)),
                         ],
+                        if (b.imageUrl.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          MigPhoto(app: widget.app, url: b.imageUrl, maxHeight: 300, width: double.infinity),
+                        ],
                       ],
                     ),
                   ),
@@ -292,18 +253,21 @@ class _BuzzScreenState extends State<BuzzScreen> {
               Row(
                 children: [
                   if (b.amount > 0)
-                    Container(
+                    Flexible(child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: const Color(0x22F37714),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '💳 ${b.amount} migCredit',
+                        '💳 ${b.amount}',
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: MigColors.orange, fontSize: 11.5, fontWeight: FontWeight.w800),
                       ),
-                    ),
+                    )),
                   const Spacer(),
+                  BuzzCommentButton(app: widget.app, item: b),
+                  const SizedBox(width: 6),
                   InkWell(
                     onTap: () => widget.app.toggleBuzzLike(b.id),
                     borderRadius: BorderRadius.circular(999),

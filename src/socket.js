@@ -3,6 +3,9 @@ import { verifyToken, getUserById, isTokenRevoked, isSessionReplaced } from './a
 import { allowSocketEvent, clearSocketBuckets } from './security.js';
 import { awardXp, addCoins, grantAchievement } from './leveling.js';
 import { hydrateMessage } from './routes/messages.routes.js';
+import { can } from './perms.js';
+import { ownPhotoUrl } from './uploads.js';
+import { handlePollCommand } from './polls.js';
 import { memberRole } from './routes/rooms.routes.js';
 import { friendIdsOf } from './routes/friends.routes.js';
 import { handleLowcardCommand, ensureBigGameRunning } from './lowcard.js';
@@ -124,7 +127,7 @@ function participantList(roomId) {
 const ROOM_RECONNECT_GRACE_MS = 180000; // 3 minutes
 const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
 
-const isSilentAdminRole = (role) => ['admin', 'platform_admin', 'super_admin'].includes(role);
+const isStealth = (role) => can({ role }, 'chat.stealth');
 
 // Remove a user from a room: purge ephemeral messages (public rooms ONLY — DM history is preserved!), update presence.
 function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
@@ -135,7 +138,7 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
     socket.roomIds.delete(roomId);
   }
 
-  const room = db.prepare('SELECT is_private, slug FROM rooms WHERE id = ?').get(roomId);
+  const room = db.prepare('SELECT name, is_private, slug FROM rooms WHERE id = ?').get(roomId);
   const isDm = !!room?.slug?.startsWith('dm-');
   const isPrivate = !!(room?.is_private || isDm);
   const uRow = getUserById(userId);
@@ -145,12 +148,10 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
 
   if (isDm) clearDmTyping(io, roomId, userId);
 
-  // Ephemeral ONLY for public chatrooms; private DMs preserve full chat history!
+  // Chat history is kept so reopening a room shows what happened; only presence changes here.
   if (!isDm) {
-    db.prepare('DELETE FROM messages WHERE room_id = ? AND user_id = ?').run(roomId, userId);
-    io.to(`room:${roomId}`).emit('room:purge', { roomId, userId });
-    if (!isSilentAdminRole(uRole)) {
-      emitPublicRoomSystem(io, roomId, `${uName} [${uLevel}] has left.`, 'leave');
+    if (!isStealth(uRole)) {
+      emitPublicRoomSystem(io, roomId, `${room?.name || 'Chatroom'}: ${uName} [${uLevel}] has left.`, 'leave');
     }
   }
 
@@ -171,6 +172,25 @@ function loadDmHistory(roomId, limit = 80, sinceId = 0) {
     .all(roomId, limit)
     .reverse();
   return rows.map((r) => hydrateMessage(r.id)).filter(Boolean);
+}
+
+// Everything a returning user should see: stored messages older than the live buffer, then the buffer itself.
+function roomTimeline(roomId) {
+  const live = [];
+  const seen = new Set();
+  for (const ev of getRoomEventsSince(roomId, 0, 120)) {
+    const id = ev.kind === 'message' ? Number(ev.message?.id) : 0;
+    if (id > 0) {
+      const fresh = hydrateMessage(id); // picks up deletions and reactions
+      if (!fresh || fresh.isDeleted) continue;
+      seen.add(id);
+      live.push({ ...ev, message: { ...fresh, syncSeq: ev.syncSeq } });
+    } else live.push(ev);
+  }
+  const older = loadDmHistory(roomId, 60)
+    .filter((m) => !m.isDeleted && !seen.has(m.id))
+    .map((message) => ({ kind: 'message', message }));
+  return [...older, ...live];
 }
 
 function buildRoomWelcomeInfo(room, viewerUserId = null) {
@@ -322,17 +342,17 @@ export function registerSocketHandlers(io) {
       // Private or locked rooms require membership/staff; Admins & Super Admins can enter any room even if full.
       const user = getUserById(userId);
       const rRole = memberRole(roomId, userId);
-      const isGlobalAdmin = isSilentAdminRole(user.role);
-      if (room.is_private && !rRole && user.role === 'user') {
+      const enterAny = can(user, 'chat.enter_any');
+      if (room.is_private && !rRole && !enterAny) {
         return ack?.({ error: 'This room is invite-only' });
       }
-      if (room.is_locked && !isGlobalAdmin && room.owner_id !== userId && !['admin', 'mod'].includes(rRole) && user.role === 'user') {
+      if (room.is_locked && !enterAny && room.owner_id !== userId && !['admin', 'mod'].includes(rRole)) {
         return ack?.({ error: '🔒 This room is currently locked by the room admin' });
       }
 
       // Capacity check (only counts users not already inside; Admins & Super Admins bypass full-room capacity).
       const already = roomParticipants(roomId).includes(userId);
-      if (!already && !isGlobalAdmin && roomCount(roomId) >= room.capacity) {
+      if (!already && !can(user, 'chat.bypass_capacity') && roomCount(roomId) >= room.capacity) {
         return ack?.({ error: `Room is full (${room.capacity} max)` });
       }
 
@@ -347,8 +367,8 @@ export function registerSocketHandlers(io) {
       const partsNow = participantList(roomId);
       io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: partsNow, count: dispCount });
       // Never emit "entered" system lines in private DMs, don't double-announce, and keep admin/super_admin entry stealth!
-      if (!isDm && !already && !isSilentAdminRole(user.role)) {
-        emitPublicRoomSystem(io, roomId, `${socket.username} [${user.level || 1}] has entered.`, 'join');
+      if (!isDm && !already && !isStealth(user.role)) {
+        emitPublicRoomSystem(io, roomId, `${room.name}: ${socket.username} [${user.level || 1}] has entered.`, 'join');
         if (!room.is_private) {
           onUserEnteredRoom({ roomId, roomName: room.name, isDm: false, username: socket.username });
         }
@@ -359,7 +379,7 @@ export function registerSocketHandlers(io) {
       const liveGame = getRoomGameState(roomId);
       if (liveGame) socket.emit('room:game', { roomId, game: liveGame });
       const history = isDm ? loadDmHistory(roomId, 80) : [];
-      const recentEvents = isDm ? [] : getRoomEventsSince(roomId, 0, 25);
+      const recentEvents = isDm ? [] : roomTimeline(roomId);
       const roomInfo = buildRoomWelcomeInfo(room, userId);
       ack?.({
         ok: true,
@@ -412,10 +432,20 @@ export function registerSocketHandlers(io) {
       }
     });
 
-    // --- Send a message (live only; not loaded as history later) -----------
-    socket.on('message:send', ({ roomId, content, replyTo } = {}, ack) => {
+    // --- Hype: lightweight floating reaction everyone in the room sees --------
+    socket.on('room:hype', ({ roomId, emoji } = {}) => {
+      const rid = Number(roomId);
+      if (!socket.roomIds.has(rid) || !['🔥', '❤️', '😂', '👏', '🎉', '💯'].includes(emoji)) return;
+      if (!allowSocketEvent(socket.id, 'hype', 20, 10000)) return;
+      io.to(`room:${rid}`).emit('room:hype', { roomId: rid, emoji, username: socket.username });
+    });
+
+    // --- Send a message -----------
+    socket.on('message:send', ({ roomId, content, replyTo, imageUrl } = {}, ack) => {
       content = String(content || '').trim().slice(0, 2000);
-      if (!content) return ack?.({ error: 'Empty message' });
+      const photo = ownPhotoUrl(imageUrl, userId);
+      if (photo && /^[/!]/.test(content)) content = content.slice(1); // captions are never commands
+      if (!content && !photo) return ack?.({ error: 'Empty message' });
       roomId = Number(roomId);
 
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
@@ -462,6 +492,7 @@ export function registerSocketHandlers(io) {
           handleGameControl({ roomId, user: u, text: content });
           return ack?.({ ok: true });
         }
+        if (!isDm && !photo && handlePollCommand({ roomId, user: u, text: content })) return ack?.({ ok: true });
         if (!isDm && content.startsWith('/') && handleRoomCommand({ roomId, user: u, text: content })) return ack?.({ ok: true });
         if (content.startsWith('/') && handleEmote({ roomId, user: u, text: content })) return ack?.({ ok: true });
       }
@@ -491,8 +522,9 @@ export function registerSocketHandlers(io) {
       }
 
       const info = db
-        .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(roomId, userId, content, repId, repUser, repText);
+        .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(roomId, userId, content, repId, repUser, repText, photo);
+      const preview = content || '📷 Photo';
       const hydrated = hydrateMessage(info.lastInsertRowid);
       if (hydrated && !isDm) {
         hydrated.syncSeq = nextSyncSeq();
@@ -557,7 +589,7 @@ export function registerSocketHandlers(io) {
         const other = otherId ? getUserById(otherId) : null;
         if (other && other.id !== userId && other.is_bot) {
           // Help bot: reply in the DM after a short, human-ish delay.
-          const reply = helpReply(content);
+          const reply = helpReply(preview);
           setTimeout(() => {
             const r = db.prepare('INSERT INTO messages (room_id, user_id, content) VALUES (?, ?, ?)').run(roomId, other.id, reply);
             io.to(`room:${roomId}`).emit('message:new', hydrateMessage(r.lastInsertRowid));
@@ -577,21 +609,21 @@ export function registerSocketHandlers(io) {
               roomId,
               roomName: u?.username || 'someone',
               isDm: true,
-              snippet: content.slice(0, 80),
-              message: `✉️ @${u?.username || 'someone'} sent you a DM: "${content.slice(0, 60)}"`,
+              snippet: preview.slice(0, 80),
+              message: `✉️ @${u?.username || 'someone'} sent you a DM: "${preview.slice(0, 60)}"`,
             });
           } else {
             // Offline — queue a popup for next login + persistent migAlert.
             db.prepare('INSERT INTO dm_inbox (recipient_id, sender_id, sender_name, content) VALUES (?, ?, ?, ?)')
-              .run(otherId, userId, u?.username || 'someone', content);
+              .run(otherId, userId, u?.username || 'someone', preview);
             pushAlert(otherId, 'dm', {
               fromId: userId,
               fromName: u?.username || 'someone',
               roomId,
               roomName: u?.username || 'someone',
               isDm: true,
-              snippet: content.slice(0, 80),
-              message: `✉️ @${u?.username || 'someone'} sent you a DM: "${content.slice(0, 60)}"`,
+              snippet: preview.slice(0, 80),
+              message: `✉️ @${u?.username || 'someone'} sent you a DM: "${preview.slice(0, 60)}"`,
             });
           }
         }

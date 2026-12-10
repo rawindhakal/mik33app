@@ -384,6 +384,17 @@ ensureColumn('rooms', 'category', "category TEXT DEFAULT 'general'");
 ensureColumn('messages', 'reply_to_id', 'reply_to_id INTEGER');
 ensureColumn('messages', 'reply_to_user', "reply_to_user TEXT DEFAULT ''");
 ensureColumn('messages', 'reply_to_text', "reply_to_text TEXT DEFAULT ''");
+ensureColumn('messages', 'image_url', "image_url TEXT DEFAULT ''");
+ensureColumn('buzz_feed', 'image_url', "image_url TEXT DEFAULT ''");
+ensureColumn('buzz_feed', 'audience', "audience TEXT DEFAULT 'public'");
+db.exec(`CREATE TABLE IF NOT EXISTS buzz_comments (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  buzz_id    INTEGER NOT NULL REFERENCES buzz_feed(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content    TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_buzz_comments ON buzz_comments(buzz_id, id);`);
 ensureColumn('alerts', 'is_archived', 'is_archived INTEGER DEFAULT 0');
 try { db.prepare("UPDATE users SET status = 'dnd' WHERE status = 'busy'").run(); } catch {}
 

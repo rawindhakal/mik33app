@@ -12,7 +12,9 @@ import { setIo } from './src/realtime.js';
 import { registerSocketHandlers } from './src/socket.js';
 import { bootContinuousGames } from './src/games.js';
 import { bootChatBots } from './src/chatbots.js';
-import { securityHeaders, apiLimiter, isAllowedOrigin } from './src/security.js';
+import { securityHeaders, apiLimiter, writeLimiter, isAllowedOrigin } from './src/security.js';
+import { authRequired } from './src/middleware.js';
+import { saveImage, removePhoto } from './src/uploads.js';
 
 import { authRouter } from './src/routes/auth.routes.js';
 import { usersRouter } from './src/routes/users.routes.js';
@@ -39,6 +41,7 @@ app.use(securityHeaders);
 app.use(compression({ threshold: 1024 }));
 app.use('/api/users/me/avatar-upload', express.json({ limit: '2.5mb' }));
 app.use('/api/admin/gifts/upload-image', express.json({ limit: '3mb' }));
+app.use('/api/uploads', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '256kb' }));
 
 // --- REST API ---------------------------------------------------------------
@@ -64,6 +67,11 @@ app.use('/api/releases', releasesRouter);
 app.use('/api/admin/releases', adminReleasesRouter);
 
 app.use('/api', apiLimiter);
+app.post('/api/uploads/image', authRequired, writeLimiter, (req, res) => {
+  const out = saveImage(req.user.id, req.body?.data);
+  if (out.error) return res.status(400).json(out);
+  res.json(out);
+});
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/rooms', roomsRouter);
@@ -140,6 +148,15 @@ setIo(io);
 registerSocketHandlers(io);
 bootContinuousGames();
 bootChatBots();
+
+function pruneRoomHistory() {
+  // Only messages written since history was introduced expire; older rows are left alone.
+  const old = "created_at >= '2026-12-10' AND created_at < datetime('now','-30 days') AND room_id IN (SELECT id FROM rooms WHERE slug NOT LIKE 'dm-%')";
+  for (const m of db.prepare(`SELECT image_url FROM messages WHERE image_url != '' AND ${old}`).all()) removePhoto(m.image_url);
+  db.prepare(`DELETE FROM messages WHERE ${old}`).run();
+}
+pruneRoomHistory();
+setInterval(pruneRoomHistory, 6 * 3600 * 1000).unref();
 
 server.listen(config.port, () => {
   console.log(`\n  ⚡ mig33 running at http://localhost:${config.port}`);

@@ -1,3 +1,5 @@
+import '../widgets/photo_tools.dart';
+import '../widgets/room_fx.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -661,6 +663,18 @@ class _ChatScreenState extends State<ChatScreen> {
     return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
   }
 
+  Future<void> _sendPhoto() async {
+    final roomId = widget.session.room.id;
+    final url = await pickAndUploadPhoto(context, widget.app);
+    if (url == null || !mounted || widget.session.room.id != roomId) return;
+    final caption = _inputCtrl.text.trim();
+    // The server rejects commands as captions, so leave those in the box.
+    final useCaption = !caption.startsWith('/') && !caption.startsWith('!');
+    widget.app.sendMessage(roomId, useCaption ? caption : '', imageUrl: url, onDone: (err) {
+      if (err == null && useCaption && mounted) _inputCtrl.clear();
+    });
+  }
+
   Widget _composerCircleBtn({
     required String emoji,
     required MigPalette pal,
@@ -920,7 +934,11 @@ class _ChatScreenState extends State<ChatScreen> {
                           const SizedBox(width: 5),
                         ],
                         Flexible(
-                          child: Text(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(
                             room.isDm ? '@${room.name}' : room.name,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -933,11 +951,14 @@ class _ChatScreenState extends State<ChatScreen> {
                               fontSize: 13.5,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          room.isDm ? 'Private chat' : '${s.liveCount}/${room.capacity} online',
-                          style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w600),
+                          Text(
+                            room.isDm ? 'Private chat' : '${s.liveCount}/${room.capacity} online',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: pal.muted, fontSize: 10, height: 1.1, fontWeight: FontWeight.w600),
+                          ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -1196,6 +1217,16 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
+                if (!room.isDm)
+                  HypeBar(
+                    app: widget.app,
+                    roomId: room.id,
+                    onPoll: () {
+                      _inputCtrl.text = '/poll Question | Yes | No';
+                      _inputCtrl.selection = const TextSelection(baseOffset: 6, extentOffset: 14);
+                      _inputFocus.requestFocus();
+                    },
+                  ),
                 Container(
                   height: 44,
                   padding: const EdgeInsets.all(4),
@@ -1212,6 +1243,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       _composerCircleBtn(emoji: '😊', pal: pal, tooltip: 'Emoticons & Emojis', onTap: _showEmotePicker),
                       const SizedBox(width: 4),
                       _composerCircleBtn(emoji: '🎁', pal: pal, tooltip: 'Send Virtual Gift', onTap: _showGiftPicker),
+                      const SizedBox(width: 4),
+                      _composerCircleBtn(emoji: '📷', pal: pal, tooltip: 'Send a photo', onTap: _sendPhoto),
                       const SizedBox(width: 2),
                       Expanded(
                         child: TextField(
@@ -1262,11 +1295,19 @@ class _ChatScreenState extends State<ChatScreen> {
 
           // Live MigX Bidding / Game Interface on BOTTOM (<= 48% height, matching Web .room-gamepanel)
           if (hasOpenGame)
+            // Neon edge around the game table.
             Container(
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: pal.border)),
+              padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF38BDF8), Color(0xFFF97316)]),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                boxShadow: [BoxShadow(color: Color(0x4038BDF8), blurRadius: 14, offset: Offset(0, -3))],
               ),
-              child: ConstrainedBox(
+              clipBehavior: Clip.antiAlias,
+              child: Container(
+                decoration: BoxDecoration(color: pal.card, borderRadius: const BorderRadius.vertical(top: Radius.circular(18))),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxGameH),
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
@@ -1280,6 +1321,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     onCommand: (cmd) => _send(cmd),
                   ),
                 ),
+              ),
               ),
             ),
         ],
@@ -1381,6 +1423,24 @@ class _ChatScreenState extends State<ChatScreen> {
     return spans;
   }
 
+  Widget _bubble(MigPalette pal, {required bool isSelf, required bool isBot, required Widget child}) {
+    final radius = BorderRadius.only(
+      topLeft: const Radius.circular(16),
+      topRight: const Radius.circular(16),
+      bottomLeft: Radius.circular(isSelf ? 16 : 5),
+      bottomRight: Radius.circular(isSelf ? 5 : 16),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: isSelf ? (pal.isDark ? const Color(0xFF1E3A5C) : const Color(0xFFDDF0FF)) : (pal.isDark ? const Color(0xFF1B2232) : Colors.white),
+        borderRadius: radius,
+        border: Border.all(color: isBot ? MigColors.brand.withValues(alpha: 0.45) : pal.border),
+      ),
+      child: child,
+    );
+  }
+
   Widget _buildMessageRow(MigMessage m, MigPalette pal) {
     if (m.isSystem) {
       final isPrivWarn = m.gameTag == 'private_warn' ||
@@ -1409,6 +1469,24 @@ class _ChatScreenState extends State<ChatScreen> {
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                   ),
                 TextSpan(text: m.content),
+              ],
+            ),
+          ),
+        );
+      }
+      final joined = m.content.endsWith('has entered.');
+      if (joined || m.content.endsWith('has left.')) {
+        return Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: pal.capsule, borderRadius: BorderRadius.circular(999), border: Border.all(color: pal.border)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 7, color: joined ? const Color(0xFF22C55E) : const Color(0xFF94A3B8)),
+                const SizedBox(width: 6),
+                Flexible(child: Text(m.content, style: TextStyle(fontSize: 12, color: pal.muted, fontWeight: FontWeight.w600))),
               ],
             ),
           ),
@@ -1499,8 +1577,17 @@ class _ChatScreenState extends State<ChatScreen> {
       onTap: a != null && !isBot && a.id != 0 ? () => showUserProfileSheet(context, widget.app, a.id) : null,
       borderRadius: BorderRadius.circular(6),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1.8, horizontal: 4),
-        child: Column(
+        padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 4),
+        child: Row(
+          mainAxisAlignment: isSelf ? MainAxisAlignment.end : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (a != null && !isSelf && !isBot) ...[
+              MigAvatar(avatar: a.avatar, name: a.username, size: 26),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: _bubble(pal, isSelf: isSelf, isBot: isBot, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (m.replyToUser.isNotEmpty && !m.isDeleted)
@@ -1561,6 +1648,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
               ),
             ),
+            if (m.imageUrl.isNotEmpty && !m.isDeleted)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: MigPhoto(app: widget.app, url: m.imageUrl),
+              ),
             if (m.reactions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
@@ -1593,6 +1685,10 @@ class _ChatScreenState extends State<ChatScreen> {
                   }).toList(),
                 ),
               ),
+          ],
+        )),
+            ),
+            if (isSelf) const SizedBox(width: 2),
           ],
         ),
       ),

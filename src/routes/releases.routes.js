@@ -5,7 +5,8 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { Router } from 'express';
 import { db } from '../db.js';
-import { authRequired, adminOnly, staffOnly } from '../middleware.js';
+import { authRequired } from '../middleware.js';
+import { requirePerm } from '../perms.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..', '..');
@@ -201,14 +202,14 @@ releasesRouter.get('/download/:version', (req, res) => {
 });
 
 // --- Admin Release Management & Direct APK Upload ---------------------------
-adminReleasesRouter.get('/', authRequired, staffOnly, (_req, res) => {
+adminReleasesRouter.get('/', authRequired, requirePerm('panel.view'), (_req, res) => {
   const payload = getCurrentReleasePayload();
   const totalDownloads = db.prepare('SELECT COALESCE(SUM(downloads),0) AS s FROM app_releases').get()?.s || 0;
   res.json({ ...payload, totalDownloads });
 });
 
 // Stream raw .apk upload (Content-Type: application/octet-stream) with release metadata headers
-adminReleasesRouter.post('/upload', authRequired, adminOnly, (req, res) => {
+adminReleasesRouter.post('/upload', authRequired, requirePerm('releases.manage'), (req, res) => {
   const rawVer = safeVersionSlug(req.headers['x-release-version'] || req.query.version || '');
   if (!rawVer || rawVer.length < 3) {
     return res.status(400).json({ error: 'Missing valid x-release-version header (e.g. 1.0.0-beta.2)' });
@@ -303,7 +304,7 @@ adminReleasesRouter.post('/upload', authRequired, adminOnly, (req, res) => {
   });
 });
 
-adminReleasesRouter.patch('/:id/activate', authRequired, adminOnly, (req, res) => {
+adminReleasesRouter.patch('/:id/activate', authRequired, requirePerm('releases.manage'), (req, res) => {
   const row = db.prepare('SELECT * FROM app_releases WHERE id = ?').get(Number(req.params.id));
   if (!row) return res.status(404).json({ error: 'Release not found' });
   const filePath = resolveApkPath(row.apk_filename);
@@ -327,7 +328,7 @@ adminReleasesRouter.patch('/:id/activate', authRequired, adminOnly, (req, res) =
   res.json({ ok: true, release: getCurrentReleasePayload() });
 });
 
-adminReleasesRouter.delete('/:id', authRequired, adminOnly, (req, res) => {
+adminReleasesRouter.delete('/:id', authRequired, requirePerm('releases.manage'), (req, res) => {
   const row = db.prepare('SELECT * FROM app_releases WHERE id = ?').get(Number(req.params.id));
   if (!row) return res.status(404).json({ error: 'Release not found' });
   if (row.is_current) return res.status(400).json({ error: 'Cannot delete the active release — activate another release first' });

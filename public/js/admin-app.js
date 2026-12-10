@@ -17,6 +17,7 @@ const api = {
   },
   get: (p) => api.req('GET', p),
   post: (p, b) => api.req('POST', p, b),
+  put: (p, b) => api.req('PUT', p, b),
   patch: (p, b) => api.req('PATCH', p, b),
   del: (p) => api.req('DELETE', p),
 };
@@ -91,6 +92,10 @@ function initAdminTheme() {
 let ME = null;
 let TAB = 'overview';
 const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.role);
+let PERMS = [];
+const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
+// Sections that need more than basic panel access.
+const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
@@ -112,6 +117,7 @@ const TAB_META = {
   releases:   { title: 'Releases',     sub: 'Beta Version Control, APK Uploads & Downloads' },
   settings:      { title: 'System',       sub: 'Platform Configuration & Rules' },
   legal:         { title: 'Legal & Compliance', sub: 'Edit Terms of Use (EULA) & Privacy Policy Live' },
+  roles:         { title: 'Safety', sub: 'Choose what each role can do in chat, DMs and this panel' },
   system:        { title: 'System',       sub: 'Server Health, Memory & SQLite Diagnostics' },
 };
 
@@ -171,7 +177,13 @@ function rolePill(r) {
     : '<span class="pill user">User</span>';
 }
 
-function showShell() {
+async function showShell() {
+  try { PERMS = (await api.get('/admin/me-permissions')).permissions || []; } catch { PERMS = []; }
+  $$('[data-tab]').forEach((b) => {
+    const need = TAB_PERM[b.dataset.tab];
+    const hidden = (need && !has(need)) || (b.dataset.tab === 'roles' && ME.role !== 'super_admin');
+    b.classList.toggle('hidden', !!hidden);
+  });
   $('#admin-auth').classList.add('hidden');
   $('#admin-shell').classList.remove('hidden');
   $('#adm-me').textContent = '@' + ME.username;
@@ -269,7 +281,7 @@ async function route() {
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
     overview, users, audience, rooms, bots, buzz, messages, games, gifts, rewards,
-    accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system,
+    accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles,
   };
   await (views[TAB] || overview)();
 }
@@ -554,7 +566,7 @@ async function overview() {
   $('#ov-go-users').onclick = () => { TAB = 'users'; route(); };
   $('#ov-go-buzz').onclick = () => { TAB = 'buzz'; route(); };
   $('#ov-go-games').onclick = () => { TAB = 'games'; route(); };
-  $('#qa-add-user').onclick = () => { TAB = 'users'; route().then(() => { if (isAdmin()) openAddUserModal(); }); };
+  $('#qa-add-user').onclick = () => { TAB = 'users'; route().then(() => { if (has('users.manage')) openAddUserModal(); }); };
   $('#qa-drop').onclick = () => { TAB = 'rewards'; route(); };
   $('#qa-bc').onclick = () => { TAB = 'broadcast'; route(); };
   $('#qa-msgs').onclick = () => { TAB = 'messages'; route(); };
@@ -580,7 +592,7 @@ async function users() {
       </select>
       <label class="flex" style="font-size:13px;font-weight:700"><input type="checkbox" id="u-ban" style="width:auto"/> Banned only</label>
       <span style="flex:1"></span>
-      ${isAdmin() ? '<button class="btn-grad btn-sm" id="u-add-btn">＋ Add User</button>' : ''}
+      ${has('users.manage') ? '<button class="btn-grad btn-sm" id="u-add-btn">＋ Add User</button>' : ''}
     </div>
     <div id="u-table" class="tbl-wrap"></div>`;
   let t;
@@ -706,7 +718,7 @@ async function openUserDossier(userId) {
           <div class="muted" style="font-size:12px">${esc(id.email)} · ${rolePill(id.role)} ${id.online ? '<span class="pill ok">Online Now</span>' : '<span class="pill">Offline</span>'} ${dev.hasActiveSession ? '<span class="pill ok">🔒 Single-Device Active</span>' : '<span class="pill">No Active Session</span>'}</div>
         </div>
         <div class="flex" style="gap:6px">
-          ${isAdmin() && dev.hasActiveSession ? '<button class="btn-danger btn-sm" id="dos-kick">⚡ Force Sign Out Device</button>' : ''}
+          ${has('users.manage') && dev.hasActiveSession ? '<button class="btn-danger btn-sm" id="dos-kick">⚡ Force Sign Out Device</button>' : ''}
           <button class="btn-ghost btn-sm" id="dos-close">✕ Close</button>
         </div>
       </div>
@@ -820,12 +832,12 @@ function manageUser(u) {
   bg.className = 'modal-bg';
   bg.innerHTML = `<div class="modal">
     <h3 id="m-title">Manage @${esc(u.username)}</h3>
-    ${isAdmin() ? `
+    ${has('users.manage') ? `
     <div class="field"><label>Change Username (any length, lowercase)</label>
       <div class="flex"><input id="m-uname" value="${esc(u.username)}" placeholder="new username" autocomplete="off" style="flex:1"/><button class="btn-orange btn-sm" id="m-uname-go">Rename</button></div></div>` : ''}
     <div class="field"><label>Grant / Deduct XP</label>
       <div class="flex"><input id="m-xp" type="number" value="100" style="flex:1"/><button class="btn-ghost btn-sm" id="m-xp-go">Apply XP</button></div></div>
-    ${isAdmin() ? `
+    ${has('users.manage') ? `
     <div class="field"><label>Grant / Deduct Coins (migCredit)</label>
       <div class="flex"><input id="m-cr" type="number" value="50000" style="flex:1"/><button class="btn-orange btn-sm" id="m-cr-go">Apply Coins</button></div></div>
     <div class="field"><label>Set Level (1–1000)</label>
@@ -859,7 +871,7 @@ function manageUser(u) {
     <hr style="border:none;border-top:1px solid var(--border);margin:12px 0"/>
     <div class="flex">
       <button class="${u.isBanned ? 'btn-ok' : 'btn-danger'}" id="m-ban" style="flex:1">${u.isBanned ? '✓ Unban' : '🚫 Ban User'}</button>
-      ${isAdmin() ? '<button class="btn-danger" id="m-del">🗑 Delete</button>' : ''}
+      ${has('users.manage') ? '<button class="btn-danger" id="m-del">🗑 Delete</button>' : ''}
     </div>
     <div style="margin-top:10px"><button class="btn-ghost" id="m-close" style="width:100%">Close</button></div>
   </div>`;
@@ -870,7 +882,7 @@ function manageUser(u) {
 
   const run = (fn) => async () => { try { await fn(); toast('Updated', 'ok'); loadUsers(); } catch (e) { toast(e.message, 'err'); } };
   $('#m-xp-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/xp`, { amount: $('#m-xp', bg).value }));
-  if (isAdmin()) {
+  if (has('users.manage')) {
     const muInput = $('#m-uname', bg);
     if (muInput) muInput.oninput = () => { muInput.value = muInput.value.toLowerCase(); };
     $('#m-uname-go', bg).onclick = async () => {
@@ -925,7 +937,7 @@ async function rooms() {
   host.innerHTML = '<div class="muted">Loading rooms…</div>';
   const { rooms: list } = await api.get('/admin/rooms');
   host.innerHTML = `
-    ${isAdmin() ? `
+    ${has('rooms.manage') ? `
     <div class="card">
       <h3>＋ Create Official Chatroom</h3>
       <div class="flex">
@@ -947,7 +959,7 @@ async function rooms() {
           <button class="btn-primary btn-sm" data-redit='${esc(JSON.stringify(r))}'>✏️ Edit</button>
           <button class="btn-ghost btn-sm" data-lock="${r.id}" data-cur="${r.is_locked ? 1 : 0}">${r.is_locked ? '🔓 Unlock' : '🔒 Lock'}</button>
           <button class="btn-ghost btn-sm" data-ann="${r.id}">📢 Announce</button>
-          ${isAdmin() && r.slug !== 'lobby' ? `<button class="btn-danger btn-sm" data-rdel="${r.id}">🗑</button>` : ''}
+          ${has('rooms.manage') && r.slug !== 'lobby' ? `<button class="btn-danger btn-sm" data-rdel="${r.id}">🗑</button>` : ''}
         </td>
       </tr>`).join('')}</tbody></table></div>`;
 
@@ -1023,7 +1035,7 @@ async function buzz(kind = 'all', q = '') {
   host.innerHTML = '<div class="muted">Loading Buzz feed…</div>';
   const { items } = await api.get(`/admin/buzz?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`);
   host.innerHTML = `
-    ${isAdmin() ? `
+    ${has('broadcast') ? `
     <div class="card">
       <h3>⚡ Post Official Buzz Announcement</h3>
       <div class="flex">
@@ -1124,7 +1136,7 @@ async function gifts() {
   const { gifts: list } = await api.get('/admin/gifts');
 
   host.innerHTML = `
-    ${isAdmin() ? `
+    ${has('gifts.manage') ? `
     <div class="card">
       <h3>＋ Add New Virtual Gift</h3>
       <div class="flex" style="align-items:flex-end;flex-wrap:wrap;gap:10px">
@@ -1162,7 +1174,7 @@ async function gifts() {
         <td>${g.sentCount || 0}</td>
         <td>${g.isActive ? '<span class="pill ok">active</span>' : '<span class="pill bad">hidden</span>'}</td>
         <td class="flex" style="gap:6px">
-          ${isAdmin() ? `
+          ${has('gifts.manage') ? `
             <button class="btn-primary btn-sm" data-gedit='${esc(JSON.stringify(g))}'>✏️ Edit</button>
             <button class="btn-ghost btn-sm" data-gtog="${esc(g.code)}" data-cur="${g.isActive ? 1 : 0}">${g.isActive ? 'Hide' : 'Show'}</button>
             <button class="btn-danger btn-sm" data-gdel="${esc(g.code)}">🗑</button>
@@ -1296,7 +1308,7 @@ async function games() {
   ];
 
   host.innerHTML = `
-    ${isAdmin() ? `
+    ${has('games.manage') ? `
     <div class="card">
       <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
         <div>
@@ -1440,7 +1452,7 @@ async function rewards() {
       ${st(`${r.spinsTodayCount} (${fmtCompact(r.spinsTodayCoins)})`, '🎡 Lucky Spins Today', 'pink')}
       ${st(`💳 ${fmtCompact(r.allTimeCoins)}`, 'All-Time Rewards Paid')}
     </div>
-    ${isAdmin() ? `
+    ${has('users.credit') ? `
     <div class="card">
       <h3>🎉 Community Bulk Coin Drop</h3>
       <div class="muted" style="margin-bottom:10px">Instantly reward online users or the entire active community with bonus coins + a migAlert!</div>
@@ -1485,7 +1497,7 @@ async function rewards() {
 // ============================================================================
 async function accounting(q = '') {
   const host = $('#adm-content');
-  if (!isAdmin()) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
+  if (!has('users.credit')) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
   const { ledger, summary } = await api.get(`/admin/credit-history?q=${encodeURIComponent(q)}`);
   const c = (n, l, cls = '') => `<div class="stat ${cls}"><div class="n">${Number(n || 0).toLocaleString()}</div><div class="l">${l}</div></div>`;
   host.innerHTML = `
@@ -1524,7 +1536,7 @@ async function moderation() {
         <h3 style="margin:0">🤖 AutoMod Anti-Abuse &amp; Spam Shield</h3>
         <div class="muted">Automatically warns privately, mutes, and protects chatrooms from abuse &amp; spam.</div>
       </div>
-      ${isAdmin() ? `<button class="${m.automodEnabled ? 'btn-ok' : 'btn-danger'} btn-sm" id="mod-am-tog">${m.automodEnabled ? '✓ AutoMod ACTIVE' : '✕ AutoMod OFF'}</button>` : `<span class="pill ${m.automodEnabled ? 'ok' : 'bad'}">${m.automodEnabled ? 'ACTIVE' : 'OFF'}</span>`}
+      ${has('settings.edit') ? `<button class="${m.automodEnabled ? 'btn-ok' : 'btn-danger'} btn-sm" id="mod-am-tog">${m.automodEnabled ? '✓ AutoMod ACTIVE' : '✕ AutoMod OFF'}</button>` : `<span class="pill ${m.automodEnabled ? 'ok' : 'bad'}">${m.automodEnabled ? 'ACTIVE' : 'OFF'}</span>`}
     </div>
     <div class="two-col">
       <div class="card">
@@ -1576,7 +1588,7 @@ async function moderation() {
 // ============================================================================
 async function broadcast() {
   const host = $('#adm-content');
-  if (!isAdmin()) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
+  if (!has('broadcast')) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
   host.innerHTML = `
     <div class="card" style="max-width:600px">
       <h3>📢 Platform-Wide Broadcast Center</h3>
@@ -1644,7 +1656,7 @@ async function audit() {
 // ============================================================================
 async function settings() {
   const host = $('#adm-content');
-  if (!isAdmin()) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
+  if (!has('settings.edit')) { host.innerHTML = '<div class="muted">Admin only.</div>'; return; }
   const { settings: s } = await api.get('/admin/settings');
   const fields = [
     ['platform_name', 'Platform Name', 'text'],
@@ -1670,6 +1682,36 @@ async function settings() {
     const payload = {};
     $$('[data-k]', host).forEach((i) => (payload[i.dataset.k] = i.value));
     try { await api.patch('/admin/settings', payload); toast('Settings saved!', 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+// ============================================================================
+// ROLE ACCESS (Super Admin only)
+// ============================================================================
+async function roles() {
+  const host = $('#adm-content');
+  if (ME.role !== 'super_admin') { host.innerHTML = '<div class="muted">Super Admin only.</div>'; return; }
+  const { roles: list, permissions, matrix } = await api.get('/admin/role-permissions');
+  let group = '';
+  const rows = permissions.map((p) => {
+    const head = p.group !== group ? `<tr><th colspan="${list.length + 1}" style="text-align:left;padding-top:16px">${esc((group = p.group))}</th></tr>` : '';
+    return `${head}<tr><td>${esc(p.label)}</td>${list.map((r) =>
+      `<td style="text-align:center"><input type="checkbox" data-role="${r}" data-perm="${p.key}" aria-label="${esc(roleLabel(r))}: ${esc(p.label)}" ${matrix[r].includes(p.key) ? 'checked' : ''}/></td>`).join('')}</tr>`;
+  }).join('');
+  host.innerHTML = `<div class="card">
+    <h3>Role Access</h3>
+    <div class="muted" style="margin-bottom:10px">Super Admin always has every permission. Others can only manage accounts ranked below their own.</div>
+    <div style="overflow-x:auto"><table class="adm-table" style="width:100%">
+      <thead><tr><th style="text-align:left">Permission</th>${list.map((r) => `<th>${esc(roleLabel(r))}</th>`).join('')}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <button class="btn-grad" id="rp-save" style="width:100%;margin-top:12px">Save Role Access</button>
+  </div>`;
+  $('#rp-save').onclick = async () => {
+    const next = Object.fromEntries(list.map((r) => [r, []]));
+    $$('[data-perm]', host).forEach((c) => { if (c.checked) next[c.dataset.role].push(c.dataset.perm); });
+    try { await api.put('/admin/role-permissions', { matrix: next }); toast('Role access saved', 'ok'); }
     catch (e) { toast(e.message, 'err'); }
   };
 }
@@ -1741,7 +1783,7 @@ async function bots() {
       ${st(summary.totalMessagesSent.toLocaleString(), '💬 Total Human-Like Msgs', 'org')}
     </div>
 
-    ${isAdmin() ? `
+    ${has('bots.manage') ? `
     <div class="card" style="border:1px solid rgba(0,166,232,0.35)">
       <h3>🧪 Live Bot Testing Lab &amp; Room Control Console</h3>
       <div class="muted" style="margin-bottom:14px">Enter or remove bots from any room, trigger natural multi-turn Nepali/English conversations, send custom text, run stress-test text floods, play room games, or send virtual gifts live.</div>
@@ -1928,7 +1970,7 @@ async function bots() {
             <td><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;max-width:110px;height:6px;background:var(--border);border-radius:99px;overflow:hidden"><div style="width:${share}%;height:100%;background:linear-gradient(90deg,#00a6e8,#10b981)"></div></div><span class="muted">${share}%</span></div></td>
             <td class="flex">
               <button class="btn-ghost btn-sm" data-bt-filter-room="${r.id}">Roster</button>
-              ${isAdmin() ? `
+              ${has('bots.manage') ? `
                 <button class="btn-grad btn-sm" data-bt-enter50="${r.id}" data-rname="${esc(r.name)}">+50 In</button>
                 <button class="btn-orange btn-sm" data-bt-rem50="${r.id}" data-rname="${esc(r.name)}">-50 Out</button>
                 <button class="btn-danger btn-sm" data-bt-clear="${r.id}" data-rname="${esc(r.name)}">Clear</button>
@@ -1970,7 +2012,7 @@ async function bots() {
           <td><b>${Number(b.messages_sent || 0).toLocaleString()}</b></td>
           <td>${b.is_active && b.room_id ? '<span class="pill ok">Active</span>' : '<span class="pill ban">Paused/Out</span>'}</td>
           <td class="flex">
-            ${isAdmin() ? `
+            ${has('bots.manage') ? `
               <button class="btn-grad btn-sm" data-bt-say="${b.id}" data-bname="${esc(b.username)}" data-broom="${b.room_id || ''}">💬 Say</button>
               <button class="btn-ghost btn-sm" data-bt-toggle="${b.id}" data-active="${b.is_active ? 1 : 0}">${b.is_active ? '⏸ Pause' : '▶ Resume'}</button>
               <button class="btn-ghost btn-sm" data-bt-edit="${b.id}">Edit</button>
@@ -2013,7 +2055,7 @@ async function bots() {
     bots();
   }));
 
-  if (!isAdmin()) return;
+  if (!has('bots.manage')) return;
 
   // --- Wire Testing Lab Controls ---
   $('#lab-enter-go').onclick = async () => {
@@ -2306,7 +2348,7 @@ async function releases() {
       </div>
     </div>
 
-    ${isAdmin() ? `
+    ${has('releases.manage') ? `
     <div class="card">
       <h3>⬆️ Upload New Android Beta APK Release</h3>
       <div class="muted" style="margin-bottom:12px">Upload a freshly built <code>.apk</code> directly here (or run <code>npm run release</code> from terminal to auto-bump version, git tag, build APK, and upload to production).</div>
@@ -2346,8 +2388,8 @@ async function releases() {
           <td class="muted">${esc((h.releasedAt || '').slice(0, 16))}</td>
           <td class="flex">
             ${h.apkAvailable ? `<a class="btn-ghost btn-sm" href="${esc(h.downloadUrl)}" download style="text-decoration:none">⬇️ APK</a>` : ''}
-            ${isAdmin() && !h.isCurrent ? `<button class="btn-grad btn-sm" data-rel-act="${h.id}">Set Active</button>` : ''}
-            ${isAdmin() && !h.isCurrent ? `<button class="btn-danger btn-sm" data-rel-del="${h.id}" data-rver="${esc(h.version)}">✕</button>` : ''}
+            ${has('releases.manage') && !h.isCurrent ? `<button class="btn-grad btn-sm" data-rel-act="${h.id}">Set Active</button>` : ''}
+            ${has('releases.manage') && !h.isCurrent ? `<button class="btn-danger btn-sm" data-rel-del="${h.id}" data-rver="${esc(h.version)}">✕</button>` : ''}
           </td>
         </tr>`).join('') || '<tr><td colspan="7" class="muted">No releases yet.</td></tr>'}</tbody>
       </table></div>
@@ -2358,7 +2400,7 @@ async function releases() {
     try { await navigator.clipboard.writeText(url); toast(`Copied ${url}`, 'ok'); } catch {}
   };
 
-  if (!isAdmin()) return;
+  if (!has('releases.manage')) return;
 
   $('#rel-upload-go').onclick = () => {
     const file = $('#rel-file').files?.[0];
@@ -2437,7 +2479,7 @@ async function announcements() {
       <div class="stat"><div class="stat-lbl">Latest Announcement</div><div class="stat-val" style="font-size:15px">${list[0] ? esc(list[0].title.slice(0, 32)) : 'None yet'}</div><div class="stat-sub">${list[0] ? esc((list[0].created_at || '').slice(0, 16)) : 'Publish your first notice below'}</div></div>
     </div>
 
-    ${isAdmin() ? `
+    ${has('broadcast') ? `
     <div class="card">
       <h3>📣 Publish New Announcement</h3>
       <div class="muted" style="margin-bottom:12px">Announcements appear immediately in the <b>Announcements</b> screen on Web and Android Mobile App, and can optionally send a real-time push notification to all users.</div>
@@ -2480,14 +2522,14 @@ async function announcements() {
               <td class="muted">${a.author_username ? `@${esc(a.author_username)}` : 'System'}</td>
               <td class="muted" style="white-space:nowrap">${esc((a.created_at || '').slice(0, 16))}</td>
               <td class="flex" style="gap:6px">
-                ${isAdmin() ? `<button class="btn-ghost btn-sm" data-ann-edit="${a.id}">✏️ Edit</button>` : ''}
-                ${isAdmin() ? `<button class="btn-danger btn-sm" data-ann-del="${a.id}" data-atitle="${esc(a.title)}">🗑 Delete</button>` : ''}
+                ${has('broadcast') ? `<button class="btn-ghost btn-sm" data-ann-edit="${a.id}">✏️ Edit</button>` : ''}
+                ${has('broadcast') ? `<button class="btn-danger btn-sm" data-ann-del="${a.id}" data-atitle="${esc(a.title)}">🗑 Delete</button>` : ''}
               </td>
             </tr>`).join('')}</tbody>
           </table></div>`}
     </div>`;
 
-  if (!isAdmin()) return;
+  if (!has('broadcast')) return;
 
   $$('[data-ann-ic]', host).forEach((b) => (b.onclick = () => { $('#ann-icon').value = b.dataset.annIc; }));
 
@@ -2583,7 +2625,7 @@ async function audience() {
           <h3 style="margin:0">🎯 Audience Builder &amp; Structured Ad-Targeting Data</h3>
           <div class="muted" style="font-size:12.5px">Filter real users by country, age bracket, gender, device &amp; level, then export structured CSV/JSON for Meta, Google, or TikTok Ads.</div>
         </div>
-        ${isAdmin() ? `
+        ${has('audience.export') ? `
         <div class="flex" style="gap:8px">
           <button class="btn-grad btn-sm" id="aud-exp-csv">⬇️ Export CSV (${s.matchedUsers || 0})</button>
           <button class="btn-ghost btn-sm" id="aud-exp-json">⬇️ Export JSON</button>
@@ -2724,7 +2766,7 @@ async function legal() {
           <textarea id="leg-priv" rows="16" style="font-family:inherit;line-height:1.5">${esc(data.privacy || '')}</textarea>
         </div>
       </div>
-      ${isAdmin() ? '<button class="btn-grad" id="leg-save" style="width:100%">💾 Save &amp; Publish Terms &amp; Privacy</button>' : ''}
+      ${has('legal.edit') ? '<button class="btn-grad" id="leg-save" style="width:100%">💾 Save &amp; Publish Terms &amp; Privacy</button>' : ''}
     </div>`;
 
   if ($('#leg-save')) {

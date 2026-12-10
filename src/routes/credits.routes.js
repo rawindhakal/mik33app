@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
+import { can } from '../perms.js';
 import { authRequired } from '../middleware.js';
 import { hashPassword, verifyPassword } from '../auth.js';
 import { addCredit, getCredit } from '../leveling.js';
@@ -94,7 +95,7 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
 
   const cap = p2pDailyLimit();
   const already = sentTodayBy(req.user.id);
-  if (already + amount > cap) {
+  if (!can(req.user, 'credits.unlimited') && already + amount > cap) {
     return res.status(429).json({
       error: cap === 0
         ? 'Credit transfers are disabled.'

@@ -3,6 +3,10 @@ import { api } from '../api.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
 import { Tabs } from '../tabs.js';
 import { viewUser } from './usermodal.js';
+import { pickPhoto, isPhotoUrl } from '../photo.js';
+import { bindComments } from '../comments.js';
+
+let draftPhoto = '';
 
 let container = null;
 let activeFilter = 'all';
@@ -11,6 +15,8 @@ let bound = false;
 
 const FILTERS = [
   ['all', '⚡ All Buzz'],
+  ['friends', '👥 Friends'],
+  ['photos', '📸 Photos'],
   ['gift', '🎁 Gifts'],
   ['level', '⭐ Levels'],
   ['post', '📣 Shoutouts'],
@@ -34,9 +40,12 @@ export async function renderBuzz(root) {
     </div>
     <div class="view-body">
       <div class="card bz-compose">
-        <div class="flex" style="gap:8px">
-          <input id="bz-input" maxlength="220" placeholder="Share a public Buzz shoutout with everyone…"/>
-          <button class="btn-primary" id="bz-post">Post Buzz</button>
+        <input id="bz-input" maxlength="220" placeholder="What's happening? Share it…"/>
+        <div class="nx-draft hidden" id="bz-draft"><img alt="Photo to post"/><button class="btn-ghost btn-sm" id="bz-draft-x">Remove photo</button></div>
+        <div class="nx-compose-row">
+          <button class="btn-ghost btn-sm" id="bz-photo">📷 Photo</button>
+          <select id="bz-audience" aria-label="Who can see this"><option value="friends">👥 Friends</option><option value="public">🌍 Everyone</option></select>
+          <button class="btn-primary" id="bz-post">Post</button>
         </div>
       </div>
 
@@ -58,13 +67,22 @@ export async function renderBuzz(root) {
   const submitPost = async () => {
     const inp = $('#bz-input', root);
     const text = inp.value.trim();
-    if (text.length < 2) return toast('Write at least 2 characters', 'err');
+    if (!draftPhoto && text.length < 2) return toast('Write something or add a photo', 'err');
     try {
-      await api.post('/buzz', { text });
+      await api.post('/buzz', { text, imageUrl: draftPhoto, audience: $('#bz-audience', root).value });
       inp.value = '';
+      setDraft('');
       toast('Buzz posted!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   };
+  const setDraft = (url) => {
+    draftPhoto = url;
+    $('#bz-draft', root).classList.toggle('hidden', !url);
+    if (url) $('#bz-draft img', root).src = url;
+  };
+  setDraft(draftPhoto);
+  $('#bz-photo', root).onclick = async () => { const url = await pickPhoto(); if (url) setDraft(url); };
+  $('#bz-draft-x', root).onclick = () => setDraft('');
   $('#bz-post', root).onclick = submitPost;
   $('#bz-input', root).onkeydown = (e) => { if (e.key === 'Enter') submitPost(); };
 
@@ -111,14 +129,18 @@ function paintList() {
             </div>
             <div class="bz-headline"><span class="bz-big-ic">${giftIconHtml(it.icon, 22)}</span> ${esc(it.headline)}</div>
             ${it.detail ? `<div class="bz-detail">${esc(it.detail)}</div>` : ''}
+            ${isPhotoUrl(it.imageUrl) ? `<img class="nx-bz-photo" data-photo src="${esc(it.imageUrl)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>` : ''}
           </div>
         </div>
         <div class="bz-card-foot">
           ${it.amount ? `<span class="bz-amt">💳 ${Number(it.amount).toLocaleString()} migCredit</span>` : '<span></span>'}
+          <span class="spacer"></span>
+          <button class="bz-like-btn" data-cmt="${it.id}">💬 <span data-ccnt="${it.id}">${it.comments || 0}</span></button>
           <button class="bz-like-btn ${it.likedByMe ? 'liked' : ''}" data-like="${it.id}">
             ${it.likedByMe ? '❤️' : '🤍'} <span data-lcnt="${it.id}">${it.likes || 0}</span>
           </button>
         </div>
+        <div class="nx-comments hidden" data-cbox="${it.id}"></div>
       </div>`;
   }).join('');
 
@@ -126,6 +148,7 @@ function paintList() {
     const id = Number(b.dataset.view);
     if (id) viewUser(id);
   }));
+  bindComments(host);
   $$('[data-like]', host).forEach((b) => (b.onclick = async () => {
     try {
       const r = await api.post(`/buzz/${b.dataset.like}/like`);
@@ -143,11 +166,16 @@ function bindEvents() {
   document.addEventListener('mik:buzz:new', (e) => {
     const item = e.detail;
     if (!item || !container?.isConnected) return;
-    if (activeFilter !== 'all' && item.kind !== activeFilter) return;
+    if (activeFilter === 'photos' ? !item.imageUrl : !['all', 'friends'].includes(activeFilter) && item.kind !== activeFilter) return;
+    if (activeFilter === 'friends') return loadBuzz();
     if (items.some((x) => x.id === item.id)) return;
     items.unshift(item);
     if (items.length > 80) items.pop();
     paintList();
+  });
+  document.addEventListener('mik:buzz:comment', (e) => {
+    const item = items.find((x) => x.id === e.detail?.id);
+    if (item) item.comments = e.detail.comments;
   });
   document.addEventListener('mik:buzz:like', (e) => {
     const { id, likes } = e.detail || {};

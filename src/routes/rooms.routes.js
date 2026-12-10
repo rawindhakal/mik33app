@@ -5,7 +5,7 @@ import { unlocksFor, grantAchievement, capacityForLevel } from '../leveling.js';
 import { io, roomCount, roomParticipants } from '../realtime.js';
 import { roomBotCount, sampleRoomBotParticipants } from '../chatbots.js';
 import { publicUser } from '../auth.js';
-import { isAdmin, isStaff } from '../perms.js';
+import { isAdmin, isStaff, can } from '../perms.js';
 
 export const roomsRouter = Router();
 
@@ -29,7 +29,8 @@ export function memberRole(roomId, userId) {
 
 // Can this user moderate this room? Room owner/admin/mod OR global staff.
 export function canModerateRoom(room, user) {
-  if (isStaff(user)) return true;
+  const isDm = !!room.slug?.startsWith('dm-');
+  if (can(user, isDm ? 'dm.review' : 'chat.moderate')) return true;
   if (room.owner_id === user.id) return true;
   const r = memberRole(room.id, user.id);
   return r === 'admin' || r === 'mod';
@@ -117,7 +118,7 @@ roomsRouter.post('/dm', authRequired, (req, res) => {
   if (!target || other === req.user.id) return res.status(400).json({ error: 'Invalid user' });
 
   // Enforce user blocks & "Messages from non-friends" privacy setting (global admins bypass).
-  if (!isAdmin(req.user)) {
+  if (!can(req.user, 'dm.anyone')) {
     const blocked = db.prepare(
       'SELECT 1 FROM user_blocks WHERE (user_id = ? AND blocked_user_id = ?) OR (user_id = ? AND blocked_user_id = ?)'
     ).get(req.user.id, other, other, req.user.id);
@@ -186,7 +187,7 @@ roomsRouter.post('/:id/leave', authRequired, (req, res) => {
 roomsRouter.get('/:id/members', authRequired, (req, res) => {
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
   if (!room) return res.status(404).json({ error: 'Room not found' });
-  if ((room.is_private || room.slug?.startsWith('dm-')) && !memberRole(room.id, req.user.id) && !isStaff(req.user)) {
+  if ((room.is_private || room.slug?.startsWith('dm-')) && !memberRole(room.id, req.user.id) && !can(req.user, room.slug?.startsWith('dm-') ? 'dm.review' : 'chat.enter_any')) {
     return res.status(403).json({ error: 'Not authorized' });
   }
   const members = db
@@ -204,7 +205,7 @@ roomsRouter.get('/:id/members', authRequired, (req, res) => {
 roomsRouter.get('/:id/participants', authRequired, (req, res) => {
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
   if (!room) return res.status(404).json({ error: 'Room not found' });
-  if ((room.is_private || room.slug?.startsWith('dm-')) && !memberRole(room.id, req.user.id) && !isStaff(req.user)) {
+  if ((room.is_private || room.slug?.startsWith('dm-')) && !memberRole(room.id, req.user.id) && !can(req.user, room.slug?.startsWith('dm-') ? 'dm.review' : 'chat.enter_any')) {
     return res.status(403).json({ error: 'Not authorized' });
   }
   const ids = roomParticipants(Number(req.params.id));

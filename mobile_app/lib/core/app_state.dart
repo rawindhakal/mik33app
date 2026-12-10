@@ -28,6 +28,21 @@ class OpenChatSession {
   OpenChatSession(this.room) : liveCount = room.live;
 }
 
+/// A new direct message to announce at the top of the screen.
+class DmNotice {
+  final int fromId;
+  final String from;
+  final String text;
+  const DmNotice(this.fromId, this.from, this.text);
+}
+
+/// A quick emoji burst sent by someone in a room.
+class RoomHype {
+  final int roomId;
+  final String emoji;
+  const RoomHype(this.roomId, this.emoji);
+}
+
 class AppState extends ChangeNotifier {
   final ApiService api = ApiService();
   sio.Socket? _socket;
@@ -72,6 +87,22 @@ class AppState extends ChangeNotifier {
 
   final _navEventController = StreamController<Map<String, dynamic>>.broadcast();
   Stream<Map<String, dynamic>> get navEvents => _navEventController.stream;
+
+  final _dmNoticeController = StreamController<DmNotice>.broadcast();
+  Stream<DmNotice> get dmNotices => _dmNoticeController.stream;
+
+  final _hypeController = StreamController<RoomHype>.broadcast();
+  Stream<RoomHype> get hypes => _hypeController.stream;
+
+  final _buzzCommentController = StreamController<int>.broadcast();
+  Stream<int> get buzzCommented => _buzzCommentController.stream;
+
+  void sendHype(int roomId, String emoji) => _socket?.emit('room:hype', {'roomId': roomId, 'emoji': emoji});
+
+  void _announceDm(int fromId, String from, MigMessage msg) {
+    if (!isAppForeground || fromId <= 0) return;
+    _dmNoticeController.add(DmNotice(fromId, from, msg.imageUrl.isNotEmpty && msg.content.isEmpty ? '📷 Photo' : msg.content));
+  }
 
   Timer? _friendsDebounce;
   Timer? _keepAliveTimer;
@@ -923,11 +954,13 @@ class AppState extends ChangeNotifier {
     int roomId,
     String content, {
     Map<String, dynamic>? replyTo,
+    String imageUrl = '',
     void Function(String? err)? onDone,
   }) {
     final trimmed = content.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty && imageUrl.isEmpty) return;
     final payload = <String, dynamic>{'roomId': roomId, 'content': trimmed};
+    if (imageUrl.isNotEmpty) payload['imageUrl'] = imageUrl;
     if (replyTo != null && (replyTo['username'] ?? '').toString().isNotEmpty) {
       payload['replyTo'] = replyTo;
     }
@@ -1099,36 +1132,36 @@ class AppState extends ChangeNotifier {
     socket.on('profile-updated', (_) => refreshMe());
 
     socket.on('dm:incoming', (data) {
-      if (data is Map && data['room'] is Map) {
+      if (data is Map && data['room'] is Map && data['message'] is Map) {
         final room = MigRoom.fromJson(Map<String, dynamic>.from(data['room'] as Map));
-        final wasInOtherChat = activeChatRoomId != null && activeChatRoomId != room.id;
-        if (!openChats.containsKey(room.id)) {
-          final prevActive = activeChatRoomId;
-          openRoom(room).then((ok) {
-            if (ok && data['message'] is Map) {
-              final msg = MigMessage.fromJson(Map<String, dynamic>.from(data['message'] as Map));
-              final sess = openChats[room.id];
-              if (sess != null && !sess.messages.any((x) => x.id == msg.id)) {
-                sess.messages.add(msg);
-              }
-              if (wasInOtherChat && prevActive != null && openChats.containsKey(prevActive)) {
-                activeChatRoomId = prevActive;
-                if (sess != null) sess.unread++;
-              } else if (activeChatRoomId == null) {
-                if (sess != null) sess.unread++;
-              }
-              notifyListeners();
-            }
-          });
-        } else {
-          final sess = openChats[room.id]!;
-          if (data['message'] is Map) {
-            final msg = MigMessage.fromJson(Map<String, dynamic>.from(data['message'] as Map));
-            if (!sess.messages.any((x) => x.id == msg.id)) sess.messages.add(msg);
+        final msg = MigMessage.fromJson(Map<String, dynamic>.from(data['message'] as Map));
+        final sess = openChats[room.id];
+        if (sess != null) {
+          if (!sess.messages.any((x) => x.id == msg.id)) {
+            sess.messages.add(msg);
+            if (activeChatRoomId != room.id) sess.unread++;
+            notifyListeners();
+          } else {
+            return;
           }
-          if (activeChatRoomId != room.id) sess.unread++;
-          notifyListeners();
         }
+        if (activeChatRoomId != room.id) _announceDm(room.peerId ?? msg.userId ?? 0, room.name, msg);
+      }
+    });
+
+    socket.on('room:hype', (data) {
+      if (data is Map && data['roomId'] is num) {
+        _hypeController.add(RoomHype((data['roomId'] as num).toInt(), (data['emoji'] ?? '🔥').toString()));
+      }
+    });
+
+    socket.on('buzz:comment', (data) {
+      if (data is Map && data['id'] is num) {
+        final id = (data['id'] as num).toInt();
+        final n = (data['comments'] is num) ? (data['comments'] as num).toInt() : 0;
+        buzzItems = buzzItems.map((b) => b.id == id ? b.copyWith(comments: n) : b).toList();
+        _buzzCommentController.add(id);
+        notifyListeners();
       }
     });
 
@@ -1231,20 +1264,8 @@ class AppState extends ChangeNotifier {
                 senderName: senderName,
                 text: msg.content,
               );
-              if (isAppForeground && activeChatRoomId != msg.roomId) {
-                _liveAlertController.add(MigAlert(
-                  id: -msg.id,
-                  type: 'dm',
-                  body: {
-                    'fromId': msg.userId ?? sess.room.peerId,
-                    'fromName': senderName,
-                    'roomId': msg.roomId,
-                    'isDm': true,
-                    'message': '✉️ @$senderName: ${msg.content}',
-                  },
-                  isRead: false,
-                  createdAt: msg.createdAt,
-                ));
+              if (activeChatRoomId != msg.roomId) {
+                _announceDm(msg.userId ?? sess.room.peerId ?? 0, senderName, msg);
               }
             }
           }

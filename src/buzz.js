@@ -3,6 +3,7 @@
 import { db } from './db.js';
 import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
+import { can } from './perms.js';
 
 function hydrateBuzz(row, likedSet = null) {
   let avatar = {};
@@ -24,8 +25,48 @@ function hydrateBuzz(row, likedSet = null) {
     roomName: row.room_name || '',
     likes: row.likes || 0,
     likedByMe: likedSet ? likedSet.has(row.id) : false,
+    imageUrl: row.image_url || '',
+    audience: row.audience || 'public',
+    comments: row.comment_count || 0,
     createdAt: row.created_at,
   };
+}
+
+export function friendIds(userId) {
+  return db.prepare(
+    `SELECT CASE WHEN requester_id = ? THEN addressee_id ELSE requester_id END AS id
+     FROM friendships WHERE status = 'accepted' AND (requester_id = ? OR addressee_id = ?)`
+  ).all(userId, userId, userId).map((r) => r.id);
+}
+
+// Friends-only posts are visible to the author and their friends (plus content moderators).
+export function visibleBuzz(buzzId, user) {
+  const row = db.prepare('SELECT * FROM buzz_feed WHERE id = ?').get(buzzId);
+  if (!row) return null;
+  if ((row.audience || 'public') !== 'friends' || row.actor_id === user.id || can(user, 'content.moderate')) return row;
+  return friendIds(user.id).includes(row.actor_id) ? row : null;
+}
+
+export function listComments(buzzId) {
+  return db.prepare(
+    `SELECT c.id, c.content, c.created_at AS createdAt, u.id AS userId, u.username, u.role
+     FROM buzz_comments c JOIN users u ON u.id = c.user_id WHERE c.buzz_id = ? ORDER BY c.id DESC LIMIT 100`
+  ).all(buzzId).reverse();
+}
+
+export function addComment(buzzRow, user, content) {
+  db.prepare('INSERT INTO buzz_comments (buzz_id, user_id, content) VALUES (?, ?, ?)').run(buzzRow.id, user.id, content);
+  const comments = db.prepare('SELECT COUNT(*) c FROM buzz_comments WHERE buzz_id = ?').get(buzzRow.id).c;
+  io?.emit('buzz:comment', { id: buzzRow.id, comments });
+  if (buzzRow.actor_id && buzzRow.actor_id !== user.id) {
+    pushAlert(buzzRow.actor_id, 'buzz_comment', {
+      fromId: user.id,
+      fromName: user.username,
+      buzzId: buzzRow.id,
+      message: `💬 @${user.username} commented on your Buzz: "${content.slice(0, 60)}"`,
+    });
+  }
+  return comments;
 }
 
 export function postBuzz({
@@ -39,6 +80,8 @@ export function postBuzz({
   amount = 0,
   roomId = null,
   roomName = '',
+  imageUrl = '',
+  audience = 'public',
 }) {
   try {
     if (kind === 'game') return null; // Game wins are removed from Buzz per platform rules
@@ -54,8 +97,8 @@ export function postBuzz({
     const info = db
       .prepare(
         `INSERT INTO buzz_feed
-         (kind, actor_id, actor_name, actor_role, actor_avatar, actor_frame, target_id, target_name, icon, headline, detail, amount, room_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (kind, actor_id, actor_name, actor_role, actor_avatar, actor_frame, target_id, target_name, icon, headline, detail, amount, room_name, image_url, audience)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         kind,
@@ -70,7 +113,9 @@ export function postBuzz({
         String(headline).slice(0, 220),
         String(detail || '').slice(0, 280),
         Math.max(0, Math.floor(Number(amount) || 0)),
-        String(rName).slice(0, 60)
+        String(rName).slice(0, 60),
+        imageUrl,
+        audience === 'friends' ? 'friends' : 'public'
       );
 
     // Keep table bounded to latest 1000 public buzz entries for fast reads.
@@ -80,7 +125,11 @@ export function postBuzz({
 
     const row = db.prepare('SELECT * FROM buzz_feed WHERE id = ?').get(info.lastInsertRowid);
     const item = hydrateBuzz(row);
-    io?.emit('buzz:new', item);
+    if (item.audience === 'friends') {
+      for (const id of [u.id, ...friendIds(u.id)]) io?.to(`user:${id}`).emit('buzz:new', item);
+    } else {
+      io?.emit('buzz:new', item);
+    }
     return item;
   } catch (e) {
     console.warn('[buzz] failed to post:', e.message);
@@ -88,19 +137,31 @@ export function postBuzz({
   }
 }
 
-export function listBuzz({ filter = 'all', limit = 50, viewerId = null } = {}) {
+export function listBuzz({ filter = 'all', limit = 50, viewer = null } = {}) {
   const lim = Math.min(80, Math.max(5, Number(limit) || 50));
-  const validKinds = ['gift', 'level', 'post'];
-  const rows = validKinds.includes(filter)
-    ? db.prepare('SELECT * FROM buzz_feed WHERE kind = ? ORDER BY id DESC LIMIT ?').all(filter, lim)
-    : db.prepare("SELECT * FROM buzz_feed WHERE kind != 'game' ORDER BY id DESC LIMIT ?").all(lim);
+  const vid = viewer?.id || 0;
+  const where = ["b.kind != 'game'"];
+  const params = [];
+  if (['gift', 'level', 'post'].includes(filter)) { where.push('b.kind = ?'); params.push(filter); }
+  if (filter === 'photos') where.push("b.image_url != ''");
+  const circle = [vid, ...friendIds(vid)];
+  const marks = circle.map(() => '?').join(',');
+  if (filter === 'friends') { where.push(`b.actor_id IN (${marks})`); params.push(...circle); }
+  else if (!can(viewer, 'content.moderate')) {
+    where.push(`(b.audience != 'friends' OR b.actor_id IN (${marks}))`);
+    params.push(...circle);
+  }
+  const rows = db.prepare(
+    `SELECT b.*, (SELECT COUNT(*) FROM buzz_comments c WHERE c.buzz_id = b.id) AS comment_count
+     FROM buzz_feed b WHERE ${where.join(' AND ')} ORDER BY b.id DESC LIMIT ?`
+  ).all(...params, lim);
 
   let likedSet = new Set();
-  if (viewerId && rows.length) {
+  if (vid && rows.length) {
     const ids = rows.map((r) => r.id);
     const liked = db
       .prepare(`SELECT buzz_id FROM buzz_likes WHERE user_id = ? AND buzz_id IN (${ids.map(() => '?').join(',')})`)
-      .all(viewerId, ...ids);
+      .all(vid, ...ids);
     likedSet = new Set(liked.map((x) => x.buzz_id));
   }
   return rows.map((r) => hydrateBuzz(r, likedSet));

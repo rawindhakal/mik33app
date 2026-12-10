@@ -90,3 +90,14 @@
 - Seeded `p2p_daily_limit` = 5000 (blank value falls back to 5000, `0` disables); added the field to Admin → Platform Settings.
 - Removed leftover "Unlimited transfers" / "merchants" copy (web profile, web + Android privacy settings).
 - Verified `node --check`, `flutter analyze`, local E2E of the cap on a fresh DB; released with `./scripts/release.sh`.
+
+### 2026-12-10 — Social + chat upgrade (web, admin, Android) — released as beta.11
+- **Rooms:** entry/leave lines are `Room: user [level] has entered./has left.`; messages are no longer purged on leave; room history written from 2026-12-10 on is kept 30 days (older rows are untouched) and returned on join.
+- **Photos:** camera/gallery in rooms and DMs; `POST /api/uploads/image` (2 MB, files in `public/uploads/photos/`). URLs are unguessable but not login-gated.
+- **Buzz:** photo posts, Friends/Everyone audience, comments, Friends/Photos filters (Home and Buzz screens).
+- **Peoples:** Most active (7 days) / Online / New / Team, with search.
+- **DMs:** a new DM shows a top banner and never switches the current screen.
+- **Roles:** permission matrix in Admin → Role Access (`src/perms.js`, super admin only). Reading others' DMs (`dm.review`) and unlimited transfers (`credits.unlimited`) are off for every other role by default.
+- **New:** room hype reactions, `/poll` + `!vote`.
+- **Checks:** 26 server E2E checks on a throwaway DB; web checked in a 375px browser; Android `flutter analyze` clean and layouts checked with a temporary widget test (no emulator or device run).
+- **Before deploying:** confirm production nginx `client_max_body_size` is at least 3m; update Admin → Legal privacy text, which calls public messages ephemeral.

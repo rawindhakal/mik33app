@@ -1,4 +1,6 @@
 // Home Tab (1st primary pill tab) — Modern social feed + Shoutout Composer + Quick Access + Android Beta Download.
+import { pickPhoto, isPhotoUrl } from '../photo.js';
+import { bindComments } from '../comments.js';
 import { api } from '../api.js';
 import { State, openTab, openRoomTab } from '../app.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
@@ -17,6 +19,8 @@ const KIND_META = {
   post:  { label: 'POST',     cls: 'bz-post' },
 };
 
+let draftPhoto = '';
+
 export async function renderHub(root) {
   container = root;
   const u = State.me;
@@ -31,7 +35,10 @@ export async function renderHub(root) {
           <input id="hm-post-in" class="v2-comp-input" maxlength="160" placeholder="What's on your mind, @${esc(u.username)}?"/>
           <button class="v2-comp-post-btn" id="hm-post-btn" title="Post to mig33 feed">Post</button>
         </div>
+        <div class="nx-draft hidden" id="hm-draft"><img alt="Photo to post"/><button class="btn-ghost btn-sm" id="hm-draft-x">Remove photo</button></div>
         <div class="v2-comp-shortcuts">
+          <button class="v2-comp-chip" id="hm-photo">📷 Photo</button>
+          <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this"><option value="friends">👥 Friends</option><option value="public">🌍 Everyone</option></select>
           <button class="v2-comp-chip" id="hm-go-rewards">🎁 Daily Rewards</button>
           <button class="v2-comp-chip" id="hm-go-leaders">🏆 Leaders</button>
           <button class="v2-comp-chip" id="hm-go-announcements">📢 Announcements</button>
@@ -66,17 +73,26 @@ export async function renderHub(root) {
   const submitPost = async () => {
     const inp = $('#hm-post-in', root);
     const text = inp.value.trim();
-    if (text.length < 2) return toast('Write a message to post!', 'err');
+    if (!draftPhoto && text.length < 2) return toast('Write something or add a photo', 'err');
     const btn = $('#hm-post-btn', root);
     btn.disabled = true;
     try {
-      await api.post('/buzz', { text });
+      await api.post('/buzz', { text, imageUrl: draftPhoto, audience: $('#hm-audience', root).value });
       inp.value = '';
+      setDraft('');
       toast('Posted to mig33 Home!', 'ok');
       await loadFeed();
     } catch (e) { toast(e.message, 'err'); }
     finally { btn.disabled = false; }
   };
+  const setDraft = (url) => {
+    draftPhoto = url;
+    $('#hm-draft', root).classList.toggle('hidden', !url);
+    if (url) $('#hm-draft img', root).src = url;
+  };
+  setDraft(draftPhoto);
+  $('#hm-photo', root).onclick = async () => { const url = await pickPhoto(); if (url) setDraft(url); };
+  $('#hm-draft-x', root).onclick = () => setDraft('');
   $('#hm-post-btn', root).onclick = submitPost;
   $('#hm-post-in', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitPost(); } });
 
@@ -131,16 +147,20 @@ function paintFeed() {
           <span>${esc(it.headline)}</span>
         </div>
         ${it.detail ? `<div class="v2-post-detail">${esc(it.detail)}</div>` : ''}
+        ${isPhotoUrl(it.imageUrl) ? `<img class="nx-bz-photo" data-photo src="${esc(it.imageUrl)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>` : ''}
         <div class="v2-post-foot">
           <button class="v2-post-act ${it.likedByMe ? 'liked' : ''}" data-like="${it.id}">
             ${it.likedByMe ? '❤️' : '🤍'} <span data-lcnt="${it.id}">${it.likes || 0}</span>
           </button>
+          <button class="v2-post-act" data-cmt="${it.id}">💬 <span data-ccnt="${it.id}">${it.comments || 0}</span></button>
           ${it.amount ? `<span class="v2-chip amber">💳 ${Number(it.amount).toLocaleString()}</span>` : '<span></span>'}
           <button class="v2-post-act" data-share="${esc(it.headline)}">↗ Share</button>
         </div>
+        <div class="nx-comments hidden" data-cbox="${it.id}"></div>
       </article>`;
   }).join('');
 
+  bindComments(host);
   $$('[data-view]', host).forEach((b) => (b.onclick = () => {
     const id = Number(b.dataset.view);
     if (id) viewUser(id);

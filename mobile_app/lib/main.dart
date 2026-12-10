@@ -5,6 +5,7 @@ import 'core/theme.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
+import 'widgets/dm_banner.dart';
 import 'widgets/mig_widgets.dart';
 
 void main() {
@@ -25,6 +26,7 @@ class Mig33App extends StatefulWidget {
 
 class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
   final AppState _app = AppState();
+  final _navKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -52,6 +54,8 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
       builder: (_, _) {
         return MaterialApp(
           title: 'mig33',
+          navigatorKey: _navKey,
+          builder: (_, child) => DmBannerHost(app: _app, navigatorKey: _navKey, child: child ?? const SizedBox.shrink()),
           debugShowCheckedModeBanner: false,
           theme: buildMigLightTheme(),
           darkTheme: buildMigDarkTheme(),

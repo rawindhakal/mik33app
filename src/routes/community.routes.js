@@ -255,7 +255,26 @@ communityRouter.get('/peoples', authRequired, (_req, res) => {
     verified: ['super_admin', 'platform_admin', 'admin'].includes(u.role),
   });
 
+  // Last 7 days: a message = 1 point, a Buzz post or comment = 3, a gift sent = 5.
+  const active = db.prepare(
+    `SELECT u.*, SUM(a.pts) AS score FROM (
+       SELECT user_id AS uid, 1 AS pts FROM messages WHERE created_at >= datetime('now','-7 days') AND is_deleted = 0
+       UNION ALL SELECT actor_id, 3 FROM buzz_feed WHERE kind = 'post' AND created_at >= datetime('now','-7 days')
+       UNION ALL SELECT user_id, 3 FROM buzz_comments WHERE created_at >= datetime('now','-7 days')
+       UNION ALL SELECT sender_id, 5 FROM gifts WHERE created_at >= datetime('now','-7 days')
+     ) a JOIN users u ON u.id = a.uid
+     WHERE u.is_bot = 0 AND u.is_banned = 0 GROUP BY u.id ORDER BY score DESC LIMIT 20`
+  ).all();
+  const newest = db.prepare('SELECT * FROM users WHERE is_bot = 0 AND is_banned = 0 ORDER BY id DESC LIMIT 12').all();
+  const onlineIds = onlineUserIds().slice(0, 60);
+  const online = onlineIds.length
+    ? db.prepare(`SELECT * FROM users WHERE is_bot = 0 AND is_banned = 0 AND id IN (${onlineIds.map(() => '?').join(',')}) ORDER BY level DESC`).all(...onlineIds)
+    : [];
+
   res.json({
+    mostActive: active.map((u) => ({ ...mapUser(u), score: u.score })),
+    onlineNow: online.map(mapUser),
+    newMembers: newest.map(mapUser),
     staff: rows.filter((u) => ['super_admin', 'staff'].includes(u.role)).map(mapUser),
     admins: rows.filter((u) => ['admin', 'platform_admin'].includes(u.role)).map(mapUser),
     moderators: rows.filter((u) => u.role === 'moderator').map(mapUser),

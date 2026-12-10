@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.10",
-  "buildNumber": 10,
+  "version": "1.0.0-beta.11",
+  "buildNumber": 11,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T07:58:45.048Z",
-  "notes": "Beta 10 — Social-game only: no real-money buying or cash-out, daily credit transfer limit, merchant program retired",
-  "apkFilename": "mig33-v1.0.0-beta.10.apk",
-  "apkSize": 58088196,
-  "apkSha256": "5b768269d14b5389086caadf36cca6a8a38d093b3cee4b140a16dd4fe0e687fa"
+  "releasedAt": "2026-12-10T08:57:41.823Z",
+  "notes": "Beta 11 — Chatroom and game redesign, room history, photo sharing in rooms/DMs/Buzz, Buzz comments and friends feed, most-active Peoples, DM top banner, role access control, polls and hype reactions",
+  "apkFilename": "mig33-v1.0.0-beta.11.apk",
+  "apkSize": 58481444,
+  "apkSha256": "32404201a78d8be94bb41cea3125a1553b39c85853433c0111a6cd141fd74a7d"
 }

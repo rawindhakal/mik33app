@@ -1,11 +1,13 @@
-// Peoples Directory — exact match to Screenshot 14 (Staff, Admins, Moderators with direct DM button).
+// Peoples — most active, online, newest members and the team, each with a direct DM button.
 import { api } from '../api.js';
 import { openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, roleColorClass, toast } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
-const collapsed = { staff: false, admins: false, mods: false };
+const TABS = [['active', '🔥 Most active'], ['online', '🟢 Online'], ['new', '✨ New'], ['team', '🛡️ Team']];
+let tab = 'active';
+let query = '';
 
 function roleBadgeCircle(role) {
   if (role === 'super_admin') return '<span class="v2-rb" style="background:#4cbb17">S</span>';
@@ -25,7 +27,7 @@ export async function renderPeoples(root) {
           <button class="v2-sh-act" data-open-drawer title="Menu">☰</button>
         </div>
       </div>
-      <div class="v2-page v2-sub-body" id="pp-body"><div class="v2-empty">Loading staff directory…</div></div>
+      <div class="v2-page v2-sub-body" id="pp-body"><div class="v2-empty">Loading people…</div></div>
     </div>
   `;
   $('#pp-back', root).onclick = () => Tabs.goBack();
@@ -38,54 +40,56 @@ export async function renderPeoples(root) {
   }
 }
 
+function personRow(u, rank) {
+  const medal = rank == null ? '' : `<span class="nx-rank">${['🥇', '🥈', '🥉'][rank] || rank + 1}</span>`;
+  return `
+    <div class="v2-pp-row">
+      ${medal}
+      <div class="v2-fr-ava clickable" data-view="${u.id}">
+        ${avatarHtml(u.avatar, u.username, 'md', u.activeFrame)}
+        <span class="st-dot ${u.online ? esc(u.status || 'online') : 'offline'}"></span>
+      </div>
+      <div class="v2-pp-mid clickable" data-view="${u.id}">
+        <div class="v2-pp-name">
+          ${roleBadgeCircle(u.role)}
+          ${u.verified ? '<span class="v2-ver-check" title="Verified">✓</span>' : ''}
+          <b class="uname ${roleColorClass(u)}">${esc(u.username)}</b>
+        </div>
+        <div class="v2-pp-lvl">🏅 Lv. ${u.level || 1}${u.country ? ` · ${esc(u.country.slice(0, 14))}` : ''}${u.score ? ` · ⚡ ${u.score} this week` : ''}</div>
+        ${u.statusMessage ? `<div class="v2-pp-bio">${esc(u.statusMessage)}</div>` : ''}
+      </div>
+      <button class="v2-dm-circle" data-dm="${u.id}" title="Message @${esc(u.username)}">💬</button>
+    </div>`;
+}
+
 function paint(root, data) {
   const host = $('#pp-body', root);
-  const groups = [
-    ['staff', 'Staff', data.staff || []],
-    ['admins', 'Admins', data.admins || []],
-    ['mods', 'Moderators', data.moderators || []],
-  ].filter(([, , list]) => list.length > 0);
+  const lists = {
+    active: data.mostActive || [],
+    online: data.onlineNow || [],
+    new: data.newMembers || [],
+    team: [...(data.staff || []), ...(data.admins || []), ...(data.moderators || [])],
+  };
 
-  if (!groups.length) {
-    host.innerHTML = '<div class="v2-card v2-empty">No staff accounts found yet.</div>';
-    return;
-  }
+  host.innerHTML = `
+    <input class="nx-search" type="search" placeholder="Find someone…" aria-label="Find someone" value="${esc(query)}"/>
+    <div class="bz-filters">${TABS.map(([k, label]) => `<button class="bz-chip ${tab === k ? 'active' : ''}" data-ptab="${k}">${label}</button>`).join('')}</div>
+    <div class="v2-card v2-list-card" data-plist></div>`;
 
-  host.innerHTML = groups.map(([key, title, list]) => `
-    <button class="v2-acc-head" data-ptog="${key}">
-      <span class="v2-acc-title">${title} <span class="v2-cnt-pill">${list.length}</span></span>
-      <span class="v2-acc-chev">${collapsed[key] ? '⌄' : '⌃'}</span>
-    </button>
-    <div class="v2-card v2-list-card ${collapsed[key] ? 'hidden' : ''}">
-      ${list.map((u) => `
-        <div class="v2-pp-row">
-          <div class="v2-fr-ava clickable" data-view="${u.id}">
-            ${avatarHtml(u.avatar, u.username, 'md', u.activeFrame)}
-            <span class="st-dot ${u.online ? esc(u.status || 'online') : 'offline'}"></span>
-          </div>
-          <div class="v2-pp-mid clickable" data-view="${u.id}">
-            <div class="v2-pp-name">
-              ${roleBadgeCircle(u.role)}
-              ${u.verified ? '<span class="v2-ver-check" title="Verified">✓</span>' : ''}
-              <b class="uname ${roleColorClass(u)}">${esc(u.username)}</b>
-            </div>
-            <div class="v2-pp-lvl">🏅 Lv. ${u.level || 1}${u.country ? ` · ${esc(u.country.slice(0, 14))}` : ''}</div>
-            ${u.statusMessage ? `<div class="v2-pp-bio">${esc(u.statusMessage)}</div>` : ''}
-          </div>
-          <button class="v2-dm-circle" data-dm="${u.id}" title="Message @${esc(u.username)}">💬</button>
-        </div>`).join('')}
-    </div>
-  `).join('');
-
-  $$('[data-ptog]', host).forEach((b) => (b.onclick = () => {
-    collapsed[b.dataset.ptog] = !collapsed[b.dataset.ptog];
-    paint(root, data);
-  }));
-  $$('[data-view]', host).forEach((el) => (el.onclick = () => viewUser(Number(el.dataset.view))));
-  $$('[data-dm]', host).forEach((b) => (b.onclick = async () => {
-    try {
-      const { room } = await api.post('/rooms/dm', { userId: Number(b.dataset.dm) });
-      openRoomTab(room);
-    } catch (e) { toast(e.message, 'err'); }
-  }));
+  const draw = () => {
+    const q = query.trim().toLowerCase();
+    const list = lists[tab].filter((u) => !q || u.username.toLowerCase().includes(q));
+    const box = $('[data-plist]', host);
+    box.innerHTML = list.map((u, i) => personRow(u, tab === 'active' && !q ? i : null)).join('') || '<div class="v2-empty">Nobody here yet.</div>';
+    $$('[data-view]', box).forEach((el) => (el.onclick = () => viewUser(Number(el.dataset.view))));
+    $$('[data-dm]', box).forEach((b) => (b.onclick = async () => {
+      try {
+        const { room } = await api.post('/rooms/dm', { userId: Number(b.dataset.dm) });
+        openRoomTab(room);
+      } catch (e) { toast(e.message, 'err'); }
+    }));
+  };
+  $('.nx-search', host).oninput = (e) => { query = e.target.value; draw(); };
+  $$('[data-ptab]', host).forEach((b) => (b.onclick = () => { tab = b.dataset.ptab; paint(root, data); }));
+  draw();
 }
