@@ -15,6 +15,9 @@ import 'version.dart';
 class OpenChatSession {
   final MigRoom room;
   final List<MigMessage> messages = [];
+
+  /// Set while someone is reading older messages, so they are not trimmed from under them.
+  bool holdHistory = false;
   final List<MigUser> participants = [];
   final Set<String> typingUsers = {};
   final Map<String, Timer> typingTimers = {};
@@ -1504,7 +1507,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _trimMessages(OpenChatSession sess) {
-    if (sess.messages.length > 250) {
+    if (sess.messages.length > (sess.holdHistory ? 600 : 250)) {
       sess.messages.removeRange(0, sess.messages.length - 250);
     }
   }

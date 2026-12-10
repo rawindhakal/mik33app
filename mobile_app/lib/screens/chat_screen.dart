@@ -1,6 +1,7 @@
 import '../widgets/stickers.dart';
 import '../widgets/photo_tools.dart';
 import '../widgets/emote_sheet.dart';
+import '../widgets/emojis.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +30,7 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   static const _mxCoral = Color(0xFFF45B69);
   static const _mxBotGreen = Color(0xFF22C55E);
   static const _mxBotBlue = Color(0xFF60A5FA);
@@ -39,13 +40,13 @@ class _ChatScreenState extends State<ChatScreen> {
   final _inputFocus = FocusNode();
   final _scrollCtrl = ScrollController();
   Timer? _typingTimer;
-  int _lastMsgCount = 0;
+  int _lastMsgId = 0;
+  double _listHeight = 0;
   int _unreadBelow = 0;
   bool _gameCollapsed = false;
   bool _pinnedToBottom = true;
   bool _showScrollDown = false;
   bool _lastHasGame = false;
-  double _lastInsetBottom = 0;
   MigMessage? _replyingTo;
   String? _mentionQuery;
   int _mentionStart = -1;
@@ -59,16 +60,20 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scrollCtrl.addListener(_onScroll);
-    _lastMsgCount = widget.session.messages.length;
+    _lastMsgId = widget.session.messages.isNotEmpty ? widget.session.messages.last.id : 0;
     _scrollToBottom(jump: true, force: true);
   }
 
   void _onScroll() {
     if (!_scrollCtrl.hasClients) return;
     final pos = _scrollCtrl.position;
-    final atBottom = (pos.maxScrollExtent - pos.pixels) < 85;
+    final below = pos.maxScrollExtent - pos.pixels;
+    final atBottom = below < 40;
     _pinnedToBottom = atBottom;
+    widget.session.holdHistory = !atBottom;
+    if (below > 150 && !_showScrollDown && mounted) setState(() => _showScrollDown = true);
     if (atBottom && (_showScrollDown || _unreadBelow > 0) && mounted) {
       setState(() {
         _showScrollDown = false;
@@ -87,13 +92,20 @@ class _ChatScreenState extends State<ChatScreen> {
       _replyingTo = null;
       _mentionQuery = null;
       _mentionStart = -1;
-      _lastMsgCount = widget.session.messages.length;
+      _lastMsgId = widget.session.messages.isNotEmpty ? widget.session.messages.last.id : 0;
       _scrollToBottom(jump: true, force: true);
     }
   }
 
+  // The keyboard opening or closing changes what has to be shown.
+  @override
+  void didChangeMetrics() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _typingTimer?.cancel();
     _scrollCtrl.removeListener(_onScroll);
     _inputCtrl.dispose();
@@ -126,6 +138,7 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
       _pinnedToBottom = true;
+      widget.session.holdHistory = false;
       _unreadBelow = 0;
       if (_showScrollDown && mounted) setState(() => _showScrollDown = false);
     });
@@ -246,8 +259,17 @@ class _ChatScreenState extends State<ChatScreen> {
           _send(token);
         },
         onPick: (e) {
-          _inputCtrl.text = '${_inputCtrl.text}${_inputCtrl.text.isEmpty ? '' : ' '}$e ';
-          _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: _inputCtrl.text.length));
+          // Goes in where the cursor is, so it can sit between words.
+          final text = _inputCtrl.text;
+          final sel = _inputCtrl.selection;
+          final start = sel.isValid ? sel.start : text.length;
+          final before = text.substring(0, start);
+          final after = text.substring(sel.isValid ? sel.end : start).replaceFirst(RegExp('^ '), '');
+          final piece = '${before.isEmpty || before.endsWith(' ') ? '' : ' '}$e ';
+          _inputCtrl.value = TextEditingValue(
+            text: '$before$piece$after',
+            selection: TextSelection.collapsed(offset: before.length + piece.length),
+          );
         },
       ),
     );
@@ -622,7 +644,9 @@ class _ChatScreenState extends State<ChatScreen> {
     '(hug)': '🤗',
   };
 
-  String _formatEmotes(String text) {
+  String _formatEmotes(String text) => text.splitMapJoin(emojiToken, onMatch: (m) => m[0]!, onNonMatch: _formatShortcuts);
+
+  String _formatShortcuts(String text) {
     var out = text;
     _emoteMap.forEach((code, emoji) {
       if (out.contains(code)) out = out.replaceAll(code, emoji);
@@ -855,7 +879,10 @@ class _ChatScreenState extends State<ChatScreen> {
     final pal = MigPalette.of(context);
     final s = widget.session;
     final room = s.room;
-    final hasOpenGame = s.gameState != null && !_gameCollapsed;
+    // With the keyboard up there is no room for the game table, so it folds into its bar.
+    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    final gameCollapsed = _gameCollapsed || keyboardOpen;
+    final hasOpenGame = s.gameState != null && !gameCollapsed;
     final filterResultsOnly = !room.isDm && widget.app.gameChatFilter == 'results';
     final hideGaBot = !room.isDm && !widget.app.gaChatMsgs;
     final visibleMessages = s.messages.where((m) {
@@ -872,19 +899,15 @@ class _ChatScreenState extends State<ChatScreen> {
         ? const <BoxShadow>[]
         : const [BoxShadow(color: Color(0x0F0F172A), blurRadius: 8, offset: Offset(0, 2))];
 
-    final insetBottom = MediaQuery.viewInsetsOf(context).bottom;
-    if (s.messages.length != _lastMsgCount) {
-      final delta = (s.messages.length - _lastMsgCount).clamp(0, 99);
-      final lastMsg = s.messages.isNotEmpty ? s.messages.last : null;
-      final isMine = lastMsg?.userId == widget.app.me?.id;
-      _lastMsgCount = s.messages.length;
-      if (!isMine && !_pinnedToBottom && delta > 0) {
-        _unreadBelow += delta;
-      }
+    final lastId = s.messages.isNotEmpty ? s.messages.last.id : 0;
+    if (lastId != _lastMsgId) {
+      final fresh = s.messages.reversed.takeWhile((m) => m.id != _lastMsgId).length.clamp(1, 99);
+      final isMine = s.messages.isNotEmpty && s.messages.last.userId == widget.app.me?.id;
+      _lastMsgId = lastId;
+      if (!isMine && !_pinnedToBottom) _unreadBelow += fresh;
       _scrollToBottom(force: isMine);
-    } else if (hasOpenGame != _lastHasGame || insetBottom != _lastInsetBottom) {
+    } else if (hasOpenGame != _lastHasGame) {
       _lastHasGame = hasOpenGame;
-      _lastInsetBottom = insetBottom;
       if (_pinnedToBottom) _scrollToBottom(force: true);
     }
 
@@ -995,7 +1018,13 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: Stack(
               children: [
-                ListView.builder(
+                LayoutBuilder(builder: (_, box) {
+                  // The keyboard, game panel or reply bar changed the room for messages: stay at the newest.
+                  if (box.maxHeight != _listHeight) {
+                    _listHeight = box.maxHeight;
+                    if (_pinnedToBottom) _scrollToBottom(jump: true, force: true);
+                  }
+                  return ListView.builder(
                   controller: _scrollCtrl,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   itemCount: visibleMessages.length + (showWelcome ? 1 : 0),
@@ -1006,7 +1035,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     final msg = visibleMessages[showWelcome ? i - 1 : i];
                     return _buildMessageRow(msg, pal);
                   },
-                ),
+                );
+                }),
                 if (_showScrollDown)
                   Positioned(
                     right: 14,
@@ -1160,9 +1190,12 @@ class _ChatScreenState extends State<ChatScreen> {
                       ],
                     ),
                   ),
-                if (s.gameState != null && _gameCollapsed)
+                if (s.gameState != null && gameCollapsed)
                   GestureDetector(
-                    onTap: () => setState(() => _gameCollapsed = false),
+                    onTap: () {
+                      _inputFocus.unfocus();
+                      setState(() => _gameCollapsed = false);
+                    },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
@@ -1219,7 +1252,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: pal.capsule,
-                    borderRadius: (s.gameState != null && _gameCollapsed)
+                    borderRadius: (s.gameState != null && gameCollapsed)
                         ? const BorderRadius.vertical(bottom: Radius.circular(22))
                         : BorderRadius.circular(999),
                     border: Border.all(color: pal.border),
@@ -1301,7 +1334,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     game: s.gameState!,
                     teenPattiHand: s.teenPattiHand,
                     selfUserId: widget.app.me?.id,
-                    collapsed: _gameCollapsed,
+                    collapsed: gameCollapsed,
                     onToggleCollapse: () => setState(() => _gameCollapsed = true),
                     onCommand: (cmd) {
                       widget.app.gameCommandSent(s.room.id, cmd);
@@ -1520,7 +1553,7 @@ class _ChatScreenState extends State<ChatScreen> {
               : RichText(
                   text: TextSpan(
                     style: showerBase,
-                    children: _buildBoldSpans(_formatEmotes(m.content), showerBase, showerBold),
+                    children: withEmojis(_buildBoldSpans(_formatEmotes(m.content), showerBase, showerBold)),
                   ),
                 ),
         );
@@ -1538,12 +1571,12 @@ class _ChatScreenState extends State<ChatScreen> {
             : RichText(
                 text: TextSpan(
                   style: actionStyle,
-                  children: buildGiftInlineSpans(
+                  children: withEmojis(buildGiftInlineSpans(
                     '✦ ${_formatEmotes(m.content)}',
                     actionStyle,
                     iconSize: 22,
                     baseUrl: widget.app.api.baseUrl,
-                  ),
+                  )),
                 ),
               ),
       );
@@ -1632,9 +1665,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     )
                   else if (isBot)
-                    ..._buildBotSpans(_formatEmotes(m.content), pal.isDark)
+                    ...withEmojis(_buildBotSpans(_formatEmotes(m.content), pal.isDark))
                   else
-                    ..._buildMentionSpans(_formatEmotes(m.content), pal),
+                    ...withEmojis(_buildMentionSpans(_formatEmotes(m.content), pal)),
                 ],
               ),
             ),

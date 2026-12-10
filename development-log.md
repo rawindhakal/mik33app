@@ -162,3 +162,10 @@
 ### 2026-12-10 — Released v1.0.0-beta.17
 - Pre-release server backup: `/root/mik33-pre-beta17-20261210-153340.db` and `.tgz`.
 - Checked live: pages, new profile script and sounds load, APK checksum matches, 12 card pictures (J, Q, K) on the server, pm2 online.
+
+### 2026-12-10 — Chat reading position, inline emojis, keyboard (after beta.17)
+- Chatrooms no longer move while someone reads older messages; a "Latest" / "N new" button jumps down.
+- Keyboard: the game table folds away while typing, and the chat stays on the newest message (web and Android).
+- 20 free packs of small inline emojis (`scripts/gen-emojis.py`, 200 pictures), sent as `:pack_mood:` and drawn between text. Includes a cheeky bum pack.
+- Fixed the offline cache list still naming the five sounds removed in beta.17.
+- Not released yet. Not tried on a physical phone.

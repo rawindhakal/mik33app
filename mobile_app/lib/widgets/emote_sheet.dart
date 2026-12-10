@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import 'emojis.dart';
 import 'stickers.dart';
 
 /// Emoticon and emoji tabs. Picking does not close the sheet.
@@ -37,20 +38,21 @@ class EmoteSheet extends StatelessWidget {
           ),
         );
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: SizedBox(
         height: 340,
         child: Column(
           children: [
             Row(
               children: [
-                const Expanded(child: TabBar(isScrollable: true, tabs: [Tab(text: 'Stickers'), Tab(text: 'Emoji'), Tab(text: 'Classic'), Tab(text: 'Shortcuts')])),
+                const Expanded(child: TabBar(isScrollable: true, tabs: [Tab(text: 'mig33'), Tab(text: 'Stickers'), Tab(text: 'Emoji'), Tab(text: 'Classic'), Tab(text: 'Shortcuts')])),
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
               ],
             ),
             Expanded(
               child: TabBarView(
                 children: [
+                  EmojiPicker(onPick: onPick),
                   StickerPicker(catalog: catalog, onSend: onSticker),
                   grid(_emoji),
                   grid(emotes.where((e) => !text.contains(e)).toList()),

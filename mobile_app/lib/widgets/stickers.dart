@@ -1,3 +1,4 @@
+import 'emojis.dart';
 import 'package:flutter/material.dart';
 import '../core/api_service.dart';
 import '../core/theme.dart';
@@ -13,7 +14,7 @@ String? stickerId(String content) {
 String stickerPrice(dynamic price) => '${(price as num) ~/ 100000} lakh';
 
 /// For one-line previews: replies and notifications.
-String stickerText(String text) => text.replaceAll(_token, '🎭 Sticker');
+String stickerText(String text) => emojiText(text.replaceAll(_token, '🎭 Sticker'));
 
 String stickerUrl(String id) {
   final parts = id.split('_');

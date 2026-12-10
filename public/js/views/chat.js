@@ -185,8 +185,9 @@ export function teardownRoomView(roomId) {
 function scrollToBottom(view, force = false) {
   const box = view?.messagesEl;
   if (!box) return;
-  if (!force && !view.pinnedToBottom) {
-    view.scrollBtnEl?.classList.remove('hidden');
+  // Never move the list while someone has a finger on it or has scrolled up to read.
+  if (!force && (view.touching || !view.pinnedToBottom)) {
+    if (!view.pinnedToBottom) view.scrollBtnEl?.classList.remove('hidden');
     return;
   }
   const snap = () => {
@@ -200,8 +201,8 @@ function scrollToBottom(view, force = false) {
     }
   };
   snap();
-  requestAnimationFrame(snap);
-  setTimeout(() => { if (view.pinnedToBottom) snap(); }, 60);
+  requestAnimationFrame(() => { if (view.pinnedToBottom && !view.touching) snap(); });
+  setTimeout(() => { if (view.pinnedToBottom && !view.touching) snap(); }, 60);
 }
 
 export function mountRoomView(root, room) {
@@ -308,10 +309,17 @@ export function mountRoomView(root, room) {
   views.set(room.id, view);
 
   // Track user scroll position & keep chat auto-scrolled to the newest message.
+  view.boxHeight = view.messagesEl.clientHeight;
   view.messagesEl.addEventListener('scroll', () => {
     const b = view.messagesEl;
-    const atBottom = b.scrollHeight - b.scrollTop - b.clientHeight < 80;
+    // The keyboard or a panel resizing the list also fires a scroll; that is not someone scrolling up.
+    const resized = b.clientHeight !== view.boxHeight;
+    view.boxHeight = b.clientHeight;
+    if (resized && view.pinnedToBottom && !view.touching) { scrollToBottom(view, false); return; }
+    const below = b.scrollHeight - b.scrollTop - b.clientHeight;
+    const atBottom = below < 40;
     view.pinnedToBottom = atBottom;
+    if (below > 150) view.scrollBtnEl?.classList.remove('hidden');
     if (atBottom) {
       view.unreadBelow = 0;
       if (view.scrollBtnEl) {
@@ -322,6 +330,21 @@ export function mountRoomView(root, room) {
     }
   }, { passive: true });
   if (view.scrollBtnEl) view.scrollBtnEl.onclick = () => scrollToBottom(view, true);
+  view.messagesEl.addEventListener('touchstart', () => { view.touching = true; }, { passive: true });
+  for (const type of ['touchend', 'touchcancel']) {
+    view.messagesEl.addEventListener(type, () => { view.touching = false; }, { passive: true });
+  }
+  // With a phone keyboard up, the game panel steps aside so the chat stays readable.
+  const composer = $('[data-input]', root);
+  const roomEl = $('.room-view', root);
+  composer.addEventListener('focus', () => {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    roomEl.classList.add('kb-open');
+    setTimeout(() => scrollToBottom(view, false), 250);
+  });
+  composer.addEventListener('blur', () => setTimeout(() => {
+    if (document.activeElement !== composer) roomEl.classList.remove('kb-open');
+  }, 200));
   if (typeof ResizeObserver !== 'undefined') {
     view.resizeObserver = new ResizeObserver(() => {
       if (view.pinnedToBottom) scrollToBottom(view, false);
@@ -379,7 +402,12 @@ export function mountRoomView(root, room) {
   $('[data-emote-btn]', root).onclick = (e) => {
     e.stopPropagation();
     openEmotePicker(e.currentTarget, (code) => {
-      input.value = (input.value ? input.value + ' ' : '') + code + ' ';
+      // Goes in where the cursor is, so it can sit between words.
+      const start = input.selectionStart ?? input.value.length;
+      const before = input.value.slice(0, start);
+      const piece = `${before && !before.endsWith(' ') ? ' ' : ''}${code} `;
+      input.value = before + piece + input.value.slice(input.selectionEnd ?? start).replace(/^ /, '');
+      input.setSelectionRange(before.length + piece.length, before.length + piece.length);
       // Don't pop the phone keyboard over the picker.
       if (matchMedia('(pointer: fine)').matches) input.focus();
     }, State.ownedEmotePacks || [], (token) => {

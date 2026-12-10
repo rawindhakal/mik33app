@@ -1,3 +1,5 @@
+import { emojiText } from './emojis.js';
+
 // Animated sticker packs sold in migStore. A sticker travels as a message holding only its token.
 const TOKEN = /\[st:([a-z]+)_(\d{1,2})\]/g;
 
@@ -13,4 +15,4 @@ export function renderStickers(safeHtml) {
 }
 
 // For one-line previews: replies, banners and notifications.
-export const stickerText = (text) => String(text || '').replace(TOKEN, '🎭 Sticker');
+export const stickerText = (text) => emojiText(String(text || '').replace(TOKEN, '🎭 Sticker'));

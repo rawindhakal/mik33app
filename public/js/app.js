@@ -461,3 +461,13 @@ document.addEventListener('click', (e) => {
 });
 
 boot();
+
+// iOS keeps the page full height behind the keyboard, so size the app to what is actually visible.
+if (window.visualViewport) {
+  const fit = () => {
+    const keyboard = window.innerHeight - window.visualViewport.height > 120;
+    document.documentElement.style.setProperty('--app-h', keyboard ? `${window.visualViewport.height}px` : '100dvh');
+    if (keyboard) window.scrollTo(0, 0);
+  };
+  window.visualViewport.addEventListener('resize', fit);
+}
