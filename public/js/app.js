@@ -22,6 +22,8 @@ import { renderAbout } from './views/about.js';
 import { renderAvatarMakerScreen } from './views/avatar-screen.js';
 import { renderTerms, renderPrivacy } from './views/legal.js';
 import { renderTransfer } from './views/transfer.js';
+import { fx } from './fx.js';
+import { initBackGuard } from './back.js';
 import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms } from './views/chat.js';
 import { viewUser } from './views/usermodal.js';
 
@@ -123,6 +125,7 @@ async function onAuthed(user) {
   connectSocket();
 
   Tabs.init();
+  initBackGuard();
   Tabs.renderers = {
     hub: renderHub,
     home: renderHome,
@@ -364,6 +367,7 @@ function connectSocket() {
   socket.on('friend:update', () => emit('friend:update', {}));
 
   socket.on('mikAlert', (alert) => {
+    fx('notify');
     State.alerts.unshift(alert);
     State.unread++;
     renderAlertBadge();

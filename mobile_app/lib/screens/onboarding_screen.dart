@@ -38,7 +38,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
     (
       title: 'Avatars, Frames & Levels',
-      subtitle: 'Design your custom chibi avatar, collect permanent frames, climb mig33 levels, and earn daily migCredit rewards.',
+      subtitle: 'Design your own avatar, collect permanent frames, climb mig33 levels, and earn daily migCredit rewards.',
       badge: 'AVATAR MAKER & STORE',
       icon: Icons.auto_awesome_rounded,
       accent: Color(0xFFF59E0B),

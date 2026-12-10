@@ -1,3 +1,4 @@
+import 'persona_avatar.dart';
 import 'package:flutter/material.dart';
 import '../core/api_service.dart';
 import '../core/theme.dart';
@@ -172,7 +173,7 @@ class _EggPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Renders any mig33 avatar (Chibi, Image URL, Mascot, Emoji, Initials) + optional Permanent Frame.
+/// Renders any mig33 avatar (portrait, Image URL, Mascot, Emoji, Initials) + optional Permanent Frame.
 class MigAvatar extends StatelessWidget {
   final Map<String, dynamic> avatar;
   final String name;
@@ -209,10 +210,10 @@ class MigAvatar extends StatelessWidget {
     final ringColors = hasFrame ? MigColors.frameColors(activeFrame) : const [Colors.transparent, Colors.transparent];
 
     Widget inner;
-    if (type == 'chibi') {
+    if (type == 'persona' || type == 'chibi') {
       inner = CustomPaint(
         size: Size(size, size),
-        painter: ChibiAvatarPainter(avatar),
+        painter: PersonaPainter(avatar),
       );
     } else if (type == 'image' && (avatar['value']?.toString().isNotEmpty ?? false)) {
       final rawUrl = avatar['value'].toString();
@@ -308,167 +309,6 @@ class MigAvatar extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Native GPU-accelerated layered Chibi Avatar renderer matching the web Avatar Maker.
-class ChibiAvatarPainter extends CustomPainter {
-  final Map<String, dynamic> cfg;
-  ChibiAvatarPainter(this.cfg);
-
-  static const skinPalette = {
-    'fair': Color(0xFFFFDFC4),
-    'peach': Color(0xFFF7C9A6),
-    'tan': Color(0xFFD99B6C),
-    'olive': Color(0xFFC2875A),
-    'brown': Color(0xFF8D5524),
-    'deep': Color(0xFF5C3418),
-  };
-
-  static const hairColors = {
-    'short_dark': Color(0xFF1E293B),
-    'spiky_orange': Color(0xFFE6690B),
-    'long_brown': Color(0xFF5A331C),
-    'bob_pink': Color(0xFFEC4899),
-    'curly_black': Color(0xFF111827),
-    'blonde': Color(0xFFEAB308),
-    'blue_anime': Color(0xFF0284C7),
-    'crown': Color(0xFF1E293B),
-    'headphones': Color(0xFF1E293B),
-  };
-
-  static const outfitColors = {
-    'hoodie_cyan': Color(0xFF189BD0),
-    'tee_orange': Color(0xFFF37714),
-    'jacket_navy': Color(0xFF1E3A5F),
-    'dress_pink': Color(0xFFEC4899),
-    'suit_black': Color(0xFF1F2937),
-    'trench': Color(0xFFB48A5A),
-    'superhero': Color(0xFFDC2626),
-  };
-
-  static const sceneColors = {
-    'sky': [Color(0xFFBAE6FD), Color(0xFFE0F2FE)],
-    'sunset': [Color(0xFFFED7AA), Color(0xFFFCA5A5)],
-    'sakura': [Color(0xFFFCE7F3), Color(0xFFFBCFE8)],
-    'night': [Color(0xFF1E1B4B), Color(0xFF312E81)],
-    'mint': [Color(0xFFD1FAE5), Color(0xFFA7F3D0)],
-  };
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final scene = sceneColors[cfg['scene']?.toString()] ?? sceneColors['sky']!;
-    final skin = skinPalette[cfg['skin']?.toString()] ?? skinPalette['peach']!;
-    final hairKey = cfg['hair']?.toString() ?? 'short_dark';
-    final hairColor = hairColors[hairKey] ?? const Color(0xFF1E293B);
-    final outfitKey = cfg['outfit']?.toString() ?? cfg['top']?.toString() ?? 'hoodie_cyan';
-    final outfitColor = outfitColors[outfitKey] ?? MigColors.brand;
-    final acc = cfg['acc']?.toString() ?? '';
-
-    // Background scene
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: scene,
-        ).createShader(Offset.zero & size),
-    );
-
-    // Body / Outfit
-    final bodyRect = RRect.fromRectAndCorners(
-      Rect.fromLTWH(w * 0.22, h * 0.64, w * 0.56, h * 0.40),
-      topLeft: Radius.circular(w * 0.24),
-      topRight: Radius.circular(w * 0.24),
-    );
-    canvas.drawRRect(bodyRect, Paint()..color = outfitColor);
-
-    // Collar / hoodie tie accent
-    canvas.drawCircle(Offset(w * 0.5, h * 0.72), w * 0.08, Paint()..color = Colors.white.withValues(alpha: 0.7));
-
-    // Neck
-    canvas.drawRect(Rect.fromLTWH(w * 0.43, h * 0.57, w * 0.14, h * 0.12), Paint()..color = skin);
-
-    // Back hair for long/bob styles
-    if (hairKey == 'long_brown' || hairKey == 'bob_pink' || cfg['gender'] == 'female') {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(w * 0.20, h * 0.22, w * 0.60, h * 0.46),
-          Radius.circular(w * 0.22),
-        ),
-        Paint()..color = hairColor,
-      );
-    }
-
-    // Head
-    final headCenter = Offset(w * 0.5, h * 0.42);
-    canvas.drawCircle(headCenter, w * 0.24, Paint()..color = skin);
-
-    // Hair cap
-    final hairPath = Path()
-      ..moveTo(w * 0.25, h * 0.40)
-      ..quadraticBezierTo(w * 0.26, h * 0.14, w * 0.50, h * 0.15)
-      ..quadraticBezierTo(w * 0.74, h * 0.14, w * 0.75, h * 0.40)
-      ..quadraticBezierTo(w * 0.62, h * 0.28, w * 0.50, h * 0.30)
-      ..quadraticBezierTo(w * 0.38, h * 0.28, w * 0.25, h * 0.40)
-      ..close();
-    canvas.drawPath(hairPath, Paint()..color = hairColor);
-
-    // Blush
-    final blush = Paint()..color = const Color(0x44F43F5E);
-    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.36, h * 0.47), width: w * 0.09, height: h * 0.045), blush);
-    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.64, h * 0.47), width: w * 0.09, height: h * 0.045), blush);
-
-    // Eyes
-    final eyePaint = Paint()..color = const Color(0xFF152935);
-    canvas.drawCircle(Offset(w * 0.40, h * 0.43), w * 0.038, eyePaint);
-    canvas.drawCircle(Offset(w * 0.60, h * 0.43), w * 0.038, eyePaint);
-    canvas.drawCircle(Offset(w * 0.41, h * 0.415), w * 0.013, Paint()..color = Colors.white);
-    canvas.drawCircle(Offset(w * 0.61, h * 0.415), w * 0.013, Paint()..color = Colors.white);
-
-    // Mouth
-    final smile = Path()
-      ..moveTo(w * 0.43, h * 0.52)
-      ..quadraticBezierTo(w * 0.50, h * 0.57, w * 0.57, h * 0.52);
-    canvas.drawPath(
-      smile,
-      Paint()
-        ..color = const Color(0xFF7C2D12)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = (w * 0.03).clamp(1.2, 3.0)
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Accessories
-    if (acc == 'sunglasses') {
-      final sg = Paint()..color = const Color(0xFF111827);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.31, h * 0.38, w * 0.16, h * 0.09), const Radius.circular(3)), sg);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.53, h * 0.38, w * 0.16, h * 0.09), const Radius.circular(3)), sg);
-      canvas.drawLine(Offset(w * 0.47, h * 0.42), Offset(w * 0.53, h * 0.42), Paint()..color = const Color(0xFFF59E0B)..strokeWidth = 2);
-    }
-    if (hairKey == 'crown' || acc == 'crown') {
-      final crown = Path()
-        ..moveTo(w * 0.35, h * 0.20)
-        ..lineTo(w * 0.38, h * 0.08)
-        ..lineTo(w * 0.45, h * 0.15)
-        ..lineTo(w * 0.50, h * 0.06)
-        ..lineTo(w * 0.55, h * 0.15)
-        ..lineTo(w * 0.62, h * 0.08)
-        ..lineTo(w * 0.65, h * 0.20)
-        ..close();
-      canvas.drawPath(crown, Paint()..color = const Color(0xFFF59E0B));
-    }
-    if (hairKey == 'headphones') {
-      final hp = Paint()..color = MigColors.orange;
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.21, h * 0.35, w * 0.07, h * 0.16), const Radius.circular(4)), hp);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.72, h * 0.35, w * 0.07, h * 0.16), const Radius.circular(4)), hp);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant ChibiAvatarPainter oldDelegate) => oldDelegate.cfg != cfg;
 }
 
 /// Sleek vector Role Badge matching all 6 mig33 role tiers (+ Bot).

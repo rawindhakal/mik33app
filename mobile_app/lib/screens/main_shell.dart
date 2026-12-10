@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/user_profile_sheet.dart';
@@ -26,11 +27,38 @@ class _MainShellState extends State<MainShell> {
   PageController? _chatPageCtrl;
   int _lastChatPageCount = 0;
   StreamSubscription? _navSub;
+  StreamSubscription? _idleSub;
+
+  Future<void> _confirmExit() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Exit mig33?'),
+        content: const Text('Do you really want to exit?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Exit')),
+        ],
+      ),
+    );
+    if (leave == true) await SystemNavigator.pop();
+  }
 
   @override
   void initState() {
     super.initState();
     _navSub = widget.app.navEvents.listen(_handleNotificationNav);
+    _idleSub = widget.app.idleNotices.listen((n) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('You are no longer in the room'),
+          content: Text('You were inactive in ${n.name} for ${n.minutes} minutes, so you have left the room.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ),
+      );
+    });
   }
 
   void _handleNotificationNav(Map<String, dynamic> payload) {
@@ -49,6 +77,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     _navSub?.cancel();
+    _idleSub?.cancel();
     _chatPageCtrl?.dispose();
     super.dispose();
   }
@@ -100,9 +129,14 @@ class _MainShellState extends State<MainShell> {
         final inChatRoom = activeChat != null && _chatPageCtrl != null;
 
         return PopScope(
-          canPop: !inChatRoom && curTab == 0,
+          canPop: false,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) app.selectBottomTab(inChatRoom ? 3 : 0);
+            if (didPop) return;
+            if (inChatRoom || curTab != 0) {
+              app.selectBottomTab(inChatRoom ? 3 : 0);
+            } else {
+              _confirmExit();
+            }
           },
           child: Scaffold(
             backgroundColor: pal.bg,
@@ -161,7 +195,10 @@ class _MainShellState extends State<MainShell> {
                           },
                           itemBuilder: (_, idx) {
                             final sess = openRooms[idx];
-                            return ChatScreen(key: ValueKey('chat_${sess.room.id}'), app: app, session: sess);
+                            return Listener(
+                              onPointerDown: (_) => app.touchRoom(sess.room.id),
+                              child: ChatScreen(key: ValueKey('chat_${sess.room.id}'), app: app, session: sess),
+                            );
                           },
                         )
                       : _tabBody(app, curTab),

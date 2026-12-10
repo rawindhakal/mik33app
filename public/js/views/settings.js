@@ -1,5 +1,6 @@
 // Settings Screen — exact match to Screenshots 19 & 20 in mig33 theme.
 import { api } from '../api.js';
+import { fx, fxEnabled, setFxEnabled } from '../fx.js';
 import { State, openTab, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
 import {
@@ -102,6 +103,21 @@ function paint() {
       </label>
     </div>
 
+    <div class="v2-sec-lbl">Sound &amp; vibration</div>
+    <div class="v2-card v2-list-card">
+      ${[['game', '🎮', 'Game sounds', 'Cards, bets, your turn and wins'],
+        ['notify', '🔔', 'Notification sound', 'New messages and alerts'],
+        ['vibrate', '📳', 'Vibration', 'Buzz on game events and alerts']].map(([key, ic, title, sub]) => `
+        <label class="v2-set-row">
+          <span class="v2-set-ic" style="background:#dcfce7">${ic}</span>
+          <span class="v2-set-txt"><b>${title}</b><small>${sub}</small></span>
+          <span class="v2-switch">
+            <input type="checkbox" data-fx="${key}" ${fxEnabled(key) ? 'checked' : ''}/>
+            <span class="v2-sw-track"></span>
+          </span>
+        </label>`).join('')}
+    </div>
+
     <div class="v2-sec-lbl">Security</div>
     <div class="v2-card v2-list-card">
       <div class="v2-set-row">
@@ -164,6 +180,10 @@ function paint() {
   $$('[data-acc]', body).forEach((b) => (b.onclick = () => {
     setAccentPref(b.dataset.acc);
     paint();
+  }));
+  $$('[data-fx]', body).forEach((inp) => (inp.onchange = () => {
+    setFxEnabled(inp.dataset.fx, inp.checked);
+    if (inp.checked) fx(inp.dataset.fx === 'game' ? 'win' : 'notify');
   }));
   $$('[data-priv]', body).forEach((inp) => (inp.onchange = async () => {
     const k = inp.dataset.priv;

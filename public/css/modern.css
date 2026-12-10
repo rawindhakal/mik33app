@@ -129,18 +129,6 @@
 .mx-room .mx-send-btn:active { transform: scale(.92); }
 
 /* ---------- Hype reactions ---------- */
-.nx-hype { display: flex; gap: 6px; justify-content: flex-end; padding: 0 4px 6px; }
-.nx-hype button {
-  width: 30px; height: 30px; border-radius: 50%; font-size: 15px;
-  background: var(--nx-card); border: 1px solid var(--nx-line); transition: transform .12s;
-}
-.nx-hype button:active { transform: scale(1.35); }
-.nx-float {
-  position: absolute; bottom: 74px; z-index: 20; pointer-events: none;
-  display: flex; flex-direction: column; align-items: center; animation: nx-float 2.2s ease-out forwards;
-}
-.nx-float span { font-size: 34px; }
-.nx-float small { font-size: 10px; color: var(--nx-soft); font-weight: 700; }
 
 /* ---------- DM banner ---------- */
 .nx-banner {
@@ -219,10 +207,9 @@
 
 @keyframes nx-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes nx-drop { from { opacity: 0; transform: translate(-50%, -120%); } }
-@keyframes nx-float { 0% { opacity: 0; transform: translateY(0) scale(.6); } 15% { opacity: 1; transform: translateY(-30px) scale(1.15); } 100% { opacity: 0; transform: translateY(-260px) scale(1); } }
 @keyframes nx-pulse { 50% { box-shadow: 0 0 0 5px rgba(47, 211, 90, .18); } }
 @media (prefers-reduced-motion: reduce) {
-  .mx-room *, .nx-banner, .nx-sheet, .nx-float { animation: none !important; transition: none !important; }
+  .mx-room *, .nx-banner, .nx-sheet { animation: none !important; transition: none !important; }
 }
 
 /* Room name above the online count so it stays readable on phones. */

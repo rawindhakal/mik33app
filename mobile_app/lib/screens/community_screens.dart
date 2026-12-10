@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/fx.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/notification_service.dart';
@@ -1454,6 +1455,31 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                 Divider(height: 1, color: pal.border),
                                 sw('show_joined_chatrooms', '🚪', const Color(0xFFCCFBF1), 'Show joined chatrooms on profile', "Display rooms you're currently in on your profile."),
                               ],
+                            ),
+                          ),
+                          _lbl('Sound & vibration', pal),
+                          Container(
+                            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+                            child: ListenableBuilder(
+                              listenable: widget.app,
+                              builder: (context, _) => Column(
+                                children: [
+                                  for (final item in [
+                                    ('Game sounds', 'Cards, bets, your turn and wins', Fx.gameSounds, (bool v) => widget.app.setGaPref('sounds', v), 'win'),
+                                    ('Notification sound', 'New messages and alerts', Fx.notifySound, (bool v) => widget.app.setFxPref('notify', v), 'notify'),
+                                    ('Vibration', 'Buzz on game events and alerts', Fx.vibration, (bool v) => widget.app.setFxPref('vibrate', v), 'turn'),
+                                  ])
+                                    SwitchListTile(
+                                      value: item.$3,
+                                      title: Text(item.$1, style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                                      subtitle: Text(item.$2, style: TextStyle(fontSize: 12, color: pal.muted)),
+                                      onChanged: (v) async {
+                                        await item.$4(v);
+                                        if (v) Fx.play(item.$5);
+                                      },
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                           _lbl('Appearance', pal),

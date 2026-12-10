@@ -1,5 +1,5 @@
 // Small DOM/UI helpers shared across views.
-import { renderChibiSvg } from './avatar-maker.js';
+import { renderAvatarSvg } from './avatar-maker.js';
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -74,8 +74,8 @@ export function eggSvg() {
 // Render an avatar object {type, value, bg, ...} into HTML, with optional permanent frame.
 export function avatarHtml(avatar = {}, name = '?', cls = '', frame = '') {
   const fCls = frame ? ` has-frame frame-${esc(frame)}` : '';
-  if (avatar?.type === 'chibi') {
-    return `<div class="avatar ${cls}${fCls}" style="background:#e8f7fd;padding:0">${renderChibiSvg(avatar)}</div>`;
+  if (avatar?.type === 'persona' || avatar?.type === 'chibi') {
+    return `<div class="avatar ${cls}${fCls}" style="padding:0">${renderAvatarSvg(avatar)}</div>`;
   }
   if (avatar?.type === 'image' && avatar.value) {
     return `<div class="avatar ${cls}${fCls}"><img src="${esc(avatar.value)}" alt=""/></div>`;

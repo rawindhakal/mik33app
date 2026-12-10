@@ -31,7 +31,6 @@ class PlayingCardWidget extends StatelessWidget {
   final String slotLabel;
   final double width;
   final double height;
-  final bool fourColor;
 
   const PlayingCardWidget({
     super.key,
@@ -44,7 +43,6 @@ class PlayingCardWidget extends StatelessWidget {
     this.slotLabel = '✓',
     this.width = 40,
     this.height = 56,
-    this.fourColor = true,
   });
 
   static ({String rank, String suit, bool isRed})? parseCardString(String? raw) {
@@ -115,52 +113,19 @@ class PlayingCardWidget extends StatelessWidget {
       );
     }
 
-    Color suitColor(String s) {
-      if (fourColor) {
-        switch (s) {
-          case '♥':
-            return const Color(0xFFDC2626); // Red
-          case '♠':
-            return const Color(0xFF0F172A); // Black
-          case '♦':
-            return const Color(0xFF2563EB); // Blue
-          case '♣':
-            return const Color(0xFF16A34A); // Green
-        }
-      }
-      return isRed ? const Color(0xFFDC2626) : const Color(0xFF0F172A);
-    }
-
-    final fg = suitColor(suit!);
-    final rankFont = (width * 0.50).clamp(9.5, 20.0);
-    final suitFont = (width * 0.42).clamp(8.5, 17.0);
-
+    // A real card face (public-domain deck, see assets/cards/LICENSE.txt).
+    const suitFile = {'♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C'};
     return Container(
       width: width,
       height: height,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: lowest ? const Color(0xFFEF4444) : const Color(0x280F172A),
-          width: lowest ? 2.0 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: lowest ? const Color(0x66EF4444) : const Color(0x44000000),
-            blurRadius: lowest ? 8 : 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: lowest ? const Color(0x99EF4444) : const Color(0x44000000), blurRadius: lowest ? 8 : 4, offset: const Offset(0, 2))],
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(rank!, style: TextStyle(color: fg, fontSize: rankFont, fontWeight: FontWeight.w900, height: 1.0)),
-          SizedBox(height: width >= 34 ? 2 : 0.5),
-          Text(suit!, style: TextStyle(color: fg, fontSize: suitFont, height: 0.95)),
-        ],
-      ),
+      foregroundDecoration: lowest ? BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0xFFEF4444), width: 2)) : null,
+      child: Image.asset('assets/cards/$rank${suitFile[suit] ?? 'S'}.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
     );
   }
 }
@@ -176,7 +141,6 @@ class FlipPlayingCard extends StatefulWidget {
   final Duration delay;
   final Duration duration;
   final bool initialRevealed;
-  final bool fourColor;
 
   const FlipPlayingCard({
     super.key,
@@ -189,7 +153,6 @@ class FlipPlayingCard extends StatefulWidget {
     this.delay = Duration.zero,
     this.duration = const Duration(milliseconds: 950),
     this.initialRevealed = false,
-    this.fourColor = true,
   });
 
   @override
@@ -258,7 +221,6 @@ class _FlipPlayingCardState extends State<FlipPlayingCard> with SingleTickerProv
                 lowest: widget.lowest,
                 width: widget.width,
                 height: widget.height,
-                fourColor: widget.fourColor,
               )
             : PlayingCardWidget(
                 faceDown: true,
@@ -1027,12 +989,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                       rank: (c['rank'] ?? '').toString(),
                       suit: (c['suit'] ?? '').toString(),
                       isRed: c['isRed'] == true,
-                      width: 25,
-                      height: 35,
+                      width: 34,
+                      height: 49,
                       delay: Duration(milliseconds: waitMs),
                       duration: Duration(milliseconds: sched.dur),
                       initialRevealed: already,
-                      fourColor: widget.app?.gaFourColor ?? true,
                     ),
                   );
                 }),
@@ -1231,16 +1192,16 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                                 suit: suit,
                                 isRed: isRed,
                                 lowest: isLowest,
-                                width: 40,
-                                height: 56,
+                                width: 48,
+                                height: 70,
                                 delay: const Duration(milliseconds: 60),
                                 duration: const Duration(milliseconds: 850),
                                 initialRevealed: _lcInitialCards.contains('${g['round'] ?? 0}:${p['id']}:$rank$suit'),
                               )
                             else if (showBack)
-                              const PlayingCardWidget(faceDown: true, width: 40, height: 56)
+                              const PlayingCardWidget(faceDown: true, width: 48, height: 70)
                             else
-                              PlayingCardWidget(emptySlot: true, slotLabel: isAlive ? '✓' : '💀', width: 40, height: 56),
+                              PlayingCardWidget(emptySlot: true, slotLabel: isAlive ? '✓' : '💀', width: 48, height: 70),
                             const SizedBox(height: 6),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -1390,7 +1351,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                       if (!seen) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 2),
-                          child: PlayingCardWidget(faceDown: true, width: 22, height: 30.8),
+                          child: PlayingCardWidget(faceDown: true, width: 34, height: 49),
                         );
                       }
                       final rank = c is Map ? c['rank']?.toString() : PlayingCardWidget.parseCardString(c.toString())?.rank;
@@ -1399,7 +1360,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                       if (rank == null || suit == null) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 2),
-                          child: PlayingCardWidget(faceDown: true, width: 22, height: 30.8),
+                          child: PlayingCardWidget(faceDown: true, width: 34, height: 49),
                         );
                       }
                       return Padding(
@@ -1409,8 +1370,8 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                           rank: rank,
                           suit: suit,
                           isRed: isRed,
-                          width: 22,
-                          height: 30.8,
+                          width: 34,
+                          height: 49,
                           delay: Duration(milliseconds: idx * 320),
                           duration: const Duration(milliseconds: 900),
                           initialRevealed: _tpWasSeen,
@@ -1455,7 +1416,6 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
           final openOthers = (app?.openChats.values ?? []).where((s) => s.room.id != app?.activeChatRoomId).toList();
           final soundsOn = app?.gaSounds ?? true;
           final chatOn = app?.gaChatMsgs ?? true;
-          final fourOn = app?.gaFourColor ?? true;
 
           return SafeArea(
             child: SingleChildScrollView(
@@ -1541,8 +1501,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                             '• Double Run (Pure Sequence): 100×\n'
                             '• Run (Sequence): 15×\n'
                             '• Color (Flush): 10×\n'
-                            '• Jutt (Pair): 2.5×\n\n'
-                            '3. Toggle Four-colour deck below for ♦ blue and ♣ green.',
+                            '• Jutt (Pair): 2.5×',
                           ),
                           actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Close'))],
                         ),
@@ -1567,19 +1526,6 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                     value: chatOn,
                     onChanged: (v) async {
                       await app?.setGaPref('chat', v);
-                      setS(() {});
-                    },
-                  ),
-                  const Divider(),
-                  Text('CARDS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: pal.muted, letterSpacing: 0.6)),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('Four-colour deck', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
-                    subtitle: Text('♦ blue and ♣ green — easier to tell suits apart at a glance.', style: TextStyle(color: pal.muted, fontSize: 12)),
-                    value: fourOn,
-                    onChanged: (v) async {
-                      await app?.setGaPref('fourcolor', v);
                       setS(() {});
                     },
                   ),

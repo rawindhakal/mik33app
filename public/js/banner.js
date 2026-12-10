@@ -1,5 +1,6 @@
 // Top-of-screen DM notice. Never switches tabs on its own — the user decides.
 import { el, esc } from './ui.js';
+import { fx } from './fx.js';
 
 let node = null;
 let timer = null;
@@ -20,6 +21,6 @@ export function dmBanner({ from, text, onOpen }) {
   current.querySelector('.nx-banner-main').onclick = () => { current.remove(); onOpen?.(); };
   current.querySelector('.nx-banner-x').onclick = () => current.remove();
   document.body.appendChild(current);
-  navigator.vibrate?.(35);
+  fx('notify');
   timer = setTimeout(() => current.remove(), 6000);
 }

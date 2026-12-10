@@ -2890,11 +2890,8 @@ tr:hover td { background: #f3fafe; }
 /* 4-Colour Deck (default): ♥ Red, ♠ Black, ♦ Blue, ♣ Green */
 .gk-mini-card.suit-h, .gk-card.face.suit-h, .gk-mini-card.red, .gk-card.face.red { color: #dc2626 !important; }
 .gk-mini-card.suit-s, .gk-card.face.suit-s, .gk-mini-card.blk, .gk-card.face.blk { color: #0f172a !important; }
-.gk-mini-card.suit-d, .gk-card.face.suit-d { color: #2563eb !important; }
-.gk-mini-card.suit-c, .gk-card.face.suit-c { color: #16a34a !important; }
-/* Classic 2-Colour Deck override */
-body.two-color-deck .gk-mini-card.suit-d, body.two-color-deck .gk-card.face.suit-d { color: #dc2626 !important; }
-body.two-color-deck .gk-mini-card.suit-c, body.two-color-deck .gk-card.face.suit-c { color: #0f172a !important; }
+.gk-mini-card.suit-d { color: #dc2626 !important; }
+.gk-mini-card.suit-c { color: #0f172a !important; }
 
 /* Live Overlapped Bidding Strip in Royale Battle */
 .rb-live-bets {

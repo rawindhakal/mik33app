@@ -5,7 +5,6 @@ import { awardXp, addCoins, grantAchievement } from './leveling.js';
 import { hydrateMessage } from './routes/messages.routes.js';
 import { can } from './perms.js';
 import { ownPhotoUrl } from './uploads.js';
-import { handlePollCommand } from './polls.js';
 import { memberRole } from './routes/rooms.routes.js';
 import { friendIdsOf } from './routes/friends.routes.js';
 import { handleLowcardCommand, ensureBigGameRunning } from './lowcard.js';
@@ -127,6 +126,31 @@ function participantList(roomId) {
 const ROOM_RECONNECT_GRACE_MS = 180000; // 3 minutes
 const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
 
+// A chatroom is left automatically after this long without any action from the person in it.
+const ROOM_IDLE_MINUTES = Number(process.env.ROOM_IDLE_MINUTES) || 30;
+const lastActive = new Map(); // `${userId}:${roomId}` -> time of their last action there
+const touchRoom = (userId, roomId) => lastActive.set(`${userId}:${roomId}`, Date.now());
+const isIdle = (userId, roomId) => {
+  const at = lastActive.get(`${userId}:${roomId}`);
+  return !!at && Date.now() - at >= ROOM_IDLE_MINUTES * 60000;
+};
+const isDmRoom = (roomId) => !!db.prepare('SELECT slug FROM rooms WHERE id = ?').get(roomId)?.slug?.startsWith('dm-');
+
+function removeIdle(io, socket, userId, roomId) {
+  const name = db.prepare('SELECT name FROM rooms WHERE id = ?').get(roomId)?.name || 'Chatroom';
+  exitRoom(io, roomId, userId, socket);
+  markCleared(roomId, userId);
+  socket.emit('room:idle', { roomId, name, minutes: ROOM_IDLE_MINUTES });
+}
+
+function sweepIdle(io) {
+  for (const socket of io.sockets.sockets.values()) {
+    for (const rid of [...(socket.roomIds || [])]) {
+      if (isIdle(socket.userId, rid) && !isDmRoom(rid)) removeIdle(io, socket, socket.userId, rid);
+    }
+  }
+}
+
 const isStealth = (role) => can({ role }, 'chat.stealth');
 
 // Remove a user from a room: purge ephemeral messages (public rooms ONLY — DM history is preserved!), update presence.
@@ -235,6 +259,7 @@ function buildRoomWelcomeInfo(room, viewerUserId = null) {
 }
 
 export function registerSocketHandlers(io) {
+  setInterval(() => sweepIdle(io), Math.min(60000, ROOM_IDLE_MINUTES * 15000)).unref();
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token || socket.handshake.query?.token;
     const payload = token && verifyToken(token);
@@ -298,6 +323,12 @@ export function registerSocketHandlers(io) {
         if (!room) continue;
         const isDm = !!room.slug?.startsWith('dm-');
         const isPriv = !!(room.is_private || isDm);
+        if (!isDm && isIdle(userId, rid)) {
+          markCleared(rid, userId);
+          socket.emit('room:idle', { roomId: rid, name: room.name, minutes: ROOM_IDLE_MINUTES });
+          continue;
+        }
+        if (!lastActive.has(`${userId}:${rid}`)) touchRoom(userId, rid);
         joinRoomPresence(rid, userId);
         socket.join(`room:${rid}`);
         socket.roomIds.add(rid);
@@ -369,6 +400,7 @@ export function registerSocketHandlers(io) {
         return ack?.({ error: `Room is full (${room.capacity} max)` });
       }
 
+      touchRoom(userId, roomId);
       joinRoomPresence(roomId, userId);
       socket.join(`room:${roomId}`);
       socket.roomIds.add(roomId);
@@ -421,6 +453,12 @@ export function registerSocketHandlers(io) {
       socket.emit('room:game', { roomId: rid, game: liveGame || null });
     });
 
+    // Taps and typing inside a room count as activity, so reading along is not "idle".
+    socket.on('room:active', ({ roomId } = {}) => {
+      const rid = Number(roomId);
+      if (socket.roomIds.has(rid) && allowSocketEvent(socket.id, 'active', 30, 60000)) touchRoom(userId, rid);
+    });
+
     socket.on('room:leave', ({ roomId } = {}) => {
       const rid = Number(roomId);
       pendingDisconnects.get(userId)?.rooms.delete(rid);
@@ -451,16 +489,9 @@ export function registerSocketHandlers(io) {
       }
     });
 
-    // --- Hype: lightweight floating reaction everyone in the room sees --------
-    socket.on('room:hype', ({ roomId, emoji } = {}) => {
-      const rid = Number(roomId);
-      if (!socket.roomIds.has(rid) || !['🔥', '❤️', '😂', '👏', '🎉', '💯'].includes(emoji)) return;
-      if (!allowSocketEvent(socket.id, 'hype', 20, 10000)) return;
-      io.to(`room:${rid}`).emit('room:hype', { roomId: rid, emoji, username: socket.username });
-    });
-
     // --- Send a message -----------
     socket.on('message:send', ({ roomId, content, replyTo, imageUrl } = {}, ack) => {
+      if (socket.roomIds.has(Number(roomId))) touchRoom(userId, Number(roomId));
       content = String(content || '').trim().slice(0, 2000);
       const photo = ownPhotoUrl(imageUrl, userId);
       if (photo && /^[/!]/.test(content)) content = content.slice(1); // captions are never commands
@@ -511,7 +542,6 @@ export function registerSocketHandlers(io) {
           handleGameControl({ roomId, user: u, text: content });
           return ack?.({ ok: true });
         }
-        if (!isDm && !photo && handlePollCommand({ roomId, user: u, text: content })) return ack?.({ ok: true });
         if (!isDm && content.startsWith('/') && handleRoomCommand({ roomId, user: u, text: content })) return ack?.({ ok: true });
         if (content.startsWith('/') && handleEmote({ roomId, user: u, text: content })) return ack?.({ ok: true });
       }
@@ -662,6 +692,7 @@ export function registerSocketHandlers(io) {
 
     // --- Reactions (supports both persisted DB messages and ephemeral bot messages) ---
     socket.on('message:react', ({ messageId, roomId, emoji } = {}) => {
+      if (socket.roomIds.has(Number(roomId))) touchRoom(userId, Number(roomId));
       if (!allowSocketEvent(socket.id, 'react', 20, 10000)) return;
       emoji = String(emoji || '').slice(0, 8);
       const mid = Number(messageId);

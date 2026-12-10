@@ -126,7 +126,7 @@ export function clearSocketBuckets(socketId) {
 }
 
 // --- Strict Avatar Schema & URL Sanitizer -----------------------------------
-const ALLOWED_AVATAR_TYPES = new Set(['initials', 'emoji', 'mascot', 'chibi', 'image']);
+const ALLOWED_AVATAR_TYPES = new Set(['initials', 'emoji', 'mascot', 'chibi', 'persona', 'image']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 const SAFE_ID_RE = /^[a-z0-9_]{1,24}$/i;
 
@@ -150,7 +150,16 @@ export function sanitizeAvatar(raw, _canUseCustomImage = true) {
   if (type === 'initials') return { value: { type: 'initials', value: String(raw.value || 'M3').slice(0, 2).toUpperCase(), bg } };
   if (type === 'emoji') return { value: { type: 'emoji', value: String(raw.value || '😀').slice(0, 8), bg } };
 
-  // Chibi layered avatar — whitelist every field strictly.
+  if (type === 'persona') {
+    const clean = { type: 'persona' };
+    for (const f of ['skin', 'face', 'hair', 'hairColor', 'eyes', 'brows', 'mouth', 'beard', 'glasses', 'hat', 'top', 'topColor', 'pal', 'bg']) {
+      const v = String(raw[f] || '');
+      if (SAFE_ID_RE.test(v)) clean[f] = v;
+    }
+    return { value: clean };
+  }
+
+  // Chibi layered avatar (older app versions) — whitelist every field strictly.
   const fields = ['gender', 'skin', 'eyes', 'brows', 'nose', 'mouth', 'hair', 'top', 'bottom', 'shoes', 'outfit', 'acc', 'scene'];
   const clean = { type: 'chibi' };
   for (const f of fields) {

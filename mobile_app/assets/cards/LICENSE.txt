@@ -1,0 +1,1 @@
+Card faces: Vector Playing Cards by Byron Knoll, packaged at https://github.com/notpeter/Vector-Playing-Cards\nPublic domain (or WTFPL).\n

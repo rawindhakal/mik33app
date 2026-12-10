@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mig33_app/screens/onboarding_screen.dart';
 import 'package:mig33_app/widgets/room_game_panel.dart';
 
+/// A real card face, looked up by file name (e.g. 'KH' is the king of hearts).
+Finder card(String code) => find.byWidgetPredicate((w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == 'assets/cards/$code.png');
+
 void main() {
   testWidgets('Onboarding renders mig33 branding and navigates', (tester) async {
     var completed = false;
@@ -87,9 +90,8 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('K'), findsOneWidget);
-    expect(find.text('♥'), findsOneWidget);
-    await tester.tap(find.text('🃏 Draw Card'));
+    expect(card('KH'), findsOneWidget);
+    await tester.tap(find.textContaining('Draw Card'));
     await tester.pump();
     expect(sentCmd, '!d');
   });
@@ -127,6 +129,7 @@ void main() {
                 'winSide': 'red',
                 'winHandKey': 'high',
                 'winHandName': 'High Card',
+                'winners': [{'name': 'asha', 'payout': 900}],
               },
             },
             onCommand: (_) {},
@@ -136,25 +139,25 @@ void main() {
     ));
 
     // At t = 0, cards are still face-down and revealing
-    expect(find.text('🃏 Revealing cards…'), findsOneWidget);
-    expect(find.text('A'), findsNothing);
-    expect(find.text('2'), findsNothing);
+    expect(find.textContaining('Revealing cards'), findsOneWidget);
+    expect(card('AH'), findsNothing);
+    expect(card('2H'), findsNothing);
 
     // Pump incrementally (like real frames) to t = 1.2s: Red #1 ('A') has flipped while Blue #3 ('2') is still face-down
     for (int i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('2'), findsNothing);
-    expect(find.text('🃏 Revealing cards…'), findsOneWidget);
+    expect(card('AH'), findsOneWidget);
+    expect(card('2H'), findsNothing);
+    expect(find.textContaining('Revealing cards'), findsOneWidget);
 
     // Advance past full staggered reveal (~4.6s total)
     for (int i = 0; i < 18; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('7'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    expect(card('AH'), findsOneWidget);
+    expect(card('7D'), findsOneWidget);
+    expect(card('2H'), findsOneWidget);
     expect(find.textContaining('RED won'), findsOneWidget);
   });
 }

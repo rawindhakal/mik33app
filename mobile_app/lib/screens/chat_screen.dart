@@ -1,5 +1,4 @@
 import '../widgets/photo_tools.dart';
-import '../widgets/room_fx.dart';
 import '../widgets/emote_sheet.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -1207,16 +1206,6 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
-                if (!room.isDm)
-                  HypeBar(
-                    app: widget.app,
-                    roomId: room.id,
-                    onPoll: () {
-                      _inputCtrl.text = '/poll Question | Yes | No';
-                      _inputCtrl.selection = const TextSelection(baseOffset: 6, extentOffset: 14);
-                      _inputFocus.requestFocus();
-                    },
-                  ),
                 Container(
                   height: 44,
                   padding: const EdgeInsets.all(4),
@@ -1306,7 +1295,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     selfUserId: widget.app.me?.id,
                     collapsed: _gameCollapsed,
                     onToggleCollapse: () => setState(() => _gameCollapsed = true),
-                    onCommand: (cmd) => _send(cmd),
+                    onCommand: (cmd) {
+                      widget.app.gameCommandSent(s.room.id, cmd);
+                      _send(cmd);
+                    },
                   ),
                 ),
               ),

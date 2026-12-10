@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../widgets/avatar_maker.dart';
 import '../widgets/mig_widgets.dart';
 
 class StoreScreen extends StatefulWidget {
@@ -30,26 +31,10 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   String _today = '';
   bool _spinning = false;
 
-  // Chibi Avatar Maker live draft
-  late Map<String, dynamic> _draft;
-  bool _savingAvatar = false;
-
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 4, vsync: this, initialIndex: widget.app.storeInitialTab.clamp(0, 3));
-    final cur = widget.app.me?.avatar ?? {};
-    _draft = cur['type'] == 'chibi'
-        ? Map<String, dynamic>.from(cur)
-        : {
-            'type': 'chibi',
-            'gender': 'male',
-            'skin': 'peach',
-            'hair': 'short_dark',
-            'outfit': 'hoodie_cyan',
-            'acc': '',
-            'scene': 'sky',
-          };
     _loadAll();
   }
 
@@ -107,18 +92,6 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
       widget.app.showToast(e.toString(), isError: true);
     }
     if (mounted) setState(() => _spinning = false);
-  }
-
-  Future<void> _saveAvatar() async {
-    setState(() => _savingAvatar = true);
-    try {
-      await widget.app.api.patch('/users/me', {'avatar': _draft});
-      await widget.app.refreshMe();
-      widget.app.showToast('Avatar updated!');
-    } catch (e) {
-      widget.app.showToast(e.toString(), isError: true);
-    }
-    if (mounted) setState(() => _savingAvatar = false);
   }
 
   Future<void> _buy(String itemType, String itemCode) async {
@@ -207,7 +180,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                 : TabBarView(
                     controller: _tabs,
                     children: [
-                      _buildAvatarMaker(),
+                      AvatarMaker(app: widget.app, ownedItems: _ownedItems),
                       _buildFrames(),
                       _buildPacksAndProps(),
                       _buildDailyRewards(),
@@ -215,114 +188,6 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                   ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildAvatarMaker() {
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        Center(
-          child: Column(
-            children: [
-              MigAvatar(
-                avatar: _draft,
-                name: widget.app.me?.username ?? 'M3',
-                size: 112,
-                activeFrame: _activeFrame,
-              ),
-              const SizedBox(height: 10),
-              MigGlossyButton(
-                label: 'Save Avatar',
-                icon: Icons.check_rounded,
-                loading: _savingAvatar,
-                onPressed: _saveAvatar,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        _pickerSection('1. Gender', 'gender', const [
-          ('male', 'Male'),
-          ('female', 'Female'),
-        ]),
-        _pickerSection('2. Skin Tone', 'skin', const [
-          ('fair', 'Fair'),
-          ('peach', 'Peach'),
-          ('tan', 'Tan'),
-          ('olive', 'Olive'),
-          ('brown', 'Brown'),
-          ('deep', 'Deep'),
-        ]),
-        _pickerSection('3. Hair Style', 'hair', const [
-          ('short_dark', 'Short Dark'),
-          ('spiky_orange', 'Spiky Orange'),
-          ('long_brown', 'Long Brown'),
-          ('bob_pink', 'Pink Bob'),
-          ('curly_black', 'Curly'),
-          ('blonde', 'Blonde'),
-          ('blue_anime', 'Sky Blue'),
-          ('crown', 'Crown'),
-          ('headphones', 'Headphones'),
-        ]),
-        _pickerSection('4. Outfit', 'outfit', const [
-          ('hoodie_cyan', 'mig33 Hoodie'),
-          ('tee_orange', 'Orange Tee'),
-          ('jacket_navy', 'Navy Jacket'),
-          ('dress_pink', 'Pink Dress'),
-          ('suit_black', 'Suit'),
-          ('trench', 'Trench'),
-          ('superhero', 'Hero Cape'),
-        ]),
-        _pickerSection('5. Accessory', 'acc', const [
-          ('', 'None'),
-          ('sunglasses', 'Shades'),
-          ('crown', 'Mini Crown'),
-        ]),
-        _pickerSection('6. Scene', 'scene', const [
-          ('sky', 'mig33 Sky'),
-          ('sunset', 'Sunset'),
-          ('sakura', 'Sakura'),
-          ('night', 'Night'),
-          ('mint', 'Mint'),
-        ]),
-      ],
-    );
-  }
-
-  Widget _pickerSection(String title, String key, List<(String, String)> opts) {
-    final pal = MigPalette.of(context);
-    final cur = (_draft[key] ?? '').toString();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: pal.ink)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: opts.map((o) {
-                final sel = cur == o.$1;
-                return ChoiceChip(
-                  selected: sel,
-                  showCheckmark: false,
-                  selectedColor: MigColors.brand,
-                  backgroundColor: pal.raised,
-                  label: Text(
-                    o.$2,
-                    style: TextStyle(color: sel ? Colors.white : pal.ink, fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                  onSelected: (_) => setState(() => _draft = {..._draft, key: o.$1}),
-                );
-              }).toList(),
-            ),
-          ],
-        ),
       ),
     );
   }

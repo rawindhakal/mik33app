@@ -132,3 +132,13 @@
 - New flat visual style, light and dark (`public/css/ui.css`, `core/theme.dart`).
 - Checks: web flows at 375px; Android analyze, `test/shell_test.dart` and release APK build (not run on a device). Two older game-panel tests in `widget_test.dart` fail, as they did before this change.
 - Not deployed.
+
+### 2026-12-10 19:14 — Idle room removal, sounds, real cards, new avatar maker, exit prompt
+- A person with no action in a chatroom for 30 minutes (`ROOM_IDLE_MINUTES`) is removed from it and told "You are no longer in the room". DMs are exempt.
+- Quick-reaction row and polls removed on web, Android and server.
+- Game cards use public-domain art (`public/cards/LICENSE.txt`). The four-colour deck option is gone.
+- Sounds and vibration (`scripts/gen-sounds.py`), with three switches in Settings.
+- New portrait avatar maker (`scripts/gen-avatar.py`). Old chibi avatars are redrawn in the new style; owned store items carry over.
+- Back button asks before exiting.
+- Checks: web flows at 375px; Android analyze and tests. Sounds, vibration and the Android screens have not been run on a device.
+- Not deployed.

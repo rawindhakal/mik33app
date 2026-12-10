@@ -1,3 +1,4 @@
+import 'fx.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -34,13 +35,6 @@ class DmNotice {
   final String from;
   final String text;
   const DmNotice(this.fromId, this.from, this.text);
-}
-
-/// A quick emoji burst sent by someone in a room.
-class RoomHype {
-  final int roomId;
-  final String emoji;
-  const RoomHype(this.roomId, this.emoji);
 }
 
 class AppState extends ChangeNotifier {
@@ -91,8 +85,6 @@ class AppState extends ChangeNotifier {
   final _dmNoticeController = StreamController<DmNotice>.broadcast();
   Stream<DmNotice> get dmNotices => _dmNoticeController.stream;
 
-  final _hypeController = StreamController<RoomHype>.broadcast();
-  Stream<RoomHype> get hypes => _hypeController.stream;
 
   final _buzzCommentController = StreamController<int>.broadcast();
   Stream<int> get buzzCommented => _buzzCommentController.stream;
@@ -100,7 +92,6 @@ class AppState extends ChangeNotifier {
   final _storyController = StreamController<void>.broadcast();
   Stream<void> get storyPosted => _storyController.stream;
 
-  void sendHype(int roomId, String emoji) => _socket?.emit('room:hype', {'roomId': roomId, 'emoji': emoji});
 
   void _announceDm(int fromId, String from, MigMessage msg) {
     if (!isAppForeground || fromId <= 0) return;
@@ -113,14 +104,50 @@ class AppState extends ChangeNotifier {
   String gameChatFilter = 'all'; // 'all' | 'results'
   bool gaSounds = true;
   bool gaChatMsgs = true;
-  bool gaFourColor = true;
 
   void showToast(String text, {bool isError = false}) {}
 
+  final Map<int, Object?> _betRounds = {};
+
+  /// A game button was pressed: confirm it, and remember the round for the result sound.
+  void gameCommandSent(int roomId, String command) {
+    if (!command.startsWith('!') || command == '!stop') return;
+    Fx.play('bet');
+    if (command.startsWith('!bet')) _betRounds[roomId] = openChats[roomId]?.gameState?['round'];
+  }
+
+  Future<void> setFxPref(String key, bool val) async {
+    if (key == 'notify') Fx.notifySound = val;
+    if (key == 'vibrate') Fx.vibration = val;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key == 'notify' ? 'mig33_notify_sound' : 'mig33_vibrate', val);
+  }
+
+  void _gameSound(int roomId, Map<String, dynamic>? before, Map<String, dynamic>? now) {
+    if (now == null || activeChatRoomId != roomId || !isAppForeground) return;
+    final myTurn = now['state'] == 'playing' && now['turnUserId'] == me?.id;
+    final wasTurn = before?['state'] == 'playing' && before?['turnUserId'] == me?.id;
+    final phaseChanged = before != null && (before['state'] != now['state'] || before['round'] != now['round']);
+    if (myTurn && !wasTurn) {
+      Fx.play('turn');
+    } else if (phaseChanged) {
+      Fx.play(now['state'] == 'betting' || now['state'] == 'joining' ? 'start' : 'card');
+    }
+    final reveal = now['reveal'];
+    if (phaseChanged && now['state'] == 'reveal' && reveal is Map) {
+      final winners = (reveal['winners'] as List?) ?? const [];
+      final won = winners.any((w) => w is Map && w['userId'] == me?.id);
+      if (won || _betRounds[roomId] == now['round']) {
+        // Wait for the cards to finish turning over.
+        Timer(const Duration(milliseconds: 4600), () => Fx.play(won ? 'win' : 'lose'));
+      }
+    }
+  }
+
   Future<void> setGaPref(String key, bool val) async {
-    if (key == 'sounds') gaSounds = val;
+    if (key == 'sounds') gaSounds = Fx.gameSounds = val;
     if (key == 'chat') gaChatMsgs = val;
-    if (key == 'fourcolor') gaFourColor = val;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('mig33_ga_$key', val);
@@ -133,9 +160,10 @@ class AppState extends ChangeNotifier {
     accentKey = prefs.getString('mig33_accent_key') ?? 'blue';
     recentRoomIds = (prefs.getStringList('mig33_recent_rooms') ?? []).map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toList();
     gameChatFilter = prefs.getString('mig33_game_chat_filter') == 'results' ? 'results' : 'all';
-    gaSounds = prefs.getBool('mig33_ga_sounds') ?? true;
+    gaSounds = Fx.gameSounds = prefs.getBool('mig33_ga_sounds') ?? true;
+    Fx.notifySound = prefs.getBool('mig33_notify_sound') ?? true;
+    Fx.vibration = prefs.getBool('mig33_vibrate') ?? true;
     gaChatMsgs = prefs.getBool('mig33_ga_chat') ?? true;
-    gaFourColor = prefs.getBool('mig33_ga_fourcolor') ?? true;
     themeMode = savedTheme == 'light'
         ? ThemeMode.light
         : savedTheme == 'dark'
@@ -933,6 +961,28 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // Rooms we were removed from for inactivity; the shell tells the person.
+  final _idleController = StreamController<({String name, int minutes})>.broadcast();
+  Stream<({String name, int minutes})> get idleNotices => _idleController.stream;
+  final Map<int, DateTime> _activeSent = {};
+
+  /// Taps and typing in a room count as activity (sent at most once a minute).
+  void touchRoom(int roomId) {
+    final last = _activeSent[roomId];
+    if (last != null && DateTime.now().difference(last).inSeconds < 60) return;
+    _activeSent[roomId] = DateTime.now();
+    _socket?.emit('room:active', {'roomId': roomId});
+  }
+
+  void _onRoomIdle(Map data) {
+    final roomId = (data['roomId'] as num).toInt();
+    if (!openChats.containsKey(roomId)) return;
+    final wasActive = activeChatRoomId == roomId;
+    closeRoom(roomId);
+    if (wasActive) selectBottomTab(3);
+    _idleController.add((name: (data['name'] ?? 'the room').toString(), minutes: (data['minutes'] as num?)?.toInt() ?? 30));
+  }
+
   void closeRoom(int roomId) {
     final sess = openChats.remove(roomId);
     if (sess != null) {
@@ -1149,10 +1199,8 @@ class AppState extends ChangeNotifier {
 
     socket.on('story:new', (_) => _storyController.add(null));
 
-    socket.on('room:hype', (data) {
-      if (data is Map && data['roomId'] is num) {
-        _hypeController.add(RoomHype((data['roomId'] as num).toInt(), (data['emoji'] ?? '🔥').toString()));
-      }
+    socket.on('room:idle', (data) {
+      if (data is Map && data['roomId'] is num) _onRoomIdle(data);
     });
 
     socket.on('buzz:comment', (data) {
@@ -1254,6 +1302,13 @@ class AppState extends ChangeNotifier {
             final notViewing = activeChatRoomId != msg.roomId || !isAppForeground;
             if (activeChatRoomId != msg.roomId) sess.unread++;
             notifyListeners();
+            if (msg.userId != me?.id) {
+              if (Fx.isMyWin(msg.content, me?.username)) {
+                Fx.play('win');
+              } else if (sess.room.isDm && !notViewing) {
+                Fx.play('message');
+              }
+            }
 
             // Notify on incoming DMs when user is in another tab/room or app is backgrounded
             if (sess.room.isDm && !msg.isSystem && msg.userId != me?.id && notViewing) {
@@ -1334,8 +1389,10 @@ class AppState extends ChangeNotifier {
       if (data is Map && data['roomId'] is num) {
         final sess = openChats[(data['roomId'] as num).toInt()];
         if (sess != null) {
+          final before = sess.gameState;
           sess.gameState =
               data['game'] is Map ? _stampGame(data['game'] as Map) : null;
+          _gameSound(sess.room.id, before, sess.gameState);
           if (sess.gameState == null) sess.teenPattiHand = null;
           notifyListeners();
         }
@@ -1355,6 +1412,11 @@ class AppState extends ChangeNotifier {
             cur['state'] != data['state']) {
           _socket?.emit('room:game:sync', {'roomId': rid});
           return;
+        }
+        final secs = data['remainingMs'] is num ? ((data['remainingMs'] as num) / 1000).ceil() : 0;
+        if (secs > 0 && secs <= 3 && (data['state'] == 'betting' || data['state'] == 'joining') &&
+            activeChatRoomId == rid && isAppForeground) {
+          Fx.play('tick');
         }
         if (data['remainingMs'] is num) {
           final now = DateTime.now().millisecondsSinceEpoch;

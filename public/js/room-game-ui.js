@@ -5,6 +5,7 @@
 // 4. Dice (emerald green felt table)
 // Games start ONLY via chatroom commands; once started, this non-scrollable responsive GUI appears.
 import { State } from './app.js';
+import { fx } from './fx.js';
 import { Tabs } from './tabs.js';
 import { $, $$, esc, avatarHtml, modal } from './ui.js';
 
@@ -17,11 +18,6 @@ function getGaPref(key, def = true) {
 function setGaPref(key, val) {
   try { localStorage.setItem(key, val ? '1' : '0'); } catch {}
 }
-function syncFourColorClass() {
-  const on = getGaPref('mig33_ga_4color', true);
-  document.body?.classList.toggle('two-color-deck', !on);
-}
-syncFourColorClass();
 
 const RB_CHIPS = [
   { val: 100, label: '100' },
@@ -84,22 +80,13 @@ function gkFanBack(sizeCls = 'gk-rb') {
   </div>`;
 }
 
-function suitClass(suit) {
-  if (suit === '♥') return 'suit-h'; // Pana -> Red
-  if (suit === '♠') return 'suit-s'; // Bhotey -> Black
-  if (suit === '♣') return 'suit-c'; // Chidi -> Yellow
-  if (suit === '♦') return 'suit-d'; // Itta -> Green
-  return 'suit-s';
-}
+const SUIT_FILE = { '♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C' };
 
-// Exact MigX face-up playing card (4-color Nepali Taas: Pana red, Bhotey black, Chidi yellow, Itta green)
+// A real card face (public-domain deck by Byron Knoll, see public/cards/LICENSE.txt).
 function gkFaceCard(card, sizeCls = 'gk-lc', { lowest = false } = {}) {
   const c = typeof card === 'string' ? parseCardText(card) : card;
-  if (!c) return gkCardBack(sizeCls);
-  return `<span class="gk-card face ${sizeCls} ${suitClass(c.suit)} ${lowest ? 'lowest' : ''}">
-    <span class="gk-rank">${esc(c.rank)}</span>
-    <span class="gk-suit">${esc(c.suit)}</span>
-  </span>`;
+  if (!c || !SUIT_FILE[c.suit]) return gkCardBack(sizeCls);
+  return `<span class="gk-card face ${sizeCls} ${lowest ? 'lowest' : ''}"><img src="/cards/${esc(c.rank)}${SUIT_FILE[c.suit]}.png" alt="${esc(c.rank)}${c.suit}"/></span>`;
 }
 
 // Slow 3D flipping playing card (purple M back -> 4-color face)
@@ -147,7 +134,13 @@ function countdownRing(secs, totalSecs = 30) {
   </span>`;
 }
 
-export function createGamePanelController(view, sendCmd) {
+export function createGamePanelController(view, sendRawCmd) {
+  const sound = (name) => { if (Tabs.active === 'room:' + view.room?.id) fx(name); };
+  const sendCmd = (cmd) => {
+    if (cmd.startsWith('!') && cmd !== '!stop') sound('bet');
+    if (cmd.startsWith('!bet')) uiState.betRound = uiState.game?.round;
+    sendRawCmd(cmd);
+  };
   const startBal = Number(State.me?.mikCredit ?? 0);
   const uiState = {
     collapsed: false,
@@ -212,6 +205,9 @@ export function createGamePanelController(view, sendCmd) {
       arc.setAttribute('stroke-dashoffset', offset.toFixed(1));
       arc.setAttribute('stroke', secs > 0 && secs <= 5 ? '#ef4444' : '#f45b69');
     });
+    // Count down the last three seconds out loud while there is still something to do
+    if (secs > 0 && secs <= 3 && secs !== uiState.lastTick && (g.state === 'betting' || g.state === 'joining')) sound('tick');
+    uiState.lastTick = secs;
     // Auto-recover if browser tab was throttled past phase end without receiving next round
     if (diffMs < -1800 && State.socket?.connected && now - uiState.lastSyncReqAt > 3000) {
       uiState.lastSyncReqAt = now;
@@ -281,6 +277,10 @@ export function createGamePanelController(view, sendCmd) {
     const phaseChanged = nextPhaseKey !== uiState.phaseKey;
     uiState.game = game;
     uiState.phaseKey = nextPhaseKey;
+    const myTurn = game.state === 'playing' && game.turnUserId === State.me.id;
+    if (myTurn && !uiState.myTurn) sound('turn');
+    else if (phaseChanged && prevType) sound(game.state === 'betting' || game.state === 'joining' ? 'start' : 'card');
+    uiState.myTurn = myTurn;
     // Use server-computed remainingMs + exact phaseDurationMs (never bounce backward on mid-round bet updates!)
     if (typeof game.phaseDurationMs === 'number' && game.phaseDurationMs > 0) {
       uiState.totalSecs = Math.max(1, Math.round(game.phaseDurationMs / 1000));
@@ -401,6 +401,9 @@ export function createGamePanelController(view, sendCmd) {
     if (blueTag) blueTag.textContent = rev.blueHand || '';
     const winCard = $(`.rb-side-card.${rev.winSide}`, host);
     if (winCard) winCard.classList.add('winner');
+    const won = (rev.winners || []).some((w) => w.userId === State.me.id || w.id === State.me.id || w.name === State.me.username);
+    if (won) sound('win');
+    else if (uiState.betRound === g.round) sound('lose');
     if (rev.winHandKey) {
       const winCat = $(`.rb-cat-tile[data-rbopt="${rev.winHandKey}"]`, host);
       if (winCat) winCat.classList.add('winner');
@@ -418,7 +421,6 @@ export function createGamePanelController(view, sendCmd) {
     const openRooms = Tabs.openRooms().filter((t) => t.id !== Tabs.active);
     const sndOn = getGaPref('mig33_ga_sounds', true);
     const chatOn = getGaPref('mig33_ga_chat_msgs', true);
-    const fourOn = getGaPref('mig33_ga_4color', true);
 
     const bg = document.createElement('div');
     bg.className = 'rb-dot-menu-bg';
@@ -444,15 +446,6 @@ export function createGamePanelController(view, sendCmd) {
         <button type="button" class="rb-dm-item rb-dm-toggle" data-dm-tog="chat">
           <span>Game messages in chat</span><b class="rb-dm-pill ${chatOn ? 'on' : ''}">${chatOn ? 'ON' : 'OFF'}</b>
         </button>
-        <div class="rb-dm-div"></div>
-        <div class="rb-dm-sec">Cards</div>
-        <button type="button" class="rb-dm-item rb-dm-toggle" data-dm-tog="fourcolor">
-          <div>
-            <div>Four-colour deck</div>
-            <small class="rb-dm-sub">♦ blue and ♣ green — easier to tell suits apart at a glance.</small>
-          </div>
-          <b class="rb-dm-pill ${fourOn ? 'on' : ''}">${fourOn ? 'ON' : 'OFF'}</b>
-        </button>
       </div>`;
     document.body.appendChild(bg);
     const closeMenu = () => bg.remove();
@@ -476,12 +469,6 @@ export function createGamePanelController(view, sendCmd) {
         pill.textContent = next ? 'ON' : 'OFF';
         pill.classList.toggle('on', next);
         document.dispatchEvent(new CustomEvent('mik:ga-prefs-changed'));
-      } else if (k === 'fourcolor') {
-        const next = !getGaPref('mig33_ga_4color', true);
-        setGaPref('mig33_ga_4color', next);
-        syncFourColorClass();
-        pill.textContent = next ? 'ON' : 'OFF';
-        pill.classList.toggle('on', next);
       }
     }));
     $$('[data-dm-act]', bg).forEach((b) => (b.onclick = () => {
@@ -535,7 +522,6 @@ export function createGamePanelController(view, sendCmd) {
               <li><b>Color (Flush) — 10×</b> (3 cards same suit)</li>
               <li><b>Jutt (Pair) — 2.5×</b> (2 cards same rank)</li>
             </ul>
-            <p><b>3. Four-Colour Deck:</b> Enable ♦ Blue &amp; ♣ Green from the ⋯ menu for instant suit recognition.</p>
           </div>
           <button class="btn-primary" data-close style="width:100%;margin-top:10px">Close</button>`);
       }

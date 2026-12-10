@@ -1,3 +1,4 @@
+import 'fx.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -217,17 +218,21 @@ class NotificationService {
     Map<String, dynamic>? payload,
   }) async {
     try {
+      // Android fixes a channel's sound when it is created, so each setting gets its own channel.
+      final sound = Fx.notifySound;
+      final buzz = Fx.vibration;
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
-          channel.id,
+          '${channel.id}_v2_${sound ? 's' : 'q'}${buzz ? 'v' : 'n'}',
           channel.name,
           channelDescription: channel.description,
           importance: Importance.high,
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
           color: const Color(0xFF009CE6),
-          playSound: true,
-          enableVibration: true,
+          playSound: sound,
+          sound: sound ? const RawResourceAndroidNotificationSound('mig_notify') : null,
+          enableVibration: buzz,
           styleInformation: BigTextStyleInformation(body),
         ),
         iOS: const DarwinNotificationDetails(

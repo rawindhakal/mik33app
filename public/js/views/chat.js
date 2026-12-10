@@ -1,14 +1,14 @@
+import { fx, isMyWin } from '../fx.js';
 import { api } from '../api.js';
 import { State } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime } from '../ui.js';
+import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime, modal } from '../ui.js';
 import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
 import { icon } from '../icons.js';
 import { createGamePanelController } from '../room-game-ui.js';
 import { pickPhoto, isPhotoUrl } from '../photo.js';
 import { dmBanner } from '../banner.js';
 
-const HYPE = ['🔥', '❤️', '😂', '👏', '🎉', '💯'];
 
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '😮'];
 
@@ -259,7 +259,6 @@ export function mountRoomView(root, room) {
           <button class="mx-scroll-btn hidden" data-scroll-bottom title="Jump to newest messages">↓ Latest</button>
           <div class="typing mx-typing" data-typing></div>
           <div class="mx-composer-wrap">
-            ${dm ? '' : `<div class="nx-hype" data-hype>${HYPE.map((h) => `<button type="button" data-hype-e="${h}" aria-label="React ${h}">${h}</button>`).join('')}</div>`}
             <div class="mx-mention-pop hidden" data-mentions></div>
             <div class="mx-reply-bar hidden" data-replybar></div>
             <div class="mx-mini-gamebar hidden" data-minigame></div>
@@ -398,7 +397,16 @@ export function mountRoomView(root, room) {
     view.pinnedToBottom = true;
     sendRaw(room.id, caption, replyTo, imageUrl);
   };
-  $$('[data-hype-e]', root).forEach((b) => (b.onclick = () => State.socket.emit('room:hype', { roomId: room.id, emoji: b.dataset.hypeE })));
+  if (!dm) {
+    // Tell the server the person is still here (at most once a minute).
+    let told = 0;
+    const active = () => {
+      if (Date.now() - told < 60000) return;
+      told = Date.now();
+      State.socket?.emit('room:active', { roomId: room.id });
+    };
+    for (const type of ['pointerdown', 'keydown', 'wheel']) $('.room-view', root).addEventListener(type, active, { passive: true });
+  }
 
   renderActions(view);
   if (!dm) {
@@ -409,15 +417,6 @@ export function mountRoomView(root, room) {
 
   const queued = pendingDm.get(room.id);
   if (queued) { queued.forEach((m) => appendMessage(view, m)); pendingDm.delete(room.id); }
-}
-
-function floatHype(view, emoji, username) {
-  const host = $('.chat-col', view.root);
-  if (!host || host.querySelectorAll('.nx-float').length > 24) return;
-  const node = el(`<div class="nx-float"><span>${esc(emoji)}</span><small>${esc(username)}</small></div>`);
-  node.style.left = `${8 + Math.random() * 76}%`;
-  host.appendChild(node);
-  setTimeout(() => node.remove(), 2200);
 }
 
 function sendRaw(roomId, text, replyTo = null, imageUrl = '') {
@@ -583,19 +582,11 @@ function openRoomGamesModal(roomId) {
     <div class="rg-grid" style="grid-template-columns:1fr 1fr">
       ${QUICK_GAMES.map((g) => `<button class="rg-btn" data-gcmd="${g.cmd}" data-nb="${g.needsBet ? '1' : '0'}"><span>${g.icon}</span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`).join('')}
     </div>
-    <div class="row" style="gap:8px"><button class="btn-primary" data-poll style="flex:1">Start a Poll</button><button class="btn-ghost" data-close style="flex:1">Close</button></div>
+    <div class="row" style="gap:8px"><button class="btn-ghost" data-close style="flex:1">Close</button></div>
   </div></div>`);
   root.appendChild(bg);
   const close = () => bg.remove();
   $('[data-close]', bg).onclick = close;
-  $('[data-poll]', bg).onclick = () => {
-    close();
-    const input = $('[data-input]', views.get(roomId)?.root);
-    if (!input) return;
-    input.value = '/poll Your question? | Yes | No';
-    input.focus();
-    input.setSelectionRange(6, 20);
-  };
   bg.onclick = (e) => { if (e.target === bg) close(); };
   $$('[data-eb]', bg).forEach((b) => (b.onclick = () => {
     entryBet = Number(b.dataset.eb);
@@ -1081,13 +1072,21 @@ export function chatSocketHandlers(socket) {
     appendMessage(view, m);
     if (m.userId !== State.me.id) {
       Tabs.blink('room:' + m.roomId);
-      if (view.room?.isDm && Tabs.active !== 'room:' + m.roomId) notifyDm(view.room, m);
+      if (isMyWin(m.content, State.me.username)) fx('win');
+      else if (view.room?.isDm) {
+        if (Tabs.active !== 'room:' + m.roomId) notifyDm(view.room, m);
+        else fx('message');
+      }
     }
   });
 
-  socket.on('room:hype', ({ roomId, emoji, username }) => {
-    const view = views.get(roomId);
-    if (view && Tabs.active === 'room:' + roomId) floatHype(view, emoji, username);
+  // Removed for inactivity: close the chat and say so.
+  socket.on('room:idle', ({ roomId, name, minutes }) => {
+    if (!views.has(roomId)) return;
+    Tabs.close('room:' + roomId);
+    modal('You are no longer in the room', `
+      <p class="muted" style="margin-bottom:14px">You were inactive in <b>${esc(name)}</b> for ${esc(minutes)} minutes, so you have left the room.</p>
+      <button class="btn-primary" data-close style="width:100%">OK</button>`);
   });
 
   socket.on('room:game', ({ roomId, game }) => {
