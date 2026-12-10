@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.14 (build 14) — 2026-12-10
+
+Beta 14 — new bottom navigation (Home, Rooms, Chats, Wallet, Me), Wallet with full migCredit history, redesigned profile, closed chats start empty, duplicate options removed, new flat design
+
 ## v1.0.0-beta.13 (build 13) — 2026-12-10
 
 Beta 13 — in-app camera with filters, story locations and radar, new mig33 icon set, refreshed admin panel, gift button moved to the room header, emoticon picker stays open

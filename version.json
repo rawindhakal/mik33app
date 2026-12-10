@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.13",
-  "buildNumber": 13,
+  "version": "1.0.0-beta.14",
+  "buildNumber": 14,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T11:05:51.208Z",
-  "notes": "Beta 13 — in-app camera with filters, story locations and radar, new mig33 icon set, refreshed admin panel, gift button moved to the room header, emoticon picker stays open",
-  "apkFilename": "mig33-v1.0.0-beta.13.apk",
-  "apkSize": 61263751,
-  "apkSha256": "cebf91c642ac81cd675470bd613b4604ec2d13565ee174f0a7fb13cedea88c22"
+  "releasedAt": "2026-12-10T12:26:32.624Z",
+  "notes": "Beta 14 — new bottom navigation (Home, Rooms, Chats, Wallet, Me), Wallet with full migCredit history, redesigned profile, closed chats start empty, duplicate options removed, new flat design",
+  "apkFilename": "mig33-v1.0.0-beta.14.apk",
+  "apkSize": 61590527,
+  "apkSha256": "b919aa1f245635c694d318f87bf845dfbc69bb74a6aeae48db3609e6da65a782"
 }
