@@ -419,6 +419,14 @@ export function registerSocketHandlers(io) {
           onUserEnteredRoom({ roomId, roomName: room.name, isDm: false, username: socket.username });
         }
       }
+      // A Super Admin walks in to a celebration (other admins still enter quietly).
+      if (!isDm && !already && user.role === 'super_admin') {
+        emitPublicRoomSystem(io, roomId, `${room.name}: 👑 ${socket.username} [${user.level || 1}] has entered.`, 'join');
+        // A moment later, so the person entering has the room on screen too.
+        setTimeout(() => io.to(`room:${roomId}`).emit('room:fx', {
+          roomId, kind: 'royal', title: socket.username, subtitle: '👑 Super Admin has entered the room',
+        }), 700);
+      }
       broadcastRoomCount(io, roomId, isPriv, true);
       if (room.slug === 'royale-battle' && !getRoomGameState(roomId)) bootContinuousGames();
       if (room.slug === 'big-game' && !getRoomGameState(roomId)) ensureBigGameRunning();

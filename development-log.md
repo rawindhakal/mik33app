@@ -177,3 +177,12 @@
 
 ### 2026-12-10 — Game Arena minimum bet 500 (after beta.18)
 - Server refuses Game Arena bets under 500; web and Android drop the 100 chip and start on 500. Not released yet.
+
+### 2026-12-10 — Super Admin entrance, big-hand celebrations, cards, cricket, game sounds (after beta.18)
+- Super Admin name colour is #2ff924 (dark edge on light theme). Their entrance now posts a line and a celebration; other admins still enter quietly.
+- Double Run and Tirel in Game Arena celebrate after the cards turn over.
+- Real card pictures are back for every rank (restored from git).
+- Cricket: the bat button never showed because the apps waited for state `playing`; the server sends `batting`. Unreadable batter cards fixed.
+- Official (system) rooms: only staff can stop a game.
+- New synthesized sounds for round start, turn, tick, loss, dice, bat, six, out, jackpot and Super Admin entrance (`scripts/gen-sounds.py`); bidding stays vibration only.
+- Not released yet. Sounds not listened to; not tried on a physical phone.

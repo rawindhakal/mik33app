@@ -757,7 +757,7 @@ tr:hover td { background: var(--hover); }
   font-size: 11px;
   font-weight: 800;
 }
-.pill.super  { background: rgba(76, 187, 23, 0.16); color: #4cbb17; border: 1px solid rgba(76, 187, 23, 0.4); }
+.pill.super  { background: rgba(47, 249, 36, 0.16); color: #2ff924; border: 1px solid rgba(47, 249, 36, 0.4); }
 .pill.padmin { background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
 .pill.admin  { background: rgba(236, 72, 153, 0.16); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.35); }
 .pill.staff  { background: rgba(20, 184, 166, 0.16); color: #2dd4bf; border: 1px solid rgba(20, 184, 166, 0.35); }
@@ -765,7 +765,7 @@ tr:hover td { background: var(--hover); }
 .pill.user   { background: rgba(59, 130, 246, 0.14); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
 .pill.ok     { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
 .pill.bad    { background: rgba(239, 68, 68, 0.16); color: #f87171; }
-:root[data-theme="light"] .pill.super  { color: #4cbb17; }
+:root[data-theme="light"] .pill.super  { color: #2ff924; }
 :root[data-theme="light"] .pill.padmin { color: #7e22ce; }
 :root[data-theme="light"] .pill.admin  { color: #be185d; }
 :root[data-theme="light"] .pill.staff  { color: #0f766e; }

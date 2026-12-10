@@ -1,6 +1,8 @@
 // Unified Room Game Manager for the 5 active mig33 games:
 // LowCard, Dice, Teen Patti, Cricket, and Game Arena (royalebattle).
 import { botWhisper } from './bot.js';
+import { db } from './db.js';
+import { isStaff } from './perms.js';
 import { lowcardJoin, lowcardDraw, lowcardStop, getLowcardPayload, ensureBigGameRunning } from './lowcard.js';
 import { diceJoin, diceStop, getDicePayload } from './dice.js';
 import { cricketJoin, cricketBat, cricketStop, getCricketPayload } from './cricket.js';
@@ -11,13 +13,14 @@ import {
   stopSuiteGame,
   listSuiteGames,
   emitRoomGame,
+  emitRoomFx,
   getSuiteGamePayload,
   getRoyaleControl,
   setRoyaleControl,
   ensureRoyaleBattleRunning,
 } from './games-suite.js';
 
-export { GAME_CATALOG, emitRoomGame, getRoyaleControl, setRoyaleControl };
+export { GAME_CATALOG, emitRoomGame, emitRoomFx, getRoyaleControl, setRoyaleControl };
 
 const activeGame = new Map(); // roomId -> 'lowcard' | 'dice' | 'teenpatti' | 'cricket' | 'royalebattle'
 
@@ -89,6 +92,10 @@ export function handleGameControl({ roomId, user, text }) {
   }
 
   if (cmd === '!stop' || cmd === '!end') {
+    if (g && !isStaff(user) && db.prepare('SELECT is_system FROM rooms WHERE id = ?').get(roomId)?.is_system) {
+      botWhisper(roomId, user.id, `🔒 Games in official rooms cannot be stopped.`);
+      return true;
+    }
     if (g === 'lowcard') lowcardStop(roomId, user);
     else if (g === 'dice') diceStop(roomId, user);
     else if (g === 'cricket') cricketStop(roomId, user);

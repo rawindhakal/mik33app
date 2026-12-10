@@ -6,7 +6,7 @@ import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
-import { setGame, clearGame, gameActive, emitRoomGame } from './games.js';
+import { setGame, clearGame, gameActive, emitRoomGame, emitRoomFx } from './games.js';
 import { rollHumanFavor } from './game-rates.js';
 
 const JOIN_MS = Number(process.env.DICE_JOIN_MS) || 25000;
@@ -96,6 +96,7 @@ function roll(roomId) {
     return;
   }
   game.state = 'rolling';
+  emitRoomFx(roomId, 'dice');
   let contenders = [...game.players.values()];
   const favor = rollHumanFavor('dice');
   const rollOne = () => {

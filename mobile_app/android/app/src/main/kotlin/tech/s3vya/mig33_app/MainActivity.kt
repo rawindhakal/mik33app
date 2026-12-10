@@ -25,6 +25,16 @@ class MainActivity : FlutterActivity() {
         val sounds = mapOf(
             "card" to R.raw.mig_card,
             "win" to R.raw.mig_win,
+            "start" to R.raw.mig_start,
+            "turn" to R.raw.mig_turn,
+            "tick" to R.raw.mig_tick,
+            "lose" to R.raw.mig_lose,
+            "dice" to R.raw.mig_dice,
+            "bat" to R.raw.mig_bat,
+            "six" to R.raw.mig_six,
+            "out" to R.raw.mig_out,
+            "jackpot" to R.raw.mig_jackpot,
+            "royal" to R.raw.mig_royal,
             "message" to R.raw.mig_message,
             "notify" to R.raw.mig_notify,
         ).mapValues { soundPool.load(this, it.value, 1) }

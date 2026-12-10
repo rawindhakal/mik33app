@@ -68,6 +68,55 @@ def coin_shower():
     return mix(*coins, tone(1568, 600, 0.14, delay=120, decay=4), tone(2093, 650, 0.1, delay=300, decay=4))
 
 
+def horn(freq, ms, vol, delay=0):
+    """A brass-like note: several harmonics with a slow swell."""
+    n = int(RATE * ms / 1000)
+    out = [0.0] * int(RATE * delay / 1000)
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 0.03) * math.exp(-1.6 * i / n) * min(1.0, (n - i) / (RATE * 0.05))
+        wobble = 1 + 0.004 * math.sin(2 * math.pi * 5.5 * t)
+        out.append(vol * env * sum(math.sin(2 * math.pi * freq * h * wobble * t) / h for h in range(1, 6)) / 2.0)
+    return out
+
+
+def clack(delay, vol, pitch=1.0, seed=1):
+    """Wood or plastic hitting something hard."""
+    return mix(
+        noise(14, vol * 2.4, 900 * pitch, 6500 * pitch, delay=delay, attack=0.2, decay=7, seed=seed),
+        tone(430 * pitch, 70, vol * 0.5, delay=delay, decay=9),
+        tone(1150 * pitch, 45, vol * 0.25, delay=delay, decay=9),
+    )
+
+
+def dice_roll():
+    rnd = random.Random(9)
+    hits, at = [], 0
+    for i in range(11):
+        hits.append(clack(at, 0.5 * (1 - i / 16), rnd.uniform(1.1, 1.9), seed=i + 20))
+        at += int(rnd.uniform(28, 55) + i * 6)
+    return mix(*hits)
+
+
+def bat_crack(delay=0):
+    return mix(clack(delay, 1.0, 0.85, seed=41), noise(90, 0.7, 150, 900, delay=delay, attack=0.5, decay=7, seed=42))
+
+
+def crowd(ms, vol, delay):
+    return mix(
+        noise(ms, vol, 350, 2600, delay=delay, attack=ms * 0.3, decay=2.2, seed=51),
+        noise(ms, vol * 0.6, 900, 4200, delay=delay + 60, attack=ms * 0.4, decay=2.5, seed=52),
+    )
+
+
+def fanfare():
+    notes = [(523, 0, 160), (659, 140, 160), (784, 280, 160), (1047, 420, 700)]
+    return mix(
+        *[horn(f, ms, 0.28, delay=at) for f, at, ms in notes],
+        horn(659, 700, 0.14, delay=420), horn(784, 700, 0.14, delay=420),
+    )
+
+
 def mix(*parts):
     out = [0.0] * max(len(p) for p in parts)
     for part in parts:
@@ -79,6 +128,16 @@ def mix(*parts):
 SOUNDS = {
     'card': card_turn(),
     'win': coin_shower(),
+    'start': mix(tone(784, 160, 0.3, decay=5), tone(1175, 320, 0.3, delay=110, decay=5)),
+    'turn': mix(tone(880, 120, 0.35, decay=6), tone(880, 200, 0.35, delay=150, decay=6)),
+    'tick': mix(noise(8, 0.9, 1800, 7000, attack=0.2, decay=6, seed=61), tone(1900, 28, 0.2, decay=8)),
+    'lose': mix(tone(392, 200, 0.3, decay=4), tone(311, 420, 0.3, delay=170, decay=4, bend=-0.06)),
+    'dice': dice_roll(),
+    'bat': bat_crack(),
+    'six': mix(bat_crack(), crowd(1300, 0.9, 90)),
+    'out': mix(clack(0, 0.9, 0.7, seed=71), clack(55, 0.6, 1.3, seed=72), clack(120, 0.5, 1.0, seed=73), tone(262, 450, 0.25, delay=180, decay=3, bend=-0.3)),
+    'jackpot': mix(fanfare(), [0.0] * int(RATE * 0.55) + coin_shower(), crowd(1500, 0.5, 450)),
+    'royal': mix(horn(392, 220, 0.3), horn(392, 220, 0.3, delay=200), horn(523, 900, 0.32, delay=400), horn(659, 900, 0.2, delay=400), horn(784, 900, 0.16, delay=400), tone(2093, 900, 0.08, delay=450, decay=3)),
     'message': tone(660, 130, 0.35, bend=0.35),
     'notify': mix(tone(988, 180, 0.5), tone(1319, 380, 0.5, delay=130, decay=4)),
 }

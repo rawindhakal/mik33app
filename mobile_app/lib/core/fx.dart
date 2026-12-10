@@ -12,10 +12,16 @@ class Fx {
     'win': [30, 60, 30, 60, 90],
     'lose': [30],
     'message': [18],
+    'dice': [15, 40, 15, 40, 20],
+    'bat': [25],
+    'six': [40, 50, 80],
+    'out': [60, 60, 60],
+    'jackpot': [60, 60, 60, 60, 60, 80, 200],
+    'royal': [80, 80, 80, 80, 250],
   };
 
-  // These are felt, not heard.
-  static const _silent = {'bet', 'start', 'turn', 'tick', 'lose'};
+  // Bidding is felt, not heard.
+  static const _silent = {'bet'};
 
   static bool gameSounds = true;
   static bool notifySound = true;

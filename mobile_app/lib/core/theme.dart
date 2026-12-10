@@ -41,7 +41,7 @@ class MigColors {
   static const rbGold = Color(0xFFF59E0B);
 
   // 6 Distinct Role Username Colors (matching web app exactly)
-  static const roleSuperAdmin = Color(0xFF4CBB17); // Kelly Green
+  static const roleSuperAdmin = Color(0xFF2FF924); // Neon green
   static const rolePlatformAdmin = Color(0xFF6D28D9); // Royal Violet
   static const roleAdmin = Color(0xFFBE185D); // Rose Magenta
   static const roleStaff = Color(0xFF0F766E); // Emerald Teal
@@ -114,7 +114,7 @@ class MigColors {
   static List<Color> roleBadgeGradient(String tier) {
     switch (tier) {
       case 'super_admin':
-        return const [Color(0xFF5CD622), Color(0xFF4CBB17)];
+        return const [Color(0xFF2FF924), Color(0xFF2FF924)];
       case 'platform_admin':
         return const [Color(0xFF8B5CF6), Color(0xFF5B21B6)];
       case 'admin':

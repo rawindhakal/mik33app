@@ -5,6 +5,7 @@ import { State } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime, modal } from '../ui.js';
 import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
+import { celebrate } from '../celebrate.js';
 import { icon } from '../icons.js';
 import { createGamePanelController } from '../room-game-ui.js';
 import { pickPhoto, isPhotoUrl } from '../photo.js';
@@ -716,7 +717,7 @@ function paintGameBar(view, game) {
     <span class="spacer"></span>
     <div class="flex">
       ${(game.actions || []).map((a) => `<button class="btn-primary btn-sm" data-gact="${esc(a.cmd)}">${esc(a.label)}</button>`).join('')}
-      <button class="btn-ghost btn-sm" data-gact="!stop" title="Stop game">Stop</button>
+      ${view.room?.is_system && !['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(State.me.role) ? '' : '<button class="btn-ghost btn-sm" data-gact="!stop" title="Stop game">Stop</button>'}
     </div>`;
   $$('[data-gact]', bar).forEach((b) => (b.onclick = () => sendRaw(view.room.id, b.dataset.gact)));
 }
@@ -1121,6 +1122,12 @@ export function chatSocketHandlers(socket) {
     modal('You are no longer in the room', `
       <p class="muted" style="margin-bottom:14px">You were inactive in <b>${esc(name)}</b> for ${esc(minutes)} minutes, so you have left the room.</p>
       <button class="btn-primary" data-close style="width:100%">OK</button>`);
+  });
+
+  socket.on('room:fx', ({ roomId, kind, title, subtitle }) => {
+    if (!views.has(roomId) || Tabs.active !== 'room:' + roomId) return;
+    fx(kind);
+    if (title) celebrate(kind, title, subtitle || '');
   });
 
   socket.on('room:game', ({ roomId, game }) => {

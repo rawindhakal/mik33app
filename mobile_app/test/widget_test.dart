@@ -166,7 +166,7 @@ void main() {
     }
     expect(card('AH'), findsOneWidget);
     expect(card('7D'), findsOneWidget);
-    expect(picture('7D'), findsNothing); // drawn, not pictured
+    expect(picture('7D'), findsOneWidget);
     expect(picture('KS'), findsOneWidget);
     expect(card('2H'), findsOneWidget);
     expect(find.textContaining('RED won'), findsOneWidget);

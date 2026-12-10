@@ -43,6 +43,11 @@ export function emitRoomGame(roomId, payload) {
   io?.to(`room:${roomId}`).emit('room:game', { roomId, game: payload });
 }
 
+/** A sound or celebration for everyone in a room: dice, bat, six, out, jackpot, royal. */
+export function emitRoomFx(roomId, kind, extra = {}) {
+  io?.to(`room:${roomId}`).emit('room:fx', { roomId, kind, ...extra });
+}
+
 export function getSuiteGame(roomId) { return suiteGames.get(roomId); }
 export function getSuiteGamePayload(roomId) {
   const g = suiteGames.get(roomId);
@@ -561,6 +566,15 @@ function resolveRoyale(g, expectedToken) {
 
   // Defer appending the winning bead to Last Rounds until the 3D card flip finishes (no spoiler!)
   g.pendingHistEntry = { side: winSide, handCode: winEval.code };
+
+  if (winEval.key === 'doublerun' || winEval.key === 'tirel') {
+    // After the cards have turned over, so the celebration does not give the result away.
+    const lucky = [...new Set(g.bets.filter((b) => b.opt === winEval.key).map((b) => b.name))].slice(0, 4);
+    setTimeout(() => emitRoomFx(g.roomId, 'jackpot', {
+      title: `${winEval.name.toUpperCase()}!`,
+      subtitle: lucky.length ? `🏆 ${lucky.join(', ')} won ${RB_ODDS[winEval.key]}×` : `${winSide.toUpperCase()} wins with ${winEval.name}`,
+    }), 4800).unref?.();
+  }
 
   const winnersMap = new Map();
   const losersSet = new Set();

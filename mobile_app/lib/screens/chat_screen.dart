@@ -2,6 +2,7 @@ import '../widgets/stickers.dart';
 import '../widgets/photo_tools.dart';
 import '../widgets/emote_sheet.dart';
 import '../widgets/emojis.dart';
+import '../widgets/room_fx.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -589,13 +590,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
+  static List<Shadow>? _nameEdge(Color color, MigPalette pal) => !pal.isDark && color == const Color(0xFF2FF924)
+      ? const [Shadow(color: Color(0xFF064A02), blurRadius: 1.5), Shadow(color: Color(0xFF064A02), blurRadius: 2.5)]
+      : null;
+
   Color _darkRoleColor(String? role, String? roomRole, bool isBot, bool isSelf) {
     final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
     switch (tier) {
       case 'bot':
         return _mxBotGreen;
       case 'super_admin':
-        return const Color(0xFF4CBB17);
+        return const Color(0xFF2FF924);
       case 'platform_admin':
         return const Color(0xFFA78BFA);
       case 'admin':
@@ -911,7 +916,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       if (_pinnedToBottom) _scrollToBottom(force: true);
     }
 
-    return Container(
+    final screen = Container(
       color: pal.isDark ? const Color(0xFF131824) : const Color(0xFFF5F8FC),
       child: Column(
         children: [
@@ -1335,6 +1340,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     teenPattiHand: s.teenPattiHand,
                     selfUserId: widget.app.me?.id,
                     collapsed: gameCollapsed,
+                    canStop: !s.room.isSystem || (widget.app.me?.isStaff ?? false),
                     onToggleCollapse: () => setState(() => _gameCollapsed = true),
                     onCommand: (cmd) {
                       widget.app.gameCommandSent(s.room.id, cmd);
@@ -1347,6 +1353,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             ),
         ],
       ),
+    );
+    final party = widget.app.celebration;
+    // Always a Stack, so the chat keeps its state when a celebration starts or ends.
+    return Stack(
+      children: [
+        Positioned.fill(child: screen),
+        if (party != null && party.roomId == room.id) Positioned.fill(child: CelebrationOverlay(party)),
+      ],
     );
   }
 
@@ -1642,7 +1656,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   if (a != null) ...[
                     TextSpan(
                       text: displayAuthor,
-                      style: TextStyle(color: nameColor, fontWeight: FontWeight.w800),
+                      style: TextStyle(color: nameColor, fontWeight: FontWeight.w800, shadows: _nameEdge(nameColor, pal)),
                     ),
                     TextSpan(
                       text: ': ',

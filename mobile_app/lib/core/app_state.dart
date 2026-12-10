@@ -1,5 +1,6 @@
 import 'fx.dart';
 import '../widgets/stickers.dart';
+import '../widgets/room_fx.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -47,6 +48,25 @@ class AppState extends ChangeNotifier {
 
   bool initialized = false;
   bool onboardingSeen = false;
+  /// The celebration on screen right now, if any.
+  Celebration? celebration;
+
+  void _onRoomFx(Map data) {
+    final rid = (data['roomId'] as num).toInt();
+    if (activeChatRoomId != rid || !isAppForeground) return;
+    final kind = (data['kind'] ?? '').toString();
+    Fx.play(kind);
+    final title = (data['title'] ?? '').toString();
+    if (title.isEmpty) return;
+    final party = celebration = Celebration(rid, kind, title, (data['subtitle'] ?? '').toString());
+    notifyListeners();
+    Timer(const Duration(milliseconds: 4000), () {
+      if (celebration != party) return;
+      celebration = null;
+      notifyListeners();
+    });
+  }
+
   ThemeMode themeMode = ThemeMode.light; // Light, Night, or Auto
   String accentKey = 'blue'; // blue (mig33 default) | orange | green | red | purple
   MigUser? me;
@@ -142,8 +162,12 @@ class AppState extends ChangeNotifier {
 
   void _gameSound(int roomId, Map<String, dynamic>? before, Map<String, dynamic>? now) {
     if (now == null || activeChatRoomId != roomId || !isAppForeground) return;
-    final myTurn = now['state'] == 'playing' && now['turnUserId'] == me?.id;
-    final wasTurn = before?['state'] == 'playing' && before?['turnUserId'] == me?.id;
+    bool turnIn(Map<String, dynamic>? g) =>
+        (g?['state'] == 'playing' && g?['turnUserId'] == me?.id) ||
+        (g?['state'] == 'batting' &&
+            ((g?['players'] as List?) ?? const []).any((p) => p is Map && p['id'] == me?.id && p['out'] != true && p['batted'] != true));
+    final myTurn = turnIn(now);
+    final wasTurn = turnIn(before);
     final phaseChanged = before != null && (before['state'] != now['state'] || before['round'] != now['round']);
     if (myTurn && !wasTurn) {
       Fx.play('turn');
@@ -1214,6 +1238,10 @@ class AppState extends ChangeNotifier {
     });
 
     socket.on('story:new', (_) => _storyController.add(null));
+
+    socket.on('room:fx', (data) {
+      if (data is Map && data['roomId'] is num) _onRoomFx(data);
+    });
 
     socket.on('room:idle', (data) {
       if (data is Map && data['roomId'] is num) _onRoomIdle(data);

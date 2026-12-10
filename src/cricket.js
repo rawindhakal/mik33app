@@ -6,7 +6,7 @@ import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit, awardXp } from './leveling.js';
 import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
-import { setGame, clearGame, gameActive, emitRoomGame } from './games.js';
+import { setGame, clearGame, gameActive, emitRoomGame, emitRoomFx } from './games.js';
 import { recordGameStat } from './games-suite.js';
 import { rollHumanFavor } from './game-rates.js';
 
@@ -66,6 +66,8 @@ export function getCricketPayload(roomId) {
 function pushCricket(roomId) {
   emitRoomGame(roomId, getCricketPayload(roomId));
 }
+
+const shotSound = (shot) => (shot.out ? 'out' : shot.runs >= 4 ? 'six' : 'bat');
 
 function rollDelivery(isHuman) {
   const favor = rollHumanFavor('cricket');
@@ -207,6 +209,7 @@ function batBall(roomId, user) {
   p.runs += shot.runs;
   if (shot.out) p.out = true;
   p.lastShot = shot.label;
+  emitRoomFx(roomId, shotSound(shot));
 
   botSay(roomId, `🏏 ${p.name}: *${shot.label}* (${p.runs} runs${p.out ? ' · OUT' : ''})`, {
     botName: 'Cricket Bot',
@@ -223,9 +226,12 @@ function batBall(roomId, user) {
 function autoBatAndAdvance(roomId) {
   const game = games.get(roomId);
   if (!game) return;
+  let sounded = false;
   for (const p of game.players.values()) {
     if (!p.out && !p.batted) {
       const shot = rollDelivery(p.id > 0 && !p.isBot);
+      if (!sounded) emitRoomFx(roomId, shotSound(shot));
+      sounded = true;
       p.batted = true;
       p.balls++;
       p.runs += shot.runs;

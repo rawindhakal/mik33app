@@ -81,16 +81,10 @@ function gkFanBack(sizeCls = 'gk-rb') {
 
 const SUIT_FILE = { '♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C' };
 
-// J, Q and K show the pictured card (public-domain deck, see public/cards/LICENSE.txt); the rest are drawn.
+// Real card faces (public-domain deck, see public/cards/LICENSE.txt).
 function gkFaceCard(card, sizeCls = 'gk-lc', { lowest = false } = {}) {
   const c = typeof card === 'string' ? parseCardText(card) : card;
   if (!c || !SUIT_FILE[c.suit]) return gkCardBack(sizeCls);
-  if (!['J', 'Q', 'K'].includes(String(c.rank))) {
-    return `<span class="gk-card face ${sizeCls} suit-${SUIT_FILE[c.suit].toLowerCase()} ${lowest ? 'lowest' : ''}">
-      <span class="gk-rank">${esc(c.rank)}</span>
-      <span class="gk-suit">${esc(c.suit)}</span>
-    </span>`;
-  }
   return `<span class="gk-card face picture ${sizeCls} ${lowest ? 'lowest' : ''}"><img src="/cards/${esc(c.rank)}${SUIT_FILE[c.suit]}.png" alt="${esc(c.rank)}${c.suit}"/></span>`;
 }
 
@@ -285,7 +279,8 @@ export function createGamePanelController(view, sendRawCmd) {
     const phaseChanged = nextPhaseKey !== uiState.phaseKey;
     uiState.game = game;
     uiState.phaseKey = nextPhaseKey;
-    const myTurn = game.state === 'playing' && game.turnUserId === State.me.id;
+    const myTurn = (game.state === 'playing' && game.turnUserId === State.me.id)
+      || (game.state === 'batting' && (game.players || []).some((p) => p.id === State.me.id && !p.out && !p.batted));
     if (myTurn && !uiState.myTurn) sound('turn');
     else if (phaseChanged && prevType && (game.state === 'betting' || game.state === 'joining')) sound('start');
     uiState.myTurn = myTurn;
@@ -389,6 +384,10 @@ export function createGamePanelController(view, sendRawCmd) {
     else if (g.type === 'dice') renderDice(host, g, secs);
     else if (g.type === 'teenpatti') renderTeenPatti(host, g, secs);
     else if (g.type === 'cricket') renderCricket(host, g, secs);
+    // Official rooms: only staff may stop a game.
+    if (view.room?.is_system && !['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(State.me.role)) {
+      $$('[data-gcmd="!stop"]', host).forEach((b) => b.remove());
+    }
   }
 
   function applyRevealFinishDom() {
@@ -894,17 +893,16 @@ export function createGamePanelController(view, sendRawCmd) {
   function renderCricket(host, g, secs) {
     const me = (g.players || []).find((p) => p.id === State.me.id);
     const canJoin = g.state === 'joining' && !me;
-    const maxBalls = g.ballsPerOver || 6;
-    const isPlaying = g.state === 'playing';
-    const myTurn = isPlaying && g.turnUserId === State.me.id;
-    const canBat = isPlaying && me && !me.out && (me.balls || 0) < maxBalls;
+    const maxBalls = g.maxBalls || 6;
+    const batting = g.state === 'batting';
+    const canBat = batting && me && !me.out && !me.batted;
 
     host.innerHTML = `
       <div class="mx-game-shell">
         <div class="mx-game-capsule">
           ${countdownRing(secs, uiState.totalSecs)}
           <span class="mx-g-title">Cricket</span>
-          <span class="mx-g-pill open">${g.isSuperOver ? 'Super Over' : g.state === 'joining' ? `Bet ${fmtK(g.bet)}` : `Over ${maxBalls} balls`}</span>
+          <span class="mx-g-pill open">${g.isSuperOver ? 'Super Over' : g.state === 'joining' ? `Bet ${fmtK(g.bet)}` : `Ball ${g.ball}/${maxBalls}`}</span>
           <span class="mx-g-meta">${(g.players || []).length} players · pot ${fmtK(g.pot)}</span>
           <span class="spacer"></span>
           <button class="mx-g-ic" data-collapse title="Minimize">▾</button>
@@ -915,21 +913,21 @@ export function createGamePanelController(view, sendRawCmd) {
           <div class="mx-felt-inner">
             <div class="crk-grid">
               ${(g.players || []).map((p) => `
-                <div class="crk-seat ${p.id === g.turnUserId ? 'turn' : ''} ${p.out ? 'out' : ''}">
+                <div class="crk-seat ${batting && !p.out && !p.batted ? 'turn' : ''} ${p.out ? 'out' : ''}">
                   <div class="crk-seat-top">
                     <span class="mx-lc-av">${esc((p.name || 'P').slice(0, 1).toUpperCase())}</span>
                     <b class="crk-name">${esc(p.name)}</b>
-                    ${p.out ? '<span class="crk-badge out">OUT</span>' : p.id === g.turnUserId ? '<span class="crk-badge bat">BAT</span>' : ''}
+                    ${p.out ? '<span class="crk-badge out">OUT</span>' : batting && !p.batted ? '<span class="crk-badge bat">BAT</span>' : ''}
                   </div>
-                  <div class="crk-score">${p.runs || 0} runs · ${p.balls || 0}/${maxBalls} balls</div>
+                  <div class="crk-score">${p.runs || 0} runs · ${p.balls || 0}/${maxBalls} balls${p.lastShot ? ` · ${esc(p.lastShot)}` : ''}</div>
                 </div>`).join('')}
             </div>
             <div class="mx-felt-bottom"><span class="mx-felt-rule">${g.lastOutcome ? esc(g.lastOutcome) : 'Highest score wins! Avoid OUT balls.'}</span></div>
           </div>
           <div class="mx-felt-cta-row">
             ${canJoin ? `<button class="rb-place-btn ready" data-gcmd="!j">Join Cricket (${g.bet})</button>` : ''}
-            ${canBat ? `<button class="rb-place-btn ready" data-gcmd="!bat">Swing Bat (!bat)${myTurn ? ' — YOUR TURN' : ''}</button>` : ''}
-            ${!canJoin && !canBat ? `<div class="mx-watch-pill">${g.state === 'joining' ? 'Joined — waiting for toss…' : g.turnName ? `⏳ ${esc(g.turnName)} batting` : 'Match in progress'}</div>` : ''}
+            ${canBat ? `<button class="rb-place-btn ready" data-gcmd="!bat">🏏 Swing Bat — ball ${g.ball}</button>` : ''}
+            ${!canJoin && !canBat ? `<div class="mx-watch-pill">${g.state === 'joining' ? 'Joined — waiting for toss…' : me?.out ? 'You are out' : me?.batted ? 'Shot played — next ball soon' : 'Match in progress'}</div>` : ''}
           </div>
         </div>
       </div>`;

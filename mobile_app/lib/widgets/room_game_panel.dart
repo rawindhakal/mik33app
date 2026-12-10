@@ -114,61 +114,19 @@ class PlayingCardWidget extends StatelessWidget {
       );
     }
 
-    // J, Q and K show the pictured card (public-domain deck, see assets/cards/LICENSE.txt).
-    if (rank == 'J' || rank == 'Q' || rank == 'K') {
-      const suitFile = {'♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C'};
-      return Container(
-        width: width,
-        height: height,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(radius),
-          boxShadow: [BoxShadow(color: lowest ? const Color(0x99EF4444) : const Color(0x44000000), blurRadius: lowest ? 8 : 4, offset: const Offset(0, 2))],
-        ),
-        foregroundDecoration: lowest ? BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0xFFEF4444), width: 2)) : null,
-        child: Image.asset('assets/cards/$rank${suitFile[suit] ?? 'S'}.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
-      );
-    }
-
-    // Four-colour deck: hearts red, spades black, diamonds blue, clubs green.
-    Color suitColor(String s) => switch (s) {
-          '♥' => const Color(0xFFDC2626),
-          '♦' => const Color(0xFF2563EB),
-          '♣' => const Color(0xFF16A34A),
-          _ => const Color(0xFF0F172A),
-        };
-
-    final fg = suitColor(suit!);
-    final rankFont = (width * 0.50).clamp(9.5, 20.0);
-    final suitFont = (width * 0.42).clamp(8.5, 17.0);
-
+    // A real card face (public-domain deck, see assets/cards/LICENSE.txt).
+    const suitFile = {'♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C'};
     return Container(
       width: width,
       height: height,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: lowest ? const Color(0xFFEF4444) : const Color(0x280F172A),
-          width: lowest ? 2.0 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: lowest ? const Color(0x66EF4444) : const Color(0x44000000),
-            blurRadius: lowest ? 8 : 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: lowest ? const Color(0x99EF4444) : const Color(0x44000000), blurRadius: lowest ? 8 : 4, offset: const Offset(0, 2))],
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(rank!, style: TextStyle(color: fg, fontSize: rankFont, fontWeight: FontWeight.w900, height: 1.0)),
-          SizedBox(height: width >= 34 ? 2 : 0.5),
-          Text(suit!, style: TextStyle(color: fg, fontSize: suitFont, height: 0.95)),
-        ],
-      ),
+      foregroundDecoration: lowest ? BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0xFFEF4444), width: 2)) : null,
+      child: Image.asset('assets/cards/$rank${suitFile[suit] ?? 'S'}.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
     );
   }
 }
@@ -386,6 +344,9 @@ class RoomGamePanel extends StatefulWidget {
   final int? selfUserId;
   final bool collapsed;
   final VoidCallback? onToggleCollapse;
+
+  /// Off in official rooms for anyone who is not staff.
+  final bool canStop;
   final void Function(String command) onCommand;
 
   const RoomGamePanel({
@@ -397,6 +358,7 @@ class RoomGamePanel extends StatefulWidget {
     this.collapsed = false,
     this.onToggleCollapse,
     required this.onCommand,
+    this.canStop = true,
   });
 
   @override
@@ -660,7 +622,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             const SizedBox(width: 3),
           ],
           _circleIc(Icons.keyboard_arrow_down_rounded, pal, widget.onToggleCollapse),
-          if (showStop) ...[
+          if (showStop && widget.canStop) ...[
             const SizedBox(width: 3),
             _circleIc(Icons.close_rounded, pal, () => widget.onCommand('!stop')),
           ],
@@ -1679,11 +1641,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     final players = (g['players'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const [];
     final bet = (g['bet'] is num) ? (g['bet'] as num).toInt() : 0;
     final pot = (g['pot'] is num) ? (g['pot'] as num).toInt() : 0;
-    final maxBalls = (g['ballsPerOver'] is num) ? (g['ballsPerOver'] as num).toInt() : 6;
-    final turnUid = g['turnUserId'];
+    final maxBalls = (g['maxBalls'] is num) ? (g['maxBalls'] as num).toInt() : 6;
     final me = players.where((p) => p['id'] == widget.selfUserId).firstOrNull;
     final canJoin = state == 'joining' && me == null;
-    final canBat = state == 'playing' && me != null && me['out'] != true && ((me['balls'] is num ? (me['balls'] as num).toInt() : 0) < maxBalls);
+    final batting = state == 'batting';
+    final canBat = batting && me != null && me['out'] != true && me['batted'] != true;
 
     return Container(
       color: pal.bg,
@@ -1696,7 +1658,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             secs: secs,
             totalSecs: _totalSecs,
             title: 'Cricket',
-            pill: g['isSuperOver'] == true ? 'Super Over' : (state == 'joining' ? 'Bet $bet' : 'Over $maxBalls balls'),
+            pill: g['isSuperOver'] == true ? 'Super Over' : (state == 'joining' ? 'Bet $bet' : 'Ball ${g['ball'] ?? 0}/$maxBalls'),
             meta: '${players.length} players · pot ${_fmtK(pot)}',
           ),
           const SizedBox(height: 6),
@@ -1715,7 +1677,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                   runSpacing: 6,
                   alignment: WrapAlignment.center,
                   children: players.map((p) {
-                    final isTurn = p['id'] == turnUid;
+                    final isTurn = batting && p['out'] != true && p['batted'] != true;
                     final isOut = p['out'] == true;
                     return Container(
                       width: 136,
@@ -1741,7 +1703,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${p['runs'] ?? 0} runs · ${p['balls'] ?? 0}/$maxBalls balls',
+                            '${p['runs'] ?? 0} runs · ${p['balls'] ?? 0}/$maxBalls balls${(p['lastShot'] ?? '') == '' ? '' : '\n${p['lastShot']}'}',
                             style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w700),
                           ),
                         ],
@@ -1763,12 +1725,12 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
               if (canJoin)
                 _tpPillBtn('Join Cricket ($bet)', _Mx.coral, () => widget.onCommand('!j'))
               else if (canBat)
-                _tpPillBtn('Swing Bat (!bat)', _Mx.coral, () => widget.onCommand('!bat'))
+                _tpPillBtn('🏏 Swing Bat', _Mx.coral, () => widget.onCommand('!bat'))
               else
                 Text(
                   state == 'joining'
                       ? 'Joined — waiting for toss…'
-                      : (g['turnName'] != null ? '⏳ ${g['turnName']} batting' : 'Match in progress'),
+                      : (me?['out'] == true ? 'You are out' : (me?['batted'] == true ? 'Shot played — next ball soon' : 'Match in progress')),
                   style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
             ],
