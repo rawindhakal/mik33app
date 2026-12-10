@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.18 (build 18) — 2026-12-10
+
+Beta 18 — chat holds your reading position with a jump-to-latest button, 20 small emoji packs, keyboard no longer covers the chat
+
 ## v1.0.0-beta.17 (build 17) — 2026-12-10
 
 Beta 17 — new profile screens, friend request fixes, natural card and win sounds, picture cards for J Q K only

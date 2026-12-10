@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.17",
-  "buildNumber": 17,
+  "version": "1.0.0-beta.18",
+  "buildNumber": 18,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T15:33:47.905Z",
-  "notes": "Beta 17 — new profile screens, friend request fixes, natural card and win sounds, picture cards for J Q K only",
-  "apkFilename": "mig33-v1.0.0-beta.17.apk",
-  "apkSize": 62754799,
-  "apkSha256": "31cbe8e65d7b6fe3d89f1bac5fb3d460896a717dc4f08e292359a317710a7cf1"
+  "releasedAt": "2026-12-10T15:46:59.497Z",
+  "notes": "Beta 18 — chat holds your reading position with a jump-to-latest button, 20 small emoji packs, keyboard no longer covers the chat",
+  "apkFilename": "mig33-v1.0.0-beta.18.apk",
+  "apkSize": 63182095,
+  "apkSha256": "c5f036e5bc87792fa4930e5dd9e76d15899bf352d0ffede2b65f312fe6b4805e"
 }
