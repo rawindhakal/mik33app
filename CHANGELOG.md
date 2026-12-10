@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.17 (build 17) — 2026-12-10
+
+Beta 17 — new profile screens, friend request fixes, natural card and win sounds, picture cards for J Q K only
+
 ## v1.0.0-beta.16 (build 16) — 2026-12-10
 
 Beta 16 — 20 animated Nepali sticker packs in migStore (web and Android), from 5 lakh migCredit

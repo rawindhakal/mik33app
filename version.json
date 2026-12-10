@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.16",
-  "buildNumber": 16,
+  "version": "1.0.0-beta.17",
+  "buildNumber": 17,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T15:11:18.762Z",
-  "notes": "Beta 16 — 20 animated Nepali sticker packs in migStore (web and Android), from 5 lakh migCredit",
-  "apkFilename": "mig33-v1.0.0-beta.16.apk",
-  "apkSize": 63200747,
-  "apkSha256": "aff4738a322efb52b14650876477f13c28f12ea60e3899919d796d1163843edc"
+  "releasedAt": "2026-12-10T15:33:47.905Z",
+  "notes": "Beta 17 — new profile screens, friend request fixes, natural card and win sounds, picture cards for J Q K only",
+  "apkFilename": "mig33-v1.0.0-beta.17.apk",
+  "apkSize": 62754799,
+  "apkSha256": "31cbe8e65d7b6fe3d89f1bac5fb3d460896a717dc4f08e292359a317710a7cf1"
 }
