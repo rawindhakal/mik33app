@@ -169,3 +169,8 @@
 - 20 free packs of small inline emojis (`scripts/gen-emojis.py`, 200 pictures), sent as `:pack_mood:` and drawn between text. Includes a cheeky bum pack.
 - Fixed the offline cache list still naming the five sounds removed in beta.17.
 - Not released yet. Not tried on a physical phone.
+
+### 2026-12-10 — Released v1.0.0-beta.18
+- Pre-release server backup: `/root/mik33-pre-beta18-20261210-154651.db` and `.tgz`.
+- Checked live: pages, emoji scripts and pictures load, 200 emojis on the server, APK checksum matches, pm2 online.
+- GitHub release creation hit a 503; created afterwards with `publish_release` from `scripts/sync.sh`.
