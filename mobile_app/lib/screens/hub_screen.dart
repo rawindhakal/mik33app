@@ -5,6 +5,8 @@ import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
 import '../widgets/buzz_social.dart';
 import '../widgets/photo_tools.dart';
+import '../widgets/stories.dart';
+import '../widgets/daily_cards.dart';
 import 'community_screens.dart';
 import 'store_screen.dart';
 
@@ -56,6 +58,19 @@ class _HubScreenState extends State<HubScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
         children: [
+          StoryRail(app: app),
+          const SizedBox(height: 8),
+          DailyCards(
+            app: app,
+            onOpenRewards: () {
+              app.storeInitialTab = 3;
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store & Rewards'), backgroundColor: acc.primary), body: StoreScreen(app: app)),
+              ));
+            },
+          ),
+          const SizedBox(height: 10),
+
           // Social Post Composer Card
           Container(
             padding: const EdgeInsets.all(12),

@@ -565,7 +565,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                 Text('☀️ DAILY ACTIVITY REWARDS · $_today',
                     style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
-                const Text('Earn up to 1,000,000 Coins Daily!',
+                Text('Earn up to $_dailyMax Coins Daily!',
                     style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 2),
                 Text('Claimed today: $_dailyClaimed / $_dailyMax 💳 · 🔥 $streakDays-day streak',
@@ -719,7 +719,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
 
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text("⚡ Today's Activity Missions (1,000,000 Coins)",
+            child: Text("⚡ Today's Activity Missions",
                 style: TextStyle(color: pal.ink, fontSize: 13.5, fontWeight: FontWeight.w900)),
           ),
           ..._missions.map((m) => missionCard(m)),

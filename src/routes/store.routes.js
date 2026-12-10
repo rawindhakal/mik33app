@@ -1,3 +1,4 @@
+import { pointsToday } from '../tournament.js';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -135,7 +136,7 @@ storeRouter.post('/gift', authRequired, writeLimiter, (req, res) => {
   res.json(result);
 });
 
-// --- Daily Activity Rewards (up to 1,000,000 coins/day) + Streak + Spin + Milestones ---
+// --- Daily Activity Rewards (about 1.1M coins/day) + Streak + Spin + Milestones ---
 const DAILY_MISSIONS = [
   { code: 'checkin',      title: 'Daily Check-In',     desc: 'Open mig33 and claim your daily coin drop',     target: 1,  reward: 50000,  xp: 30,  icon: '☀️' },
   { code: 'messages_5',   title: 'Chat Starter',       desc: 'Send 5 messages in chatrooms today',            target: 5,  reward: 75000,  xp: 40,  icon: '💬' },
@@ -144,6 +145,8 @@ const DAILY_MISSIONS = [
   { code: 'games_10',     title: 'High Roller',        desc: 'Play 10 Royale Battle or room game rounds',     target: 10, reward: 150000, xp: 100, icon: '🏆' },
   { code: 'gifts_1',      title: 'Gift Giver',         desc: 'Send 1 virtual gift in any room today',         target: 1,  reward: 100000, xp: 50,  icon: '🎁' },
   { code: 'buzz_1',       title: 'Buzz & Social',      desc: 'Post a Buzz or like 3 Buzz posts today',        target: 1,  reward: 100000, xp: 50,  icon: '⚡' },
+  { code: 'story_1',      title: 'Share a Story',      desc: 'Post a 24-hour story for your friends',         target: 1,  reward: 50000,  xp: 30,  icon: '📸' },
+  { code: 'tourney_3',    title: 'Play for Your Room', desc: 'Score 3 weekly tournament points today',        target: 3,  reward: 50000,  xp: 30,  icon: '🏟️' },
   { code: 'grand_chest',  title: 'Daily Grand Chest',  desc: 'Complete 5 daily activity missions today',      target: 5,  reward: 300000, xp: 200, icon: '👑' },
 ];
 
@@ -214,6 +217,8 @@ function todayProgress(userId) {
     games_10: gameLogs,
     gifts_1: gifts,
     buzz_1: buzzDone,
+    story_1: db.prepare("SELECT COUNT(*) c FROM stories WHERE user_id = ? AND date(created_at) = date('now')").get(userId).c,
+    tourney_3: pointsToday(userId),
   };
   const completedBaseCount = DAILY_MISSIONS
     .filter((m) => m.code !== 'grand_chest')
@@ -258,7 +263,7 @@ function todayProgress(userId) {
     return { ...m, progress, ready, done: ready, claimed };
   });
 
-  const dailyMax = DAILY_MISSIONS.reduce((s, m) => s + m.reward, 0); // 1,000,000
+  const dailyMax = DAILY_MISSIONS.reduce((s, m) => s + m.reward, 0); // 1,100,000
   const dailyClaimed = missions.filter((m) => m.claimed).reduce((s, m) => s + m.reward, 0);
   const readyCount = missions.filter((m) => m.ready).length
     + (streakClaimed ? 0 : 1)

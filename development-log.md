@@ -101,3 +101,9 @@
 - **New:** room hype reactions, `/poll` + `!vote`.
 - **Checks:** 26 server E2E checks on a throwaway DB; web checked in a 375px browser; Android `flutter analyze` clean and layouts checked with a temporary widget test (no emulator or device run).
 - **Before deploying:** confirm production nginx `client_max_body_size` is at least 3m; update Admin → Legal privacy text, which calls public messages ephemeral.
+
+### 2026-12-10 — Stories, streak/missions surfacing, room tournament (web + Android) — released as beta.12
+- **Stories:** `/api/stories`, photo or text, friends only, 24 h, view counts, owner or `content.moderate` can delete.
+- **Streaks/missions:** already existed in Store → Daily Rewards. Added a Home card and two missions (`story_1`, `tourney_3`, 50k each; daily max now 1.1M).
+- **Tournament:** `src/tournament.js`; weeks Monday–Sunday UTC; 1 point a round + 2 a win, 60/day per player per room; bots and private rooms excluded; top 3 rooms pay 100k/50k/25k to each player with 10+ points.
+- **Checks:** stories, mission claim and a dice-game score on a throwaway DB; weekly payout and daily cap by script; web viewed at 375px; Android analyze, layout smoke test and release build (not run on a device).

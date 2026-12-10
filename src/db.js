@@ -387,6 +387,30 @@ ensureColumn('messages', 'reply_to_text', "reply_to_text TEXT DEFAULT ''");
 ensureColumn('messages', 'image_url', "image_url TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'image_url', "image_url TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'audience', "audience TEXT DEFAULT 'public'");
+db.exec(`
+CREATE TABLE IF NOT EXISTS stories (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  image_url  TEXT NOT NULL DEFAULT '',
+  text       TEXT NOT NULL DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS story_views (
+  story_id INTEGER NOT NULL,
+  user_id  INTEGER NOT NULL,
+  PRIMARY KEY (story_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS room_points (
+  day     TEXT NOT NULL,
+  room_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  points  INTEGER NOT NULL DEFAULT 0,
+  wins    INTEGER NOT NULL DEFAULT 0,
+  plays   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, room_id, user_id)
+);
+`);
+
 db.exec(`CREATE TABLE IF NOT EXISTS buzz_comments (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   buzz_id    INTEGER NOT NULL REFERENCES buzz_feed(id) ON DELETE CASCADE,

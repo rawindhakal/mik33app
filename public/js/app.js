@@ -10,6 +10,7 @@ import { renderChats } from './views/chats.js';
 import { renderBuzz } from './views/buzz.js';
 import { renderMarket } from './views/market.js';
 import { renderLeaderboard } from './views/leaderboard.js';
+import { renderTournament } from './views/tournament.js';
 import { renderProfile, promptCompleteProfile } from './views/profile.js';
 import { renderNotifications, renderNotifSettings } from './views/notifications.js';
 import { renderNearby } from './views/nearby.js';
@@ -143,6 +144,7 @@ async function onAuthed(user) {
     legal_terms: renderTerms,
     legal_privacy: renderPrivacy,
     transfer: renderTransfer,
+    tournament: renderTournament,
     room: (elm, tab) => mountRoomView(elm, tab.room),
   };
   Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
@@ -196,6 +198,7 @@ const TAB_META = {
   legal_terms: ['legal_terms', '📜', 'Terms of Use', false],
   legal_privacy: ['legal_privacy', '🛡️', 'Privacy Policy', false],
   transfer: ['transfer', '💳', 'Transfer Credits', false],
+  tournament: ['tournament', '🏟️', 'Tournament', false],
 };
 
 export function openTab(type) {
@@ -396,6 +399,7 @@ function connectSocket() {
   socket.on('buzz:new', (item) => emit('buzz:new', item));
   socket.on('buzz:like', (d) => emit('buzz:like', d));
   socket.on('buzz:comment', (d) => emit('buzz:comment', d));
+  socket.on('story:new', (d) => emit('story:new', d));
 
   chatSocketHandlers(socket);
 }

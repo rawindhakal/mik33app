@@ -239,8 +239,8 @@ async function paintRewards(body) {
         </div>
       </div>
 
-      <!-- Daily Activity Missions (1,000,000 Coins Total) -->
-      <h4 class="rw-sec-hd">⚡ Today's Activity Missions (Total 1,000,000 Coins)</h4>
+      <!-- Daily Activity Missions -->
+      <h4 class="rw-sec-hd">⚡ Today's Activity Missions</h4>
       <div class="flex-col" style="margin-bottom:16px">
         ${(data.missions || []).map((m) => {
           const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));

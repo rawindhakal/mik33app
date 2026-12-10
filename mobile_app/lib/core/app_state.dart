@@ -97,6 +97,9 @@ class AppState extends ChangeNotifier {
   final _buzzCommentController = StreamController<int>.broadcast();
   Stream<int> get buzzCommented => _buzzCommentController.stream;
 
+  final _storyController = StreamController<void>.broadcast();
+  Stream<void> get storyPosted => _storyController.stream;
+
   void sendHype(int roomId, String emoji) => _socket?.emit('room:hype', {'roomId': roomId, 'emoji': emoji});
 
   void _announceDm(int fromId, String from, MigMessage msg) {
@@ -1148,6 +1151,8 @@ class AppState extends ChangeNotifier {
         if (activeChatRoomId != room.id) _announceDm(room.peerId ?? msg.userId ?? 0, room.name, msg);
       }
     });
+
+    socket.on('story:new', (_) => _storyController.add(null));
 
     socket.on('room:hype', (data) {
       if (data is Map && data['roomId'] is num) {

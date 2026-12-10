@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.11",
-  "buildNumber": 11,
+  "version": "1.0.0-beta.12",
+  "buildNumber": 12,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T08:57:41.823Z",
-  "notes": "Beta 11 — Chatroom and game redesign, room history, photo sharing in rooms/DMs/Buzz, Buzz comments and friends feed, most-active Peoples, DM top banner, role access control, polls and hype reactions",
-  "apkFilename": "mig33-v1.0.0-beta.11.apk",
-  "apkSize": 58481444,
-  "apkSha256": "32404201a78d8be94bb41cea3125a1553b39c85853433c0111a6cd141fd74a7d"
+  "releasedAt": "2026-12-10T09:14:32.781Z",
+  "notes": "Beta 12 — 24-hour stories for friends, daily streak card and new missions, weekly room-vs-room tournament",
+  "apkFilename": "mig33-v1.0.0-beta.12.apk",
+  "apkSize": 58661668,
+  "apkSha256": "77cd60ca8b6bf025042fe121de405d0f43191d2c32b5a232ba117a6385042cf4"
 }

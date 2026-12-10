@@ -15,6 +15,8 @@ import { bootChatBots } from './src/chatbots.js';
 import { securityHeaders, apiLimiter, writeLimiter, isAllowedOrigin } from './src/security.js';
 import { authRequired } from './src/middleware.js';
 import { saveImage, removePhoto } from './src/uploads.js';
+import { storiesRouter, pruneStories } from './src/routes/stories.routes.js';
+import { settleTournament } from './src/tournament.js';
 
 import { authRouter } from './src/routes/auth.routes.js';
 import { usersRouter } from './src/routes/users.routes.js';
@@ -82,6 +84,7 @@ app.use('/api/credits', creditsRouter);
 app.use('/api/store', storeRouter);
 app.use('/api/buzz', buzzRouter);
 app.use('/api/community', communityRouter);
+app.use('/api/stories', storiesRouter);
 
 // --- Separated Standalone Super Admin Panel (/admin) ------------------------
 app.get(['/admin', '/admin/*'], (_req, res) => {
@@ -152,11 +155,18 @@ bootChatBots();
 function pruneRoomHistory() {
   // Only messages written since history was introduced expire; older rows are left alone.
   const old = "created_at >= '2026-12-10' AND created_at < datetime('now','-30 days') AND room_id IN (SELECT id FROM rooms WHERE slug NOT LIKE 'dm-%')";
-  for (const m of db.prepare(`SELECT image_url FROM messages WHERE image_url != '' AND ${old}`).all()) removePhoto(m.image_url);
+  for (const m of db.prepare(`SELECT image_url FROM messages WHERE image_url != '' AND ${old} AND image_url NOT IN (SELECT image_url FROM buzz_feed UNION SELECT image_url FROM stories)`).all()) removePhoto(m.image_url);
   db.prepare(`DELETE FROM messages WHERE ${old}`).run();
 }
 pruneRoomHistory();
 setInterval(pruneRoomHistory, 6 * 3600 * 1000).unref();
+
+// Expired stories and last week's tournament prizes.
+function hourlyJobs() {
+  try { pruneStories(); settleTournament(); } catch (e) { console.error('[jobs]', e.message); }
+}
+hourlyJobs();
+setInterval(hourlyJobs, 3600 * 1000).unref();
 
 server.listen(config.port, () => {
   console.log(`\n  ⚡ mig33 running at http://localhost:${config.port}`);

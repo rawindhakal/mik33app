@@ -3,6 +3,7 @@
 // draw (20s, auto-draw on timeout). Ace is high, 2 is low, suits don't matter.
 // The lowest card each round is eliminated (ties redraw) until one remains.
 // The winner takes the pot minus a platform commission.
+import { addRoomPoints } from './tournament.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
@@ -294,6 +295,7 @@ function finish(roomId) {
         ON CONFLICT(user_id) DO UPDATE SET games = games + 1`).run(p.id);
     }
   }
+  for (const player of game.players.values()) addRoomPoints(roomId, player.id, player.id === winner.id);
   if (winner.id > 0) {
     db.prepare(`UPDATE lowcard_stats SET wins = wins + 1, won = won + ? WHERE user_id = ?`).run(take, winner.id);
   }

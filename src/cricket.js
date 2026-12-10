@@ -1,6 +1,7 @@
 // mig33 Cricket Game — 1-Over (6-Ball) multiplayer chatroom showdown!
 // Flow: /cricket [bet] -> !j to join (25s) -> each ball (1..6) players tap Bat or type !bat (12s, auto-bat on timeout)
 // Highest total runs wins the pot minus commission (ties play a 1-ball Super Over).
+import { addRoomPoints } from './tournament.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit, awardXp } from './leveling.js';
 import { isStaff } from './perms.js';
@@ -276,6 +277,7 @@ function resolveMatch(roomId) {
 
   for (const p of game.players.values()) {
     recordGameStat(p.id, 'cricket', p.id === winner.id, p.id === winner.id ? take : 0);
+    addRoomPoints(roomId, p.id, p.id === winner.id);
   }
 
   const board = [...game.players.values()]

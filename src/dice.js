@@ -1,6 +1,7 @@
 // Dice game — quick highest-roll betting game. /dice [bet] opens a game,
 // players join with !dj within the window, then everyone auto-rolls 2 dice;
 // the highest total wins the pot (ties reroll). Winnings minus platform commission.
+import { addRoomPoints } from './tournament.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
@@ -139,6 +140,7 @@ function finish(roomId, winner) {
         ON CONFLICT(user_id) DO UPDATE SET games = games + 1`).run(p.id);
     }
   }
+  for (const player of game.players.values()) addRoomPoints(roomId, player.id, player.id === winner.id);
   if (winner.id > 0) {
     db.prepare('UPDATE dice_stats SET wins = wins + 1, won = won + ? WHERE user_id = ?').run(take, winner.id);
   }
