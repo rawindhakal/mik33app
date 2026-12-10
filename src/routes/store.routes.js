@@ -6,6 +6,21 @@ import { addCredit, getCredit, awardXp } from '../leveling.js';
 import { postBuzz } from '../buzz.js';
 import { GIFTS, sendGiftDirect } from '../gifts.js';
 import { writeLimiter } from '../security.js';
+import { readFileSync } from 'node:fs';
+
+// Animated sticker packs, drawn by scripts/gen-stickers.py.
+export const STICKER_PACKS = JSON.parse(readFileSync(new URL('../stickers.json', import.meta.url), 'utf8'));
+
+// A message may carry one sticker and nothing else, and only from a pack the sender owns.
+export function stickerError(userId, content) {
+  if (!content.includes('[st:')) return null;
+  const match = content.match(/^\[st:([a-z]+)_(\d{1,2})\]$/);
+  const pack = match && STICKER_PACKS.find((p) => p.pack === match[1]);
+  if (!pack || !pack.items.some((i) => i.id === `${match[1]}_${match[2]}`)) return 'Unknown sticker';
+  const owned = db.prepare("SELECT 1 FROM user_items WHERE user_id = ? AND item_type = 'emote_pack' AND item_code = ?")
+    .get(userId, pack.code);
+  return owned ? null : `Get the ${pack.name} pack in migStore first`;
+}
 
 export const storeRouter = Router();
 
@@ -74,6 +89,7 @@ storeRouter.get('/catalog', authRequired, (req, res) => {
     frames: FRAMES,
     avatarItems: AVATAR_STORE_ITEMS,
     emotePacks: EMOTE_PACKS,
+    stickerPacks: STICKER_PACKS,
     gifts,
     owned,
     activeFrame: req.user.active_frame || '',
@@ -86,7 +102,7 @@ storeRouter.post('/buy', authRequired, writeLimiter, (req, res) => {
   let item = null;
   if (itemType === 'frame') item = FRAMES.find((x) => x.code === itemCode);
   else if (itemType === 'avatar_item') item = AVATAR_STORE_ITEMS.find((x) => x.code === itemCode);
-  else if (itemType === 'emote_pack') item = EMOTE_PACKS.find((x) => x.code === itemCode);
+  else if (itemType === 'emote_pack') item = [...EMOTE_PACKS, ...STICKER_PACKS].find((x) => x.code === itemCode);
   if (!item) return res.status(404).json({ error: 'Item not found' });
 
   const exists = db.prepare('SELECT 1 FROM user_items WHERE user_id = ? AND item_type = ? AND item_code = ?')

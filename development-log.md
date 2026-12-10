@@ -142,3 +142,9 @@
 - Back button asks before exiting.
 - Checks: web flows at 375px; Android analyze and tests. Sounds, vibration and the Android screens have not been run on a device.
 - Not deployed.
+
+### 2026-12-10 20:30 — 20 animated sticker packs in migStore
+- 200 original animated stickers (`scripts/gen-stickers.py` → `public/stickers/`, `src/stickers.json`), captions in Roman Nepali, 51–55 million migCredit a pack (owner asked for more than 50 million).
+- Sold under Store → Emotes (web) and Packs & Props (Android); sent from the Stickers tab in chat. The server rejects stickers from packs the sender has not bought.
+- Older app versions show a sticker as its text code.
+- Not deployed.

@@ -6,6 +6,7 @@ import { hydrateMessage } from './routes/messages.routes.js';
 import { can } from './perms.js';
 import { ownPhotoUrl } from './uploads.js';
 import { memberRole } from './routes/rooms.routes.js';
+import { stickerError } from './routes/store.routes.js';
 import { friendIdsOf } from './routes/friends.routes.js';
 import { handleLowcardCommand, ensureBigGameRunning } from './lowcard.js';
 import { handleEmote } from './emotes.js';
@@ -496,6 +497,8 @@ export function registerSocketHandlers(io) {
       const photo = ownPhotoUrl(imageUrl, userId);
       if (photo && /^[/!]/.test(content)) content = content.slice(1); // captions are never commands
       if (!content && !photo) return ack?.({ error: 'Empty message' });
+      const badSticker = stickerError(userId, content);
+      if (badSticker) return ack?.({ error: badSticker });
       roomId = Number(roomId);
 
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
@@ -573,7 +576,8 @@ export function registerSocketHandlers(io) {
       const info = db
         .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(roomId, userId, content, repId, repUser, repText, photo);
-      const preview = content || '📷 Photo';
+      // Alerts and DM popups show words, not the sticker token.
+      const preview = content.startsWith('[st:') ? '🎭 Sticker' : content || '📷 Photo';
       const hydrated = hydrateMessage(info.lastInsertRowid);
       if (hydrated && !isDm) {
         hydrated.syncSeq = nextSyncSeq();
@@ -625,8 +629,8 @@ export function registerSocketHandlers(io) {
               fromName: u.username,
               roomId,
               roomName: room.name,
-              snippet: content.slice(0, 80),
-              message: `↩️ @${u.username} replied to you in ${room.name}: "${content.slice(0, 70)}"`,
+              snippet: preview.slice(0, 80),
+              message: `↩️ @${u.username} replied to you in ${room.name}: "${preview.slice(0, 70)}"`,
             });
           }
         }

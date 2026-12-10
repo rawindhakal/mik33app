@@ -1,4 +1,5 @@
 import 'fx.dart';
+import '../widgets/stickers.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -1317,7 +1318,7 @@ class AppState extends ChangeNotifier {
                 roomId: msg.roomId,
                 senderId: msg.userId ?? sess.room.peerId ?? 0,
                 senderName: senderName,
-                text: msg.content,
+                text: stickerText(msg.content),
               );
               if (activeChatRoomId != msg.roomId) {
                 _announceDm(msg.userId ?? sess.room.peerId ?? 0, senderName, msg);

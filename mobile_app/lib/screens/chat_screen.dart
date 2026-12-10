@@ -1,3 +1,4 @@
+import '../widgets/stickers.dart';
 import '../widgets/photo_tools.dart';
 import '../widgets/emote_sheet.dart';
 import 'dart:async';
@@ -206,7 +207,7 @@ class _ChatScreenState extends State<ChatScreen> {
       replyPayload = {
         'id': r.id,
         'username': rUser,
-        'text': r.content.length > 140 ? r.content.substring(0, 140) : r.content,
+        'text': stickerText(r.content.length > 140 ? r.content.substring(0, 140) : r.content),
       };
     }
     if (overrideText == null) {
@@ -230,13 +231,20 @@ class _ChatScreenState extends State<ChatScreen> {
 
   // Stays open so several emoticons can be picked; closes with Done, a swipe or a tap outside.
   void _showEmotePicker() {
+    final catalog = widget.app.api.get('/store/catalog');
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
       barrierColor: Colors.black26,
       backgroundColor: MigPalette.of(context).card,
-      builder: (_) => EmoteSheet(
+      isScrollControlled: true,
+      builder: (sheet) => EmoteSheet(
         emotes: _quickEmotes,
+        catalog: catalog,
+        onSticker: (token) {
+          Navigator.pop(sheet);
+          _send(token);
+        },
         onPick: (e) {
           _inputCtrl.text = '${_inputCtrl.text}${_inputCtrl.text.isEmpty ? '' : ' '}$e ';
           _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: _inputCtrl.text.length));
@@ -463,7 +471,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 2, bottom: 8),
                   child: Text(
-                    m.content,
+                    stickerText(m.content),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: pal.muted, fontSize: 12),
@@ -1133,7 +1141,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 style: const TextStyle(color: MigColors.brand, fontSize: 11.5, fontWeight: FontWeight.w800),
                               ),
                               Text(
-                                _replyingTo!.content,
+                                stickerText(_replyingTo!.content),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(color: pal.muted, fontSize: 12),
@@ -1580,7 +1588,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   border: const Border(left: BorderSide(color: MigColors.brand, width: 2.5)),
                 ),
                 child: Text(
-                  '↩️ @${m.replyToUser}: ${m.replyToText}',
+                  '↩️ @${m.replyToUser}: ${stickerText(m.replyToText)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w600),
@@ -1613,6 +1621,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       text: 'message deleted',
                       style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic),
                     )
+                  else if (stickerId(m.content) != null)
+                    WidgetSpan(child: StickerImage(stickerId(m.content)!))
                   else if (isBetTable)
                     TextSpan(
                       text: _formatEmotes(m.content),

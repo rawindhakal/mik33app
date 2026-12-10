@@ -1,0 +1,962 @@
+[
+ {
+  "code": "st_balen",
+  "pack": "balen",
+  "name": "Balen Mode",
+  "price": 55000000,
+  "items": [
+   {
+    "id": "balen_1",
+    "label": "Balen Dai!"
+   },
+   {
+    "id": "balen_2",
+    "label": "Kaam kura"
+   },
+   {
+    "id": "balen_3",
+    "label": "Swag nai arkai"
+   },
+   {
+    "id": "balen_4",
+    "label": "Dherai bhayo!"
+   },
+   {
+    "id": "balen_5",
+    "label": "Namaste hai"
+   },
+   {
+    "id": "balen_6",
+    "label": "Hmm..."
+   },
+   {
+    "id": "balen_7",
+    "label": "Dami cha!"
+   },
+   {
+    "id": "balen_8",
+    "label": "Ktm ko maya"
+   },
+   {
+    "id": "balen_9",
+    "label": "Hera hai ta"
+   },
+   {
+    "id": "balen_10",
+    "label": "Jitiyo!"
+   }
+  ]
+ },
+ {
+  "code": "st_dozer",
+  "pack": "dozer",
+  "name": "Dozer Squad",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "dozer_1",
+    "label": "Dozer aayo!"
+   },
+   {
+    "id": "dozer_2",
+    "label": "Saaf garau"
+   },
+   {
+    "id": "dozer_3",
+    "label": "Bhaag bhaag!"
+   },
+   {
+    "id": "dozer_4",
+    "label": "Kina darayeu?"
+   },
+   {
+    "id": "dozer_5",
+    "label": "Good morning"
+   },
+   {
+    "id": "dozer_6",
+    "label": "Thakiyo yar"
+   },
+   {
+    "id": "dozer_7",
+    "label": "Maya garchu"
+   },
+   {
+    "id": "dozer_8",
+    "label": "Kaam suru!"
+   },
+   {
+    "id": "dozer_9",
+    "label": "Sorry hai"
+   },
+   {
+    "id": "dozer_10",
+    "label": "Party time"
+   }
+  ]
+ },
+ {
+  "code": "st_netaji",
+  "pack": "netaji",
+  "name": "Neta Ji",
+  "price": 54000000,
+  "items": [
+   {
+    "id": "netaji_1",
+    "label": "Bholi huncha!"
+   },
+   {
+    "id": "netaji_2",
+    "label": "Vote dinus!"
+   },
+   {
+    "id": "netaji_3",
+    "label": "Aashwasan!"
+   },
+   {
+    "id": "netaji_4",
+    "label": "Bikas aaudaicha"
+   },
+   {
+    "id": "netaji_5",
+    "label": "Ma ta sewak"
+   },
+   {
+    "id": "netaji_6",
+    "label": "Commission?"
+   },
+   {
+    "id": "netaji_7",
+    "label": "Bhashan time"
+   },
+   {
+    "id": "netaji_8",
+    "label": "Ke bhaneko?"
+   },
+   {
+    "id": "netaji_9",
+    "label": "Rail aaudaicha"
+   },
+   {
+    "id": "netaji_10",
+    "label": "Maile garya ho"
+   }
+  ]
+ },
+ {
+  "code": "st_kursi",
+  "pack": "kursi",
+  "name": "Kursi Khel",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "kursi_1",
+    "label": "Kursi mero!"
+   },
+   {
+    "id": "kursi_2",
+    "label": "Chhodinna!"
+   },
+   {
+    "id": "kursi_3",
+    "label": "Basnus na"
+   },
+   {
+    "id": "kursi_4",
+    "label": "Gathbandhan"
+   },
+   {
+    "id": "kursi_5",
+    "label": "Sarkar dhalyo"
+   },
+   {
+    "id": "kursi_6",
+    "label": "Naya sarkar"
+   },
+   {
+    "id": "kursi_7",
+    "label": "Palo mero"
+   },
+   {
+    "id": "kursi_8",
+    "label": "Bhaag lagau"
+   },
+   {
+    "id": "kursi_9",
+    "label": "Roi roi"
+   },
+   {
+    "id": "kursi_10",
+    "label": "Aram gardai"
+   }
+  ]
+ },
+ {
+  "code": "st_chunab",
+  "pack": "chunab",
+  "name": "Chunab Fever",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "chunab_1",
+    "label": "Vote halyau?"
+   },
+   {
+    "id": "chunab_2",
+    "label": "Mat mero hak"
+   },
+   {
+    "id": "chunab_3",
+    "label": "Jitincha!"
+   },
+   {
+    "id": "chunab_4",
+    "label": "Haryo ni!"
+   },
+   {
+    "id": "chunab_5",
+    "label": "Ganti suru"
+   },
+   {
+    "id": "chunab_6",
+    "label": "Soch ra vote"
+   },
+   {
+    "id": "chunab_7",
+    "label": "Paisa chaina"
+   },
+   {
+    "id": "chunab_8",
+    "label": "Naya anuhar"
+   },
+   {
+    "id": "chunab_9",
+    "label": "Aajai ho?"
+   },
+   {
+    "id": "chunab_10",
+    "label": "Badhai cha!"
+   }
+  ]
+ },
+ {
+  "code": "st_himal",
+  "pack": "himal",
+  "name": "Himal Pride",
+  "price": 52000000,
+  "items": [
+   {
+    "id": "himal_1",
+    "label": "Jay Nepal!"
+   },
+   {
+    "id": "himal_2",
+    "label": "Ramro desh"
+   },
+   {
+    "id": "himal_3",
+    "label": "Chiso cha"
+   },
+   {
+    "id": "himal_4",
+    "label": "Aghi badhau"
+   },
+   {
+    "id": "himal_5",
+    "label": "Ghar samjhe"
+   },
+   {
+    "id": "himal_6",
+    "label": "Shanti"
+   },
+   {
+    "id": "himal_7",
+    "label": "Uthaan!"
+   },
+   {
+    "id": "himal_8",
+    "label": "Good morning"
+   },
+   {
+    "id": "himal_9",
+    "label": "Wah!"
+   },
+   {
+    "id": "himal_10",
+    "label": "Hamro Nepal"
+   }
+  ]
+ },
+ {
+  "code": "st_chiya",
+  "pack": "chiya",
+  "name": "Chiya Guff",
+  "price": 51000000,
+  "items": [
+   {
+    "id": "chiya_1",
+    "label": "Chiya khau?"
+   },
+   {
+    "id": "chiya_2",
+    "label": "Guff suru!"
+   },
+   {
+    "id": "chiya_3",
+    "label": "Ek cup aru"
+   },
+   {
+    "id": "chiya_4",
+    "label": "Tato cha!"
+   },
+   {
+    "id": "chiya_5",
+    "label": "Paisa timro"
+   },
+   {
+    "id": "chiya_6",
+    "label": "Nidra bhagyo"
+   },
+   {
+    "id": "chiya_7",
+    "label": "Maya ko chiya"
+   },
+   {
+    "id": "chiya_8",
+    "label": "Chiso bhayo"
+   },
+   {
+    "id": "chiya_9",
+    "label": "Tension free"
+   },
+   {
+    "id": "chiya_10",
+    "label": "Aaija na"
+   }
+  ]
+ },
+ {
+  "code": "st_momo",
+  "pack": "momo",
+  "name": "Momo Mania",
+  "price": 52000000,
+  "items": [
+   {
+    "id": "momo_1",
+    "label": "Momo khane?"
+   },
+   {
+    "id": "momo_2",
+    "label": "Bhok lagyo!"
+   },
+   {
+    "id": "momo_3",
+    "label": "Jhol ko maya"
+   },
+   {
+    "id": "momo_4",
+    "label": "Piro bhayo!"
+   },
+   {
+    "id": "momo_5",
+    "label": "Ek plate aru"
+   },
+   {
+    "id": "momo_6",
+    "label": "Treat deu na"
+   },
+   {
+    "id": "momo_7",
+    "label": "Mitho cha!"
+   },
+   {
+    "id": "momo_8",
+    "label": "Diet bholi"
+   },
+   {
+    "id": "momo_9",
+    "label": "Sakiyo ni"
+   },
+   {
+    "id": "momo_10",
+    "label": "Momo is life"
+   }
+  ]
+ },
+ {
+  "code": "st_dashain",
+  "pack": "dashain",
+  "name": "Dashain Tihar",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "dashain_1",
+    "label": "Shubha Dashain"
+   },
+   {
+    "id": "dashain_2",
+    "label": "Happy Tihar"
+   },
+   {
+    "id": "dashain_3",
+    "label": "Dakshina deu"
+   },
+   {
+    "id": "dashain_4",
+    "label": "Deusi re!"
+   },
+   {
+    "id": "dashain_5",
+    "label": "Bhailo!"
+   },
+   {
+    "id": "dashain_6",
+    "label": "Tika lagau"
+   },
+   {
+    "id": "dashain_7",
+    "label": "Ghar aaija"
+   },
+   {
+    "id": "dashain_8",
+    "label": "Ashirwad"
+   },
+   {
+    "id": "dashain_9",
+    "label": "Chhakka panja"
+   },
+   {
+    "id": "dashain_10",
+    "label": "Khasi khana"
+   }
+  ]
+ },
+ {
+  "code": "st_yeti",
+  "pack": "yeti",
+  "name": "Yeti Vibes",
+  "price": 52000000,
+  "items": [
+   {
+    "id": "yeti_1",
+    "label": "Namaste!"
+   },
+   {
+    "id": "yeti_2",
+    "label": "Jado bhayo"
+   },
+   {
+    "id": "yeti_3",
+    "label": "Dherai thaye"
+   },
+   {
+    "id": "yeti_4",
+    "label": "Yeti hasyo"
+   },
+   {
+    "id": "yeti_5",
+    "label": "Rish uthyo"
+   },
+   {
+    "id": "yeti_6",
+    "label": "Aww!"
+   },
+   {
+    "id": "yeti_7",
+    "label": "K ho yo?"
+   },
+   {
+    "id": "yeti_8",
+    "label": "Chill gara"
+   },
+   {
+    "id": "yeti_9",
+    "label": "Miss you"
+   },
+   {
+    "id": "yeti_10",
+    "label": "Hunchha ni"
+   }
+  ]
+ },
+ {
+  "code": "st_gaida",
+  "pack": "gaida",
+  "name": "Gaida Gang",
+  "price": 52000000,
+  "items": [
+   {
+    "id": "gaida_1",
+    "label": "Gaida aayo"
+   },
+   {
+    "id": "gaida_2",
+    "label": "Hat tyaha!"
+   },
+   {
+    "id": "gaida_3",
+    "label": "Dami yar!"
+   },
+   {
+    "id": "gaida_4",
+    "label": "Ma busy chu"
+   },
+   {
+    "id": "gaida_5",
+    "label": "Haina hola"
+   },
+   {
+    "id": "gaida_6",
+    "label": "Love you"
+   },
+   {
+    "id": "gaida_7",
+    "label": "Maaf gara"
+   },
+   {
+    "id": "gaida_8",
+    "label": "Ohho!"
+   },
+   {
+    "id": "gaida_9",
+    "label": "Thikai cha"
+   },
+   {
+    "id": "gaida_10",
+    "label": "Chitwan chalau"
+   }
+  ]
+ },
+ {
+  "code": "st_kathmandu",
+  "pack": "kathmandu",
+  "name": "Kathmandu Life",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "kathmandu_1",
+    "label": "Jam ma chu!"
+   },
+   {
+    "id": "kathmandu_2",
+    "label": "Aaudai chu"
+   },
+   {
+    "id": "kathmandu_3",
+    "label": "5 min ma"
+   },
+   {
+    "id": "kathmandu_4",
+    "label": "Seat chaina"
+   },
+   {
+    "id": "kathmandu_5",
+    "label": "Dhulo dhulo"
+   },
+   {
+    "id": "kathmandu_6",
+    "label": "Pani aayena"
+   },
+   {
+    "id": "kathmandu_7",
+    "label": "Bholi bhetau"
+   },
+   {
+    "id": "kathmandu_8",
+    "label": "Bhada tira"
+   },
+   {
+    "id": "kathmandu_9",
+    "label": "Ghumna jaau"
+   },
+   {
+    "id": "kathmandu_10",
+    "label": "Sutna pugyo"
+   }
+  ]
+ },
+ {
+  "code": "st_bidesh",
+  "pack": "bidesh",
+  "name": "Bidesh Diary",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "bidesh_1",
+    "label": "Visa aayo!"
+   },
+   {
+    "id": "bidesh_2",
+    "label": "Bidesh gaye"
+   },
+   {
+    "id": "bidesh_3",
+    "label": "Ghar farkiye"
+   },
+   {
+    "id": "bidesh_4",
+    "label": "Remit pathaye"
+   },
+   {
+    "id": "bidesh_5",
+    "label": "Aama miss u"
+   },
+   {
+    "id": "bidesh_6",
+    "label": "Dubai bata"
+   },
+   {
+    "id": "bidesh_7",
+    "label": "Duty ma chu"
+   },
+   {
+    "id": "bidesh_8",
+    "label": "IELTS tension"
+   },
+   {
+    "id": "bidesh_9",
+    "label": "Chitti aayo"
+   },
+   {
+    "id": "bidesh_10",
+    "label": "Pheri bhetum"
+   }
+  ]
+ },
+ {
+  "code": "st_cricket",
+  "pack": "cricket",
+  "name": "Cricket Rhinos",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "cricket_1",
+    "label": "Chhakka!"
+   },
+   {
+    "id": "cricket_2",
+    "label": "Out bhayo!"
+   },
+   {
+    "id": "cricket_3",
+    "label": "Rhinos jindabad"
+   },
+   {
+    "id": "cricket_4",
+    "label": "Catch chhutyo"
+   },
+   {
+    "id": "cricket_5",
+    "label": "Howzat!"
+   },
+   {
+    "id": "cricket_6",
+    "label": "Last over!"
+   },
+   {
+    "id": "cricket_7",
+    "label": "Jityo Nepal!"
+   },
+   {
+    "id": "cricket_8",
+    "label": "Chauka!"
+   },
+   {
+    "id": "cricket_9",
+    "label": "Umpire ke ho"
+   },
+   {
+    "id": "cricket_10",
+    "label": "Match herne?"
+   }
+  ]
+ },
+ {
+  "code": "st_dosti",
+  "pack": "dosti",
+  "name": "Nepal India Dosti",
+  "price": 52000000,
+  "items": [
+   {
+    "id": "dosti_1",
+    "label": "Namaste bhai"
+   },
+   {
+    "id": "dosti_2",
+    "label": "Chai pi lo"
+   },
+   {
+    "id": "dosti_3",
+    "label": "Kya baat hai!"
+   },
+   {
+    "id": "dosti_4",
+    "label": "Arre yaar"
+   },
+   {
+    "id": "dosti_5",
+    "label": "Mast hai"
+   },
+   {
+    "id": "dosti_6",
+    "label": "Chalo ghumne"
+   },
+   {
+    "id": "dosti_7",
+    "label": "Dosti pakki"
+   },
+   {
+    "id": "dosti_8",
+    "label": "Tension nako"
+   },
+   {
+    "id": "dosti_9",
+    "label": "Match dekhein?"
+   },
+   {
+    "id": "dosti_10",
+    "label": "Phir milenge"
+   }
+  ]
+ },
+ {
+  "code": "st_filmy",
+  "pack": "filmy",
+  "name": "Filmy Drama",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "filmy_1",
+    "label": "Nahiii!"
+   },
+   {
+    "id": "filmy_2",
+    "label": "Hawww!"
+   },
+   {
+    "id": "filmy_3",
+    "label": "Nakhra nagar"
+   },
+   {
+    "id": "filmy_4",
+    "label": "Hero aayo"
+   },
+   {
+    "id": "filmy_5",
+    "label": "Hmph!"
+   },
+   {
+    "id": "filmy_6",
+    "label": "Queen hu ma"
+   },
+   {
+    "id": "filmy_7",
+    "label": "Gossip sunau"
+   },
+   {
+    "id": "filmy_8",
+    "label": "Laaj lagyo"
+   },
+   {
+    "id": "filmy_9",
+    "label": "Dhoka diyo"
+   },
+   {
+    "id": "filmy_10",
+    "label": "Ghar ma sodha"
+   }
+  ]
+ },
+ {
+  "code": "st_maya",
+  "pack": "maya",
+  "name": "Maya Pirim",
+  "price": 52000000,
+  "items": [
+   {
+    "id": "maya_1",
+    "label": "Maya garchu"
+   },
+   {
+    "id": "maya_2",
+    "label": "Miss gareko"
+   },
+   {
+    "id": "maya_3",
+    "label": "Timi matra"
+   },
+   {
+    "id": "maya_4",
+    "label": "Rishayeu?"
+   },
+   {
+    "id": "maya_5",
+    "label": "Sorry kanchi"
+   },
+   {
+    "id": "maya_6",
+    "label": "Bhetna aau"
+   },
+   {
+    "id": "maya_7",
+    "label": "Good night"
+   },
+   {
+    "id": "maya_8",
+    "label": "Jaan!"
+   },
+   {
+    "id": "maya_9",
+    "label": "Breakup bhayo"
+   },
+   {
+    "id": "maya_10",
+    "label": "Single nai thik"
+   }
+  ]
+ },
+ {
+  "code": "st_padhai",
+  "pack": "padhai",
+  "name": "Exam Tension",
+  "price": 52000000,
+  "items": [
+   {
+    "id": "padhai_1",
+    "label": "Exam aayo!"
+   },
+   {
+    "id": "padhai_2",
+    "label": "Padhdai chu"
+   },
+   {
+    "id": "padhai_3",
+    "label": "Fail bhaiyo"
+   },
+   {
+    "id": "padhai_4",
+    "label": "Pass bhaye!"
+   },
+   {
+    "id": "padhai_5",
+    "label": "Chit cha?"
+   },
+   {
+    "id": "padhai_6",
+    "label": "Dimag gayo"
+   },
+   {
+    "id": "padhai_7",
+    "label": "Bholi padhchu"
+   },
+   {
+    "id": "padhai_8",
+    "label": "Sir aaye!"
+   },
+   {
+    "id": "padhai_9",
+    "label": "Topper ho ma"
+   },
+   {
+    "id": "padhai_10",
+    "label": "Note pathau"
+   }
+  ]
+ },
+ {
+  "code": "st_tikhoboli",
+  "pack": "tikhoboli",
+  "name": "Tikho Boli (cheeky)",
+  "price": 54000000,
+  "items": [
+   {
+    "id": "tikhoboli_1",
+    "label": "Gadha!"
+   },
+   {
+    "id": "tikhoboli_2",
+    "label": "Pagal ho?"
+   },
+   {
+    "id": "tikhoboli_3",
+    "label": "Bhaag yaha!"
+   },
+   {
+    "id": "tikhoboli_4",
+    "label": "Chup lag!"
+   },
+   {
+    "id": "tikhoboli_5",
+    "label": "Khattam!"
+   },
+   {
+    "id": "tikhoboli_6",
+    "label": "Bakwaas!"
+   },
+   {
+    "id": "tikhoboli_7",
+    "label": "Hawa kura"
+   },
+   {
+    "id": "tikhoboli_8",
+    "label": "Dimag nakha"
+   },
+   {
+    "id": "tikhoboli_9",
+    "label": "Ja na ja!"
+   },
+   {
+    "id": "tikhoboli_10",
+    "label": "Lattu!"
+   }
+  ]
+ },
+ {
+  "code": "st_gandha",
+  "pack": "gandha",
+  "name": "Gandha Jokes",
+  "price": 53000000,
+  "items": [
+   {
+    "id": "gandha_1",
+    "label": "Haga!"
+   },
+   {
+    "id": "gandha_2",
+    "label": "Chhyaa!"
+   },
+   {
+    "id": "gandha_3",
+    "label": "Kasle paadyo?"
+   },
+   {
+    "id": "gandha_4",
+    "label": "Gandha manche"
+   },
+   {
+    "id": "gandha_5",
+    "label": "Toilet ma chu"
+   },
+   {
+    "id": "gandha_6",
+    "label": "Pet kharab"
+   },
+   {
+    "id": "gandha_7",
+    "label": "Nuhaunu parcha"
+   },
+   {
+    "id": "gandha_8",
+    "label": "Ma haina!"
+   },
+   {
+    "id": "gandha_9",
+    "label": "Thukka!"
+   },
+   {
+    "id": "gandha_10",
+    "label": "Bhayankar!"
+   }
+  ]
+ }
+]

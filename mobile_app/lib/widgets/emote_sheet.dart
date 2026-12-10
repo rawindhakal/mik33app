@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import 'stickers.dart';
 
 /// Emoticon and emoji tabs. Picking does not close the sheet.
 class EmoteSheet extends StatelessWidget {
   final List<String> emotes;
   final ValueChanged<String> onPick;
-  const EmoteSheet({super.key, required this.emotes, required this.onPick});
+  final Future<dynamic> catalog;
+  final ValueChanged<String> onSticker;
+  const EmoteSheet({super.key, required this.emotes, required this.onPick, required this.catalog, required this.onSticker});
 
   static const _emoji = [
     '😀', '😁', '😂', '🤣', '😊', '😇', '🥰', '😍', '😘', '😜', '🤪', '😎', '🥳', '🤩', '🤔', '🤭',
@@ -34,20 +37,21 @@ class EmoteSheet extends StatelessWidget {
           ),
         );
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: SizedBox(
-        height: 300,
+        height: 340,
         child: Column(
           children: [
             Row(
               children: [
-                const Expanded(child: TabBar(tabs: [Tab(text: 'Emoji'), Tab(text: 'Classic'), Tab(text: 'Shortcuts')])),
+                const Expanded(child: TabBar(isScrollable: true, tabs: [Tab(text: 'Stickers'), Tab(text: 'Emoji'), Tab(text: 'Classic'), Tab(text: 'Shortcuts')])),
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
               ],
             ),
             Expanded(
               child: TabBarView(
                 children: [
+                  StickerPicker(catalog: catalog, onSend: onSticker),
                   grid(_emoji),
                   grid(emotes.where((e) => !text.contains(e)).toList()),
                   grid(text),

@@ -5,6 +5,7 @@ import { State, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, toast } from '../ui.js';
 import { mountAvatarMaker } from '../avatar-maker.js';
+import { stickerUrl } from '../stickers.js';
 
 let container = null;
 let storeTab = 'rewards';
@@ -149,6 +150,18 @@ function paintEmotes(body) {
               : `<button class="btn-primary btn-sm" data-buy-type="emote_pack" data-buy-code="${p.code}" style="width:100%">Unlock Pack · ${p.price}</button>`}
           </div>`;
       }).join('')}
+    </div>
+    <h3 style="margin:18px 0 10px">Animated sticker packs</h3>
+    <div class="grid">
+      ${(catalog.stickerPacks || []).map((p) => `
+        <div class="card" style="text-align:center">
+          <div class="st-preview">${p.items.slice(0, 4).map((i) => `<img src="${stickerUrl(i.id)}" alt="${esc(i.label)}" loading="lazy"/>`).join('')}</div>
+          <h3>${esc(p.name)}</h3>
+          <div class="muted" style="font-size:12px;margin-bottom:10px">${p.items.length} stickers · 💳 ${p.price.toLocaleString('en-US')}</div>
+          ${owned.has(p.code)
+            ? '<button class="btn-ok btn-sm" disabled style="width:100%">Available in Chat</button>'
+            : `<button class="btn-primary btn-sm" data-buy-type="emote_pack" data-buy-code="${p.code}" style="width:100%">Buy Pack · ${p.price.toLocaleString('en-US')}</button>`}
+        </div>`).join('')}
     </div>`;
   wireBuyAndEquip(body);
 }

@@ -23,6 +23,7 @@ import { renderAvatarMakerScreen } from './views/avatar-screen.js';
 import { renderTerms, renderPrivacy } from './views/legal.js';
 import { renderTransfer } from './views/transfer.js';
 import { fx } from './fx.js';
+import { stickerText } from './stickers.js';
 import { initBackGuard } from './back.js';
 import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms } from './views/chat.js';
 import { viewUser } from './views/usermodal.js';
@@ -438,7 +439,7 @@ function showOfflineDMs(list) {
           <div class="card" style="padding:10px">
             <div class="row-between"><b>@${esc(m.from || 'someone')}</b>
               <button class="btn-primary btn-sm" data-open="${m.senderId}">Open chat</button></div>
-            <div style="margin-top:4px">${esc(m.content)}</div>
+            <div style="margin-top:4px">${esc(stickerText(m.content))}</div>
           </div>`).join('')}
       </div>
       <div class="row" style="margin-top:12px"><button class="btn-ghost" data-close style="flex:1">Close</button></div>

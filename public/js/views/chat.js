@@ -1,4 +1,5 @@
 import { fx, isMyWin } from '../fx.js';
+import { stickerText } from '../stickers.js';
 import { api } from '../api.js';
 import { State } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -381,7 +382,12 @@ export function mountRoomView(root, room) {
       input.value = (input.value ? input.value + ' ' : '') + code + ' ';
       // Don't pop the phone keyboard over the picker.
       if (matchMedia('(pointer: fine)').matches) input.focus();
-    }, State.ownedEmotePacks || []);
+    }, State.ownedEmotePacks || [], (token) => {
+      const replyTo = view.replyTo ? { ...view.replyTo } : null;
+      clearReply(view);
+      view.pinnedToBottom = true;
+      sendRaw(room.id, token, replyTo);
+    });
   };
 
   // Gifts live in the room header, out of the message box.
@@ -433,7 +439,7 @@ function isReplyableUserMessage(m) {
 function setReplyTo(view, m) {
   if (!view || !isReplyableUserMessage(m)) return;
   const author = m.username || 'user';
-  view.replyTo = { id: m.id, username: author, text: String(m.content || '').slice(0, 140) };
+  view.replyTo = { id: m.id, username: author, text: stickerText(m.content).slice(0, 140) };
   const bar = view.replyBarEl;
   if (!bar) return;
   bar.classList.remove('hidden');
@@ -723,7 +729,7 @@ function openMessageSheet(m, view) {
       <div class="mx-msg-sheet">
         <div class="mx-ms-head">
           <b>@${esc(author)}</b>
-          <span class="mx-ms-snip">${esc(String(m.content || '').slice(0, 90))}</span>
+          <span class="mx-ms-snip">${esc(stickerText(m.content).slice(0, 90))}</span>
         </div>
         <div class="mx-ms-reacts">
           ${REACTIONS.map((e) => `<button type="button" class="mx-ms-em" data-ms-em="${e}">${e}</button>`).join('')}
@@ -837,7 +843,7 @@ function messageNode(m) {
   const filteredCls = isActivity && gameChatFilter === 'results' ? 'filtered-out' : '';
   const gaHiddenCls = isGaBot && !gaChatMsgsEnabled() ? 'ga-hidden' : '';
   const replyHtml = m.replyTo?.username
-    ? `<div class="msg-reply-quote"><span class="mrq-ic">↩️</span><b>@${esc(m.replyTo.username)}</b>: <span>${esc(m.replyTo.text || '')}</span></div>`
+    ? `<div class="msg-reply-quote"><span class="mrq-ic">↩️</span><b>@${esc(m.replyTo.username)}</b>: <span>${esc(stickerText(m.replyTo.text))}</span></div>`
     : '';
   const canLongPress = isReplyableUserMessage(m);
   const authorCls = isBetTable ? 'uname u-bot mx-bet-bot' : `uname ${cls}`;
@@ -1052,7 +1058,7 @@ const pendingDm = new Map();
 function notifyDm(room, message) {
   dmBanner({
     from: message.username || room.name,
-    text: message.content,
+    text: stickerText(message.content),
     onOpen: () => openRoomTab(room, { activate: true }),
   });
 }

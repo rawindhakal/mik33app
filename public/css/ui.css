@@ -152,3 +152,19 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto
 .pa-swatches { display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 2px; }
 .pa-swatch { width: 46px; height: 46px; border-radius: 50%; border: 3px solid transparent; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); cursor: pointer; }
 .pa-swatch.on { border-color: var(--accent, #0ea5e9); transform: scale(1.08); }
+
+/* ---------- Stickers ---------- */
+.st-img { display: block; width: 128px; height: 128px; object-fit: contain; }
+.emote-grid.is-stickers { display: block !important; }
+.st-packs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.st-pack { position: relative; flex: 0 0 auto; width: 50px; height: 50px; padding: 2px; border-radius: 12px; border: 2px solid transparent; background: rgba(100, 116, 139, .1); cursor: pointer; }
+.st-pack.on { border-color: var(--accent, #0ea5e9); }
+.st-pack img, .st-cell img { width: 100%; height: 100%; object-fit: contain; }
+.st-pack i { position: absolute; right: 0; bottom: 0; font-style: normal; font-size: 10px; }
+.st-note { font-size: 12px; padding: 4px 2px 8px; }
+.st-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.st-grid.locked { opacity: .55; }
+.st-cell { aspect-ratio: 1; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.st-cell:disabled { cursor: default; }
+.st-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
+.st-preview img { width: 100%; aspect-ratio: 1; object-fit: contain; }

@@ -1,5 +1,7 @@
 // Classic mig33 + MigX Emoticon Packs, Text-Sticker Badges & Inline Renderer.
 import { $, $$, el, esc } from './ui.js';
+import { api } from './api.js';
+import { renderStickers, stickerToken, stickerUrl } from './stickers.js';
 
 export const UNICODE_EMOJIS = [
   '😀','😁','😂','🤣','😊','😇','🥰','😍','😘','😜','🤪','😎','🥳','🤩','🤔','🤭',
@@ -207,7 +209,7 @@ const ASCII_RULES = [
 
 // Convert escaped message HTML to include classic inline emoticons & glossy pill badges.
 export function renderEmoticonsHtml(escapedHtml) {
-  let out = escapedHtml.replace(/\([a-z0-9_]+\)/gi, (match) => {
+  let out = renderStickers(escapedHtml).replace(/\([a-z0-9_]+\)/gi, (match) => {
     const it = CODE_MAP.get(match.toLowerCase());
     if (!it) return match;
     if (it.pill) {
@@ -222,10 +224,12 @@ export function renderEmoticonsHtml(escapedHtml) {
 let lastTab = 'classic';
 
 // Popover emoticon & emoji picker anchored above the chat composer.
-export function openEmotePicker(anchor, onPick, ownedPacks = []) {
+export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null) {
   document.querySelector('.emote-pop')?.remove();
   const ownedSet = new Set(ownedPacks);
-  let activeTab = lastTab;
+  let activeTab = lastTab === 'stickers' && !onSticker ? 'classic' : lastTab;
+  let stickerPacks = null;
+  let stickerPack = null;
 
   const pop = el(`<div class="emote-pop">
     <div class="emote-head"><div class="emote-tabs" data-etabs></div><button type="button" class="emote-x" data-ex aria-label="Close emoticons">✕</button></div>
@@ -234,6 +238,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = []) {
   document.body.appendChild(pop);
 
   const tabs = [
+    ...(onSticker ? [{ id: 'stickers', icon: '🎭', label: 'Stickers' }] : []),
     { id: 'unicode', icon: '😀', label: 'Emoji' },
     ...Object.entries(EMOTE_PACKS_DATA).map(([id, p]) => ({
       id, icon: p.icon, label: p.label, locked: p.store && !ownedSet.has(p.store),
@@ -252,7 +257,10 @@ export function openEmotePicker(anchor, onPick, ownedPacks = []) {
       render();
     }));
 
-    if (activeTab === 'unicode') {
+    gHost.classList.toggle('is-stickers', activeTab === 'stickers');
+    if (activeTab === 'stickers') {
+      paintStickers(gHost);
+    } else if (activeTab === 'unicode') {
       gHost.innerHTML = UNICODE_EMOJIS.map((em) => `<button class="emote-cell" data-ins="${em}">${em}</button>`).join('');
     } else {
       const pack = EMOTE_PACKS_DATA[activeTab];
@@ -272,6 +280,42 @@ export function openEmotePicker(anchor, onPick, ownedPacks = []) {
       onPick(b.dataset.ins);
     }));
   };
+
+  function paintStickers(host) {
+    if (!stickerPacks) {
+      host.innerHTML = '<div class="st-note">Loading stickers…</div>';
+      api.get('/store/catalog').then((c) => {
+        stickerPacks = c.stickerPacks || [];
+        (c.owned?.emotePacks || []).forEach((code) => ownedSet.add(code));
+        if (pop.isConnected && activeTab === 'stickers') render();
+      }).catch(() => { host.innerHTML = '<div class="st-note">Could not load stickers.</div>'; });
+      return;
+    }
+    // Owned packs come first so they are one tap away.
+    const packs = [...stickerPacks].sort((a, b) => ownedSet.has(b.code) - ownedSet.has(a.code));
+    const pack = packs.find((p) => p.code === stickerPack) || packs[0];
+    const locked = !ownedSet.has(pack.code);
+    host.innerHTML = `
+      <div class="st-packs">${packs.map((p) => `
+        <button type="button" class="st-pack ${p === pack ? 'on' : ''}" data-pack="${p.code}" title="${esc(p.name)}">
+          <img src="${stickerUrl(p.items[0].id)}" alt="${esc(p.name)}" loading="lazy"/>${ownedSet.has(p.code) ? '' : '<i>🔒</i>'}
+        </button>`).join('')}</div>
+      <div class="st-note"><b>${esc(pack.name)}</b>${locked ? ` · 💳 ${pack.price.toLocaleString('en-US')} in migStore → Emotes` : ''}</div>
+      <div class="st-grid ${locked ? 'locked' : ''}">${pack.items.map((i) => `
+        <button type="button" class="st-cell" data-sticker="${i.id}" title="${esc(i.label)}" ${locked ? 'disabled' : ''}>
+          <img src="${stickerUrl(i.id)}" alt="${esc(i.label)}" loading="lazy"/>
+        </button>`).join('')}</div>`;
+    $$('[data-pack]', host).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      stickerPack = b.dataset.pack;
+      render();
+    }));
+    $$('[data-sticker]', host).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      close();
+      onSticker(stickerToken(b.dataset.sticker));
+    }));
+  }
 
   render();
   const close = () => { pop.remove(); document.removeEventListener('click', outside); };

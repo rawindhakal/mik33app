@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/stickers.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/avatar_maker.dart';
@@ -18,6 +19,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   List<Map<String, dynamic>> _frames = [];
   List<Map<String, dynamic>> _avatarItems = [];
   List<Map<String, dynamic>> _emotePacks = [];
+  List<Map<String, dynamic>> _stickerPacks = [];
   Set<String> _ownedFrames = {};
   Set<String> _ownedItems = {};
   Set<String> _ownedEmotes = {};
@@ -55,6 +57,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
       final rew = results[1];
       _frames = ((cat['frames'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       _avatarItems = ((cat['avatarItems'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      _stickerPacks = ((cat['stickerPacks'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       _emotePacks = ((cat['emotePacks'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       final owned = cat['owned'] is Map ? Map<String, dynamic>.from(cat['owned'] as Map) : const <String, dynamic>{};
       _ownedFrames = ((owned['frames'] as List?) ?? []).map((e) => e.toString()).toSet();
@@ -275,6 +278,40 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       onPressed: () => _buy('emote_pack', code),
                     ),
+            ),
+          );
+        }),
+        const SizedBox(height: 12),
+        Text('Animated Sticker Packs', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: pal.brandText)),
+        const SizedBox(height: 8),
+        ..._stickerPacks.map((p) {
+          final code = (p['code'] ?? '').toString();
+          final items = ((p['items'] as List?) ?? const []).cast<Map>();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('${p['name']} · ${items.length}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                      _ownedEmotes.contains(code)
+                          ? const Chip(label: Text('Owned', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)))
+                          : MigGlossyButton(
+                              label: '${stickerPrice(p['price'])} cr',
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              onPressed: () => _buy('emote_pack', code),
+                            ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [for (final item in items.take(4)) StickerImage(item['id'] as String, size: 64)],
+                  ),
+                ],
+              ),
             ),
           );
         }),
