@@ -12,7 +12,6 @@ cd "$ROOT_DIR"
 
 REMOTE_HOST="${MIG33_REMOTE_HOST:-root@147.93.19.1}"
 REMOTE_DIR="${MIG33_REMOTE_DIR:-/var/www/mik33}"
-REMOTE_PASS="${MIG33_REMOTE_PASS:-REMOVED-SECRET}"
 PUBLIC_URL="${MIG33_PUBLIC_URL:-https://mik33.s3vya.tech}"
 
 BUMP_MODE="beta"
@@ -157,7 +156,7 @@ fi
 
 # 5. Deploy code + upload new APK to production (preserving DB, uploads, and prior APKs!)
 echo "☁️ Deploying web, backend, and APK to ${REMOTE_HOST}:${REMOTE_DIR}..."
-sshpass -p "$REMOTE_PASS" rsync -az --delete \
+rsync -az --delete \
   --exclude 'node_modules' \
   --exclude '.git' \
   --exclude 'mik33.db*' \
@@ -168,10 +167,10 @@ sshpass -p "$REMOTE_PASS" rsync -az --delete \
   --exclude 'public/downloads' \
   "${ROOT_DIR}/" "${REMOTE_HOST}:${REMOTE_DIR}/"
 
-sshpass -p "$REMOTE_PASS" ssh -o StrictHostKeyChecking=no "$REMOTE_HOST" "mkdir -p ${REMOTE_DIR}/public/downloads"
+ssh -o BatchMode=yes "$REMOTE_HOST" "mkdir -p ${REMOTE_DIR}/public/downloads"
 for attempt in 1 2 3; do
-  if sshpass -p "$REMOTE_PASS" rsync -a --partial --inplace --progress \
-    -e "ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=15 -o ServerAliveCountMax=6" \
+  if rsync -a --partial --inplace --progress \
+    -e "ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=6" \
     "public/downloads/${APK_NAME}" \
     "${REMOTE_HOST}:${REMOTE_DIR}/public/downloads/${APK_NAME}"; then
     break
@@ -180,7 +179,7 @@ for attempt in 1 2 3; do
   sleep 2
 done
 
-sshpass -p "$REMOTE_PASS" ssh -o StrictHostKeyChecking=no "$REMOTE_HOST" \
+ssh -o BatchMode=yes "$REMOTE_HOST" \
   "cp -f ${REMOTE_DIR}/public/downloads/${APK_NAME} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mik33 --update-env && sleep 2 && pm2 logs mik33 --err --lines 5 --nostream"
 
 # 6. Verify live version & download endpoint

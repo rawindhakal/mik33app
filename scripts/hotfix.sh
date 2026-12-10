@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy server + web code only (no APK, no version bump). Never touches DB, .env, uploads or downloads.
-# Usage: ./scripts/hotfix.sh     (prompts for the SSH password, or uses your SSH key)
+# Usage: ./scripts/hotfix.sh     (uses your SSH key)
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 REMOTE_HOST="${MIG33_REMOTE_HOST:-root@147.93.19.1}"
