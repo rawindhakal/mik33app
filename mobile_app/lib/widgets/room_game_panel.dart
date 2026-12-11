@@ -844,7 +844,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     final perRow = (stageH - 46 - 46 - 24) / 2 - 54;
     final byHeight = perRow / 1.43;
     final byWidth = (size.width - 78) / 3;
-    final cardW = (byHeight < byWidth ? byHeight : byWidth).clamp(48.0, 150.0);
+    final cardW = (byHeight < byWidth ? byHeight : byWidth).clamp(28.0, 150.0);
     final cardH = cardW * 1.43;
     return Container(
       color: pal.bg,
@@ -903,7 +903,10 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
         border: Border.all(color: winner ? _Mx.amber : border, width: winner ? 2.4 : 1.2),
         boxShadow: winner ? [BoxShadow(color: _Mx.amber.withValues(alpha: 0.45), blurRadius: 16)] : null,
       ),
-      child: Column(
+      child: FittedBox(
+       fit: BoxFit.scaleDown,
+       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Row(
@@ -940,7 +943,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             }),
           ),
         ],
-      ),
+      )),
     );
   }
 
