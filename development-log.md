@@ -251,3 +251,8 @@
 - After a Gift Shower only the sender gets a private "Gift sent" card: how many members got the gift, the total spent and the remaining balance, in plain English. `botWhisper(roomId, userId, text, kind)` now takes a `kind` ('gift'); clients draw `kind: 'gift'` as a green receipt card instead of the amber warning style.
 - The shower line in the room is now a highlighted card: animated shimmer border and glow, pop-in, floating emoji burst on web when it is fresh, tap to open the sender's profile (web + Android). Text: "🎉 GIFT SHOWER 🎉 <sender> [lvl] showered a <gift> on <names>! Hurray! 🎊". Web fix: `flex: 0 0 auto` so the card is not squashed by the message list.
 - Tested: two-user socket script (sender gets receipt, other member does not, balance matches), web in the browser pane, Android emulator (`/g all rose`). analyze clean, tests pass.
+
+## Release 1.0.0-beta.22 (live)
+- Released 2026-12-11. Server backup before release: `/root/mik33-pre-beta22-20261211-123728.db` and `.tgz` on the server.
+- Verified: site and new JS/CSS served, APK sha256 21e8566f… identical on the server and on GitHub release v1.0.0-beta.22, pm2 `mik33` online with no errors.
+- Contents: side bar everywhere, Notifications Read all / Clear (web), Gift Shower receipt and card, name-only profile tap, minimize/idle fix, orange room announcements, no chat flash on room open, Android background notifications.
