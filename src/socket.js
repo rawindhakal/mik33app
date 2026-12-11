@@ -122,13 +122,14 @@ function participantList(roomId) {
   return [...humans, ...bots];
 }
 
-// Per-user reconnect grace timers so minimizing the app or backgrounding a mobile
-// tab never auto-kicks the user out of their rooms.
-const ROOM_RECONNECT_GRACE_MS = 180000; // 3 minutes
-const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
-
 // A chatroom is left automatically after this long without any action from the person in it.
 const ROOM_IDLE_MINUTES = Number(process.env.ROOM_IDLE_MINUTES) || 30;
+
+// Per-user reconnect grace timers. Minimizing the app or backgrounding a tab drops the
+// connection, but the person is still in the room as far as everyone else can tell: they
+// only leave once the same idle time as above has passed, and then see the idle notice.
+const ROOM_RECONNECT_GRACE_MS = ROOM_IDLE_MINUTES * 60000;
+const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
 const lastActive = new Map(); // `${userId}:${roomId}` -> time of their last action there
 const touchRoom = (userId, roomId) => lastActive.set(`${userId}:${roomId}`, Date.now());
 const isIdle = (userId, roomId) => {
@@ -328,7 +329,13 @@ export function registerSocketHandlers(io) {
           continue;
         }
         if (!lastActive.has(`${userId}:${rid}`)) touchRoom(userId, rid);
+        // Someone who was dropped from the room while away (or after a server restart)
+        // is announced again, so the room matches what they see.
+        const wasPresent = roomParticipants(rid).includes(userId);
         joinRoomPresence(rid, userId);
+        if (!wasPresent && !isDm && !entersSilently(getUserById(userId))) {
+          emitPublicRoomSystem(io, rid, `${room.name}: ${socket.username} [${getUserById(userId)?.level || 1}] has entered.`, 'join');
+        }
         socket.join(`room:${rid}`);
         socket.roomIds.add(rid);
         const liveGame = getRoomGameState(rid);

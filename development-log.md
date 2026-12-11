@@ -214,3 +214,7 @@
 
 ### 2026-12-11 — Profile opens from the name only (Android)
 - Android: tapping message text no longer opens the profile; only the username does. Web already worked this way. Not released yet.
+
+### 2026-12-11 — Minimized users no longer vanish from rooms
+- A dropped connection (app minimized, tab frozen) used to post "has left" after 3 minutes while the person still saw the room open. Now they stay in the room for the idle time (30 min), then leave and see the idle notice on return.
+- If someone was dropped anyway, coming back posts "has entered" again so the room matches. Not released yet.
