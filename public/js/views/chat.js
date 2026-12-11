@@ -878,7 +878,7 @@ function messageNode(m) {
   if (m.isAction) {
     const isShower = String(m.content || '').includes('*GIFT SHOWER*');
     const safeAction = renderGiftTokensHtml(esc(m.content).replace(/\*([^*]+)\*/g, '<b>$1</b>'), 22);
-    const gm = isShower ? null : String(m.content || '').match(/\[gc:([0-9a-fA-F]{6})\|/);
+    const gm = String(m.content || '').match(/\[gc:([0-9a-fA-F]{6})\|/);
     const node = el(`
       <div class="msg is-action ${isShower ? 'is-shower' : ''} ${gm ? `gift-line ${giftTierClass(gm[1])}` : ''}" data-id="${m.id}" data-uid="${m.userId}" ${isShower && !m.isDeleted ? `data-viewuser="${m.userId}"` : ''} title="${esc(isShower ? 'Tap to view the sender' : clockTime(m.createdAt))}">
         <span class="msg-action ${m.isDeleted ? 'deleted' : ''} ${isShower ? 'shower-text' : `uname ${cls}`}">${isShower ? '' : '✦ '}${m.isDeleted ? 'action removed' : renderEmoticonsHtml(safeAction)}</span>

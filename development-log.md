@@ -290,3 +290,6 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 - Includes the tiered gift catalog (38 gifts), whole-tile price colours, 40% smaller card reveal window, pinned official Buzz posts on Home.
 - Verified: site 200, APK sha256 f42674f1… identical on server and GitHub, pm2 mik33 online, 38 active gifts on live DB.
 - Backup before release: /root/mik33-pre-beta25-20261211-143103.db/.tgz
+
+## Gift shower matches single-gift style (unreleased)
+- Gift shower cards now use the same tier-coloured rectangle (coloured left edge, tinted gradient, soft glow) as single gifts, with calmer type (normal weight text, small tier-coloured "GIFT SHOWER" chip, gift name in tier colour) instead of heavy orange bold. Tap still opens the sender. Web + Android.

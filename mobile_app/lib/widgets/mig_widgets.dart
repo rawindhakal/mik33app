@@ -625,6 +625,7 @@ List<InlineSpan> buildGiftInlineSpans(
   double iconSize = 20,
   String? baseUrl,
   List<InlineSpan> Function(String)? plain,
+  Color? nameColor,
 }) {
   List<InlineSpan> seg(String t) => plain != null ? plain(t) : [TextSpan(text: t, style: style)];
   if (!text.contains('[gimg:') && !text.contains('[gc:')) return seg(text);
@@ -647,7 +648,7 @@ List<InlineSpan> buildGiftInlineSpans(
         alignment: PlaceholderAlignment.middle,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Text(m.group(3)!, style: (style ?? const TextStyle()).copyWith(fontWeight: FontWeight.w900)),
+          child: Text(m.group(3)!, style: (style ?? const TextStyle()).copyWith(fontWeight: FontWeight.w800, color: nameColor ?? style?.color)),
         ),
       ));
     }
