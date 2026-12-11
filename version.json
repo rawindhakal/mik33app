@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.26",
-  "buildNumber": 26,
+  "version": "1.0.0-beta.27",
+  "buildNumber": 27,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T09:32:50.166Z",
-  "notes": "Gift colours editable from Admin panel; gift showers and single gifts share one lighter tier-coloured card (web + Android); credit-spent receipt after single gifts; Android gift card fixes",
-  "apkFilename": "mig33-v1.0.0-beta.26.apk",
-  "apkSize": 64620075,
-  "apkSha256": "6ac6b510fdab3312184debd0696f385825c13d9d2e57994967a16368062260c4"
+  "releasedAt": "2026-12-11T12:59:39.756Z",
+  "notes": "Animated sign-up and login with email OTP verification, SMTP settings in Admin, remember-me auto-login, forgot password, locked country and phone/DOB at sign-up, security hardening",
+  "apkFilename": "mig33-v1.0.0-beta.27.apk",
+  "apkSize": 64833563,
+  "apkSha256": "58b8cb90d724c6359d3dac3856292d3b649cd6599ca420da49158470613b37ab"
 }

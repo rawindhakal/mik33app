@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.27 (build 27) — 2026-12-11
+
+Animated sign-up and login with email OTP verification, SMTP settings in Admin, remember-me auto-login, forgot password, locked country and phone/DOB at sign-up, security hardening
+
 ## v1.0.0-beta.26 (build 26) — 2026-12-11
 
 Gift colours editable from Admin panel; gift showers and single gifts share one lighter tier-coloured card (web + Android); credit-spent receipt after single gifts; Android gift card fixes
