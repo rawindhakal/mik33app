@@ -306,3 +306,4 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 
 ## Gift shower line = single-gift line (unreleased)
 - New showers are announced as "🎁 name showered a <gift> on … 🎊" (no GIFT SHOWER chip, level or Hurray), so web and Android render them with exactly the same compact tier-coloured card as a single gift. Old shower messages keep the old shower card.
+- Correction: the shower text/chip stays ("GIFT SHOWER" label, level, Hurray); only the card design matches single gifts. Server shower line restored; Android now draws the label as a tier-coloured pill like web. Verified on emulator.

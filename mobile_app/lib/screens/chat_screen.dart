@@ -1475,34 +1475,27 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  List<InlineSpan> _buildBoldSpans(String text, TextStyle normal, TextStyle bold) {
+  /// Gift shower text: the *GIFT SHOWER* label becomes a small tier-coloured pill, the rest stays light.
+  List<InlineSpan> _showerSpans(String text, TextStyle base, Color tier) {
     final spans = <InlineSpan>[];
     final re = RegExp(r'\*([^*]+)\*');
     int last = 0;
     for (final m in re.allMatches(text)) {
       if (m.start > last) {
-        spans.addAll(buildGiftInlineSpans(
-          text.substring(last, m.start),
-          normal,
-          iconSize: 22,
-          baseUrl: widget.app.api.baseUrl,
-        ));
+        spans.addAll(buildGiftInlineSpans(text.substring(last, m.start), base, iconSize: 20, baseUrl: widget.app.api.baseUrl));
       }
-      spans.addAll(buildGiftInlineSpans(
-        m.group(1) ?? '',
-        bold,
-        iconSize: 22,
-        baseUrl: widget.app.api.baseUrl,
+      spans.add(WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+          decoration: BoxDecoration(color: tier, borderRadius: BorderRadius.circular(99)),
+          child: Text(m.group(1) ?? '', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+        ),
       ));
       last = m.end;
     }
     if (last < text.length) {
-      spans.addAll(buildGiftInlineSpans(
-        text.substring(last),
-        normal,
-        iconSize: 22,
-        baseUrl: widget.app.api.baseUrl,
-      ));
+      spans.addAll(buildGiftInlineSpans(text.substring(last), base, iconSize: 20, baseUrl: widget.app.api.baseUrl));
     }
     return spans;
   }
@@ -1647,7 +1640,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         final sgm = RegExp(r'\[gc:([0-9a-fA-F]{6})\|').firstMatch(m.content);
         final tier = _giftTier(sgm == null ? null : giftColorFromHex(sgm.group(1)), pal);
         final base = _giftText(pal);
-        final bold = base.copyWith(color: tier, fontWeight: FontWeight.w700);
         return _giftCard(
           tier,
           pal,
@@ -1663,7 +1655,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       iconSize: 20,
                       baseUrl: widget.app.api.baseUrl,
                       nameColor: tier,
-                      plain: (t) => _buildBoldSpans(t, base, bold),
+                      plain: (t) => _showerSpans(t, base, tier),
                     )),
                   ),
                 ),
