@@ -907,7 +907,7 @@ function messageNode(m) {
       <div class="msg-line">
         ${m.isBot || isBetTable || !view?.room?.isDm ? '' : `<span class="nx-ava" ${clickAttr}>${avatarHtml(m.avatar, m.username, 'sm')}</span>`}
         ${isBetTable ? '' : badgeHtml}
-        <span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon">:</span>
+        <span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon uname ${isBetTable ? 'u-bot' : cls}">:</span>
         <span class="${textCls}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
         <time class="msg-time" datetime="${esc(m.createdAt || '')}">${esc(clockTime(m.createdAt))}</time>
       </div>

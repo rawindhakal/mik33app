@@ -4985,3 +4985,7 @@ html[data-theme="dark"] {
 .gift-receipt .gr-tx b { font-size: 14px; color: #16a34a; }
 .gift-receipt .gr-tx em { font-size: 10.5px; font-style: normal; font-weight: 800; opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .mx-room .mx-messages .msg.is-action.is-shower, .gift-receipt { animation: none; } .shower-burst { display: none; } }
+
+/* The colon after a username always shares the username's colour */
+.mx-messages .msg-colon.uname { cursor: default; text-decoration: none; }
+.mx-messages .msg-colon.uname:hover { text-decoration: none; }

@@ -1714,7 +1714,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             ? m.botDisplayName
             : (a?.displayName.isNotEmpty == true ? a!.displayName : 'BOT'));
     final displayAuthor = isBot ? botLabel : (a?.username ?? 'user');
-    final colonColor = isBot ? botNameColor : const Color(0xFF64748B);
+    final colonColor = nameColor;
     final myId = widget.app.me?.id;
     final isBetTable = m.gameTag == 'bet_table';
 
@@ -1783,7 +1783,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       ),
                     TextSpan(
                       text: ': ',
-                      style: TextStyle(color: colonColor, fontWeight: isBot ? FontWeight.w800 : FontWeight.w600),
+                      style: TextStyle(color: colonColor, fontWeight: FontWeight.w800),
                     ),
                   ],
                   if (m.isDeleted)

@@ -378,8 +378,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   ];
   static const _rbTotalFlipMs = 4250;
 
-  int _rbChip = 500;
-  String? _rbSelected;
+  // Kept outside the State: the panel is unmounted while the keyboard is open (e.g. when typing a
+  // custom bet), which used to throw the chosen chip and option away.
+  static int _rbChip = 500;
+  static String? _rbSelected;
+  bool get _isCustomChip => !_chips.any((c) => c.$1 == _rbChip);
   String? _lastTapOpt;
   DateTime _lastTapAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _ticker;
@@ -792,11 +795,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                     height: 21,
                     margin: const EdgeInsets.symmetric(horizontal: 1),
                     decoration: BoxDecoration(
-                      color: pal.raised,
+                      color: _isCustomChip ? _Mx.coral : pal.raised,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     alignment: Alignment.center,
-                    child: Text('Custom', style: TextStyle(color: pal.ink, fontSize: 8.5, fontWeight: FontWeight.w700)),
+                    child: Text(_isCustomChip ? _fmtK(_rbChip) : 'Custom', style: TextStyle(color: _isCustomChip ? Colors.white : pal.ink, fontSize: 8.5, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
@@ -1206,34 +1209,49 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
 
   void _promptCustomChip() {
     final ctrl = TextEditingController(text: '$_rbChip');
-    showDialog(
+    ctrl.selection = TextSelection(baseOffset: 0, extentOffset: ctrl.text.length);
+    String? error;
+    int? parse(String input) {
+      final raw = input.trim().toLowerCase().replaceAll(',', '').replaceAll(' ', '');
+      final m = RegExp(r'^(\d+(?:\.\d+)?)([km])?$').firstMatch(raw);
+      if (m == null) return null;
+      final numVal = double.tryParse(m.group(1) ?? '') ?? 0;
+      final suffix = m.group(2);
+      final mult = suffix == 'm' ? 1000000 : suffix == 'k' ? 1000 : 1;
+      return (numVal * mult).floor();
+    }
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Custom Bet (500 – 50,000)'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.text,
-          decoration: const InputDecoration(hintText: 'e.g. 750, 5k, 50k'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              final raw = ctrl.text.trim().toLowerCase().replaceAll(',', '');
-              final m = RegExp(r'^(\d+(?:\.\d+)?)([km])?$').firstMatch(raw);
-              int v = 0;
-              if (m != null) {
-                final numVal = double.tryParse(m.group(1) ?? '') ?? 0;
-                final suffix = m.group(2);
-                final mult = suffix == 'm' ? 1000000 : suffix == 'k' ? 1000 : 1;
-                v = (numVal * mult).floor();
-              }
-              if (v >= 500 && v <= 50000) setState(() => _rbChip = v);
-              Navigator.pop(ctx);
-            },
-            child: const Text('Set'),
-          ),
-        ],
+      useRootNavigator: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          void submit() {
+            final v = parse(ctrl.text);
+            if (v == null || v < 500 || v > 50000) {
+              setLocal(() => error = 'Enter 500 – 50,000 (e.g. 750, 5k, 50k)');
+              return;
+            }
+            Navigator.of(ctx).pop();
+            _rbChip = v; // static: survives the panel being unmounted while the keyboard is open
+            if (mounted) setState(() {});
+          }
+
+          return AlertDialog(
+            title: const Text('Custom Bet (500 – 50,000)'),
+            content: TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.visiblePassword,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => submit(),
+              decoration: InputDecoration(hintText: 'e.g. 750, 5k, 50k', errorText: error),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+              ElevatedButton(onPressed: submit, child: const Text('Set')),
+            ],
+          );
+        },
       ),
     );
   }
