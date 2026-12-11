@@ -352,7 +352,7 @@ export function handleGift({ roomId, user, parts }) {
 
   if (!sub || sub === 'list' || sub === 'help') {
     const list = Object.entries(GIFTS).slice(0, 20).map(([c, g]) => `${giftIconToken(g.icon)} ${c} (${g.price})`).join('  ');
-    botSay(roomId, `🎁 *Gifts* — /gift <username> <gift> [-m msg] or /g all <gift>\n${list}\nOpen the 🎁 button or Store for all ${Object.keys(GIFTS).length} gifts!`);
+    botWhisper(roomId, user.id, `🎁 *Gifts* — /gift <username> <gift> [-m msg] or /g all <gift>\n${list}\nOpen the 🎁 button or Store for all ${Object.keys(GIFTS).length} gifts!`);
     return true;
   }
 
@@ -361,7 +361,7 @@ export function handleGift({ roomId, user, parts }) {
     if (!target) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
     const top = db.prepare('SELECT icon, COUNT(*) c FROM gifts WHERE recipient_id = ? GROUP BY code ORDER BY c DESC LIMIT 8').all(target.id);
     const icons = top.map((t) => `${giftIconToken(t.icon)}×${t.c}`).join(' ') || 'none yet';
-    botSay(roomId, `🎁 ${target.username} has received ${target.gifts_received} gifts (worth ${target.gifts_worth} 💳): ${icons}`);
+    botWhisper(roomId, user.id, `🎁 ${target.username} has received ${target.gifts_received} gifts (worth ${target.gifts_worth} 💳): ${icons}`);
     return true;
   }
 
@@ -385,7 +385,7 @@ export function handleGift({ roomId, user, parts }) {
   const mIdx = parts.findIndex((p) => p === '-m' || p === '–m');
   if (mIdx >= 0) message = parts.slice(mIdx + 1).join(' ').slice(0, 120);
   const res = sendGiftDirect({ roomId, sender: user, recipientId: recipient.id, code, message });
-  if (res.error) botSay(roomId, `❌ ${res.error}`);
+  if (res.error) botWhisper(roomId, user.id, `❌ ${res.error}`);
   return true;
 }
 

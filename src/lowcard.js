@@ -52,14 +52,14 @@ export function handleLowcardCommand({ roomId, user, text }) {
   const cmd = parts[0].toLowerCase();
 
   if (cmd === '/lowcard' || cmd === '!start' || cmd === '/start') {
-    if ((parts[1] || '').toLowerCase() === 'help') { showHelp(roomId); return true; }
+    if ((parts[1] || '').toLowerCase() === 'help') { showHelp(roomId, user); return true; }
     startGame(roomId, user, Number(parts[1]));
     return true;
   }
   if (cmd === '!bal' || cmd === '!credits' || cmd === '!balance') { showBalance(roomId, user); return true; }
   if (cmd === '!stat' || cmd === '!stats') { showStats(roomId, user); return true; }
-  if (cmd === '!top') { showTop(roomId); return true; }
-  if (cmd === '!help' || cmd === '!lc' || lower === '/lowcard help') { showHelp(roomId); return true; }
+  if (cmd === '!top') { showTop(roomId, user); return true; }
+  if (cmd === '!help' || cmd === '!lc' || lower === '/lowcard help') { showHelp(roomId, user); return true; }
   return false;
 }
 
@@ -333,21 +333,21 @@ function stopGame(roomId, user) {
 
 // --- Utility commands -------------------------------------------------------
 function showBalance(roomId, user) {
-  botSay(roomId, `💰 ${name(user)}, you have *${getCredit(user.id)} migCredit*.`);
+  botWhisper(roomId, user.id, `💰 ${name(user)}, you have *${getCredit(user.id)} migCredit*.`);
 }
 function showStats(roomId, user) {
   const s = db.prepare('SELECT * FROM lowcard_stats WHERE user_id = ?').get(user.id) || { games: 0, wins: 0, won: 0 };
-  botSay(roomId, `📊 ${name(user)} — ${s.games} games, ${s.wins} wins, ${s.won} migCredit won.`);
+  botWhisper(roomId, user.id, `📊 ${name(user)} — ${s.games} games, ${s.wins} wins, ${s.won} migCredit won.`);
 }
-function showTop(roomId) {
+function showTop(roomId, user) {
   const rows = db.prepare(`SELECT u.display_name, u.username, s.wins, s.won FROM lowcard_stats s
     JOIN users u ON u.id = s.user_id ORDER BY s.wins DESC, s.won DESC LIMIT 5`).all();
-  if (!rows.length) return botSay(roomId, `No LowCard champions yet — be the first!`);
-  botSay(roomId, `🏅 *Top LowCard players:*\n` +
+  if (!rows.length) return botWhisper(roomId, user.id, `No LowCard champions yet — be the first!`);
+  botWhisper(roomId, user.id, `🏅 *Top LowCard players:*\n` +
     rows.map((r, i) => `${i + 1}. ${r.username} — ${r.wins} wins (${r.won} credit)`).join('\n'));
 }
-function showHelp(roomId) {
-  botSay(roomId,
+function showHelp(roomId, user) {
+  botWhisper(roomId, user.id,
     `🃏 *LowCard* — /lowcard [bet] to start\n` +
     `!j — join · !d — draw your card · !stop — cancel\n` +
     `!bal — balance · !stat — your stats · !top — leaders`);

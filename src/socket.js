@@ -550,6 +550,11 @@ export function registerSocketHandlers(io) {
           handleGameControl({ roomId, user: u, text: content });
           return ack?.({ ok: true });
         }
+        // Info commands (balance, stats, leaderboard, help): the answer is private, so the command line is not shown to the room either.
+        if (!isDm && (['!top', '!bal', '!credits', '!balance', '!stat', '!stats', '!help', '!lc'].includes(cmd0) || content.trim().toLowerCase() === '/lowcard help')) {
+          handleLowcardCommand({ roomId, user: u, text: content });
+          return ack?.({ ok: true });
+        }
         if (!isDm && content.startsWith('/') && handleRoomCommand({ roomId, user: u, text: content })) return ack?.({ ok: true });
         if (content.startsWith('/') && handleEmote({ roomId, user: u, text: content })) return ack?.({ ok: true });
       }

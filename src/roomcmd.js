@@ -32,24 +32,24 @@ export function handleRoomCommand({ roomId, user, text }) {
   switch (cmd) {
     case '/help':
     case '/commands':
-      botSay(roomId, HELP);
+      botWhisper(roomId, user.id, HELP);
       return true;
 
     case '/roominfo': {
       const owner = db.prepare('SELECT username FROM users WHERE id = ?').get(room.owner_id);
-      botSay(roomId, `🏠 *${room.name}* — admin: @${owner?.username || '—'} · ${roomParticipants(roomId).length}/${room.capacity} here · ${room.is_private ? 'private' : 'public'}\n${room.description || 'No topic set.'}`);
+      botWhisper(roomId, user.id, `🏠 *${room.name}* — admin: @${owner?.username || '—'} · ${roomParticipants(roomId).length}/${room.capacity} here · ${room.is_private ? 'private' : 'public'}\n${room.description || 'No topic set.'}`);
       return true;
     }
 
     case '/balance':
     case '/b': {
-      botSay(roomId, `💳 @${user.username} — Balance: *${getCredit(user.id).toLocaleString()} migCredit* · Level ${user.level}`);
+      botWhisper(roomId, user.id, `💳 @${user.username} — Balance: *${getCredit(user.id).toLocaleString()} migCredit* · Level ${user.level}`);
       return true;
     }
 
     case '/lock':
     case '/unlock': {
-      if (!canModerateRoom(room, user)) { botSay(roomId, `You can't lock/unlock this room.`); return true; }
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't lock/unlock this room.`); return true; }
       const locked = cmd === '/lock' ? 1 : 0;
       db.prepare('UPDATE rooms SET is_locked = ? WHERE id = ?').run(locked, roomId);
       botSay(roomId, locked ? `🔒 Room locked by @${user.username}.` : `🔓 Room unlocked by @${user.username}.`);
@@ -57,7 +57,7 @@ export function handleRoomCommand({ roomId, user, text }) {
     }
 
     case '/announcement': {
-      if (!canModerateRoom(room, user)) { botSay(roomId, `Only room mods/admins can set announcements.`); return true; }
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ Only room mods/admins can set announcements.`); return true; }
       const msg = parts.slice(1).join(' ').trim();
       if (!msg || msg.toLowerCase() === 'off') {
         db.prepare("UPDATE rooms SET announcement = '' WHERE id = ?").run(roomId);
@@ -82,9 +82,9 @@ export function handleRoomCommand({ roomId, user, text }) {
 
     case '/whois': {
       const t = findUser(parts[1]);
-      if (!t) { botSay(roomId, `Can't find that user.`); return true; }
+      if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
       const rr = memberRole(roomId, t.id) || (room.owner_id === t.id ? 'admin' : 'member');
-      botSay(roomId, `🔎 @${t.username} — mig33 Level ${t.level} · ${t.role} · room role: ${rr}`);
+      botWhisper(roomId, user.id, `🔎 @${t.username} — mig33 Level ${t.level} · ${t.role} · room role: ${rr}`);
       return true;
     }
 
