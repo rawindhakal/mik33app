@@ -6,7 +6,8 @@ import { io, roomParticipants } from './realtime.js';
 import { botSay, botWhisper } from './bot.js';
 import { isAdmin } from './perms.js';
 import { memberRole, canModerateRoom } from './routes/rooms.routes.js';
-import { getCredit } from './leveling.js';
+import { getCredit, levelProgress } from './leveling.js';
+import { pushAlert } from './alerts.js';
 
 function findUser(token) {
   const clean = String(token || '').replace(/^@/, '');
@@ -16,11 +17,16 @@ const isOwner = (room, user) => room.owner_id === user.id || isAdmin(user);
 
 const HELP =
   `📜 *mig33 Room Commands*\n` +
+  `*Info:* /users · /mods · /rules · /roominfo · /rank · /balance · /top · /rich · /whois @user · /seen @user · /time\n` +
   `*Mod:* /kick @user · /mute @user [min] · /unmute @user · /lock · /unlock · /announcement <msg|off>\n` +
-  `*Admin:* /promote @user · /demote @user · /topic <text> · /whois @user · /roominfo · /balance\n` +
-  `*Games (4):* /lowcard · /dice · /teenpatti · /royalebattle · !stop (or use the 🎮 button!)\n` +
+  `*Admin:* /promote @user · /demote @user · /topic <text>\n` +
+  `*Help others:* /report @user <reason> — tells the admins\n` +
+  `*Games:* /lowcard · /dice · /teenpatti · /gamearena · /cricket · !stop (or use the 🎮 button!)\n` +
   `*Gifts:* /gift @user <gift> · /g all <gift> · /gift list\n` +
   `*Emotes:* /me /hug /wave /slap /flames /roll /8ball /sing /findmymatch /getmyluck …`;
+
+const ROLE_LABEL = { super_admin: 'Super Admin', platform_admin: 'Platform Admin', admin: 'Admin', staff: 'Staff', moderator: 'Moderator', user: 'Member' };
+const fmt = (n) => Number(n || 0).toLocaleString();
 
 // Returns true if the text was a room command (handled).
 export function handleRoomCommand({ roomId, user, text }) {
@@ -141,6 +147,97 @@ export function handleRoomCommand({ roomId, user, text }) {
       if (!r.changes) { botWhisper(roomId, user.id, `⚠️ @${t.username} isn't in this room.`); return true; }
       io?.to(`room:${roomId}`).emit('room:member-updated', { roomId, userId: t.id, role });
       botSay(roomId, role === 'mod' ? `🛡 @${t.username} is now a room moderator.` : `↩ @${t.username} is no longer a moderator.`);
+      return true;
+    }
+
+    case '/users':
+    case '/who':
+    case '/online': {
+      const ids = roomParticipants(roomId);
+      if (!ids.length) { botWhisper(roomId, user.id, `👥 Nobody is in this room right now.`); return true; }
+      const rows = db.prepare(`SELECT username FROM users WHERE id IN (${ids.slice(0, 60).map(() => '?').join(',')}) ORDER BY username COLLATE NOCASE`).all(...ids.slice(0, 60));
+      botWhisper(roomId, user.id, `👥 *${ids.length} here:* ${rows.map((r) => '@' + r.username).join(', ')}${ids.length > 60 ? ` …and ${ids.length - 60} more` : ''}`);
+      return true;
+    }
+
+    case '/mods': {
+      const owner = db.prepare('SELECT username FROM users WHERE id = ?').get(room.owner_id);
+      const mods = db.prepare(`SELECT u.username FROM room_members m JOIN users u ON u.id = m.user_id WHERE m.room_id = ? AND m.role = 'mod' ORDER BY u.username COLLATE NOCASE`).all(roomId);
+      botWhisper(roomId, user.id, `🛡 *Room team* — admin: @${owner?.username || '—'}${mods.length ? ` · mods: ${mods.map((m) => '@' + m.username).join(', ')}` : ' · no moderators yet'}`);
+      return true;
+    }
+
+    case '/rules': {
+      botWhisper(roomId, user.id,
+        `📋 *Rules of ${room.name}*\n` +
+        `1. Be respectful — no abuse, hate or harassment.\n` +
+        `2. No spam, flooding or advertising.\n` +
+        `3. No sharing private info, scams or links to other sites.\n` +
+        `4. Play games fairly — no multi-accounts.\n` +
+        `5. Follow the room admin and moderators. Use /report @user if someone breaks the rules.` +
+        (room.description ? `\n📌 ${room.description}` : ''));
+      return true;
+    }
+
+    case '/rank':
+    case '/level':
+    case '/stats':
+    case '/profile': {
+      const t = parts[1] ? findUser(parts[1]) : user;
+      if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
+      const prog = levelProgress(t.xp || 0);
+      const pos = db.prepare('SELECT COUNT(*) c FROM users WHERE is_bot = 0 AND (level > ? OR (level = ? AND xp > ?))').get(t.level, t.level, t.xp || 0).c + 1;
+      botWhisper(roomId, user.id,
+        `🏅 *@${t.username}* — Level ${t.level} (#${fmt(pos)} overall) · ${ROLE_LABEL[t.role] || 'Member'}\n` +
+        `✨ XP ${fmt(t.xp)}${prog.percent < 100 ? ` · ${fmt(Math.max(0, prog.neededForNext - prog.intoLevel))} XP to next level` : ' · max level'}\n` +
+        `💳 ${fmt(t.mik_credit)} migCredit · 🎁 ${fmt(t.gifts_received)} gifts received · 🔥 ${t.login_streak || 0}-day streak`);
+      return true;
+    }
+
+    case '/top':
+    case '/leaders': {
+      const rows = db.prepare('SELECT username, level, xp FROM users WHERE is_bot = 0 AND is_banned = 0 ORDER BY level DESC, xp DESC LIMIT 5').all();
+      botWhisper(roomId, user.id, `🏆 *Top levels*\n` + rows.map((r, i) => `${i + 1}. @${r.username} — Level ${r.level}`).join('\n'));
+      return true;
+    }
+
+    case '/rich':
+    case '/richest': {
+      const rows = db.prepare('SELECT username, mik_credit FROM users WHERE is_bot = 0 AND is_banned = 0 ORDER BY mik_credit DESC LIMIT 5').all();
+      botWhisper(roomId, user.id, `💰 *Richest members*\n` + rows.map((r, i) => `${i + 1}. @${r.username} — ${fmt(r.mik_credit)} migCredit`).join('\n'));
+      return true;
+    }
+
+    case '/seen': {
+      const t = findUser(parts[1]);
+      if (!t) { botWhisper(roomId, user.id, `⚠️ Usage: /seen @username`); return true; }
+      const online = io?.sockets?.adapter?.rooms?.has(`user:${t.id}`);
+      const last = t.last_seen || t.last_login || '';
+      botWhisper(roomId, user.id, online ? `🟢 @${t.username} is online right now.` : last ? `🕐 @${t.username} was last seen ${last.replace('T', ' ').slice(0, 16)} (UTC).` : `🕐 @${t.username} hasn't been seen recently.`);
+      return true;
+    }
+
+    case '/time': {
+      const now = new Date();
+      const npt = new Date(now.getTime() + (5 * 60 + 45) * 60000).toISOString().replace('T', ' ').slice(0, 16);
+      botWhisper(roomId, user.id, `🕐 Nepal ${npt} · UTC ${now.toISOString().replace('T', ' ').slice(0, 16)}`);
+      return true;
+    }
+
+    case '/report': {
+      const t = findUser(parts[1]);
+      const reason = parts.slice(2).join(' ').trim().slice(0, 200);
+      if (!t || !reason) { botWhisper(roomId, user.id, `⚠️ Usage: /report @username <reason> — e.g. /report @alex spamming`); return true; }
+      if (t.id === user.id) { botWhisper(roomId, user.id, `⚠️ You can't report yourself.`); return true; }
+      // Tell the room admin/moderators and the site admins.
+      const staff = new Set(db.prepare(`SELECT user_id FROM room_members WHERE room_id = ? AND role IN ('admin','mod')`).all(roomId).map((r) => r.user_id));
+      if (room.owner_id) staff.add(room.owner_id);
+      for (const a of db.prepare(`SELECT id FROM users WHERE role IN ('super_admin','platform_admin','admin','moderator') AND is_bot = 0 LIMIT 20`).all()) staff.add(a.id);
+      staff.delete(user.id);
+      for (const id of staff) {
+        pushAlert(id, 'system', { fromId: user.id, fromName: user.username, roomId, roomName: room.name, targetName: t.username, message: `🚩 @${user.username} reported @${t.username} in ${room.name}: "${reason}"` });
+      }
+      botWhisper(roomId, user.id, `🚩 Thanks — your report about @${t.username} was sent to the room admins and moderators.`);
       return true;
     }
 
