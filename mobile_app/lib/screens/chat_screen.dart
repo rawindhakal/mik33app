@@ -344,7 +344,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       ),
                       itemBuilder: (_, i) {
                         final g = gifts[i];
-                        return InkWell(
+                        return GiftTile(
+                          name: (g['name'] ?? '').toString(),
+                          icon: (g['icon'] ?? '🎁').toString(),
+                          price: (g['price'] is num) ? (g['price'] as num).toInt() : 0,
+                          color: giftColorFromHex(g['color']?.toString()),
+                          baseUrl: widget.app.api.baseUrl,
                           onTap: () async {
                             try {
                               await widget.app.api.post('/store/gift', {
@@ -359,25 +364,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                               widget.app.showToast(e.toString(), isError: true);
                             }
                           },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: pal.surfaceSoft,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: pal.border),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                GiftIconWidget(icon: (g['icon'] ?? '🎁').toString(), size: 32, baseUrl: widget.app.api.baseUrl),
-                                const SizedBox(height: 4),
-                                Text((g['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 11.5)),
-                                const SizedBox(height: 2),
-                                GiftPill('${g['price']} cr', giftColorFromHex(g['color']?.toString()), fontSize: 10.5),
-                              ],
-                            ),
-                          ),
                         );
                       },
                     ),
@@ -1657,8 +1643,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         fontSize: 13.5,
         height: 1.4,
       );
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+      final gcm = RegExp(r'\[gc:([0-9a-fA-F]{6})\|').firstMatch(m.content);
+      var lineColor = gcm == null ? null : giftColorFromHex(gcm.group(1));
+      if (lineColor != null && lineColor.computeLuminance() < 0.05) lineColor = pal.isDark ? const Color(0xFF9CA3AF) : const Color(0xFF374151);
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+        padding: lineColor == null ? EdgeInsets.zero : const EdgeInsets.fromLTRB(10, 6, 8, 6),
+        decoration: lineColor == null
+            ? null
+            : BoxDecoration(
+                color: lineColor.withValues(alpha: pal.isDark ? 0.14 : 0.09),
+                borderRadius: BorderRadius.circular(12),
+                border: Border(left: BorderSide(color: lineColor, width: 4)),
+              ),
         child: m.isDeleted
             ? Text('✦ action removed', style: actionStyle)
             : RichText(

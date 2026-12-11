@@ -498,24 +498,81 @@ Color giftColorFromHex(String? hex) {
   return v == null ? const Color(0xFFDC2626) : Color(0xFF000000 | v);
 }
 
-/// Coloured gift-name pill used in chat lines and pickers.
-class GiftPill extends StatelessWidget {
-  final String text;
+/// A gift tile whose whole rectangle takes the price colour. Pressing it pops it; `selected` fills it.
+class GiftTile extends StatefulWidget {
+  final String name;
+  final String icon;
+  final int price;
   final Color color;
-  final double fontSize;
-  const GiftPill(this.text, this.color, {super.key, this.fontSize = 13});
+  final bool selected;
+  final String? baseUrl;
+  final VoidCallback? onTap;
+  const GiftTile({super.key, required this.name, required this.icon, required this.price, required this.color, this.selected = false, this.baseUrl, this.onTap});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1.5),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 6)],
+  State<GiftTile> createState() => _GiftTileState();
+}
+
+class _GiftTileState extends State<GiftTile> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Black tier needs a lighter accent on dark surfaces so it stays readable.
+    var c = widget.color;
+    if (dark && c.computeLuminance() < 0.05) c = const Color(0xFF9CA3AF);
+    if (!dark && c.computeLuminance() < 0.05) c = const Color(0xFF374151);
+    final base = dark ? const Color(0xFF1F2937) : Colors.white;
+    final sel = widget.selected;
+    final fg = sel ? Colors.white : (dark ? Colors.white : const Color(0xFF0F172A));
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.94 : (sel ? 1.04 : 1.0),
+        duration: const Duration(milliseconds: 130),
+        curve: Curves.easeOut,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: sel ? c : c.withValues(alpha: 0.42), width: 1.5),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: sel
+                  ? [c, Color.lerp(c, Colors.black, 0.28)!]
+                  : [Color.alphaBlend(c.withValues(alpha: dark ? 0.28 : 0.16), base), Color.alphaBlend(c.withValues(alpha: dark ? 0.07 : 0.04), base)],
+            ),
+            boxShadow: sel ? [BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 5))] : null,
+          ),
+          child: Column(
+            children: [
+              Container(height: 4, color: c),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    GiftIconWidget(icon: widget.icon, size: 34, baseUrl: widget.baseUrl),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 11.5)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text('💳 ${widget.price}', style: TextStyle(color: sel ? Colors.white70 : c, fontWeight: FontWeight.w900, fontSize: 11)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        child: Text(text, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: fontSize, height: 1.25)),
-      );
+      ),
+    );
+  }
 }
 
 bool isGiftImageUrl(String? icon) {
@@ -590,7 +647,7 @@ List<InlineSpan> buildGiftInlineSpans(
         alignment: PlaceholderAlignment.middle,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: GiftPill(m.group(3)!, giftColorFromHex(m.group(2)), fontSize: (iconSize * 0.62).clamp(11.0, 15.0)),
+          child: Text(m.group(3)!, style: (style ?? const TextStyle()).copyWith(fontWeight: FontWeight.w900)),
         ),
       ));
     }

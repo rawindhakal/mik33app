@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { State, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, esc, avatarHtml, giftIconHtml, toast } from '../ui.js';
+import { $, $$, esc, avatarHtml, giftIconHtml, toast, giftTierClass } from '../ui.js';
 import { mountAvatarMaker } from '../avatar-maker.js';
 import { stickerUrl } from '../stickers.js';
 
@@ -178,11 +178,11 @@ function paintGifts(body) {
     </div>
     <div class="grid">
       ${list.map((g) => `
-        <div class="card" style="text-align:center">
+        <div class="card gift-tile ${giftTierClass(g.price)}" style="text-align:center">
           <div style="height:48px;display:flex;align-items:center;justify-content:center;margin-bottom:4px">${giftIconHtml(g.icon, 44)}</div>
-          <h3><span class="gift-pill" style="--gc:${esc(g.color || '#dc2626')}">${esc(g.name)}</span></h3>
+          <h3>${esc(g.name)}</h3>
           <div class="muted" style="font-size:12px"><code>/gift @user ${esc(g.code)}</code></div>
-          <div style="margin-top:8px"><span class="gift-price" style="--gc:${esc(g.color || '#dc2626')}">💳 ${g.price.toLocaleString()} migCredit</span></div>
+          <div class="gift-cost" style="margin-top:8px">💳 ${g.price.toLocaleString()} migCredit</div>
           ${g.reward ? `<div class="muted" style="font-size:11px;color:var(--ok)">+${g.reward} bonus credit to receiver</div>` : ''}
         </div>`).join('')}
     </div>`;

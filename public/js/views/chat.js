@@ -3,7 +3,7 @@ import { stickerText } from '../stickers.js';
 import { api } from '../api.js';
 import { State } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime, modal } from '../ui.js';
+import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime, modal, giftTierClass } from '../ui.js';
 import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
 import { celebrate } from '../celebrate.js';
 import { icon } from '../icons.js';
@@ -671,10 +671,10 @@ async function openGiftModal(view) {
     const list = cat.gifts.filter((g) => gCat === 'All' || g.category === gCat);
     const grid = $('#gm-grid', bg);
     grid.innerHTML = list.map((g) => `
-      <button class="gm-item ${g.code === selectedGift ? 'active' : ''}" data-gcode="${g.code}">
+      <button class="gm-item gift-tile ${giftTierClass(g.price)} ${g.code === selectedGift ? 'active' : ''}" data-gcode="${g.code}">
         <span style="display:inline-flex;align-items:center;justify-content:center;height:32px">${giftIconHtml(g.icon, 30)}</span>
         <b>${esc(g.name)}</b>
-        <small class="gift-price" style="--gc:${esc(g.color || '#dc2626')}">💳 ${g.price.toLocaleString('en-US')}</small>
+        <small class="gift-cost">💳 ${g.price.toLocaleString('en-US')}</small>
       </button>`).join('');
     $$('[data-gcode]', grid).forEach((b) => (b.onclick = () => {
       selectedGift = b.dataset.gcode;
@@ -878,8 +878,9 @@ function messageNode(m) {
   if (m.isAction) {
     const isShower = String(m.content || '').includes('*GIFT SHOWER*');
     const safeAction = renderGiftTokensHtml(esc(m.content).replace(/\*([^*]+)\*/g, '<b>$1</b>'), 22);
+    const gm = isShower ? null : String(m.content || '').match(/\[gc:([0-9a-fA-F]{6})\|/);
     const node = el(`
-      <div class="msg is-action ${isShower ? 'is-shower' : ''}" data-id="${m.id}" data-uid="${m.userId}" ${isShower && !m.isDeleted ? `data-viewuser="${m.userId}"` : ''} title="${esc(isShower ? 'Tap to view the sender' : clockTime(m.createdAt))}">
+      <div class="msg is-action ${isShower ? 'is-shower' : ''} ${gm ? `gift-line ${giftTierClass(gm[1])}` : ''}" data-id="${m.id}" data-uid="${m.userId}" ${isShower && !m.isDeleted ? `data-viewuser="${m.userId}"` : ''} title="${esc(isShower ? 'Tap to view the sender' : clockTime(m.createdAt))}">
         <span class="msg-action ${m.isDeleted ? 'deleted' : ''} ${isShower ? 'shower-text' : `uname ${cls}`}">${isShower ? '' : '✦ '}${m.isDeleted ? 'action removed' : renderEmoticonsHtml(safeAction)}</span>
       </div>`);
     if (isShower && !m.isDeleted) {

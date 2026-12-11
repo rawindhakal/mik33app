@@ -276,3 +276,8 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 ## New gift catalog with colours by price (unreleased, after beta.24)
 - Catalog replaced one time (flag `gift_catalog_v2`; older gifts are switched off, not deleted, so history stays): 5 = Fly, Germs, Neko · 20 = Happy Weekend, Happy Friday, Bro, Sis, Hug, Cuddles, Poop, Fuck You, Laugh · 60 = Big Hug, Big Kiss, Love, I Love You, Be With Me, Miss You, Best Merchant, Best User, Rich · 200 = Nepal, India, Maldives, Indonesia, Bangladesh, Mozambique · 500 = King, Boss, Queen, Bhai, Best Admin, Best Mentor · 10,000 = Super Bike, Car, Super King · 100,000 = Mig33, Sagarmatha.
 - Colour follows the price (5 black, 20 green, 60 pink, 200 and up red). Gift lines in chat (single gifts, Gift Shower, bot gifts) draw the gift name as a coloured pill via the `[gc:RRGGBB|Name]` token; pickers and the store show the coloured price. Web `.gift-pill` / `.gift-price`, Android `GiftPill`. `giftTierColor` / `giftNameToken` in `src/gifts.js`.
+
+## Gift tiles restyle (unreleased)
+- Colouring only the gift name looked rainbow-like, so the whole gift rectangle now takes the price-tier colour (5 slate/black · 20 green · 60 pink · 200+ red).
+- Web: picker tiles and store cards get a tinted gradient, coloured top bar + border, coloured price, hover lift, press shrink and a solid filled selected state. Chat gift lines are a tinted rounded rectangle with a thick coloured left edge, neutral text and a bold name in the tier colour. Shower cards keep their orange look with a plain bold name.
+- Android: new `GiftTile` widget (same design, press/selected animation) used in the gift picker; chat gift lines get the tinted rectangle + left accent; `GiftPill` removed.

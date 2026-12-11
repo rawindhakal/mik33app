@@ -103,10 +103,21 @@ export function giftIconHtml(icon, size = 24) {
   return `<span style="font-size:${size}px;line-height:1;vertical-align:middle">${esc(s || '🎁')}</span>`;
 }
 
+/** Tier class (t5 / t20 / t60 / t200) for a gift price or a gift colour hex. */
+export function giftTierClass(priceOrHex) {
+  const h = String(priceOrHex || '').replace('#', '').toLowerCase();
+  if (h === '111827') return 't5';
+  if (h === '16a34a') return 't20';
+  if (h === 'ec4899') return 't60';
+  if (h === 'dc2626') return 't200';
+  const p = Number(priceOrHex) || 0;
+  return p <= 5 ? 't5' : p <= 20 ? 't20' : p <= 60 ? 't60' : 't200';
+}
+
 export function renderGiftTokensHtml(safeHtml, size = 22) {
   // [gc:RRGGBB|Name] -> coloured gift-name pill (colour follows the gift's price tier)
   const coloured = String(safeHtml || '').replace(/\[gc:([0-9a-fA-F]{6})\|([^\]|]{1,40})\]/g, (_m, hex, name) =>
-    `<span class="gift-pill" style="--gc:#${hex}">${name}</span>`
+    `<b class="gift-name">${name}</b>`
   );
   return coloured.replace(/\[gimg:(\/uploads\/gifts\/[a-zA-Z0-9._-]{4,120})\]/g, (_m, url) =>
     `<img class="gift-inline-img" src="${esc(url)}" alt="gift" style="width:${size}px;height:${size}px"/>`
