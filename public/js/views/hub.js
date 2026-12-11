@@ -1,6 +1,6 @@
 // Home Tab (1st primary pill tab) — Modern social feed + Shoutout Composer + Quick Access + Android Beta Download.
 import { pickPhoto, isPhotoUrl } from '../photo.js';
-import { bindComments } from '../comments.js';
+import { postCardHtml, bindPostCards } from '../buzz-card.js';
 import { renderStoryRail } from '../stories.js';
 import { timeLeft } from './tournament.js';
 import { api } from '../api.js';
@@ -13,13 +13,6 @@ let container = null;
 let feedFilter = 'all';
 let feedItems = [];
 let bound = false;
-
-const KIND_META = {
-  gift:  { label: 'GIFT',     cls: 'bz-gift' },
-  game:  { label: 'BIG WIN',  cls: 'bz-game' },
-  level: { label: 'LEVEL UP', cls: 'bz-level' },
-  post:  { label: 'POST',     cls: 'bz-post' },
-};
 
 let draftPhoto = '';
 
@@ -51,7 +44,7 @@ export async function renderHub(root) {
 
       <!-- Feed Filter Chips -->
       <div class="v2-chip-scroll">
-        ${[['all', 'All'], ['friends', 'Friends'], ['photos', 'Photos'], ['post', 'Posts'], ['gift', 'Gifts'], ['level', 'Levels']].map(([k, lbl]) => `
+        ${[['all', 'All'], ['friends', 'Friends'], ['photos', 'Photos']].map(([k, lbl]) => `
           <button class="v2-fchip ${feedFilter === k ? 'active' : ''}" data-hf="${k}">${lbl}</button>`).join('')}
       </div>
 
@@ -130,62 +123,13 @@ function paintFeed() {
   const host = $('#hm-feed', container);
   if (!host) return;
   if (!feedItems.length) {
-    host.innerHTML = '<div class="v2-card v2-empty">No posts yet — share a shoutout, send a gift, or win a game!</div>';
+    host.innerHTML = '<div class="v2-card v2-empty">No posts yet — be the first to share something!</div>';
     return;
   }
-  host.innerHTML = feedItems.map((it) => {
-    const meta = KIND_META[it.kind] || KIND_META.post;
-    return `
-      <article class="v2-card v2-post-card">
-        <div class="v2-post-head">
-          <div class="v2-post-ava clickable" data-view="${it.actorId || ''}">
-            ${avatarHtml(it.actorAvatar, it.actorName, 'sm', it.actorFrame)}
-          </div>
-          <div class="v2-post-meta">
-            <div class="v2-post-author">
-              ${roleBadge({ role: it.actorRole })}
-              <b class="clickable uname ${roleColorClass({ id: it.actorId, role: it.actorRole })}" data-view="${it.actorId || ''}">@${esc(it.actorName)}</b>
-              <span class="v2-post-tag ${meta.cls}">${meta.label}</span>
-            </div>
-            <div class="v2-post-time">${esc(timeAgo(it.createdAt))}${it.roomName ? ` · in #${esc(it.roomName)}` : ''}</div>
-          </div>
-        </div>
-        <div class="v2-post-body">
-          <span class="v2-post-ic">${giftIconHtml(it.icon, 22)}</span>
-          <span>${esc(it.headline)}</span>
-        </div>
-        ${it.detail ? `<div class="v2-post-detail">${esc(it.detail)}</div>` : ''}
-        ${isPhotoUrl(it.imageUrl) ? `<img class="nx-bz-photo" data-photo src="${esc(it.imageUrl)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>` : ''}
-        <div class="v2-post-foot">
-          <button class="v2-post-act ${it.likedByMe ? 'liked' : ''}" data-like="${it.id}">
-            ${it.likedByMe ? '❤️' : '🤍'} <span data-lcnt="${it.id}">${it.likes || 0}</span>
-          </button>
-          <button class="v2-post-act" data-cmt="${it.id}">💬 <span data-ccnt="${it.id}">${it.comments || 0}</span></button>
-          ${it.amount ? `<span class="v2-chip amber">💳 ${Number(it.amount).toLocaleString()}</span>` : '<span></span>'}
-          <button class="v2-post-act" data-share="${esc(it.headline)}">↗ Share</button>
-        </div>
-        <div class="nx-comments hidden" data-cbox="${it.id}"></div>
-      </article>`;
-  }).join('');
-
-  bindComments(host);
-  $$('[data-view]', host).forEach((b) => (b.onclick = () => {
-    const id = Number(b.dataset.view);
-    if (id) viewUser(id);
-  }));
-  $$('[data-like]', host).forEach((b) => (b.onclick = async () => {
-    try {
-      const r = await api.post(`/buzz/${b.dataset.like}/like`);
-      const item = feedItems.find((x) => x.id === r.id);
-      if (item) { item.likes = r.likes; item.likedByMe = r.likedByMe; }
-      b.classList.toggle('liked', r.likedByMe);
-      b.innerHTML = `${r.likedByMe ? '❤️' : '🤍'} <span data-lcnt="${r.id}">${r.likes}</span>`;
-    } catch (e) { toast(e.message, 'err'); }
-  }));
-  $$('[data-share]', host).forEach((b) => (b.onclick = async () => {
-    try { await navigator.clipboard.writeText(`${b.dataset.share} — on mig33 (${location.origin})`); toast('Copied to share!', 'ok'); }
-    catch { toast('Link ready to share!', 'ok'); }
-  }));
+  host.innerHTML = feedItems.map((it) => postCardHtml(it)).join('');
+  bindPostCards(host, feedItems, {
+    onDeleted: (id) => { feedItems = feedItems.filter((x) => x.id !== id); paintFeed(); },
+  });
 }
 
 function bindEvents() {
@@ -195,8 +139,13 @@ function bindEvents() {
     const item = e.detail;
     if (!item || !container?.isConnected) return;
     if (feedFilter === 'friends') return loadFeed();
-    if (feedFilter === 'photos' ? !item.imageUrl : feedFilter !== 'all' && item.kind !== feedFilter) return;
+    if (feedFilter === 'photos' && !item.imageUrl) return;
     feedItems = [item, ...feedItems.filter((x) => x.id !== item.id)].slice(0, 50);
+    paintFeed();
+  });
+  document.addEventListener('mik:buzz:delete', (e) => {
+    if (!container?.isConnected) return;
+    feedItems = feedItems.filter((x) => x.id !== e.detail?.id);
     paintFeed();
   });
 }

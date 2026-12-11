@@ -1557,6 +1557,16 @@ class AppState extends ChangeNotifier {
       }
     });
 
+    socket.on('buzz:delete', (data) {
+      if (data is Map && data['id'] is num) {
+        final id = (data['id'] as num).toInt();
+        if (buzzItems.any((b) => b.id == id)) {
+          buzzItems = buzzItems.where((b) => b.id != id).toList();
+          notifyListeners();
+        }
+      }
+    });
+
     socket.on('buzz:like', (data) {
       if (data is Map && data['id'] is num) {
         final id = (data['id'] as num).toInt();

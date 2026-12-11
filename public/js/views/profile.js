@@ -8,6 +8,7 @@ import { countryOptions } from '../countries.js';
 import { openCamera } from '../camera.js';
 import { viewUser } from './usermodal.js';
 import { chips, coverStyle, profileSections } from '../profile-sections.js';
+import { loadProfilePosts } from '../buzz-card.js';
 
 const GENDER_OPTS = { '': '— select —', male: 'Male', female: 'Female', other: 'Other', prefer_not: 'Prefer not to say' };
 const STATUS_MODES = [['online', 'Online', '#22c55e'], ['away', 'Away', '#f59e0b'], ['dnd', 'Busy', '#ef4444'], ['offline', 'Invisible', '#94a3b8']];
@@ -179,6 +180,7 @@ export function renderProfile(root) {
     if (!host) return;
     host.innerHTML = profileSections(data, { own: true });
     wire(host);
+    loadProfilePosts(host, u.id, true);
   }).catch(() => {});
   $$('[data-mood]', root).forEach((b) => (b.onclick = async () => {
     try {

@@ -4,6 +4,7 @@ import { openRoomTab } from './chat.js';
 import { openTransferModal } from './transfer.js';
 import { $, $$, el, esc, avatarHtml, roleBadge, roleColorClass, toast } from '../ui.js';
 import { chips, coverStyle, levelBar, profileSections } from '../profile-sections.js';
+import { loadProfilePosts } from '../buzz-card.js';
 
 const STATUS = { online: 'Online', busy: 'Busy', away: 'Away', dnd: 'Busy', offline: 'Offline' };
 
@@ -67,6 +68,7 @@ export async function viewUser(userId) {
       </div>
       <div class="pf-body">${profileSections(data)}</div>`;
 
+    loadProfilePosts(box, u.id, false);
     $('[data-close]', box).onclick = close;
     $('[data-xfer]', box).onclick = () => { close(); openTransferModal(u.username); };
     $('[data-msg]', box).onclick = async () => {

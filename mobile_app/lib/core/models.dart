@@ -397,6 +397,8 @@ class MigBuzzItem {
   final String imageUrl;
   final String audience;
   final int comments;
+  final String text;
+  final bool official;
 
   const MigBuzzItem({
     required this.id,
@@ -417,6 +419,8 @@ class MigBuzzItem {
     this.imageUrl = '',
     this.audience = 'public',
     this.comments = 0,
+    this.text = '',
+    this.official = false,
   });
 
   factory MigBuzzItem.fromJson(Map<String, dynamic> j) {
@@ -439,6 +443,8 @@ class MigBuzzItem {
       imageUrl: (j['imageUrl'] ?? '').toString(),
       audience: (j['audience'] ?? 'public').toString(),
       comments: _toInt(j['comments']),
+      text: (j['text'] ?? j['detail'] ?? '').toString(),
+      official: j['official'] == true,
     );
   }
 
@@ -461,6 +467,8 @@ class MigBuzzItem {
         imageUrl: imageUrl,
         audience: audience,
         comments: comments ?? this.comments,
+        text: text,
+        official: official,
       );
 }
 

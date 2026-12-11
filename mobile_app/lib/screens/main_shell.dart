@@ -27,6 +27,9 @@ class _MainShellState extends State<MainShell> {
   Offset? _edgeDragStart;
 
   PageController? _chatPageCtrl;
+  final ScrollController _stripCtrl = ScrollController();
+  final Map<int, GlobalKey> _pillKeys = {};
+  int? _centeredRoomId;
   int _lastChatPageCount = 0;
   StreamSubscription? _navSub;
   StreamSubscription? _idleSub;
@@ -81,6 +84,7 @@ class _MainShellState extends State<MainShell> {
     _navSub?.cancel();
     _idleSub?.cancel();
     _chatPageCtrl?.dispose();
+    _stripCtrl.dispose();
     super.dispose();
   }
 
@@ -295,15 +299,36 @@ class _MainShellState extends State<MainShell> {
         ),
       );
 
-  Widget _roomStrip(AppState app, List<OpenChatSession> openRooms, OpenChatSession? activeChat, MigPalette pal, MigAccent acc) => SizedBox(
-        height: 38,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
+  // The open-room tabs scroll sideways; keep the active one in the middle.
+  Widget _roomStrip(AppState app, List<OpenChatSession> openRooms, OpenChatSession? activeChat, MigPalette pal, MigAccent acc) {
+    final activeId = activeChat?.room.id;
+    if (activeId != null && activeId != _centeredRoomId) {
+      _centeredRoomId = activeId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _pillKeys[activeId]?.currentContext;
+        if (ctx != null && mounted) {
+          Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+        }
+      });
+    }
+    _pillKeys.removeWhere((id, _) => !openRooms.any((s) => s.room.id == id));
+    return SizedBox(
+      height: 38,
+      child: SingleChildScrollView(
+        controller: _stripCtrl,
+        scrollDirection: Axis.horizontal,
+        child: Row(
           children: [
-            for (var i = 0; i < openRooms.length; i++) _openRoomPill(app, openRooms[i], activeChat?.room.id == openRooms[i].room.id, pal, acc, i),
+            for (var i = 0; i < openRooms.length; i++)
+              KeyedSubtree(
+                key: _pillKeys.putIfAbsent(openRooms[i].room.id, () => GlobalKey()),
+                child: _openRoomPill(app, openRooms[i], activeId == openRooms[i].room.id, pal, acc, i),
+              ),
           ],
         ),
-      );
+      ),
+    );
+  }
 
   Widget _bottomBar(AppState app, int tab, MigPalette pal, MigAccent acc, bool hasOpen, bool unread) {
     const items = [(0, 'home', 'Home'), (2, 'rooms', 'Rooms'), (3, 'chats', 'Chats'), (4, 'wallet', 'Wallet'), (5, 'user', 'Me')];

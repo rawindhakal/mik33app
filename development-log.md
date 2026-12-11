@@ -256,3 +256,9 @@
 - Released 2026-12-11. Server backup before release: `/root/mik33-pre-beta22-20261211-123728.db` and `.tgz` on the server.
 - Verified: site and new JS/CSS served, APK sha256 21e8566f… identical on the server and on GitHub release v1.0.0-beta.22, pm2 `mik33` online with no errors.
 - Contents: side bar everywhere, Notifications Read all / Clear (web), Gift Shower receipt and card, name-only profile tap, minimize/idle fix, orange room announcements, no chat flash on room open, Android background notifications.
+
+## Buzz as a social feed, posts on profiles, timestamps, centred chat tabs (unreleased, after beta.22)
+- **Buzz**: posts only — gift/game/level/credit events and every credit amount are gone from the feed. Social cards (author, time, audience, official tag, text with expand, photo with double-tap ❤️, like/comment/share, delete your own post). New API `GET /buzz/user/:id` (audience-aware) and `DELETE /buzz/:id` (author or moderator), live `buzz:delete` event. Web `public/js/buzz-card.js`, Android `buzz_post_card.dart`.
+- **Profiles**: "My posts" on your own profile and "Posts" on anyone else's profile (web + Android); friends-only posts show only to the author, friends and moderators.
+- **Timestamps**: visible time on every chat-room and private-chat message (web + Android).
+- **Chat tabs**: the active open-chat tab scrolls to the centre of the strip (web + Android).

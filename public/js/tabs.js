@@ -138,6 +138,7 @@ export const Tabs = {
     document.querySelectorAll('[data-pill-room]').forEach((b) => {
       b.classList.toggle('active', b.dataset.pillRoom === tab.id);
     });
+    document.querySelector('.spn-room-pill:has(.spn-rp-main.active), .spn-room-pill.active')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
 
     // Legacy #tabbar stays hidden; open rooms live horizontally inside #shell-open-pills.
     if (this.bar) {
@@ -180,7 +181,7 @@ export const Tabs = {
         this.close(btn.dataset.closePill);
       };
     });
-    strip.querySelector('.spn-room-pill.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    strip.querySelector('.spn-room-pill.active')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   },
 
   syncRail() {},

@@ -21,7 +21,9 @@ function hydrateBuzz(row, likedSet = null) {
     icon: row.icon || '⚡',
     headline: row.headline,
     detail: row.detail || '',
-    amount: row.amount || 0,
+    amount: 0, // Buzz is a social feed: it never shows credit amounts
+    official: /^\[Official\]/.test(row.headline || ''),
+    text: /^\[Official\]/.test(row.headline || '') ? String(row.headline).replace(/^\[Official\]\s*/, '') : (row.detail || ''),
     roomName: row.room_name || '',
     likes: row.likes || 0,
     likedByMe: likedSet ? likedSet.has(row.id) : false,
@@ -84,7 +86,8 @@ export function postBuzz({
   audience = 'public',
 }) {
   try {
-    if (kind === 'game') return null; // Game wins are removed from Buzz per platform rules
+    // Buzz is a social feed: only real posts. Gift, game, level-up and credit events never appear here.
+    if (kind !== 'post') return null;
     const u = actor || (actorId ? db.prepare('SELECT id, username, role, avatar, active_frame FROM users WHERE id = ?').get(actorId) : null);
     if (!u || !headline) return null;
 
@@ -140,9 +143,8 @@ export function postBuzz({
 export function listBuzz({ filter = 'all', limit = 50, viewer = null } = {}) {
   const lim = Math.min(80, Math.max(5, Number(limit) || 50));
   const vid = viewer?.id || 0;
-  const where = ["b.kind != 'game'"];
+  const where = ["b.kind = 'post'"];
   const params = [];
-  if (['gift', 'level', 'post'].includes(filter)) { where.push('b.kind = ?'); params.push(filter); }
   if (filter === 'photos') where.push("b.image_url != ''");
   const circle = [vid, ...friendIds(vid)];
   const marks = circle.map(() => '?').join(',');
@@ -165,6 +167,35 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null } = {}) {
     likedSet = new Set(liked.map((x) => x.buzz_id));
   }
   return rows.map((r) => hydrateBuzz(r, likedSet));
+}
+
+// One person's posts (shown on their profile). Friends-only posts need friendship, or being the author or a moderator.
+export function listUserPosts({ userId, viewer, limit = 30 }) {
+  const lim = Math.min(60, Math.max(5, Number(limit) || 30));
+  const vid = viewer?.id || 0;
+  const rows = db.prepare(
+    `SELECT b.*, (SELECT COUNT(*) FROM buzz_comments c WHERE c.buzz_id = b.id) AS comment_count
+     FROM buzz_feed b WHERE b.kind = 'post' AND b.actor_id = ? ORDER BY b.id DESC LIMIT ?`
+  ).all(userId, lim * 2);
+  const canSeeAll = vid === userId || can(viewer, 'content.moderate') || friendIds(vid).includes(userId);
+  const shown = rows.filter((r) => (r.audience || 'public') !== 'friends' || canSeeAll).slice(0, lim);
+  let likedSet = new Set();
+  if (vid && shown.length) {
+    const ids = shown.map((r) => r.id);
+    likedSet = new Set(
+      db.prepare(`SELECT buzz_id FROM buzz_likes WHERE user_id = ? AND buzz_id IN (${ids.map(() => '?').join(',')})`).all(vid, ...ids).map((x) => x.buzz_id)
+    );
+  }
+  return shown.map((r) => hydrateBuzz(r, likedSet));
+}
+
+export function deleteBuzzPost(buzzId, user) {
+  const row = db.prepare('SELECT id, actor_id FROM buzz_feed WHERE id = ?').get(buzzId);
+  if (!row) return { error: 'Post not found', status: 404 };
+  if (row.actor_id !== user.id && !can(user, 'content.moderate')) return { error: 'You can only delete your own posts', status: 403 };
+  db.prepare('DELETE FROM buzz_feed WHERE id = ?').run(buzzId);
+  io?.emit('buzz:delete', { id: buzzId });
+  return { ok: true };
 }
 
 export function toggleBuzzLike(buzzId, userId) {

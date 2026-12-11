@@ -441,6 +441,7 @@ function connectSocket() {
   socket.on('room:muted', () => {});
   socket.on('buzz:new', (item) => emit('buzz:new', item));
   socket.on('buzz:like', (d) => emit('buzz:like', d));
+  socket.on('buzz:delete', (d) => emit('buzz:delete', d));
   socket.on('buzz:comment', (d) => emit('buzz:comment', d));
   socket.on('story:new', (d) => emit('story:new', d));
 

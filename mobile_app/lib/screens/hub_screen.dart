@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
-import '../widgets/mig_widgets.dart';
-import '../widgets/user_profile_sheet.dart';
 import '../widgets/buzz_social.dart';
-import '../widgets/photo_tools.dart';
+import '../widgets/buzz_post_card.dart';
 import '../widgets/stories.dart';
 import '../widgets/daily_cards.dart';
 import 'store_screen.dart';
@@ -86,7 +84,7 @@ class _HubScreenState extends State<HubScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [('all', 'All'), ('friends', 'Friends'), ('photos', 'Photos'), ('post', 'Posts'), ('gift', 'Gifts'), ('level', 'Levels')].map((f) {
+              children: [('all', 'All'), ('friends', 'Friends'), ('photos', 'Photos')].map((f) {
                 final active = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 7),
@@ -116,103 +114,10 @@ class _HubScreenState extends State<HubScreen> {
             Container(
               padding: const EdgeInsets.all(26),
               decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
-              child: Center(child: Text('No posts yet — share a shoutout, send a gift, or win a game!', textAlign: TextAlign.center, style: TextStyle(color: pal.muted))),
+              child: Center(child: Text('No posts yet — be the first to share something!', textAlign: TextAlign.center, style: TextStyle(color: pal.muted))),
             )
           else
-            ...items.map((b) => Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          GestureDetector(
-                            onTap: b.actorId != null ? () => showUserProfileSheet(context, app, b.actorId!) : null,
-                            child: MigAvatar(avatar: b.actorAvatar, name: b.actorName, size: 36, activeFrame: b.actorFrame),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    RoleBadgeWidget(role: b.actorRole),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        '@${b.actorName}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: MigColors.usernameColor(role: b.actorRole)),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  '${b.createdAt}${b.roomName.isNotEmpty ? ' · in #${b.roomName}' : ''}',
-                                  style: TextStyle(fontSize: 11, color: pal.muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      RichText(
-                        text: TextSpan(
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: pal.ink, height: 1.4),
-                          children: [
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: GiftIconWidget(icon: b.icon, size: 20, baseUrl: app.api.baseUrl),
-                              ),
-                            ),
-                            TextSpan(text: b.headline),
-                          ],
-                        ),
-                      ),
-                      if (b.detail.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(b.detail, style: TextStyle(fontSize: 12.5, color: pal.muted)),
-                      ],
-                      if (b.imageUrl.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        MigPhoto(app: app, url: b.imageUrl, maxHeight: 300, width: double.infinity),
-                      ],
-                      const SizedBox(height: 10),
-                      Divider(height: 1, color: pal.border),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          GestureDetector(
-                            onTap: () => app.toggleBuzzLike(b.id),
-                            child: Row(
-                              children: [
-                                Text(b.likedByMe ? '❤️' : '🤍', style: const TextStyle(fontSize: 15)),
-                                const SizedBox(width: 4),
-                                Text('${b.likes}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: b.likedByMe ? const Color(0xFFEF4444) : pal.muted)),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          BuzzCommentButton(app: app, item: b),
-                          const Spacer(),
-                          if (b.amount > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(color: const Color(0x24F59E0B), borderRadius: BorderRadius.circular(999)),
-                              child: Text('💳 ${b.amount}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                )),
+            ...items.map((b) => BuzzPostCard(key: ValueKey('hub_${b.id}'), app: app, item: b, onDeleted: () => setState(() {}))),
         ],
       ),
     );

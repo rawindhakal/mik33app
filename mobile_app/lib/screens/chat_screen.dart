@@ -1478,6 +1478,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Local HH:mm from the server's UTC timestamp.
+  String _clock(String raw) {
+    if (raw.isEmpty) return '';
+    final dt = DateTime.tryParse(raw.contains('T') ? raw : '${raw.replaceFirst(' ', 'T')}Z');
+    if (dt == null) return '';
+    final l = dt.toLocal();
+    return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  }
+
   Widget _buildMessageRow(MigMessage m, MigPalette pal) {
     if (m.isSystem) {
       if (m.gameTag == 'private_gift') {
@@ -1754,6 +1763,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     ...withEmojis(_buildBotSpans(_formatEmotes(m.content), pal.isDark))
                   else
                     ...withEmojis(_buildMentionSpans(_formatEmotes(m.content), pal)),
+                  if (_clock(m.createdAt).isNotEmpty)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 7),
+                        child: Text(_clock(m.createdAt), style: TextStyle(color: pal.muted.withValues(alpha: 0.85), fontSize: 10.5, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
                 ],
               ),
             ),

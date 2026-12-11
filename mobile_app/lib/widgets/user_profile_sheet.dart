@@ -228,6 +228,7 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                   ],
                   const SizedBox(height: 10),
                   ProfileDetails(
+                    app: widget.app,
                     data: _data,
                     baseUrl: api.baseUrl,
                     onPerson: (id) {

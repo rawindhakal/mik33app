@@ -908,6 +908,7 @@ function messageNode(m) {
         ${isBetTable ? '' : badgeHtml}
         <span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon">:</span>
         <span class="${textCls}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
+        <time class="msg-time" datetime="${esc(m.createdAt || '')}">${esc(clockTime(m.createdAt))}</time>
       </div>
       ${!m.isDeleted && isPhotoUrl(m.imageUrl) ? `<img class="msg-photo" data-photo src="${esc(m.imageUrl)}" alt="Photo from ${esc(m.username)}" loading="lazy"/>` : ''}
       <div class="reactions"></div>

@@ -487,6 +487,7 @@ class _MyDetailsState extends State<_MyDetails> {
         future: _data,
         builder: (context, snap) => snap.data is Map
             ? ProfileDetails(
+                app: widget.app,
                 data: snap.data as Map,
                 baseUrl: widget.app.api.baseUrl,
                 own: true,
