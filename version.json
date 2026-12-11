@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.22",
-  "buildNumber": 22,
+  "version": "1.0.0-beta.23",
+  "buildNumber": 23,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T06:52:41.644Z",
-  "notes": "Side bar menu on every page (edge tab/swipe, header buttons) with Notifications; Read all / Clear notifications on web; Gift Shower: sender-only receipt with remaining balance and a highlighted animated shower card; tap on a message text no longer opens a profile (name only); minimized users stay in the room until idle time; orange bold room announcements and enter/leave lines; no flash of the previous chat when opening a room; Android notifications while minimized; profile menu moved into the side bar",
-  "apkFilename": "mig33-v1.0.0-beta.22.apk",
-  "apkSize": 64570923,
-  "apkSha256": "21e8566f36ace2c48881ac377ae516f33b38e190c0a3248476602f306843f561"
+  "releasedAt": "2026-12-11T07:42:55.510Z",
+  "notes": "Buzz is now a social feed (posts only, no credits, like/comment/share/delete, double-tap photo like); your posts show on your profile and others' posts on theirs; timestamps on all chat messages; the active chat tab stays centered",
+  "apkFilename": "mig33-v1.0.0-beta.23.apk",
+  "apkSize": 64587311,
+  "apkSha256": "90a8d4421ee6ae01e02b9572788d1fba8a1affef6421a4e90547a8f49a1aa589"
 }

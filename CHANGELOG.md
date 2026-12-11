@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.23 (build 23) — 2026-12-11
+
+Buzz is now a social feed (posts only, no credits, like/comment/share/delete, double-tap photo like); your posts show on your profile and others' posts on theirs; timestamps on all chat messages; the active chat tab stays centered
+
 ## v1.0.0-beta.22 (build 22) — 2026-12-11
 
 Side bar menu on every page (edge tab/swipe, header buttons) with Notifications; Read all / Clear notifications on web; Gift Shower: sender-only receipt with remaining balance and a highlighted animated shower card; tap on a message text no longer opens a profile (name only); minimized users stay in the room until idle time; orange bold room announcements and enter/leave lines; no flash of the previous chat when opening a room; Android notifications while minimized; profile menu moved into the side bar
