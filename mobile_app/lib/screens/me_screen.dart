@@ -670,7 +670,7 @@ class _SideMenuState extends State<_SideMenu> {
                     ),
                   ),
                 ),
-                Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), children: children)),
+                Expanded(child: ListView(key: const ValueKey('side-menu-list'), padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), children: children)),
                 Container(
                   padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).padding.bottom + 14),
                   decoration: BoxDecoration(border: Border(top: BorderSide(color: pal.border))),

@@ -29,7 +29,7 @@ void main() {
     await tester.tap(find.text('Menu'));
     await tester.pump(const Duration(milliseconds: 400));
     for (final label in ['Friends', 'Discover people', 'Leaderboards', 'Announcements', 'Avatar maker', 'Store', 'Settings', 'Log out']) {
-      await tester.scrollUntilVisible(find.text(label), 200, scrollable: find.ancestor(of: find.text('Friends'), matching: find.byType(Scrollable)).first);
+      await tester.scrollUntilVisible(find.text(label), 200, scrollable: find.descendant(of: find.byKey(const ValueKey('side-menu-list')), matching: find.byType(Scrollable)));
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(tester.takeException(), isNull);
