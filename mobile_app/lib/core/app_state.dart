@@ -233,14 +233,31 @@ class AppState extends ChangeNotifier {
     api.onSessionReplaced = (reason) => _handleSessionKicked(reason);
     await NotificationService.instance.init(onNotificationTap: handleNotificationTap);
 
+    // Remember-me: the access token may have expired while the app was closed — swap the refresh token.
+    if ((api.token == null || api.token!.isEmpty) && api.hasRefresh) {
+      await api.refreshSession();
+    }
     if (api.token != null && api.token!.isNotEmpty) {
       try {
-        final res = await api.get('/auth/me');
+        Map<String, dynamic> res;
+        try {
+          res = await api.get('/auth/me');
+        } on ApiException catch (e) {
+          if (e.statusCode == 401 && e.code != 'SESSION_REPLACED' && await api.refreshSession()) {
+            res = await api.get('/auth/me');
+          } else {
+            rethrow;
+          }
+        }
         me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
         await _afterAuth();
+      } on ApiException catch (e) {
+        if (e.statusCode == 401 || e.statusCode == 403) {
+          await api.setToken(null);
+          me = null;
+        }
       } catch (_) {
-        await api.setToken(null);
-        me = null;
+        // Offline at launch: keep the saved session instead of signing the user out.
       }
     }
     initialized = true;
@@ -553,32 +570,42 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<void> login(String loginStr, String password) async {
-    sessionNotice = null;
-    final res = await api.post('/auth/login', {
-      'login': loginStr.trim(),
-      'password': password,
-      'client': _collectClientMeta(),
-    });
-    await api.setToken((res['token'] ?? '').toString());
+  Future<void> _startSession(Map<String, dynamic> res, bool remember) async {
+    await api.saveSession(res, remember: remember);
     me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
     await _afterAuth();
     notifyListeners();
   }
 
-  Future<void> register(String username, String email, String password) async {
+  Future<void> login(String loginStr, String password, {bool remember = true}) async {
     sessionNotice = null;
-    final res = await api.post('/auth/register', {
-      'username': username.trim(),
-      'email': email.trim(),
+    final res = await api.post('/auth/login', {
+      'login': loginStr.trim(),
       'password': password,
+      'remember': remember,
       'client': _collectClientMeta(),
     });
-    await api.setToken((res['token'] ?? '').toString());
-    me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
-    await _afterAuth();
-    notifyListeners();
+    await _startSession(res, remember);
   }
+
+  /// Step 1 of sign-up. Returns the server reply: `verify: true` means a code was emailed;
+  /// otherwise the account exists already and [finishSession] must be called with the reply.
+  Future<Map<String, dynamic>> register(Map<String, dynamic> data) async {
+    sessionNotice = null;
+    return api.post('/auth/register', {...data, 'remember': true, 'client': _collectClientMeta()});
+  }
+
+  /// Returns the new session; call [finishSession] to enter the app (lets the UI play a welcome animation first).
+  Future<Map<String, dynamic>> verifyRegistration(String email, String code) {
+    return api.post('/auth/verify', {
+      'email': email,
+      'code': code,
+      'remember': true,
+      'client': _collectClientMeta(),
+    });
+  }
+
+  Future<void> finishSession(Map<String, dynamic> res) => _startSession(res, true);
 
   Future<void> logout({bool notifyServer = true, bool keepNotice = false}) async {
     if (notifyServer && api.token != null && api.token!.isNotEmpty) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../core/countries.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../widgets/profile_details.dart';
@@ -177,6 +178,15 @@ class MeScreen extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: pal.ink, fontSize: 13.5),
                           ),
+                          if (u.country.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(color: pal.muted.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+                                child: Text(migCountryLabel(u.country), style: TextStyle(color: pal.ink, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -272,6 +282,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _gender = _genders.containsKey(widget.app.me?.gender) ? widget.app.me!.gender : '';
   List<Map<String, dynamic>> _badges = [];
   bool _busy = false;
+  late final bool _countryLocked = (widget.app.me?.country ?? '').isNotEmpty;
 
   @override
   void initState() {
@@ -341,7 +352,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'bio': _bio.text.trim(),
         'gender': _gender,
         'dob': _dob.text.trim(),
-        'country': _country.text.trim(),
+        if (!_countryLocked && _country.text.trim().isNotEmpty) 'country': _country.text.trim(),
       });
       await widget.app.api.patch('/users/me/status', {'status': widget.app.me?.status ?? 'online', 'statusMessage': _status.text.trim()});
       await widget.app.refreshMe();
@@ -395,7 +406,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
               field(_dob, 'Date of birth', onTap: _pickDob),
-              field(_country, 'Country'),
+              if (_countryLocked)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(labelText: 'Country 🔒', helperText: 'Your country is locked and cannot be changed.'),
+                    child: Text(migCountryLabel(widget.app.me?.country)),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Country', helperText: 'Choose carefully — once saved, it cannot be changed.'),
+                    items: [for (final c in migCountries) DropdownMenuItem(value: c.code, child: Text(c.label, overflow: TextOverflow.ellipsis))],
+                    onChanged: (v) => _country.text = v ?? '',
+                  ),
+                ),
               FilledButton(onPressed: _busy ? null : _save, child: const Text('Save changes')),
               const SizedBox(height: 20),
               Text('BADGES', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1)),

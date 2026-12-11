@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/countries.dart';
 import '../core/app_state.dart';
 import 'buzz_post_card.dart';
 import '../core/theme.dart';
@@ -65,7 +66,7 @@ class ProfileChips extends StatelessWidget {
     final chips = [
       if (user['age'] != null) '🎂 ${user['age']} yrs',
       ?gender,
-      if (country.isNotEmpty) '🌏 $country',
+      if (country.isNotEmpty) migCountryLabel(country),
       if (place.isNotEmpty) '📍 $place',
       if (joined != null) '🗓 Since ${_months[joined.month - 1]} ${joined.year}',
     ];

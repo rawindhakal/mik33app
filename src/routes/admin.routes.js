@@ -5,11 +5,12 @@ import { fileURLToPath } from 'url';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { db, getAllSettings, setSetting, getSetting } from '../db.js';
+import { publicSmtpSettings, saveAuthSettings, smtpReady, sendMail, otpEmail } from '../mailer.js';
 import { authRequired, superAdminOnly } from '../middleware.js';
 import {
   requirePerm, can, outranks, rankOf, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
 } from '../perms.js';
-import { publicUser, hashPassword, ageFromDob } from '../auth.js';
+import { publicUser, hashPassword, ageFromDob, checkPassword } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
 import { io, isOnline, onlineUserIds, roomCount, kickUserOtherSessions } from '../realtime.js';
 import { ageBracket, computeAdSegments } from '../telemetry.js';
@@ -346,9 +347,8 @@ adminRouter.post('/users', authRequired, requirePerm('users.manage'), (req, res)
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email address is required' });
   }
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters' });
-  }
+  const pwProblem = checkPassword(password, { username, email });
+  if (pwProblem) return res.status(400).json({ error: pwProblem });
   if (!['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(role)) {
     return res.status(400).json({ error: 'Invalid role' });
   }
@@ -480,7 +480,9 @@ adminRouter.post('/users/:id/password', authRequired, requirePerm('users.manage'
     return res.status(403).json({ error: 'Only a Super Admin can reset a Super Admin password' });
   }
   const pw = String(req.body.password || '');
-  if (pw.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  const pwErr = checkPassword(pw, { username: target.username, email: target.email });
+  if (pwErr) return res.status(400).json({ error: pwErr });
+  db.prepare('DELETE FROM remember_tokens WHERE user_id = ?').run(Number(req.params.id));
   db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?').run(
     hashPassword(pw),
     Math.floor(Date.now() / 1000),
@@ -984,8 +986,30 @@ adminRouter.get('/system', authRequired, requirePerm('panel.view'), (_req, res) 
 });
 
 // --- Platform Settings ------------------------------------------------------
+const SECRET_KEYS = new Set(['smtp_pass_enc']);
+const safeSettings = () => Object.fromEntries(Object.entries(getAllSettings()).filter(([k]) => !SECRET_KEYS.has(k)));
 adminRouter.get('/settings', authRequired, requirePerm('panel.view'), (req, res) => {
-  res.json({ settings: getAllSettings() });
+  res.json({ settings: safeSettings() });
+});
+
+// Email (SMTP) + sign-up security settings. The SMTP password is write-only.
+adminRouter.get('/email-settings', authRequired, requirePerm('settings.edit'), (req, res) => {
+  res.json({ settings: publicSmtpSettings(), ready: smtpReady() });
+});
+adminRouter.put('/email-settings', authRequired, requirePerm('settings.edit'), (req, res) => {
+  const errors = saveAuthSettings(req.body || {});
+  if (errors.length) return res.status(400).json({ error: errors[0] });
+  logAudit(req.user, 'settings:email', 'Email & sign-up security', Object.keys(req.body || {}).filter((k) => k !== 'smtp_pass').join(', '));
+  res.json({ settings: publicSmtpSettings(), ready: smtpReady() });
+});
+adminRouter.post('/email-test', authRequired, requirePerm('settings.edit'), async (req, res) => {
+  const to = String(req.body?.to || req.user.email || '').trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ error: 'Enter a valid recipient email' });
+  try {
+    const mail = otpEmail({ code: '123456', purpose: 'register', minutes: 10, name: getSetting('platform_name', 'mig33') });
+    await sendMail({ to, ...mail, subject: 'Test email from your mig33 server' });
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: `Send failed: ${e.message}` }); }
 });
 
 adminRouter.patch('/settings', authRequired, requirePerm('settings.edit'), (req, res) => {
@@ -998,7 +1022,7 @@ adminRouter.patch('/settings', authRequired, requirePerm('settings.edit'), (req,
     if (key in (req.body || {})) setSetting(key, req.body[key]);
   }
   logAudit(req.user, 'settings:update', 'Platform Settings', Object.keys(req.body || {}).join(', '));
-  res.json({ settings: getAllSettings() });
+  res.json({ settings: safeSettings() });
 });
 
 // Role badges and name colours, pushed live to every open app.

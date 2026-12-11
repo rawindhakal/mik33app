@@ -325,6 +325,38 @@ ensureColumn('messages', 'is_action', 'is_action INTEGER DEFAULT 0');
 ensureColumn('users', 'gender', "gender TEXT DEFAULT ''");
 ensureColumn('users', 'dob', "dob TEXT DEFAULT ''");
 ensureColumn('users', 'country', "country TEXT DEFAULT ''");
+ensureColumn('users', 'phone', "phone TEXT DEFAULT ''");
+ensureColumn('users', 'email_verified', 'email_verified INTEGER DEFAULT 0');
+ensureColumn('users', 'failed_logins', 'failed_logins INTEGER DEFAULT 0');
+ensureColumn('users', 'locked_until', 'locked_until INTEGER DEFAULT 0');
+db.exec(`
+CREATE TABLE IF NOT EXISTS email_otps (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  email      TEXT NOT NULL,
+  purpose    TEXT NOT NULL,                -- register | reset
+  code_hash  TEXT NOT NULL,
+  payload    TEXT DEFAULT '',              -- pending sign-up data (JSON) for purpose=register
+  attempts   INTEGER DEFAULT 0,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  used       INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_email_otps_email ON email_otps(email, purpose, id DESC);
+CREATE TABLE IF NOT EXISTS remember_tokens (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  selector    TEXT UNIQUE NOT NULL,
+  token_hash  TEXT NOT NULL,
+  family      TEXT NOT NULL,
+  sid         TEXT NOT NULL,
+  device      TEXT DEFAULT '',
+  expires_at  INTEGER NOT NULL,
+  created_at  INTEGER NOT NULL,
+  last_used   INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_remember_user ON remember_tokens(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone != '';
+`);
 ensureColumn('users', 'lat', 'lat REAL');
 ensureColumn('users', 'lng', 'lng REAL');
 ensureColumn('users', 'location_name', "location_name TEXT DEFAULT ''");

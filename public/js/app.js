@@ -1,5 +1,6 @@
 import { hydrateIcons } from './icons.js';
-import { api, auth, collectClientMeta } from './api.js';
+import { api, auth, collectClientMeta, refreshSession } from './api.js';
+import { mountAuth } from './auth-ui.js';
 import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
 import { initTheme } from './theme.js';
 import { Tabs } from './tabs.js';
@@ -68,9 +69,10 @@ async function boot() {
   loadReleaseInfo();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   wireAuth();
+  if (!auth.token && auth.refresh) await refreshSession(); // remember-me: silent auto-login
   if (auth.token) {
     try { const { user } = await api.get('/auth/me'); await onAuthed(user); return; }
-    catch { auth.token = null; }
+    catch (e) { if (e.status === 401 || e.status === 403) auth.token = null; else { /* offline: keep the session */ } }
   }
   $('#app').classList.add('hidden');
   $('#auth').classList.remove('hidden');
@@ -78,43 +80,9 @@ async function boot() {
 
 // --- Auth screen ------------------------------------------------------------
 function wireAuth() {
-  $$('.tab').forEach((t) => (t.onclick = () => {
-    $$('.tab').forEach((x) => x.classList.remove('active'));
-    t.classList.add('active');
-    $('#login-form').classList.toggle('hidden', t.dataset.tab !== 'login');
-    $('#register-form').classList.toggle('hidden', t.dataset.tab !== 'register');
-    $('#auth-error').textContent = '';
-  }));
-  const regUserInput = $('#register-form input[name="username"]');
-  if (regUserInput) {
-    regUserInput.addEventListener('input', () => {
-      const lower = regUserInput.value.toLowerCase();
-      if (regUserInput.value !== lower) regUserInput.value = lower;
-    });
-  }
-  $('#login-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    await doAuth('/auth/login', { login: String(f.get('login') || '').trim().toLowerCase(), password: f.get('password') });
-  };
-  $('#register-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    await doAuth('/auth/register', {
-      username: String(f.get('username') || '').trim().toLowerCase(),
-      email: String(f.get('email') || '').trim().toLowerCase(),
-      password: f.get('password'),
-    });
-  };
-}
-
-async function doAuth(path, body) {
-  $('#auth-error').textContent = '';
-  try {
-    const { token, user } = await api.post(path, { ...body, client: collectClientMeta() });
-    auth.token = token;
-    await onAuthed(user);
-  } catch (err) { $('#auth-error').textContent = err.message; }
+  mountAuth({
+    onSession: async (res, keep) => { auth.save(res, keep); await onAuthed(res.user); },
+  });
 }
 
 // A small edge tab (and a swipe from the left edge) that opens the side bar from any page, chat included.
@@ -359,7 +327,7 @@ export async function clearAlerts(all = false) {
 // --- Socket -----------------------------------------------------------------
 function connectSocket() {
   const socket = io({
-    auth: { token: auth.token },
+    auth: (cb) => cb({ token: auth.token }),
     transports: ['websocket', 'polling'],
     reconnection: true,
     reconnectionAttempts: Infinity,

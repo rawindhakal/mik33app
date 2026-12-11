@@ -4,19 +4,19 @@ import { config } from './config.js';
 import { db } from './db.js';
 
 export function hashPassword(plain) {
-  return bcrypt.hashSync(plain, 10);
+  return bcrypt.hashSync(plain, 12);
 }
 
 export function verifyPassword(plain, hash) {
   return bcrypt.compareSync(plain, hash);
 }
 
-export function signToken(user, sessionId = null) {
+export function signToken(user, sessionId = null, ttl = config.tokenTtl) {
   const payload = { id: user.id, username: user.username };
   if (sessionId) payload.sid = sessionId;
   else if (user.active_session_id) payload.sid = user.active_session_id;
   return jwt.sign(payload, config.jwtSecret, {
-    expiresIn: config.tokenTtl,
+    expiresIn: ttl,
   });
 }
 
@@ -92,9 +92,26 @@ export function publicUser(u, { includePrivate = false } = {}) {
   };
   if (includePrivate) {
     out.email = u.email;
+    out.phone = u.phone || '';
+    out.emailVerified = !!u.email_verified;
+    out.countryLocked = !!u.country;
     out.hasTransferPin = Boolean(u.transfer_pin);
   }
   return out;
+}
+
+// Password policy for new passwords (bcrypt only reads the first 72 bytes).
+const COMMON = new Set(['password','password1','password123','12345678','123456789','1234567890','qwertyui','qwerty123','iloveyou','admin1234','letmein123','welcome123','abc12345','11111111','00000000','mig33mig33','passw0rd','p@ssw0rd','qwertyuiop']);
+export function checkPassword(pw, { username = '', email = '' } = {}) {
+  if (typeof pw !== 'string' || pw.length < 8) return 'Password must be at least 8 characters';
+  if (Buffer.byteLength(pw) > 72) return 'Password is too long (max 72 characters)';
+  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return 'Password needs at least one letter and one number';
+  const low = pw.toLowerCase();
+  if (COMMON.has(low)) return 'That password is too common — choose another';
+  if (username && low.includes(String(username).toLowerCase())) return 'Password must not contain your username';
+  const local = String(email).split('@')[0].toLowerCase();
+  if (local.length >= 4 && low.includes(local)) return 'Password must not contain your email name';
+  return '';
 }
 
 export function getUserById(id) {

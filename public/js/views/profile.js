@@ -215,7 +215,9 @@ export function renderEditProfile(root) {
           <div class="field"><label>Gender</label><select id="p-gender">${Object.entries(GENDER_OPTS).map(([v, l]) => `<option value="${v}" ${u.gender === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="field"><label>Date of birth</label><input id="p-dob" type="date" value="${esc(u.dob || '')}"/></div>
         </div>
-        <div class="field"><label>Country</label><select id="p-country">${countryOptions(u.country || '')}</select></div>
+        <div class="field"><label>Country ${u.country ? '🔒' : ''}</label><select id="p-country" ${u.country ? 'disabled' : ''}>${countryOptions(u.country || '')}</select>
+          <small class="muted">${u.country ? 'Your country is locked and cannot be changed.' : 'Choose carefully — once saved, your country cannot be changed.'}</small></div>
+        ${u.phone ? `<div class="field"><label>Phone 🔒</label><input value="${esc(u.phone)}" disabled/></div>` : ''}
         <button type="button" class="ui-primary" id="p-save">Save changes</button>
       </div>
       <h3 class="ui-label">Badges</h3>
@@ -252,7 +254,7 @@ export function renderEditProfile(root) {
         bio: $('#p-bio', root).value,
         gender: $('#p-gender', root).value,
         dob: $('#p-dob', root).value,
-        country: $('#p-country', root).value,
+        country: $('#p-country', root).disabled ? undefined : $('#p-country', root).value,
       });
       await api.patch('/users/me/status', { status: State.me.status || 'online', statusMessage: $('#p-stmsg', root).value.trim() });
       await refreshMe();

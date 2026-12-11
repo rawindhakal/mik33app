@@ -1,10 +1,41 @@
 // Thin REST client. Stores the JWT in localStorage and attaches it to requests.
 const TOKEN_KEY = 'mik33_token';
+const REFRESH_KEY = 'mik33_refresh';
 
+// Remember-me keeps the session in localStorage plus a rotating refresh token (auto-login);
+// otherwise the session lives in sessionStorage and ends when the tab/browser closes.
 export const auth = {
-  get token() { return localStorage.getItem(TOKEN_KEY); },
-  set token(v) { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); },
+  get token() { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY); },
+  set token(v) {
+    if (v) { (sessionStorage.getItem(TOKEN_KEY) ? sessionStorage : localStorage).setItem(TOKEN_KEY, v); return; }
+    localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(REFRESH_KEY);
+  },
+  get refresh() { try { return JSON.parse(localStorage.getItem(REFRESH_KEY) || 'null'); } catch { return null; } },
+  // Store the session returned by login/register/verify/refresh.
+  save({ token, remember }, keep) {
+    sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY);
+    if (keep && remember) { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(REFRESH_KEY, JSON.stringify(remember)); }
+    else { sessionStorage.setItem(TOKEN_KEY, token); localStorage.removeItem(REFRESH_KEY); }
+  },
 };
+
+let refreshing = null;
+// Trade the remember-me token for a new session. Resolves to the user, or null if it can't.
+export function refreshSession() {
+  const r = auth.refresh;
+  if (!r || r.expiresAt < Date.now()) return Promise.resolve(null);
+  if (!refreshing) {
+    refreshing = fetch('/api/auth/refresh', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: r.token }),
+    }).then(async (res) => {
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.token) { auth.save(d, true); return d.user; }
+      if (res.status === 401) { auth.token = null; if (d.code === 'SESSION_REPLACED') window.dispatchEvent(new CustomEvent('mik:session-kicked', { detail: { reason: d.error } })); }
+      return null;
+    }).catch(() => null).finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
 
 export function collectClientMeta() {
   try {
@@ -31,7 +62,7 @@ export function collectClientMeta() {
   }
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, retried = false) {
   const headers = { 'Content-Type': 'application/json' };
   if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
   const res = await fetch(`/api${path}`, {
@@ -44,8 +75,12 @@ async function request(method, path, body) {
   if (!res.ok) {
     if (res.status === 401 && data.code === 'SESSION_REPLACED') {
       window.dispatchEvent(new CustomEvent('mik:session-kicked', { detail: { reason: data.error } }));
+    } else if (res.status === 401 && !retried && !path.startsWith('/auth/') && auth.refresh) {
+      if (await refreshSession()) return request(method, path, body, true); // silent auto-login
     }
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.code = data.code; err.status = res.status; err.retryAfter = data.retryAfter;
+    throw err;
   }
   return data;
 }

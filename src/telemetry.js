@@ -125,7 +125,7 @@ export function parseDeviceInfo(req, meta = {}) {
   };
 }
 
-async function fetchIpGeo(ip) {
+export async function fetchIpGeo(ip) {
   if (!ip || isPrivateIp(ip)) {
     return {
       country: 'Local / Private',

@@ -30,19 +30,9 @@
         <button class="tab active" data-tab="login">Log in</button>
         <button class="tab" data-tab="register">Sign up</button>
       </div>
-      <form id="login-form" class="auth-form">
-        <input name="login" placeholder="Username or email" autocomplete="username" required />
-        <input name="password" type="password" placeholder="Password" autocomplete="current-password" required />
-        <button type="submit" class="btn-primary">Log in</button>
-      </form>
-      <form id="register-form" class="auth-form hidden">
-        <div class="auth-bonus-pill">Sign up now &amp; get <b>1,000,000 FREE coins</b> + daily rewards up to 1M/day!</div>
-        <input name="username" placeholder="Username (lowercase, min 6 chars)" minlength="6" maxlength="20" pattern="[a-z0-9_]{6,20}" title="Lowercase letters, numbers, and _ only (min 6 characters)" autocomplete="username" required />
-        <input name="email" type="email" placeholder="Email" autocomplete="email" required />
-        <input name="password" type="password" placeholder="Password (min 6)" autocomplete="new-password" required />
-        <button type="submit" class="btn-primary">Create account</button>
-      </form>
-      <p id="auth-error" class="auth-error"></p>
+      <div id="au-stage-wrap"><div id="auth-stage" class="au-stage"></div></div>
+      <p id="auth-error" class="auth-error" role="alert"></p>
+      <div id="au-toast" class="au-toast" role="status"></div>
       <div class="auth-dl-box" id="auth-dl-box">
         <div class="auth-dl-info">
           <div class="auth-dl-title">Get mig33 Android App <span class="beta-tag-sm">BETA</span></div>

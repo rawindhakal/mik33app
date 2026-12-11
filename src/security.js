@@ -87,7 +87,7 @@ setInterval(() => {
 
 export const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: Number(process.env.AUTH_RATE_MAX) || 20,
   message: 'Too many authentication attempts. Try again in a few minutes.',
 });
 

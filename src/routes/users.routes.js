@@ -1,3 +1,4 @@
+import { COUNTRIES } from '../../public/js/countries.js';
 import { Router } from 'express';
 import fs from 'fs';
 import { dirname, join } from 'path';
@@ -162,9 +163,18 @@ usersRouter.patch('/me', authRequired, (req, res) => {
     updates.push('dob = ?');
     params.push(dob);
   }
-  if (typeof country === 'string') {
-    updates.push('country = ?');
-    params.push(country.slice(0, 60));
+  if (typeof country === 'string' && country.trim()) {
+    // Country can be set once and never changed afterwards (anti-abuse, keeps leaderboards honest).
+    const cc = country.trim().toUpperCase();
+    if (req.user.country) {
+      if (cc !== String(req.user.country).toUpperCase()) {
+        return res.status(403).json({ error: 'Your country is locked and cannot be changed.' });
+      }
+    } else {
+      if (!COUNTRIES.some(([c]) => c === cc)) return res.status(400).json({ error: 'Choose a valid country' });
+      updates.push('country = ?');
+      params.push(cc);
+    }
   }
   if (typeof bio === 'string') {
     updates.push('bio = ?');

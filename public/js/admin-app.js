@@ -1710,6 +1710,52 @@ async function settings() {
     try { await api.patch('/admin/settings', payload); toast('Settings saved!', 'ok'); }
     catch (e) { toast(e.message, 'err'); }
   };
+
+  // ---- Email (SMTP) & sign-up security -----------------------------------
+  const wrap = document.createElement('div');
+  host.appendChild(wrap);
+  const render = async () => {
+    const { settings: m, ready } = await api.get('/admin/email-settings');
+    const chk = (k, label, hint) => `<label class="em-toggle"><input type="checkbox" data-em="${k}" ${m[k] === '1' ? 'checked' : ''}/><span class="em-sw"></span><span><b>${label}</b><small>${hint}</small></span></label>`;
+    wrap.innerHTML = `<div class="card" style="max-width:620px;margin-top:14px">
+      <h3>✉️ Email (SMTP) &amp; sign-up security <span class="em-pill ${ready ? 'ok' : 'off'}">${ready ? 'Email ready' : 'Not configured'}</span></h3>
+      <p class="muted">New members verify their email with a 6-digit code, and members can reset a forgotten password by email. Works with any SMTP provider (Gmail app password, Brevo, Mailgun, SES, your own server).</p>
+      ${chk('smtp_enabled', 'Enable email sending', 'Turn on once the details below are filled in')}
+      ${chk('require_email_verification', 'Require email verification (OTP) at sign-up', 'Only enforced while email sending is enabled')}
+      ${chk('require_phone', 'Require phone number at sign-up', 'Collected and stored, not SMS-verified')}
+      <div class="two-col" style="margin-top:10px">
+        <div class="field"><label>SMTP host</label><input data-em="smtp_host" placeholder="smtp.example.com" value="${esc(m.smtp_host)}"/></div>
+        <div class="field"><label>Port</label><input data-em="smtp_port" type="number" value="${esc(m.smtp_port)}"/></div>
+        <div class="field"><label>Security</label><select data-em="smtp_secure">
+          <option value="starttls" ${m.smtp_secure === 'starttls' ? 'selected' : ''}>STARTTLS (port 587)</option>
+          <option value="ssl" ${m.smtp_secure === 'ssl' ? 'selected' : ''}>SSL / TLS (port 465)</option>
+          <option value="none" ${m.smtp_secure === 'none' ? 'selected' : ''}>None (testing only)</option></select></div>
+        <div class="field"><label>Username</label><input data-em="smtp_user" autocomplete="off" value="${esc(m.smtp_user)}"/></div>
+        <div class="field"><label>Password ${m.smtp_pass_set === '1' ? '<span class="em-pill ok">saved</span>' : ''}</label><input data-em="smtp_pass" type="password" autocomplete="new-password" placeholder="${m.smtp_pass_set === '1' ? 'Leave blank to keep the saved password' : 'SMTP password / app password'}"/></div>
+        <div class="field"><label>From name</label><input data-em="smtp_from_name" value="${esc(m.smtp_from_name)}"/></div>
+        <div class="field"><label>From email</label><input data-em="smtp_from_email" type="email" placeholder="no-reply@yourdomain.com" value="${esc(m.smtp_from_email)}"/></div>
+        <div class="field"><label>Code lifetime (minutes)</label><input data-em="otp_ttl_minutes" type="number" min="3" max="60" value="${esc(m.otp_ttl_minutes)}"/></div>
+        <div class="field"><label>Minimum sign-up age</label><input data-em="min_signup_age" type="number" min="0" max="21" value="${esc(m.min_signup_age)}"/></div>
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:6px">🔒 The password is stored encrypted and is never shown again.</p>
+      <button class="btn-grad" id="em-save" style="width:100%;margin-top:6px">Save email settings</button>
+      <div class="em-test"><input id="em-to" type="email" placeholder="Send a test email to…"/><button class="btn-sm" id="em-send">Send test</button></div>
+    </div>`;
+    $('#em-save', wrap).onclick = async () => {
+      const body = {};
+      $$('[data-em]', wrap).forEach((i) => { body[i.dataset.em] = i.type === 'checkbox' ? (i.checked ? '1' : '0') : i.value; });
+      if (!body.smtp_pass) delete body.smtp_pass;
+      try { await api.put('/admin/email-settings', body); toast('Email settings saved', 'ok'); await render(); }
+      catch (e) { toast(e.message, 'err'); }
+    };
+    $('#em-send', wrap).onclick = async () => {
+      const btn = $('#em-send', wrap); btn.disabled = true; btn.textContent = 'Sending…';
+      try { await api.post('/admin/email-test', { to: $('#em-to', wrap).value.trim() }); toast('Test email sent — check the inbox', 'ok'); }
+      catch (e) { toast(e.message, 'err'); }
+      btn.disabled = false; btn.textContent = 'Send test';
+    };
+  };
+  await render();
 }
 
 // ============================================================================
