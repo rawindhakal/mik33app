@@ -1604,21 +1604,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             ),
             child: Material(
               color: Colors.transparent,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(14),
               child: Ink(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(colors: [tier.withValues(alpha: pal.isDark ? 0.24 : 0.16), tier.withValues(alpha: 0.05)]),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border(
-                    left: BorderSide(color: tier, width: 5),
-                    top: BorderSide(color: tier.withValues(alpha: 0.5), width: 1.5),
-                    right: BorderSide(color: tier.withValues(alpha: 0.5), width: 1.5),
-                    bottom: BorderSide(color: tier.withValues(alpha: 0.5), width: 1.5),
-                  ),
+                  border: Border.all(color: tier.withValues(alpha: 0.5), width: 1.5),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: m.isDeleted || m.author == null ? null : () => showUserProfileSheet(context, widget.app, m.author!.id),
-                  child: Padding(
+                  child: Container(
+                    decoration: BoxDecoration(border: Border(left: BorderSide(color: tier, width: 5))),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: m.isDeleted
                         ? Text('action removed', style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic, fontSize: 13))
@@ -1653,18 +1651,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       if (lineColor != null && lineColor.computeLuminance() < 0.05) lineColor = pal.isDark ? const Color(0xFF9CA3AF) : const Color(0xFF374151);
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        padding: lineColor == null ? EdgeInsets.zero : const EdgeInsets.fromLTRB(12, 8, 10, 8),
+        clipBehavior: lineColor == null ? Clip.none : Clip.antiAlias,
+        foregroundDecoration: lineColor == null ? null : BoxDecoration(border: Border(left: BorderSide(color: lineColor, width: 5))),
+        padding: lineColor == null ? EdgeInsets.zero : const EdgeInsets.fromLTRB(14, 8, 10, 8),
         decoration: lineColor == null
             ? null
             : BoxDecoration(
                 gradient: LinearGradient(colors: [lineColor.withValues(alpha: pal.isDark ? 0.24 : 0.16), lineColor.withValues(alpha: 0.05)]),
                 borderRadius: BorderRadius.circular(14),
-                border: Border(
-                  left: BorderSide(color: lineColor, width: 5),
-                  top: BorderSide(color: lineColor.withValues(alpha: 0.5), width: 1.5),
-                  right: BorderSide(color: lineColor.withValues(alpha: 0.5), width: 1.5),
-                  bottom: BorderSide(color: lineColor.withValues(alpha: 0.5), width: 1.5),
-                ),
+                border: Border.all(color: lineColor.withValues(alpha: 0.5), width: 1.5),
                 boxShadow: [BoxShadow(color: lineColor.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 2))],
               ),
         child: m.isDeleted

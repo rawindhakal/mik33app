@@ -293,3 +293,4 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 
 ## Gift shower matches single-gift style (unreleased)
 - Gift shower cards now use the same tier-coloured rectangle (coloured left edge, tinted gradient, soft glow) as single gifts, with calmer type (normal weight text, small tier-coloured "GIFT SHOWER" chip, gift name in tier colour) instead of heavy orange bold. Tap still opens the sender. Web + Android.
+- Android fix found while testing on the emulator: a non-uniform border combined with a border radius made the new gift/shower cards paint blank; now a uniform outline plus a clipped left accent bar. Verified on emulator: shower cards green/pink/red and single gift line green all render with text.
