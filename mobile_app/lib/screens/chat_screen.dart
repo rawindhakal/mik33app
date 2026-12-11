@@ -724,8 +724,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final rDesc = (info['description'] ?? s.room.description).toString().trim();
     final rOwner = (info['ownerName'] ?? 'admin').toString();
     final rAnn = (info['announcement'] ?? '').toString().trim();
-    final baseStyle = TextStyle(fontSize: 13, height: 1.42, color: pal.muted);
-    final boldStyle = TextStyle(fontSize: 13, height: 1.42, color: pal.ink, fontWeight: FontWeight.w800);
+    const baseStyle = TextStyle(fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w800);
+    const boldStyle = TextStyle(fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w900);
     const roomPrefixStyle = TextStyle(fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w800);
 
     return Container(
@@ -1523,7 +1523,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               children: [
                 Icon(Icons.circle, size: 7, color: joined ? const Color(0xFF22C55E) : const Color(0xFF94A3B8)),
                 const SizedBox(width: 6),
-                Flexible(child: Text(m.content, style: TextStyle(fontSize: 12, color: pal.muted, fontWeight: FontWeight.w600))),
+                Flexible(child: Text(m.content, style: const TextStyle(fontSize: 12.5, color: _mxSysOrange, fontWeight: FontWeight.w800))),
               ],
             ),
           ),
@@ -1533,7 +1533,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
         child: Text(
           m.content,
-          style: TextStyle(fontSize: 13, height: 1.4, color: pal.muted),
+          style: const TextStyle(fontSize: 13, height: 1.4, color: _mxSysOrange, fontWeight: FontWeight.w800),
         ),
       );
     }

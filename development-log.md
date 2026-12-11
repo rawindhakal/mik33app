@@ -227,3 +227,7 @@
 - Debug builds now allow plain http so the emulator can reach a local test server (release builds unchanged).
 - Emulator check of the Android profile fix: tapping message text does nothing, tapping the username opens the profile.
 - Web: removed the negative margin that pulled the ":" into the username on message lines (visible on admin names). Not released yet.
+
+### 2026-12-11 — Room switching flash and orange system lines
+- Android: opening a room while other rooms/private chats were already open flashed the previously open chat for about a second before sliding to the right room. The chat pager now starts on the correct page. Checked on the emulator.
+- Room welcome block (name, owner, "Currently in room", announcement), entered/left lines and other room notices are now orange (#F97316) and bold on web and Android. Private "only visible to you" warnings keep their own amber style. Not released yet.

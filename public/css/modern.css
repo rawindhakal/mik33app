@@ -102,6 +102,12 @@
   background: var(--nx-card) !important;
   color: var(--nx-soft) !important;
 }
+.mx-room .mx-messages .sys-line:not(.is-private-warn),
+.mx-room .mx-messages .sys-line:not(.is-private-warn) b {
+  color: #F97316 !important;
+  font-weight: 800 !important;
+}
+.mx-room .mx-messages .sys-line:not(.is-private-warn) b { font-weight: 900 !important; }
 .mx-room .mx-messages .sys-line.is-join::before,
 .mx-room .mx-messages .sys-line.is-leave::before {
   content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #2fd35a;

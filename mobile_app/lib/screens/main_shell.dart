@@ -98,7 +98,12 @@ class _MainShellState extends State<MainShell> {
       _chatPageCtrl?.dispose();
       _chatPageCtrl = PageController(initialPage: target);
       _lastChatPageCount = openRooms.length;
-    } else if (_chatPageCtrl!.hasClients && _chatPageCtrl!.page?.round() != target) {
+    } else if (!_chatPageCtrl!.hasClients) {
+      // The chat pager is not on screen (user was on a tab). Start it on the
+      // right page so it never flashes the previously open chat first.
+      _chatPageCtrl!.dispose();
+      _chatPageCtrl = PageController(initialPage: target);
+    } else if (_chatPageCtrl!.page?.round() != target) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_chatPageCtrl != null && _chatPageCtrl!.hasClients && _chatPageCtrl!.page?.round() != target) {
           _chatPageCtrl!.animateToPage(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
