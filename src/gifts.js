@@ -323,7 +323,16 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
 
   addCredit(sender.id, -gift.price, `gift ${gift.name} to ${recipient.username}`);
   recordGift(sender, recipient, gift, code, cleanMsg, roomId);
-  if (roomId) announce(roomId, sender.id, `🎁 ${sender.username} sent a ${giftIconToken(gift.icon)} ${giftNameToken(gift)} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
+  if (roomId) {
+    announce(roomId, sender.id, `🎁 ${sender.username} sent a ${giftIconToken(gift.icon)} ${giftNameToken(gift)} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
+    // Only the sender sees this receipt.
+    botWhisper(
+      roomId,
+      sender.id,
+      `🎁 Gift sent! ${gift.name} to ${recipient.username} cost ${gift.price.toLocaleString('en-US')} migCredit. Your remaining balance is ${getCredit(sender.id).toLocaleString('en-US')} migCredit.`,
+      'gift'
+    );
+  }
   postBuzz({
     kind: 'gift',
     actor: sender,

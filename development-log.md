@@ -300,3 +300,6 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 - Web tiles/lines now take the colour straight from the server (`--ga`), not from a fixed tier class.
 - Android: one shared `_giftCard` for single gifts and showers (same size, thin outline, rounded inset accent bar instead of the blocky left bar); lighter text (normal weight, name semi-bold).
 - Web: gift line / shower text weight lowered to normal.
+
+## Single-gift credit receipt (unreleased)
+- Sending a single gift now also shows the sender-only receipt ("Gift sent! <Gift> to <user> cost N migCredit. Your remaining balance is …"), the same kind of message gift showers already had. Server-side, so web and Android both show it. Verified with a socket test: sender gets it, receiver doesn't.
