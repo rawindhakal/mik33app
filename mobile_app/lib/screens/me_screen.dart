@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -13,19 +14,6 @@ import 'store_screen.dart';
 import 'tournament_screen.dart';
 
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-
-Widget _card(MigPalette pal, List<Widget> rows) => Container(
-      decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: pal.border),
-            rows[i],
-          ],
-        ],
-      ),
-    );
 
 /// The "Me" tab: everything about your account, each thing listed once.
 class MeScreen extends StatelessWidget {
@@ -54,40 +42,6 @@ class MeScreen extends StatelessWidget {
     final status = u.status == 'busy' ? 'dnd' : u.status;
     final toGo = (u.neededForNext - u.intoLevel).clamp(0, 999999999);
 
-    Widget row(String icon, String label, VoidCallback onTap, [String hint = '']) => InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(12)),
-                  child: MigIcon(icon, size: 20, color: acc.primary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: TextStyle(color: pal.ink, fontSize: 14.5, fontWeight: FontWeight.w700)),
-                      if (hint.isNotEmpty) Text(hint, style: TextStyle(color: pal.muted, fontSize: 12)),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: pal.muted),
-              ],
-            ),
-          ),
-        );
-
-    Widget heading(String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text(text, style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1)),
-        );
-
     Widget stat(String value, String label, [VoidCallback? onTap]) => Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -111,12 +65,79 @@ class MeScreen extends StatelessWidget {
           ),
         );
 
+    final menu = <(String, List<_MenuItem>)>[
+      ('Social', [
+        _MenuItem('friends', 'Friends', '', () => app.selectBottomTab(1)),
+        _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
+        _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),
+        _MenuItem('swords', 'Room tournament', 'Weekly room vs room', () => _push(context, TournamentScreen(app: app))),
+        _MenuItem('megaphone', 'Announcements', '', () => _push(context, AnnouncementsScreen(app: app))),
+      ]),
+      ('Style', [
+        _MenuItem('palette', 'Avatar maker', '', () => _store(context, 0, 'Avatar Maker')),
+        _MenuItem('store', 'Store', 'Frames, emotes and rewards', () => _store(context, 3, 'Store & Rewards')),
+      ]),
+      ('App', [
+        _MenuItem('settings', 'Settings', 'Appearance, privacy, MPIN, password', () => _push(context, SettingsV2Screen(app: app))),
+        _MenuItem('help', 'Help & support', '', () => _push(context, HelpSupportScreen(app: app))),
+        _MenuItem('scroll', 'About & legal', '', () => _push(context, AboutV2Screen(app: app))),
+        _MenuItem('link', 'Copy invite link', '', () async {
+          await Clipboard.setData(ClipboardData(text: app.api.baseUrl));
+          app.showToast('Invite link copied');
+        }),
+      ]),
+    ];
+
+    void openMenu() => showGeneralDialog(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel: 'Menu',
+          barrierColor: Colors.black54,
+          transitionDuration: const Duration(milliseconds: 260),
+          pageBuilder: (ctx, _, _) => _SideMenu(
+            app: app,
+            sections: menu,
+            onEditProfile: () => _push(context, EditProfileScreen(app: app)),
+          ),
+          transitionBuilder: (ctx, anim, _, child) => SlideTransition(
+            position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+            child: child,
+          ),
+        );
+
     return RefreshIndicator(
       onRefresh: app.refreshMe,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
         children: [
-          ProfileCover(u.username),
+          Stack(
+            children: [
+              ProfileCover(u.username),
+              Positioned(
+                left: 12,
+                top: 12,
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.32),
+                  borderRadius: BorderRadius.circular(99),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: openMenu,
+                    child: const Padding(
+                      padding: EdgeInsets.fromLTRB(10, 8, 14, 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MigIcon('menu', size: 20, color: Colors.white),
+                          SizedBox(width: 6),
+                          Text('Menu', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(color: pal.card, borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)), border: Border.all(color: pal.border)),
@@ -220,36 +241,6 @@ class MeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _MyDetails(app: app, key: ValueKey(u.id)),
-          heading('SOCIAL'),
-          _card(pal, [
-            row('friends', 'Friends', () => app.selectBottomTab(1)),
-            row('globe', 'Discover people', () => _push(context, PeoplesScreen(app: app)), 'Most active right now'),
-            row('trophy', 'Leaderboards', () => _push(context, LeaderboardsV2Screen(app: app))),
-            row('swords', 'Room tournament', () => _push(context, TournamentScreen(app: app)), 'Weekly room vs room'),
-            row('megaphone', 'Announcements', () => _push(context, AnnouncementsScreen(app: app))),
-          ]),
-          heading('STYLE'),
-          _card(pal, [
-            row('palette', 'Avatar maker', () => _store(context, 0, 'Avatar Maker')),
-            row('store', 'Store', () => _store(context, 3, 'Store & Rewards'), 'Frames, emotes and rewards'),
-          ]),
-          heading('APP'),
-          _card(pal, [
-            row('settings', 'Settings', () => _push(context, SettingsV2Screen(app: app)), 'Appearance, privacy, MPIN, password'),
-            row('help', 'Help & support', () => _push(context, HelpSupportScreen(app: app))),
-            row('scroll', 'About & legal', () => _push(context, AboutV2Screen(app: app))),
-            row('link', 'Copy invite link', () async {
-              await Clipboard.setData(ClipboardData(text: app.api.baseUrl));
-              app.showToast('Invite link copied');
-            }),
-          ]),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: app.logout,
-            icon: const MigIcon('logout', color: Color(0xFFDC2626), size: 18),
-            label: const Text('Log out', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800)),
-            style: OutlinedButton.styleFrom(side: BorderSide(color: pal.border), padding: const EdgeInsets.symmetric(vertical: 12)),
-          ),
         ],
       ),
     );
@@ -497,4 +488,210 @@ class _MyDetailsState extends State<_MyDetails> {
               )
             : const SizedBox.shrink(),
       );
+}
+
+
+class _MenuItem {
+  final String icon;
+  final String label;
+  final String hint;
+  final FutureOr<void> Function() onTap;
+  const _MenuItem(this.icon, this.label, this.hint, this.onTap);
+}
+
+/// Slide-in side bar holding everything that used to be listed on the Me page.
+class _SideMenu extends StatefulWidget {
+  final AppState app;
+  final List<(String, List<_MenuItem>)> sections;
+  final VoidCallback onEditProfile;
+  const _SideMenu({required this.app, required this.sections, required this.onEditProfile});
+
+  @override
+  State<_SideMenu> createState() => _SideMenuState();
+}
+
+class _SideMenuState extends State<_SideMenu> {
+  String _q = '';
+
+  void _pick(FutureOr<void> Function() action) {
+    Navigator.of(context).pop();
+    Future.microtask(action);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final u = app.me;
+    if (u == null) return const SizedBox.shrink();
+    final pal = MigPalette.of(context);
+    final acc = MigAccent.of(app.accentKey);
+    final width = (MediaQuery.of(context).size.width * 0.86).clamp(0.0, 340.0);
+    final q = _q.trim().toLowerCase();
+
+    final children = <Widget>[];
+    for (final sec in widget.sections) {
+      final items = sec.$2.where((i) => q.isEmpty || '${i.label} ${i.hint}'.toLowerCase().contains(q)).toList();
+      if (items.isEmpty) continue;
+      children.add(Padding(
+        padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
+        child: Text(sec.$1.toUpperCase(), style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+      ));
+      for (final item in items) {
+        children.add(Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _pick(item.onTap),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(12)),
+                    child: MigIcon(item.icon, size: 19, color: acc.primary),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.label, style: TextStyle(color: pal.ink, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                        if (item.hint.isNotEmpty) Text(item.hint, style: TextStyle(color: pal.muted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: pal.muted),
+                ],
+              ),
+            ),
+          ),
+        ));
+      }
+    }
+    if (children.isEmpty) {
+      children.add(Padding(
+        padding: const EdgeInsets.all(28),
+        child: Center(child: Text('Nothing matches that.', style: TextStyle(color: pal.muted))),
+      ));
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: GestureDetector(
+        onHorizontalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0) < -300) Navigator.of(context).pop();
+        },
+        child: Material(
+          color: pal.card,
+          elevation: 16,
+          borderRadius: const BorderRadius.horizontal(right: Radius.circular(26)),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: width,
+            height: double.infinity,
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 12, 16),
+                  decoration: BoxDecoration(gradient: coverGradient(u.username)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Material(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => Navigator.of(context).pop(),
+                            child: const SizedBox(width: 34, height: 34, child: Icon(Icons.close_rounded, color: Colors.white, size: 19)),
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _pick(widget.onEditProfile),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(18)),
+                                child: MigAvatar(avatar: u.avatar, name: u.username, size: 58, activeFrame: u.activeFrame),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(u.displayName.isNotEmpty ? u.displayName : u.username,
+                                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                                    Text('@${u.username}', style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final t in ['Level ${u.level}', '${u.mikCredit.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} credits'])
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(99)),
+                              child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _q = v),
+                    decoration: InputDecoration(
+                      hintText: 'Search menu',
+                      prefixIcon: Icon(Icons.search_rounded, color: pal.muted, size: 20),
+                      isDense: true,
+                      filled: true,
+                      fillColor: pal.raised,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
+                Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), children: children)),
+                Container(
+                  padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).padding.bottom + 14),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: pal.border))),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        app.logout();
+                      },
+                      icon: const MigIcon('logout', color: Color(0xFFDC2626), size: 18),
+                      label: const Text('Log out', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800)),
+                      style: OutlinedButton.styleFrom(side: BorderSide(color: pal.border), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

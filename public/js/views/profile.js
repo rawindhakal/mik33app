@@ -39,10 +39,106 @@ function fileToCompressedDataUrl(file) {
   });
 }
 
-const row = (go, ic, label, hint = '') => `<button type="button" class="ui-row" data-go="${go}">
-  <span class="ui-row-ic">${icon(ic, 20)}</span><span class="ui-row-main"><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span><span class="ui-chev">›</span></button>`;
+const menuSections = (u) => [
+  ['Social', [
+    ['home', 'friends', 'Friends'],
+    ['peoples', 'globe', 'Discover people', 'Most active right now'],
+    ['leaderboard', 'trophy', 'Leaderboards'],
+    ['tournament', 'swords', 'Room tournament', 'Weekly room vs room'],
+    ['announcements', 'megaphone', 'Announcements'],
+  ]],
+  ['Style', [
+    ['avatar_maker', 'palette', 'Avatar maker'],
+    ['market', 'store', 'Store', 'Frames, emotes and rewards'],
+  ]],
+  ['App', [
+    ['settings', 'settings', 'Settings', 'Appearance, privacy, MPIN, password'],
+    ['help', 'help', 'Help & support'],
+    ['about', 'scroll', 'About & legal'],
+    ['apk', 'phone', 'Get the Android app', State.release?.version ? `v${esc(State.release.version)}` : ''],
+    ['invite', 'link', 'Copy invite link'],
+    ...(STAFF.includes(u.role) ? [['admin', 'shield', 'Admin panel']] : []),
+  ]],
+];
 
-const group = (title, rows) => `<h3 class="ui-label">${title}</h3><div class="ui-card">${rows.join('')}</div>`;
+const menuActions = {
+  apk: () => { location.href = '/api/releases/download/latest'; },
+  admin: () => { location.href = '/admin'; },
+  logout: () => logout(),
+  invite: async () => {
+    try { await navigator.clipboard.writeText(location.origin); toast('Invite link copied', 'ok'); }
+    catch { toast(location.origin, 'ok'); }
+  },
+};
+
+/** The slide-in side bar that holds everything that used to be listed on the profile page. */
+export function openSideMenu() {
+  if (document.querySelector('.sm-root')) return;
+  const u = State.me;
+  const p = u.progress || { level: u.level };
+  let n = 0;
+  const sections = menuSections(u).map(([title, items]) => `
+    <section class="sm-sec" data-sec>
+      <h4>${title}</h4>
+      ${items.map(([go, ic, label, hint]) => `<button type="button" class="sm-item" data-go="${go}" data-label="${esc(`${label} ${hint || ''}`.toLowerCase())}" style="--i:${n++}">
+        <span class="sm-ic">${icon(ic, 19)}</span><span class="sm-tx"><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span><span class="sm-chev">›</span></button>`).join('')}
+    </section>`).join('');
+
+  const root = document.createElement('div');
+  root.className = 'sm-root';
+  root.innerHTML = `
+    <div class="sm-backdrop" data-sm-close></div>
+    <aside class="sm-panel" role="dialog" aria-modal="true" aria-label="Menu">
+      <header class="sm-head" style="${coverStyle(u.username)}">
+        <button type="button" class="sm-x" data-sm-close aria-label="Close menu">${icon('close', 18)}</button>
+        <button type="button" class="sm-user" data-go="edit_profile">
+          ${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}
+          <span><b>${esc(u.displayName || u.username)}</b><small>@${esc(u.username)}</small></span>
+        </button>
+        <div class="sm-stats"><span>Level ${p.level}</span><span>${(u.mikCredit ?? 0).toLocaleString('en-US')} credits</span></div>
+      </header>
+      <label class="sm-search">${icon('search', 16)}<input type="search" data-sm-q placeholder="Search menu" autocomplete="off"/></label>
+      <nav class="sm-nav">${sections}<p class="sm-empty hidden" data-sm-empty>Nothing matches that.</p></nav>
+      <footer class="sm-foot"><button type="button" class="sm-logout" data-go="logout">${icon('logout', 18)} Log out</button></footer>
+    </aside>`;
+  document.body.appendChild(root);
+  requestAnimationFrame(() => root.classList.add('open'));
+
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  function close(then) {
+    root.classList.remove('open');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(() => { root.remove(); if (then) then(); }, 220);
+  }
+  document.addEventListener('keydown', onKey);
+  $$('[data-sm-close]', root).forEach((b) => (b.onclick = () => close()));
+  $$('[data-go]', root).forEach((b) => (b.onclick = () => close(() => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))())));
+
+  const q = $('[data-sm-q]', root);
+  q.oninput = () => {
+    const needle = q.value.trim().toLowerCase();
+    let shown = 0;
+    $$('[data-sec]', root).forEach((sec) => {
+      let any = false;
+      $$('.sm-item', sec).forEach((it) => {
+        const hit = !needle || it.dataset.label.includes(needle);
+        it.classList.toggle('hidden', !hit);
+        if (hit) { any = true; shown++; }
+      });
+      sec.classList.toggle('hidden', !any);
+    });
+    $('[data-sm-empty]', root).classList.toggle('hidden', shown > 0);
+  };
+
+  // swipe left on the panel to close
+  const panel = $('.sm-panel', root);
+  let x0 = null;
+  panel.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  panel.addEventListener('touchend', (e) => {
+    if (x0 !== null && x0 - e.changedTouches[0].clientX > 70) close();
+    x0 = null;
+  }, { passive: true });
+}
 
 export function renderProfile(root) {
   const u = State.me;
@@ -53,6 +149,7 @@ export function renderProfile(root) {
     <div class="v2-page ui-page">
       <section class="ui-me pf-me">
         <div class="pf-cover" style="${coverStyle(u.username)}"></div>
+        <button type="button" class="pf-menu-btn" data-menu aria-label="Open menu">${icon('menu', 20)}<span>Menu</span></button>
         <div class="ui-me-top">
           <button type="button" class="ui-me-ava" data-go="edit_profile" aria-label="Edit profile">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}</button>
           <div class="ui-me-id">
@@ -71,36 +168,11 @@ export function renderProfile(root) {
       <div class="ui-seg">${STATUS_MODES.map(([k, l, c]) => `<button type="button" data-mood="${k}" class="${status === k ? 'on' : ''}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
       <div class="pf-body" data-sections></div>
 
-      ${group('Social', [
-        row('home', 'friends', 'Friends'),
-        row('peoples', 'globe', 'Discover people', 'Most active right now'),
-        row('leaderboard', 'trophy', 'Leaderboards'),
-        row('tournament', 'swords', 'Room tournament', 'Weekly room vs room'),
-        row('announcements', 'megaphone', 'Announcements'),
-      ])}
-      ${group('Style', [row('avatar_maker', 'palette', 'Avatar maker'), row('market', 'store', 'Store', 'Frames, emotes and rewards')])}
-      ${group('App', [
-        row('settings', 'settings', 'Settings', 'Appearance, privacy, MPIN, password'),
-        row('help', 'help', 'Help & support'),
-        row('about', 'scroll', 'About & legal'),
-        row('apk', 'phone', 'Get the Android app', State.release?.version ? `v${esc(State.release.version)}` : ''),
-        row('invite', 'link', 'Copy invite link'),
-        ...(STAFF.includes(u.role) ? [row('admin', 'shield', 'Admin panel')] : []),
-      ])}
-      <button type="button" class="ui-logout" data-go="logout">${icon('logout', 18)} Log out</button>
     </div>`;
 
-  const actions = {
-    apk: () => { location.href = '/api/releases/download/latest'; },
-    admin: () => { location.href = '/admin'; },
-    logout: () => logout(),
-    invite: async () => {
-      try { await navigator.clipboard.writeText(location.origin); toast('Invite link copied', 'ok'); }
-      catch { toast(location.origin, 'ok'); }
-    },
-  };
-  const wire = (scope) => $$('[data-go]', scope).forEach((b) => (b.onclick = () => (actions[b.dataset.go] || (() => openTab(b.dataset.go)))()));
+  const wire = (scope) => $$('[data-go]', scope).forEach((b) => (b.onclick = () => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))()));
   wire(root);
+  $('[data-menu]', root).onclick = () => openSideMenu();
   api.get(`/users/${u.id}`).then((data) => {
     const host = $('[data-sections]', root);
     if (!host) return;

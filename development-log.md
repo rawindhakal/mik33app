@@ -236,3 +236,8 @@
 - Android froze the app's live connection soon after it was minimized, so messages and alerts produced no notification until it was reopened. The app now runs a small foreground service (quiet "mig33 is connected" notice) while you are logged in, which keeps the connection alive.
 - New switch in Settings → Sound & vibration: "Notifications while minimized" (on by default). Logging out stops the service.
 - Checked on the emulator: minimized the app, another user sent a private message, and "Direct Message from @user" appeared in the notification shade. Some phone brands also need battery saving set to "No restrictions" for mig33. Not released yet.
+
+## Profile side bar (unreleased, goes into beta.22)
+- The Social / Style / App lists and Log out were moved out of the Me page into a slide-in side bar on web (`openSideMenu` in `public/js/views/profile.js`, `.sm-*` in `public/css/ui.css`) and Android (`_SideMenu` in `mobile_app/lib/screens/me_screen.dart`).
+- Side bar: gradient header (avatar, name, level, credits; tap to edit profile), search box that filters items, icon tiles with staggered entrance, close via X, backdrop, Esc or swipe left, Log out in the footer. Admin panel and Get-the-app rows only show where they already did (web).
+- Me page now has a "Menu" button over the cover. Verified on web (search, item click, close) and on the emulator (open, Settings item). `flutter analyze` clean, `flutter test` passes.
