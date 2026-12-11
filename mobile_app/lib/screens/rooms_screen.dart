@@ -379,7 +379,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     children: [
                       Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle)),
                       const SizedBox(width: 6),
-                      Text('$_totalOnline online · $_activeRoomsCount rooms active', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.muted)),
+                      Flexible(child: Text('$_totalOnline online · $_activeRoomsCount rooms active', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.muted))),
                     ],
                   ),
                 ),

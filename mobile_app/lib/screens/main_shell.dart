@@ -299,6 +299,8 @@ class _MainShellState extends State<MainShell> {
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 220),
         switchInCurve: Curves.easeOutCubic,
+        // Keep the page tightly sized like before (the default stack gives it loose constraints).
+        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
         transitionBuilder: (child, anim) => FadeTransition(
           opacity: anim,
           child: SlideTransition(
