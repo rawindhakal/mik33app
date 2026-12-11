@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.27",
-  "buildNumber": 27,
+  "version": "1.0.0-beta.28",
+  "buildNumber": 28,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T12:59:39.756Z",
-  "notes": "Animated sign-up and login with email OTP verification, SMTP settings in Admin, remember-me auto-login, forgot password, locked country and phone/DOB at sign-up, security hardening",
-  "apkFilename": "mig33-v1.0.0-beta.27.apk",
-  "apkSize": 64833563,
-  "apkSha256": "58b8cb90d724c6359d3dac3856292d3b649cd6599ca420da49158470613b37ab"
+  "releasedAt": "2026-12-11T15:59:26.987Z",
+  "notes": "Game Arena max bid 50,000 coins, bids announced every 2 seconds, Android custom bid fixed, chat colon matches username colour",
+  "apkFilename": "mig33-v1.0.0-beta.28.apk",
+  "apkSize": 64849947,
+  "apkSha256": "a45a92ac0f0beecfd814abde67bc6ce0eb2f40befc07e38e049a5a171e55d9b7"
 }

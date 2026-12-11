@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.28 (build 28) — 2026-12-11
+
+Game Arena max bid 50,000 coins, bids announced every 2 seconds, Android custom bid fixed, chat colon matches username colour
+
 ## v1.0.0-beta.27 (build 27) — 2026-12-11
 
 Animated sign-up and login with email OTP verification, SMTP settings in Admin, remember-me auto-login, forgot password, locked country and phone/DOB at sign-up, security hardening
