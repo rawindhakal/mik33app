@@ -474,7 +474,7 @@ function parseBetAmount(raw) {
 }
 
 const RB_MIN_BET = 500;
-const RB_MAX_BET = 1_000_000;
+const RB_MAX_BET = 50_000;
 
 const RB_BET_BATCH_MS = 5000;
 

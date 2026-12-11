@@ -1209,11 +1209,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Custom Bet (500 – 1,000,000)'),
+        title: const Text('Custom Bet (500 – 50,000)'),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.text,
-          decoration: const InputDecoration(hintText: 'e.g. 750, 50k, 1m'),
+          decoration: const InputDecoration(hintText: 'e.g. 750, 5k, 50k'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -1228,7 +1228,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 final mult = suffix == 'm' ? 1000000 : suffix == 'k' ? 1000 : 1;
                 v = (numVal * mult).floor();
               }
-              if (v >= 500 && v <= 1000000) setState(() => _rbChip = v);
+              if (v >= 500 && v <= 50000) setState(() => _rbChip = v);
               Navigator.pop(ctx);
             },
             child: const Text('Set'),

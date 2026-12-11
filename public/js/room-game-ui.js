@@ -668,12 +668,12 @@ export function createGamePanelController(view, sendRawCmd) {
       render();
     }));
     $('[data-chip-custom]', host).onclick = () => {
-      const raw = String(prompt('Custom bet amount (500 – 1,000,000, e.g. 750, 50k, 1m):', String(uiState.rbChip)) || '').trim().toLowerCase().replace(/,/g, '');
+      const raw = String(prompt('Custom bet amount (500 – 50,000, e.g. 750, 5k, 50k):', String(uiState.rbChip)) || '').trim().toLowerCase().replace(/,/g, '');
       if (!raw) return;
       const m = raw.match(/^(\d+(?:\.\d+)?)([km])?$/);
       const val = m ? Math.floor(Number(m[1]) * (m[2] === 'm' ? 1_000_000 : m[2] === 'k' ? 1_000 : 1)) : 0;
-      if (Number.isFinite(val) && val >= 500 && val <= 1_000_000) { uiState.rbChip = val; render(); }
-      else toast('Enter an amount between 500 and 1,000,000 coins', 'err');
+      if (Number.isFinite(val) && val >= 500 && val <= 50_000) { uiState.rbChip = val; render(); }
+      else toast('Enter an amount between 500 and 50,000 coins', 'err');
     };
 
     $$('[data-rbopt]', host).forEach((b) => (b.onclick = () => {
