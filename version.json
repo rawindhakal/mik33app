@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.25",
-  "buildNumber": 25,
+  "version": "1.0.0-beta.26",
+  "buildNumber": 26,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T08:47:28.488Z",
-  "notes": "Gifts: new tiered catalog (5/20/60/200/500/10k/100k) with whole-tile price colours in pickers, store and chat; Game Arena card reveal window 40% smaller; official Buzz posts pinned on top of Home in official colour",
-  "apkFilename": "mig33-v1.0.0-beta.25.apk",
-  "apkSize": 64620079,
-  "apkSha256": "f42674f1c321c68a80078224d39e77700456f9108a3c26bb5f215bf8b3666d26"
+  "releasedAt": "2026-12-11T09:32:50.166Z",
+  "notes": "Gift colours editable from Admin panel; gift showers and single gifts share one lighter tier-coloured card (web + Android); credit-spent receipt after single gifts; Android gift card fixes",
+  "apkFilename": "mig33-v1.0.0-beta.26.apk",
+  "apkSize": 64620075,
+  "apkSha256": "6ac6b510fdab3312184debd0696f385825c13d9d2e57994967a16368062260c4"
 }

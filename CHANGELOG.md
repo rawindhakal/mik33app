@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.26 (build 26) — 2026-12-11
+
+Gift colours editable from Admin panel; gift showers and single gifts share one lighter tier-coloured card (web + Android); credit-spent receipt after single gifts; Android gift card fixes
+
 ## v1.0.0-beta.25 (build 25) — 2026-12-11
 
 Gifts: new tiered catalog (5/20/60/200/500/10k/100k) with whole-tile price colours in pickers, store and chat; Game Arena card reveal window 40% smaller; official Buzz posts pinned on top of Home in official colour
