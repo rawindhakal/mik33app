@@ -2827,6 +2827,7 @@ tr:hover td { background: #f3fafe; }
   margin-right: 4px;
 }
 .mx-messages .msg-line .msg-colon {
+  margin-left: 0;
   margin-right: 4px;
 }
 .mx-messages .msg-line .msg-text {

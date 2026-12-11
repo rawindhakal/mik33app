@@ -222,3 +222,8 @@
 ### 2026-12-11 — Android emulator for testing
 - Installed the emulator and an Android 14 (arm64) image; virtual phone `mig33_light` (2 GB RAM, 2 cores).
 - `scripts/android-emulator.sh` starts it, builds the debug app, installs and launches it. Checked: app opens to onboarding on the emulator.
+
+### 2026-12-11 — Emulator checks and web name spacing
+- Debug builds now allow plain http so the emulator can reach a local test server (release builds unchanged).
+- Emulator check of the Android profile fix: tapping message text does nothing, tapping the username opens the profile.
+- Web: removed the negative margin that pulled the ":" into the username on message lines (visible on admin names). Not released yet.
