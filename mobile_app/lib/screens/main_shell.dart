@@ -25,6 +25,12 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   Offset? _edgeDragStart;
+  // Swipe navigation between the main tabs (Home, Rooms, Chats, Wallet, Me).
+  static const _tabOrder = [0, 2, 3, 4, 5];
+  double _swipeDx = 0;
+  int _swipeDir = 1; // 1 = new page comes in from the right, -1 = from the left
+  double _chatOverscroll = 0;
+  bool _chatSwipeFired = false;
 
   PageController? _chatPageCtrl;
   final ScrollController _stripCtrl = ScrollController();
@@ -200,8 +206,30 @@ class _MainShellState extends State<MainShell> {
                 ),
                 Expanded(
                   child: inChatRoom
-                      ? PageView.builder(
+                      ? NotificationListener<ScrollNotification>(
+                          onNotification: (n) {
+                            // Dragging right past the first open chat goes back to the Rooms list.
+                            if (n.metrics.axis != Axis.horizontal) return false;
+                            if (n is OverscrollNotification) {
+                              _chatOverscroll += n.overscroll;
+                            } else if (n is ScrollUpdateNotification) {
+                              // Bouncing physics report a negative pixel offset instead of overscroll.
+                              _chatOverscroll = n.metrics.pixels < n.metrics.minScrollExtent ? n.metrics.pixels - n.metrics.minScrollExtent : 0;
+                            }
+                            if (n is ScrollEndNotification) {
+                              _chatOverscroll = 0;
+                              _chatSwipeFired = false;
+                            } else if (!_chatSwipeFired && _chatOverscroll < -70) {
+                              _chatSwipeFired = true;
+                              HapticFeedback.selectionClick();
+                              app.selectBottomTab(2);
+                            }
+                            return false;
+                          },
+                          child: PageView.builder(
                           controller: _chatPageCtrl,
+                          // Always draggable, so a single open chat can still be swiped back to Rooms.
+                          physics: const AlwaysScrollableScrollPhysics(parent: PageScrollPhysics()),
                           itemCount: openRooms.length,
                           onPageChanged: (idx) {
                             if (idx >= 0 && idx < openRooms.length) {
@@ -216,8 +244,8 @@ class _MainShellState extends State<MainShell> {
                               child: ChatScreen(key: ValueKey('chat_${sess.room.id}'), app: app, session: sess),
                             );
                           },
-                        )
-                      : _tabBody(app, curTab),
+                        ))
+                      : _swipeTabs(app, curTab),
                 ),
               ],
             ),
@@ -243,6 +271,43 @@ class _MainShellState extends State<MainShell> {
           ),
         );
       },
+    );
+  }
+
+  void _swipeTo(AppState app, int curTab, int step) {
+    final cur = _tabOrder.indexOf(curTab == 1 ? 3 : curTab);
+    final next = (cur < 0 ? 0 : cur) + step;
+    if (next < 0 || next >= _tabOrder.length) return;
+    _swipeDir = step;
+    HapticFeedback.selectionClick();
+    app.selectBottomTab(_tabOrder[next]);
+  }
+
+  /// The current tab page; swipe left/right anywhere on it to move to the next/previous tab.
+  Widget _swipeTabs(AppState app, int curTab) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => _swipeDx = 0,
+      onHorizontalDragUpdate: (d) => _swipeDx += d.delta.dx,
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (_swipeDx.abs() > 70 || v.abs() > 700) {
+          _swipeTo(app, curTab, (_swipeDx != 0 ? _swipeDx : v) < 0 ? 1 : -1);
+        }
+        _swipeDx = 0;
+      },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: Offset(0.12 * _swipeDir, 0), end: Offset.zero).animate(anim),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(key: ValueKey('tab_$curTab'), child: _tabBody(app, curTab)),
+      ),
     );
   }
 

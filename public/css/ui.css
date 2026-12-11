@@ -527,3 +527,10 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
 :root[data-theme="dark"] .au-stp.on { color: #bfe3f5; } :root[data-theme="dark"] .au-mail { background: #263552; }
 :root[data-theme="dark"] .au-steps::before, :root[data-theme="dark"] .au-meter { background: #33405a; } :root[data-theme="dark"] .au-stp b { background: #33405a; color: #cbd5e1; }
 @media (prefers-reduced-motion: reduce) { .auth::before, .auth::after, .au-btn::after, .au-mail { animation: none; } .au-in-r, .au-in-l, .auth-card { animation-duration: .01s; } }
+
+/* Page slide when swiping between the main tabs */
+@keyframes swipeInR { from { opacity: .35; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes swipeInL { from { opacity: .35; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+#tabarea.swipe-in-r { animation: swipeInR .22s ease-out; }
+#tabarea.swipe-in-l { animation: swipeInL .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { #tabarea.swipe-in-r, #tabarea.swipe-in-l { animation: none; } }

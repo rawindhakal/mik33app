@@ -108,6 +108,53 @@ function mountMenuHandle() {
   }, { passive: true });
 }
 
+
+// Swipe left/right on a main page to move between Home, Rooms, Chats, Wallet and Me.
+// Inside a chat room a swipe to the right (not on a message) goes back to the Rooms list.
+const SWIPE_ORDER = ['hub', 'rooms', 'chats', 'wallet', 'profile'];
+function mountSwipeNav() {
+  const area = document.getElementById('tabarea');
+  if (!area || area.dataset.swipe) return;
+  area.dataset.swipe = '1';
+  let sx = 0, sy = 0, t0 = 0, ok = false;
+  const blocked = (el) => {
+    if (!el.closest) return true;
+    if (el.closest('input, textarea, select, [contenteditable], .modal, #modal-root, .msg, .stories, .story-row, [data-noswipe]')) return true;
+    // Don't hijack a row that can itself scroll sideways.
+    for (let n = el; n && n !== area; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 8 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
+    }
+    return false;
+  };
+  area.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { ok = false; return; }
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; t0 = Date.now();
+    ok = sx > 24 && !blocked(e.target); // left edge is reserved for the side menu
+  }, { passive: true });
+  area.addEventListener('touchend', (e) => {
+    if (!ok) return;
+    ok = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - t0 > 700) return;
+    const tab = Tabs.list.find((x) => x.id === Tabs.active);
+    if (!tab) return;
+    if (tab.type === 'room') {
+      if (dx > 100) openTab('rooms');
+      return;
+    }
+    const type = tab.type === 'home' ? 'chats' : tab.type;
+    const i = SWIPE_ORDER.indexOf(type);
+    if (i < 0) return;
+    const next = SWIPE_ORDER[i + (dx < 0 ? 1 : -1)];
+    if (!next) return;
+    area.classList.add(dx < 0 ? 'swipe-in-r' : 'swipe-in-l');
+    setTimeout(() => area.classList.remove('swipe-in-r', 'swipe-in-l'), 260);
+    openTab(next);
+  }, { passive: true });
+}
+
 // --- After login ------------------------------------------------------------
 async function onAuthed(user) {
   State.me = user;
@@ -120,6 +167,7 @@ async function onAuthed(user) {
   Tabs.init();
   initBackGuard();
   mountMenuHandle();
+  mountSwipeNav();
   Tabs.renderers = {
     hub: renderHub,
     home: renderHome,
