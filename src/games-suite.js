@@ -476,7 +476,7 @@ function parseBetAmount(raw) {
 const RB_MIN_BET = 500;
 const RB_MAX_BET = 50_000;
 
-const RB_BET_BATCH_MS = 5000;
+const RB_BET_BATCH_MS = 2000;
 
 /** Post one combined "bids so far" line for everyone who bet since the last post. */
 function flushBetTable(g) {
@@ -532,7 +532,7 @@ function betRoyale(g, user, optRaw, amtRaw) {
   const bName = String(user.username || '').toLowerCase();
   g.bets.push({ userId: user.id, name: bName, avatar, opt, amt });
 
-  // Bids are announced as one combined line every 5 seconds instead of one chat line per bid.
+  // Bids are announced as one combined line every 2 seconds instead of one chat line per bid.
   if (!g.pendingBetUsers) g.pendingBetUsers = new Set();
   g.pendingBetUsers.add(user.id);
   if (!g.betFlushTimer) g.betFlushTimer = setTimeout(() => flushBetTable(g), RB_BET_BATCH_MS);
