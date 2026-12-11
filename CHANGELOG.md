@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.21 (build 21) — 2026-12-11
+
+Beta 21 — clean role names without shadows in rooms
+
 ## v1.0.0-beta.20 (build 20) — 2026-12-10
 
 Beta 20 — role badges and name colours from the admin panel, no profile pictures in chatrooms, silent entry for staff, plain Super Admin entrance

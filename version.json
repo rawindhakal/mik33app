@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.20",
-  "buildNumber": 20,
+  "version": "1.0.0-beta.21",
+  "buildNumber": 21,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-10T16:56:28.734Z",
-  "notes": "Beta 20 — role badges and name colours from the admin panel, no profile pictures in chatrooms, silent entry for staff, plain Super Admin entrance",
-  "apkFilename": "mig33-v1.0.0-beta.20.apk",
-  "apkSize": 64406915,
-  "apkSha256": "fe299fd134d48897471c3ce68762446aebd33e249ce8a166c4a0fa591891939a"
+  "releasedAt": "2026-12-11T04:54:02.700Z",
+  "notes": "Beta 21 — clean role names without shadows in rooms",
+  "apkFilename": "mig33-v1.0.0-beta.21.apk",
+  "apkSize": 64341375,
+  "apkSha256": "be81eb09cce8d143cf590a8bf6a8619091b846fc9eaaf9364d78cd1364c73459"
 }
