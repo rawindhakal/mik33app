@@ -178,7 +178,7 @@ function paintGifts(body) {
     </div>
     <div class="grid">
       ${list.map((g) => `
-        <div class="card gift-tile ${giftTierClass(g.price)}" style="text-align:center">
+        <div class="card gift-tile ${giftTierClass(g.price)}" style="text-align:center;--ga:${esc(g.color || '#dc2626')}">
           <div style="height:48px;display:flex;align-items:center;justify-content:center;margin-bottom:4px">${giftIconHtml(g.icon, 44)}</div>
           <h3>${esc(g.name)}</h3>
           <div class="muted" style="font-size:12px"><code>/gift @user ${esc(g.code)}</code></div>

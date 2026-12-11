@@ -402,9 +402,9 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
   background: linear-gradient(100deg, color-mix(in srgb, var(--ga) 16%, transparent), color-mix(in srgb, var(--ga) 4%, transparent)) !important;
   box-shadow: 0 2px 10px color-mix(in srgb, var(--ga) 14%, transparent); text-align: left;
 }
-.msg.is-action.gift-line .msg-action { color: var(--nx-ink, #0f172a) !important; font-style: normal; font-weight: 600; }
+.msg.is-action.gift-line .msg-action { color: var(--nx-ink, #0f172a) !important; font-style: normal; font-weight: 400; }
 :root[data-theme="dark"] .msg.is-action.gift-line .msg-action { color: #f1f5f9 !important; }
-.msg.is-action.gift-line .gift-name { color: var(--ga); font-weight: 900; }
+.msg.is-action.gift-line .gift-name { color: var(--ga); font-weight: 700; }
 .msg.is-shower .shower-text b.gift-name { font-size: inherit; letter-spacing: 0; padding: 0; margin: 0; background: none; color: inherit; font-weight: 900; text-decoration: underline wavy rgba(249,115,22,.7); text-underline-offset: 3px; }
 .mx-room .mx-messages .msg.is-action.gift-line .msg-action.uname { color: #1e293b !important; font-style: normal; text-decoration: none; }
 :root[data-theme="dark"] .mx-room .mx-messages .msg.is-action.gift-line .msg-action.uname { color: #f1f5f9 !important; }
@@ -423,8 +423,12 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
   box-shadow: 0 2px 12px color-mix(in srgb, var(--ga) 20%, transparent); padding: 8px 12px !important; margin: 6px 2px;
 }
 @keyframes giftGlow { 0%, 100% { box-shadow: 0 2px 10px color-mix(in srgb, var(--ga) 14%, transparent); } 50% { box-shadow: 0 4px 18px color-mix(in srgb, var(--ga) 34%, transparent); } }
-.msg.is-shower.gift-line .shower-text { text-align: left; font-size: 14px; font-weight: 600; text-shadow: none; color: #1e293b !important; font-style: normal; }
+.msg.is-shower.gift-line .shower-text { text-align: left; font-size: 14px; font-weight: 400; text-shadow: none; color: #334155 !important; font-style: normal; }
 :root[data-theme="dark"] .msg.is-shower.gift-line .shower-text { color: #f1f5f9 !important; }
-.msg.is-shower.gift-line .shower-text b:not(.gift-name) { font-size: 10px; letter-spacing: .1em; font-weight: 800; padding: 2px 8px; background: var(--ga); color: #fff; border-radius: 999px; margin: 0 4px 0 0; vertical-align: 1px; }
-.msg.is-shower.gift-line .shower-text b.gift-name { color: var(--ga) !important; font-weight: 800; text-decoration: none; }
-:root[data-theme="light"] .msg.is-shower.gift-line .shower-text { color: #1e293b !important; }
+.msg.is-shower.gift-line .shower-text b:not(.gift-name) { font-size: 10px; letter-spacing: .1em; font-weight: 700; padding: 2px 8px; background: var(--ga); color: #fff; border-radius: 999px; margin: 0 4px 0 0; vertical-align: 1px; }
+.msg.is-shower.gift-line .shower-text b.gift-name { color: var(--ga) !important; font-weight: 700; text-decoration: none; }
+:root[data-theme="light"] .msg.is-shower.gift-line .shower-text { color: #334155 !important; }
+
+:root[data-theme="dark"] [style*="--ga:#111827"] { --ga: #9ca3af !important; }
+
+.msg.is-shower.gift-line .shower-text b:not(.gift-name):not(:first-child) { font-weight: 500; }

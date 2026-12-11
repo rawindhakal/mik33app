@@ -648,7 +648,7 @@ List<InlineSpan> buildGiftInlineSpans(
         alignment: PlaceholderAlignment.middle,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Text(m.group(3)!, style: (style ?? const TextStyle()).copyWith(fontWeight: FontWeight.w800, color: nameColor ?? style?.color)),
+          child: Text(m.group(3)!, style: (style ?? const TextStyle()).copyWith(fontWeight: FontWeight.w700, color: nameColor ?? style?.color)),
         ),
       ));
     }

@@ -1,7 +1,7 @@
 // Virtual gift system (classic mig33 + MigX catalog). Users spend migCredit to send
 // gifts to others; recipients accumulate a gift count + total worth on their profile.
 // Commands: /gift <user> <gift> [-m msg], /g <user> <gift>, /g all <gift>, /gift list.
-import { db } from './db.js';
+import { db, getSetting, setSetting } from './db.js';
 import { io, roomParticipants } from './realtime.js';
 import { hydrateMessage } from './routes/messages.routes.js';
 import { getCredit, addCredit, awardXp } from './leveling.js';
@@ -59,12 +59,36 @@ const DEFAULT_GIFTS = {
 };
 
 // Gift colour follows the price tier: 5 black, 20 green, 60 pink, everything above red.
+export const DEFAULT_TIER_COLORS = { t5: '#111827', t20: '#16a34a', t60: '#ec4899', t200: '#dc2626' };
+const HEX6 = /^#[0-9a-fA-F]{6}$/;
+
+/** Tier colours editable from the admin panel (stored as JSON in settings). */
+export function getGiftTierColors() {
+  let saved = {};
+  try { saved = JSON.parse(getSetting('gift_tier_colors', '{}')) || {}; } catch { saved = {}; }
+  const out = { ...DEFAULT_TIER_COLORS };
+  for (const k of Object.keys(out)) if (HEX6.test(saved[k] || '')) out[k] = saved[k].toLowerCase();
+  return out;
+}
+
+export function setGiftTierColors(input = {}) {
+  const cur = getGiftTierColors();
+  for (const k of Object.keys(DEFAULT_TIER_COLORS)) {
+    if (input[k] === '') cur[k] = DEFAULT_TIER_COLORS[k];
+    else if (HEX6.test(input[k] || '')) cur[k] = input[k].toLowerCase();
+  }
+  setSetting('gift_tier_colors', JSON.stringify(cur));
+  refreshGiftCache();
+  return cur;
+}
+
 export function giftTierColor(price) {
+  const c = getGiftTierColors();
   const p = Number(price) || 0;
-  if (p <= 5) return '#111827';
-  if (p <= 20) return '#16a34a';
-  if (p <= 60) return '#ec4899';
-  return '#dc2626';
+  if (p <= 5) return c.t5;
+  if (p <= 20) return c.t20;
+  if (p <= 60) return c.t60;
+  return c.t200;
 }
 
 /** Inline token the clients draw as a coloured gift-name pill: [gc:RRGGBB|Name] */

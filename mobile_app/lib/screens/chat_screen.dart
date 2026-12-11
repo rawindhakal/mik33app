@@ -1417,6 +1417,64 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return spans;
   }
 
+  /// Near-black tier colours are lightened so they stay visible.
+  Color _giftTier(Color? c, MigPalette pal) {
+    var t = c ?? const Color(0xFFF97316);
+    if (t.computeLuminance() < 0.05) t = pal.isDark ? const Color(0xFF9CA3AF) : const Color(0xFF374151);
+    return t;
+  }
+
+  TextStyle _giftText(MigPalette pal) => TextStyle(
+        color: pal.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+        fontWeight: FontWeight.w400,
+        fontSize: 13.5,
+        height: 1.45,
+      );
+
+  /// One tier-coloured card used for single gifts AND gift showers: tinted gradient, thin outline, rounded accent bar.
+  Widget _giftCard(Color tier, MigPalette pal, {required Widget child, VoidCallback? onTap}) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      builder: (_, t, c) => Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.scale(scale: 0.94 + 0.06 * t, child: c)),
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [BoxShadow(color: tier.withValues(alpha: 0.16), blurRadius: 10, offset: const Offset(0, 2))],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(14),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [tier.withValues(alpha: pal.isDark ? 0.2 : 0.12), tier.withValues(alpha: 0.03)]),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: tier.withValues(alpha: 0.4), width: 1.2),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 0, 8),
+                      child: Container(width: 4, decoration: BoxDecoration(color: tier, borderRadius: BorderRadius.circular(3))),
+                    ),
+                    Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(10, 8, 12, 8), child: child)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   List<InlineSpan> _buildBoldSpans(String text, TextStyle normal, TextStyle bold) {
     final spans = <InlineSpan>[];
     final re = RegExp(r'\*([^*]+)\*');
@@ -1587,57 +1645,28 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       final isShower = m.content.contains('*GIFT SHOWER*');
       if (isShower) {
         final sgm = RegExp(r'\[gc:([0-9a-fA-F]{6})\|').firstMatch(m.content);
-        var tier = sgm == null ? const Color(0xFFF97316) : giftColorFromHex(sgm.group(1));
-        if (tier.computeLuminance() < 0.05) tier = pal.isDark ? const Color(0xFF9CA3AF) : const Color(0xFF374151);
-        final showerBase = TextStyle(color: pal.isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B), fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.45);
-        final showerBold = TextStyle(color: tier, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.45);
-        return TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 450),
-          curve: Curves.easeOutBack,
-          builder: (_, t, child) => Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.scale(scale: 0.92 + 0.08 * t, child: child)),
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [BoxShadow(color: tier.withValues(alpha: 0.22), blurRadius: 12, offset: const Offset(0, 3))],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              clipBehavior: Clip.antiAlias,
-              borderRadius: BorderRadius.circular(14),
-              child: Ink(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [tier.withValues(alpha: pal.isDark ? 0.24 : 0.16), tier.withValues(alpha: 0.05)]),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: tier.withValues(alpha: 0.5), width: 1.5),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: m.isDeleted || m.author == null ? null : () => showUserProfileSheet(context, widget.app, m.author!.id),
-                  child: Container(
-                    decoration: BoxDecoration(border: Border(left: BorderSide(color: tier, width: 5))),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: m.isDeleted
-                        ? Text('action removed', style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic, fontSize: 13))
-                        : RichText(
-                            text: TextSpan(
-                              style: showerBase,
-                              children: withEmojis(buildGiftInlineSpans(
-                                _formatEmotes(m.content),
-                                showerBase,
-                                iconSize: 20,
-                                baseUrl: widget.app.api.baseUrl,
-                                nameColor: tier,
-                                plain: (t) => _buildBoldSpans(t, showerBase, showerBold),
-                              )),
-                            ),
-                          ),
+        final tier = _giftTier(sgm == null ? null : giftColorFromHex(sgm.group(1)), pal);
+        final base = _giftText(pal);
+        final bold = base.copyWith(color: tier, fontWeight: FontWeight.w700);
+        return _giftCard(
+          tier,
+          pal,
+          onTap: m.isDeleted || m.author == null ? null : () => showUserProfileSheet(context, widget.app, m.author!.id),
+          child: m.isDeleted
+              ? Text('action removed', style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic, fontSize: 13))
+              : RichText(
+                  text: TextSpan(
+                    style: base,
+                    children: withEmojis(buildGiftInlineSpans(
+                      _formatEmotes(m.content),
+                      base,
+                      iconSize: 20,
+                      baseUrl: widget.app.api.baseUrl,
+                      nameColor: tier,
+                      plain: (t) => _buildBoldSpans(t, base, bold),
+                    )),
                   ),
                 ),
-              ),
-            ),
-          ),
         );
       }
       final actionStyle = TextStyle(
@@ -1647,32 +1676,40 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         height: 1.4,
       );
       final gcm = RegExp(r'\[gc:([0-9a-fA-F]{6})\|').firstMatch(m.content);
-      var lineColor = gcm == null ? null : giftColorFromHex(gcm.group(1));
-      if (lineColor != null && lineColor.computeLuminance() < 0.05) lineColor = pal.isDark ? const Color(0xFF9CA3AF) : const Color(0xFF374151);
+      if (gcm != null) {
+        final tier = _giftTier(giftColorFromHex(gcm.group(1)), pal);
+        final base = _giftText(pal);
+        return _giftCard(
+          tier,
+          pal,
+          child: m.isDeleted
+              ? Text('✦ action removed', style: actionStyle)
+              : RichText(
+                  text: TextSpan(
+                    style: base,
+                    children: withEmojis(buildGiftInlineSpans(
+                      '✦ ${_formatEmotes(m.content)}',
+                      base,
+                      iconSize: 20,
+                      baseUrl: widget.app.api.baseUrl,
+                      nameColor: tier,
+                    )),
+                  ),
+                ),
+        );
+      }
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        clipBehavior: lineColor == null ? Clip.none : Clip.antiAlias,
-        foregroundDecoration: lineColor == null ? null : BoxDecoration(border: Border(left: BorderSide(color: lineColor, width: 5))),
-        padding: lineColor == null ? EdgeInsets.zero : const EdgeInsets.fromLTRB(14, 8, 10, 8),
-        decoration: lineColor == null
-            ? null
-            : BoxDecoration(
-                gradient: LinearGradient(colors: [lineColor.withValues(alpha: pal.isDark ? 0.24 : 0.16), lineColor.withValues(alpha: 0.05)]),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: lineColor.withValues(alpha: 0.5), width: 1.5),
-                boxShadow: [BoxShadow(color: lineColor.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 2))],
-              ),
         child: m.isDeleted
             ? Text('✦ action removed', style: actionStyle)
             : RichText(
                 text: TextSpan(
-                  style: lineColor == null ? actionStyle : actionStyle.copyWith(color: pal.isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B), fontStyle: FontStyle.normal, fontWeight: FontWeight.w600),
+                  style: actionStyle,
                   children: withEmojis(buildGiftInlineSpans(
                     '✦ ${_formatEmotes(m.content)}',
-                    lineColor == null ? actionStyle : actionStyle.copyWith(color: pal.isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B), fontStyle: FontStyle.normal, fontWeight: FontWeight.w600),
+                    actionStyle,
                     iconSize: 22,
                     baseUrl: widget.app.api.baseUrl,
-                    nameColor: lineColor,
                   )),
                 ),
               ),

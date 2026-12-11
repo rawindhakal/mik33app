@@ -1137,8 +1137,21 @@ async function gifts() {
   const host = $('#adm-content');
   host.innerHTML = '<div class="muted">Loading gifts…</div>';
   const { gifts: list } = await api.get('/admin/gifts');
+  const { colors: tc } = await api.get('/admin/gift-colors');
+  const tierRows = [['t5', 'Price 5 and below'], ['t20', 'Price 6 – 20'], ['t60', 'Price 21 – 60'], ['t200', 'Price above 60']];
 
   host.innerHTML = `
+    <div class="card">
+      <h3>🎨 Gift colours by price</h3>
+      <div class="flex" style="align-items:flex-end;flex-wrap:wrap;gap:14px">
+        ${tierRows.map(([k, label]) => `
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700">${label}
+            <span style="display:flex;align-items:center;gap:8px"><input type="color" data-tc="${k}" value="${esc(tc[k])}" ${has('gifts.manage') ? '' : 'disabled'} style="width:48px;height:34px;padding:0;border:1px solid var(--border);border-radius:8px;background:none"/><code data-tcv="${k}">${esc(tc[k])}</code></span>
+          </label>`).join('')}
+        ${has('gifts.manage') ? '<button class="btn-grad btn-sm" id="tc-save">Save colours</button><button class="btn-ghost btn-sm" id="tc-reset">Reset to default</button>' : ''}
+      </div>
+      <div class="muted" style="font-size:11.5px;margin-top:8px">Used for gift tiles, store cards, gift lines and gift showers in chat (web and Android). New gifts use the new colours straight away.</div>
+    </div>
     ${has('gifts.manage') ? `
     <div class="card">
       <h3>＋ Add New Virtual Gift</h3>
@@ -1219,6 +1232,16 @@ async function gifts() {
     };
   }
   $$('[data-gedit]', host).forEach((b) => (b.onclick = () => openEditGiftModal(JSON.parse(b.dataset.gedit))));
+  $$('[data-tc]', host).forEach((i) => (i.oninput = () => { const c = host.querySelector(`[data-tcv="${i.dataset.tc}"]`); if (c) c.textContent = i.value; }));
+  const tcSave = $('#tc-save', host);
+  if (tcSave) tcSave.onclick = async () => {
+    const body = {}; $$('[data-tc]', host).forEach((i) => (body[i.dataset.tc] = i.value));
+    try { await api.put('/admin/gift-colors', body); toast('Gift colours saved', 'ok'); } catch (e) { toast(e.message, 'err'); }
+  };
+  const tcReset = $('#tc-reset', host);
+  if (tcReset) tcReset.onclick = async () => {
+    try { await api.put('/admin/gift-colors', { t5: '', t20: '', t60: '', t200: '' }); toast('Reset', 'ok'); gifts(); } catch (e) { toast(e.message, 'err'); }
+  };
   $$('[data-gtog]', host).forEach((b) => (b.onclick = async () => {
     try { await api.patch(`/admin/gifts/${encodeURIComponent(b.dataset.gtog)}`, { isActive: b.dataset.cur !== '1' }); toast('Updated', 'ok'); gifts(); }
     catch (e) { toast(e.message, 'err'); }

@@ -294,3 +294,9 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 ## Gift shower matches single-gift style (unreleased)
 - Gift shower cards now use the same tier-coloured rectangle (coloured left edge, tinted gradient, soft glow) as single gifts, with calmer type (normal weight text, small tier-coloured "GIFT SHOWER" chip, gift name in tier colour) instead of heavy orange bold. Tap still opens the sender. Web + Android.
 - Android fix found while testing on the emulator: a non-uniform border combined with a border radius made the new gift/shower cards paint blank; now a uniform outline plus a clipped left accent bar. Verified on emulator: shower cards green/pink/red and single gift line green all render with text.
+
+## Gift colours editable from admin panel + lighter gift cards (unreleased)
+- Admin → Virtual Gifts Catalog: new "Gift colours by price" card (4 colour pickers: ≤5, 6–20, 21–60, above 60; Save / Reset). Stored in settings `gift_tier_colors`; API GET/PUT `/admin/gift-colors` (PUT needs gifts.manage, audited). Server colours drive catalog colour + chat tokens, so web and Android follow automatically for new gifts/messages.
+- Web tiles/lines now take the colour straight from the server (`--ga`), not from a fixed tier class.
+- Android: one shared `_giftCard` for single gifts and showers (same size, thin outline, rounded inset accent bar instead of the blocky left bar); lighter text (normal weight, name semi-bold).
+- Web: gift line / shower text weight lowered to normal.

@@ -18,7 +18,7 @@ import { botSay } from '../bot.js';
 import { postBuzz } from '../buzz.js';
 import { getActiveGamesSummary, forceStopGame, getRoyaleControl, setRoyaleControl } from '../games.js';
 import { getAllWinRates, setAllWinRates } from '../game-rates.js';
-import { listAdminGifts, createAdminGift, updateAdminGift, deleteAdminGift } from '../gifts.js';
+import { listAdminGifts, createAdminGift, updateAdminGift, deleteAdminGift, getGiftTierColors, setGiftTierColors } from '../gifts.js';
 import {
   getBotStatsSummary, getBotConfig, updateBotConfig,
   spawnRandomBots, reloadBotCache, rebalanceBotsAcrossRooms,
@@ -663,6 +663,15 @@ adminRouter.post('/gifts', authRequired, requirePerm('gifts.manage'), (req, res)
   if (result.error) return res.status(result.status || 400).json({ error: result.error });
   logAudit(req.user, 'gift:create', result.gift?.code || '', `${result.gift?.name} (${result.gift?.price} cr)`);
   res.json(result);
+});
+
+adminRouter.get('/gift-colors', authRequired, requirePerm('panel.view'), (_req, res) => {
+  res.json({ colors: getGiftTierColors() });
+});
+adminRouter.put('/gift-colors', authRequired, requirePerm('gifts.manage'), (req, res) => {
+  const colors = setGiftTierColors(req.body || {});
+  logAudit(req.user, 'gift:colors', 'tiers', JSON.stringify(colors));
+  res.json({ ok: true, colors });
 });
 
 adminRouter.patch('/gifts/:code', authRequired, requirePerm('gifts.manage'), (req, res) => {
