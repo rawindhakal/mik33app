@@ -476,6 +476,30 @@ function parseBetAmount(raw) {
 const RB_MIN_BET = 500;
 const RB_MAX_BET = 1_000_000;
 
+const RB_BET_BATCH_MS = 5000;
+
+/** Post one combined "bids so far" line for everyone who bet since the last post. */
+function flushBetTable(g) {
+  clearTimeout(g.betFlushTimer);
+  g.betFlushTimer = null;
+  const ids = g.pendingBetUsers ? [...g.pendingBetUsers] : [];
+  g.pendingBetUsers = new Set();
+  if (!ids.length || suiteGames.get(g.roomId) !== g) return;
+  const lines = [];
+  for (const uid of ids) {
+    const userBets = g.bets.filter((x) => x.userId === uid);
+    if (!userBets.length) continue;
+    const byOpt = new Map();
+    for (const ub of userBets) byOpt.set(ub.opt, (byOpt.get(ub.opt) || 0) + ub.amt);
+    const parts = [...byOpt.entries()].map(([o, v]) => `${RB_OPT_LABEL[o] || o} ${v.toLocaleString()}`).join(', ');
+    lines.push(`${userBets[0].name} → ${parts}`);
+  }
+  if (!lines.length) return;
+  const shown = lines.slice(0, 6);
+  const more = lines.length > shown.length ? ` · +${lines.length - shown.length} more` : '';
+  botSay(g.roomId, `🎲 New bids: ${shown.join(' · ')}${more}`, { botName: 'Game Arena Bot', gameTag: 'bet_table' });
+}
+
 function betRoyale(g, user, optRaw, amtRaw) {
   if (g.state !== 'betting') {
     botWhisper(g.roomId, user.id, `⏳ Betting is closed while cards are being revealed — wait for the next round!`);
@@ -508,20 +532,10 @@ function betRoyale(g, user, optRaw, amtRaw) {
   const bName = String(user.username || '').toLowerCase();
   g.bets.push({ userId: user.id, name: bName, avatar, opt, amt });
 
-  // Live cumulative table summary per user matching Screenshot 1
-  const userBets = g.bets.filter((x) => x.userId === user.id);
-  const userTotal = userBets.reduce((s, x) => s + x.amt, 0);
-  const byOpt = new Map();
-  for (const ub of userBets) byOpt.set(ub.opt, (byOpt.get(ub.opt) || 0) + ub.amt);
-  const partsStr = [...byOpt.entries()]
-    .map(([o, s]) => `${RB_OPT_LABEL[o] || o}: ${s.toLocaleString()}`)
-    .join(', ');
-  if (roomCount(g.roomId) > 0 || user.id > 0) {
-    botSay(g.roomId, `${bName} has ${userTotal.toLocaleString()} coins on the table — ${partsStr}`, {
-      botName: 'Game Arena Bot',
-      gameTag: 'bet_table',
-    });
-  }
+  // Bids are announced as one combined line every 5 seconds instead of one chat line per bid.
+  if (!g.pendingBetUsers) g.pendingBetUsers = new Set();
+  g.pendingBetUsers.add(user.id);
+  if (!g.betFlushTimer) g.betFlushTimer = setTimeout(() => flushBetTable(g), RB_BET_BATCH_MS);
   emitRoomGame(g.roomId, buildRoyalePayload(g));
 }
 
@@ -530,6 +544,7 @@ function resolveRoyale(g, expectedToken) {
   if (expectedToken != null && g.roundToken !== expectedToken) return;
   clearTimeout(g.timer);
   clearTimeout(g.revealMsgTimer);
+  flushBetTable(g);
   g.roundToken = (g.roundToken || 0) + 1;
   const tok = g.roundToken;
   g.state = 'reveal';
