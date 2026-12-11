@@ -489,7 +489,34 @@ class MigGlossyButton extends StatelessWidget {
 }
 
 final RegExp _giftImgPathRe = RegExp(r'^/uploads/gifts/[a-zA-Z0-9._-]{4,120}$');
-final RegExp _giftTokenRe = RegExp(r'\[gimg:(/uploads/gifts/[a-zA-Z0-9._-]{4,120})\]');
+final RegExp _giftTokenRe = RegExp(r'\[gimg:(/uploads/gifts/[a-zA-Z0-9._-]{4,120})\]|\[gc:([0-9a-fA-F]{6})\|([^\]|]{1,40})\]');
+
+/// Gift colour from a `#RRGGBB` string (price tier: 5 black, 20 green, 60 pink, 200+ red).
+Color giftColorFromHex(String? hex) {
+  final h = (hex ?? '').replaceAll('#', '');
+  final v = h.length == 6 ? int.tryParse(h, radix: 16) : null;
+  return v == null ? const Color(0xFFDC2626) : Color(0xFF000000 | v);
+}
+
+/// Coloured gift-name pill used in chat lines and pickers.
+class GiftPill extends StatelessWidget {
+  final String text;
+  final Color color;
+  final double fontSize;
+  const GiftPill(this.text, this.color, {super.key, this.fontSize = 13});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1.5),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 6)],
+        ),
+        child: Text(text, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: fontSize, height: 1.25)),
+      );
+}
 
 bool isGiftImageUrl(String? icon) {
   final s = (icon ?? '').trim();
@@ -540,26 +567,37 @@ List<InlineSpan> buildGiftInlineSpans(
   TextStyle? style, {
   double iconSize = 20,
   String? baseUrl,
+  List<InlineSpan> Function(String)? plain,
 }) {
-  if (!text.contains('[gimg:')) return [TextSpan(text: text, style: style)];
+  List<InlineSpan> seg(String t) => plain != null ? plain(t) : [TextSpan(text: t, style: style)];
+  if (!text.contains('[gimg:') && !text.contains('[gc:')) return seg(text);
   final spans = <InlineSpan>[];
   int last = 0;
   for (final m in _giftTokenRe.allMatches(text)) {
     if (m.start > last) {
-      spans.add(TextSpan(text: text.substring(last, m.start), style: style));
+      spans.addAll(seg(text.substring(last, m.start)));
     }
-    final url = m.group(1)!;
-    spans.add(WidgetSpan(
-      alignment: PlaceholderAlignment.middle,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: GiftIconWidget(icon: url, size: iconSize, baseUrl: baseUrl),
-      ),
-    ));
+    if (m.group(1) != null) {
+      spans.add(WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: GiftIconWidget(icon: m.group(1)!, size: iconSize, baseUrl: baseUrl),
+        ),
+      ));
+    } else {
+      spans.add(WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: GiftPill(m.group(3)!, giftColorFromHex(m.group(2)), fontSize: (iconSize * 0.62).clamp(11.0, 15.0)),
+        ),
+      ));
+    }
     last = m.end;
   }
   if (last < text.length) {
-    spans.add(TextSpan(text: text.substring(last), style: style));
+    spans.addAll(seg(text.substring(last)));
   }
   return spans;
 }

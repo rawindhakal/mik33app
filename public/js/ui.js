@@ -104,7 +104,11 @@ export function giftIconHtml(icon, size = 24) {
 }
 
 export function renderGiftTokensHtml(safeHtml, size = 22) {
-  return String(safeHtml || '').replace(/\[gimg:(\/uploads\/gifts\/[a-zA-Z0-9._-]{4,120})\]/g, (_m, url) =>
+  // [gc:RRGGBB|Name] -> coloured gift-name pill (colour follows the gift's price tier)
+  const coloured = String(safeHtml || '').replace(/\[gc:([0-9a-fA-F]{6})\|([^\]|]{1,40})\]/g, (_m, hex, name) =>
+    `<span class="gift-pill" style="--gc:#${hex}">${name}</span>`
+  );
+  return coloured.replace(/\[gimg:(\/uploads\/gifts\/[a-zA-Z0-9._-]{4,120})\]/g, (_m, url) =>
     `<img class="gift-inline-img" src="${esc(url)}" alt="gift" style="width:${size}px;height:${size}px"/>`
   );
 }

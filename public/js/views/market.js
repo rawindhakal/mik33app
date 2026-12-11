@@ -180,9 +180,9 @@ function paintGifts(body) {
       ${list.map((g) => `
         <div class="card" style="text-align:center">
           <div style="height:48px;display:flex;align-items:center;justify-content:center;margin-bottom:4px">${giftIconHtml(g.icon, 44)}</div>
-          <h3>${esc(g.name)}</h3>
+          <h3><span class="gift-pill" style="--gc:${esc(g.color || '#dc2626')}">${esc(g.name)}</span></h3>
           <div class="muted" style="font-size:12px"><code>/gift @user ${esc(g.code)}</code></div>
-          <div style="margin-top:8px;font-weight:800;color:var(--brand-dark)">💳 ${g.price.toLocaleString()} migCredit</div>
+          <div style="margin-top:8px"><span class="gift-price" style="--gc:${esc(g.color || '#dc2626')}">💳 ${g.price.toLocaleString()} migCredit</span></div>
           ${g.reward ? `<div class="muted" style="font-size:11px;color:var(--ok)">+${g.reward} bonus credit to receiver</div>` : ''}
         </div>`).join('')}
     </div>`;

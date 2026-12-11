@@ -375,3 +375,9 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
 }
 #app .rb-revealing .gk-reveal .gk-flip .gk-card { border-radius: 8px !important; box-shadow: 0 8px 18px rgba(0, 0, 0, .4); }
 #app .rb-revealing .rb-place-btn { height: 44px; font-size: 15px; font-weight: 900; flex: 0 0 auto; }
+
+/* ---- Gift colours by price tier (5 black · 20 green · 60 pink · 200+ red) ---- */
+.gift-pill { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--gc, #dc2626); color: #fff; font-weight: 800; font-size: .94em; line-height: 1.45; box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 2px 8px color-mix(in srgb, var(--gc, #dc2626) 45%, transparent); vertical-align: baseline; }
+.gift-price { display: inline-block; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--gc, #dc2626) 16%, transparent); color: var(--gc, #dc2626); font-weight: 800; border: 1px solid color-mix(in srgb, var(--gc, #dc2626) 55%, transparent); }
+:root[data-theme="dark"] .gift-price[style*="#111827"] { color: #e5e7eb; border-color: #6b7280; background: rgba(255,255,255,.08); }
+.gm-item b { color: inherit; }

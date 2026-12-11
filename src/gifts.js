@@ -11,60 +11,84 @@ import { postBuzz } from './buzz.js';
 
 // Built-in default gifts seeded into SQLite `gift_catalog` on startup.
 const DEFAULT_GIFTS = {
-  // Popular
-  fly:        { name: 'Fly', icon: '🪰', price: 2, category: 'Popular' },
-  neko:       { name: 'Neko', icon: '🐱', price: 2, category: 'Popular' },
-  butterfly:  { name: 'Butterfly', icon: '🦋', price: 3, category: 'Popular' },
-  turtle:     { name: 'Turtle', icon: '🐢', price: 3, category: 'Popular' },
-  tissue:     { name: 'Tissue Paper', icon: '🧻', price: 4, category: 'Popular' },
-  cockroach:  { name: 'Cockroach', icon: '🪳', price: 5, category: 'Popular' },
-  rose:       { name: 'Rose', icon: '🌹', price: 10, category: 'Popular' },
-  balloon:    { name: 'Balloon', icon: '🎈', price: 10, category: 'Popular' },
-  heart:      { name: 'Heart', icon: '❤️', price: 15, category: 'Popular' },
-  beer:       { name: 'Beer', icon: '🍺', price: 15, category: 'Popular' },
-  kiss:       { name: 'Kiss', icon: '💋', price: 20, category: 'Popular' },
-  chocolate:  { name: 'Chocolate', icon: '🍫', price: 20, category: 'Popular' },
-  donut:      { name: 'Donut', icon: '🍩', price: 25, category: 'Popular' },
-  cake:       { name: 'Cake', icon: '🎂', price: 30, category: 'Popular', reward: 3 },
-  namaste:    { name: 'Namaste', icon: '🙏', price: 35, category: 'Popular' },
-  poop:       { name: 'Poop', icon: '💩', price: 40, category: 'Popular' },
-  slap:       { name: 'Slap', icon: '👋', price: 45, category: 'Popular' },
-
-  // Special & Event
-  bestsis:    { name: 'Best Sis', icon: '👯', price: 30, category: 'Special', reward: 5 },
-  birthday:   { name: 'Happy Birthday', icon: '🎉', price: 30, category: 'Event', reward: 3 },
-  flowers:    { name: 'Bouquet', icon: '💐', price: 35, category: 'Special' },
-  lovebro:    { name: 'Love Brother', icon: '🤜', price: 40, category: 'Special', reward: 5 },
-  youaremine: { name: 'You Are Mine', icon: '💘', price: 40, category: 'Special', reward: 4 },
-  star:       { name: 'Shooting Star', icon: '🌟', price: 45, category: 'Event' },
-  perfume:    { name: 'Perfume', icon: '🧴', price: 50, category: 'Special' },
-  muaaah:     { name: 'Muaaah', icon: '😘', price: 65, category: 'Special' },
-  bemygf:     { name: 'Be My Valentine', icon: '💝', price: 80, category: 'Event', reward: 8 },
-  teddy:      { name: 'Teddy Bear', icon: '🧸', price: 75, category: 'Special', reward: 5 },
-
-  // Premium
-  ring:       { name: 'Ring', icon: '💍', price: 100, category: 'Premium', reward: 10 },
-  guitar:     { name: 'Guitar', icon: '🎸', price: 120, category: 'Premium', reward: 12 },
-  trophy:     { name: 'Trophy', icon: '🏆', price: 150, category: 'Premium', reward: 15 },
-  crown:      { name: 'Royal Crown', icon: '👑', price: 250, category: 'Premium', reward: 25 },
-  diamond:    { name: 'Diamond', icon: '💎', price: 400, category: 'Premium', reward: 40 },
-  zippo:      { name: 'Gold Zippo', icon: '🔥', price: 500, category: 'Premium', reward: 50 },
-  king:       { name: 'King Throne', icon: '⚜️', price: 750, category: 'Premium', reward: 75 },
-  car:        { name: 'Sports Car', icon: '🏎️', price: 1200, category: 'Premium', reward: 120 },
-  yacht:      { name: 'Luxury Yacht', icon: '🛥️', price: 2500, category: 'Premium', reward: 250 },
-  supercar:   { name: 'Super Car', icon: '🚀', price: 5000, category: 'Premium', reward: 500 },
+  // Price 5
+  fly: { name: 'Fly', icon: '🪰', price: 5, category: 'Popular' },
+  germs: { name: 'Germs', icon: '🦠', price: 5, category: 'Popular' },
+  neko: { name: 'Neko', icon: '🐱', price: 5, category: 'Popular' },
+  // Price 20
+  happyweekend: { name: 'Happy Weekend', icon: '🥳', price: 20, category: 'Popular' },
+  happyfriday: { name: 'Happy Friday', icon: '🎉', price: 20, category: 'Popular' },
+  bro: { name: 'Bro', icon: '🤝', price: 20, category: 'Popular' },
+  sis: { name: 'Sis', icon: '👭', price: 20, category: 'Popular' },
+  hug: { name: 'Hug', icon: '🤗', price: 20, category: 'Popular' },
+  cuddles: { name: 'Cuddles', icon: '🫂', price: 20, category: 'Popular' },
+  poop: { name: 'Poop', icon: '💩', price: 20, category: 'Popular' },
+  fuckyou: { name: 'Fuck You', icon: '🖕', price: 20, category: 'Popular' },
+  laugh: { name: 'Laugh', icon: '😂', price: 20, category: 'Popular' },
+  // Price 60
+  bighug: { name: 'Big Hug', icon: '🧸', price: 60, category: 'Special' },
+  bigkiss: { name: 'Big Kiss', icon: '💋', price: 60, category: 'Special' },
+  love: { name: 'Love', icon: '❤️', price: 60, category: 'Special' },
+  iloveyou: { name: 'I Love You', icon: '💕', price: 60, category: 'Special' },
+  bewithme: { name: 'Be With Me', icon: '💞', price: 60, category: 'Special' },
+  missyou: { name: 'Miss You', icon: '🥺', price: 60, category: 'Special' },
+  bestmerchant: { name: 'Best Merchant', icon: '🛍️', price: 60, category: 'Special' },
+  bestuser: { name: 'Best User', icon: '🌟', price: 60, category: 'Special' },
+  rich: { name: 'Rich', icon: '💰', price: 60, category: 'Special' },
+  // Price 200
+  nepal: { name: 'Nepal', icon: '🇳🇵', price: 200, category: 'Event' },
+  india: { name: 'India', icon: '🇮🇳', price: 200, category: 'Event' },
+  maldives: { name: 'Maldives', icon: '🇲🇻', price: 200, category: 'Event' },
+  indonesia: { name: 'Indonesia', icon: '🇮🇩', price: 200, category: 'Event' },
+  bangladesh: { name: 'Bangladesh', icon: '🇧🇩', price: 200, category: 'Event' },
+  mozambique: { name: 'Mozambique', icon: '🇲🇿', price: 200, category: 'Event' },
+  // Price 500
+  king: { name: 'King', icon: '🤴', price: 500, category: 'Premium' },
+  boss: { name: 'Boss', icon: '😎', price: 500, category: 'Premium' },
+  queen: { name: 'Queen', icon: '👸', price: 500, category: 'Premium' },
+  bhai: { name: 'Bhai', icon: '🙌', price: 500, category: 'Premium' },
+  bestadmin: { name: 'Best Admin', icon: '🛡️', price: 500, category: 'Premium' },
+  bestmentor: { name: 'Best Mentor', icon: '🎓', price: 500, category: 'Premium' },
+  // Price 10000
+  superbike: { name: 'Super Bike', icon: '🏍️', price: 10000, category: 'Premium' },
+  car: { name: 'Car', icon: '🚗', price: 10000, category: 'Premium' },
+  superking: { name: 'Super King', icon: '👑', price: 10000, category: 'Premium' },
+  // Price 100000
+  mig33: { name: 'Mig33', icon: '🌐', price: 100000, category: 'Premium' },
+  sagarmatha: { name: 'Sagarmatha', icon: '🏔️', price: 100000, category: 'Premium' },
 };
+
+// Gift colour follows the price tier: 5 black, 20 green, 60 pink, everything above red.
+export function giftTierColor(price) {
+  const p = Number(price) || 0;
+  if (p <= 5) return '#111827';
+  if (p <= 20) return '#16a34a';
+  if (p <= 60) return '#ec4899';
+  return '#dc2626';
+}
+
+/** Inline token the clients draw as a coloured gift-name pill: [gc:RRGGBB|Name] */
+export function giftNameToken(gift) {
+  const name = String(gift?.name || 'Gift').replace(/[\[\]|]/g, '').trim();
+  return `[gc:${giftTierColor(gift?.price).slice(1)}|${name}]`;
+}
 
 const VALID_GIFT_CATS = new Set(['Popular', 'Special', 'Event', 'Premium']);
 
-// Seed built-in defaults once without overwriting admin edits.
+// Seed built-in defaults once without overwriting admin edits. The v2 catalog (tiered prices and
+// colours) replaces the old list one time: older gifts are switched off, not deleted, so history stays.
 (() => {
   const ins = db.prepare(
-    `INSERT OR IGNORE INTO gift_catalog (code, name, icon, price, category, reward, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, 1)`
+    `INSERT INTO gift_catalog (code, name, icon, price, category, reward, is_active)
+     VALUES (?, ?, ?, ?, ?, 0, 1)
+     ON CONFLICT(code) DO UPDATE SET name = excluded.name, icon = excluded.icon, price = excluded.price,
+       category = excluded.category, reward = 0, is_active = 1`
   );
-  for (const [code, g] of Object.entries(DEFAULT_GIFTS)) {
-    ins.run(code, g.name, g.icon, g.price, g.category || 'Popular', g.reward || 0);
+  const done = db.prepare("SELECT value FROM settings WHERE key = 'gift_catalog_v2'").get();
+  if (!done) {
+    db.prepare('UPDATE gift_catalog SET is_active = 0').run();
+    for (const [code, g] of Object.entries(DEFAULT_GIFTS)) ins.run(code, g.name, g.icon, g.price, g.category || 'Popular');
+    db.prepare("INSERT INTO settings (key, value) VALUES ('gift_catalog_v2', '1') ON CONFLICT(key) DO NOTHING").run();
   }
 })();
 
@@ -82,6 +106,7 @@ export function refreshGiftCache() {
       icon: r.icon || '🎁',
       price: r.price,
       category: r.category || 'Popular',
+      color: giftTierColor(r.price),
       ...(r.reward ? { reward: r.reward } : {}),
     };
   }
@@ -241,7 +266,7 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
     if (names.length === 1) targetText = names[0];
     else if (names.length <= 4) targetText = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     else targetText = `${names.slice(0, 4).join(', ')} and ${names.length - 4} others`;
-    const showerLine = `🎉 *GIFT SHOWER* 🎉  ${sender.username} [${sender.level}] showered a ${giftIconToken(gift.icon)} ${gift.name} on ${targetText}! Hurray! 🎊${cleanMsg ? ` "${cleanMsg}"` : ''}`;
+    const showerLine = `🎉 *GIFT SHOWER* 🎉  ${sender.username} [${sender.level}] showered a ${giftIconToken(gift.icon)} ${giftNameToken(gift)} on ${targetText}! Hurray! 🎊${cleanMsg ? ` "${cleanMsg}"` : ''}`;
     if (roomId) {
       announce(roomId, sender.id, showerLine);
       // Only the sender sees this receipt.
@@ -274,7 +299,7 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
 
   addCredit(sender.id, -gift.price, `gift ${gift.name} to ${recipient.username}`);
   recordGift(sender, recipient, gift, code, cleanMsg, roomId);
-  if (roomId) announce(roomId, sender.id, `🎁 ${sender.username} sent a ${giftIconToken(gift.icon)} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
+  if (roomId) announce(roomId, sender.id, `🎁 ${sender.username} sent a ${giftIconToken(gift.icon)} ${giftNameToken(gift)} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
   postBuzz({
     kind: 'gift',
     actor: sender,
@@ -367,7 +392,7 @@ export function sendBotGift({ roomId, botUser, recipient, code = null, message =
     });
   }
 
-  const line = `🎁 ${botUser.username} sent a ${giftIconToken(gift.icon)} ${gift.name} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`;
+  const line = `🎁 ${botUser.username} sent a ${giftIconToken(gift.icon)} ${giftNameToken(gift)} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`;
   if (roomId && io) {
     const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
     io.to(`room:${roomId}`).emit('message:new', {

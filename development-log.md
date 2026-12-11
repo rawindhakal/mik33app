@@ -272,3 +272,7 @@ Released the Buzz social feed, posts on profiles, chat timestamps and centred ch
 
 ## Release v1.0.0-beta.24 (build #24) — LIVE
 Game Arena full-area card reveal and 5-second combined bid line. Server backed up first (`/root/mik33-pre-beta24-20261211-134528.db` and `.tgz`). Verified: site 200, new CSS served, APK sha256 291a64c88e52fde0ba0d8f0970edb77d4c4de0ad31772b83d4bf9e2a42fa835f identical on server and GitHub release, pm2 `mik33` online.
+
+## New gift catalog with colours by price (unreleased, after beta.24)
+- Catalog replaced one time (flag `gift_catalog_v2`; older gifts are switched off, not deleted, so history stays): 5 = Fly, Germs, Neko · 20 = Happy Weekend, Happy Friday, Bro, Sis, Hug, Cuddles, Poop, Fuck You, Laugh · 60 = Big Hug, Big Kiss, Love, I Love You, Be With Me, Miss You, Best Merchant, Best User, Rich · 200 = Nepal, India, Maldives, Indonesia, Bangladesh, Mozambique · 500 = King, Boss, Queen, Bhai, Best Admin, Best Mentor · 10,000 = Super Bike, Car, Super King · 100,000 = Mig33, Sagarmatha.
+- Colour follows the price (5 black, 20 green, 60 pink, 200 and up red). Gift lines in chat (single gifts, Gift Shower, bot gifts) draw the gift name as a coloured pill via the `[gc:RRGGBB|Name]` token; pickers and the store show the coloured price. Web `.gift-pill` / `.gift-price`, Android `GiftPill`. `giftTierColor` / `giftNameToken` in `src/gifts.js`.

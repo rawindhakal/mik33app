@@ -674,7 +674,7 @@ async function openGiftModal(view) {
       <button class="gm-item ${g.code === selectedGift ? 'active' : ''}" data-gcode="${g.code}">
         <span style="display:inline-flex;align-items:center;justify-content:center;height:32px">${giftIconHtml(g.icon, 30)}</span>
         <b>${esc(g.name)}</b>
-        <small>💳 ${g.price}</small>
+        <small class="gift-price" style="--gc:${esc(g.color || '#dc2626')}">💳 ${g.price.toLocaleString('en-US')}</small>
       </button>`).join('');
     $$('[data-gcode]', grid).forEach((b) => (b.onclick = () => {
       selectedGift = b.dataset.gcode;
