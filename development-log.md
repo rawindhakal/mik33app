@@ -218,3 +218,7 @@
 ### 2026-12-11 — Minimized users no longer vanish from rooms
 - A dropped connection (app minimized, tab frozen) used to post "has left" after 3 minutes while the person still saw the room open. Now they stay in the room for the idle time (30 min), then leave and see the idle notice on return.
 - If someone was dropped anyway, coming back posts "has entered" again so the room matches. Not released yet.
+
+### 2026-12-11 — Android emulator for testing
+- Installed the emulator and an Android 14 (arm64) image; virtual phone `mig33_light` (2 GB RAM, 2 cores).
+- `scripts/android-emulator.sh` starts it, builds the debug app, installs and launches it. Checked: app opens to onboarding on the emulator.
