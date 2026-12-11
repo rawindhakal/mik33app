@@ -285,3 +285,8 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 ## Smaller card reveal + official Buzz pinned on Home (unreleased)
 - Game Arena card reveal window reduced ~40% (web: 43% of screen height, chat stays visible above, cards scaled to fit; Android: reveal stage 0.72 → 0.43 of screen height).
 - Home (Buzz feed): official posts (`[Official]` headline) are pinned to the top of the feed and drawn in the official orange→pink colour (tinted card, orange border, "Pinned · Official" tag) on web and Android. Server `listBuzz` orders official first.
+
+## Release v1.0.0-beta.25 (build #25) — LIVE
+- Includes the tiered gift catalog (38 gifts), whole-tile price colours, 40% smaller card reveal window, pinned official Buzz posts on Home.
+- Verified: site 200, APK sha256 f42674f1… identical on server and GitHub, pm2 mik33 online, 38 active gifts on live DB.
+- Backup before release: /root/mik33-pre-beta25-20261211-143103.db/.tgz
