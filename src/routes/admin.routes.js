@@ -37,7 +37,7 @@ fs.mkdirSync(GIFT_IMG_DIR, { recursive: true });
 
 export const adminRouter = Router();
 
-// Only Admin and Super Admin may use anything under /api/admin.
+// Only Platform Admin and Super Admin may use anything under /api/admin.
 adminRouter.use(authRequired, panelOnly);
 
 // Any write aimed at a specific account requires outranking it (Super Admin excepted).

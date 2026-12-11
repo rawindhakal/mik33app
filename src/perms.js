@@ -6,9 +6,9 @@ export const ROLES = ['user', 'moderator', 'staff', 'admin', 'platform_admin', '
 export const isSuperAdmin = (u) => u?.role === 'super_admin';
 export const isPlatformAdmin = (u) => ['platform_admin', 'super_admin'].includes(u?.role);
 export const isAdmin = (u) => ['admin', 'platform_admin', 'super_admin'].includes(u?.role);
-// The admin panel is for Admin and Super Admin only. Platform Admin, Staff and Moderators keep
+// The admin panel is for Platform Admin and Super Admin only. Admin, Staff and Moderators keep
 // their in-app powers (moderating any room, etc.) but cannot open the panel or call its API.
-export const PANEL_ROLES = ['admin', 'super_admin'];
+export const PANEL_ROLES = ['platform_admin', 'super_admin'];
 export const hasPanelAccess = (u) => PANEL_ROLES.includes(u?.role);
 export const isStaff = (u) => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(u?.role);
 export const rankOf = (role) => Math.max(0, ROLES.indexOf(role));
@@ -30,7 +30,7 @@ export const PERMISSIONS = [
   ['dm.anyone', 'Direct messages', 'Message anyone (ignores blocks and friends-only)', ADMINS],
   ['dm.review', 'Direct messages', 'Read other people’s private messages', []],
   ['credits.unlimited', 'Credits', 'Transfer without the daily limit', []],
-  ['panel.view', 'Admin panel', 'Open the admin panel (Admin and Super Admin only)', ['admin']],
+  ['panel.view', 'Admin panel', 'Open the admin panel (Platform Admin and Super Admin only)', ['platform_admin']],
   ['users.manage', 'Admin panel', 'Create, edit, delete users, reset passwords, set roles', ADMINS],
   ['users.ban', 'Admin panel', 'Ban and unban users', STAFF],
   ['users.xp', 'Admin panel', 'Grant XP', STAFF],
@@ -94,6 +94,6 @@ export function permissionsOf(user) {
 export const requirePerm = (perm) => (req, res, next) =>
   can(req.user, perm) ? next() : res.status(403).json({ error: 'Insufficient permissions' });
 
-// Guard for every /api/admin/* route: only Admin and Super Admin.
+// Guard for every /api/admin/* route: only Platform Admin and Super Admin.
 export const panelOnly = (req, res, next) =>
-  hasPanelAccess(req.user) ? next() : res.status(403).json({ error: 'The admin panel is only for Admin and Super Admin accounts' });
+  hasPanelAccess(req.user) ? next() : res.status(403).json({ error: 'The admin panel is only for Platform Admin and Super Admin accounts' });
