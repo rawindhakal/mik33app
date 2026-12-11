@@ -574,7 +574,7 @@ export function createGamePanelController(view, sendRawCmd) {
     const noWinners = !!(revealComplete && (rev?.noWinners || !rev?.winners?.length));
 
     host.innerHTML = `
-      <div class="mx-game-shell">
+      <div class="mx-game-shell ${rev && !isBetting ? 'rb-revealing' : ''}">
         <div class="mx-game-capsule">
           ${countdownRing(secs, uiState.totalSecs)}
           <span class="mx-g-title">Game Arena</span>

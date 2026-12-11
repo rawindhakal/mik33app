@@ -346,3 +346,32 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
 .v2-post-tag.bz-official { background: linear-gradient(90deg, #f97316, #ec4899); color: #fff; }
 .pf-post-list { display: flex; flex-direction: column; gap: 10px; }
 .pf-posts .bz-card { box-shadow: none; border: 1px solid var(--ui-line); }
+
+/* ---- Game Arena: full-space card reveal ---- */
+#app .mx-stage.has-game:has(.rb-revealing) > .chat-col { display: none !important; }
+#app .mx-stage.has-game:has(.rb-revealing) > .room-gamepanel { flex: 1 1 auto !important; max-height: 100% !important; min-height: 0; overflow: hidden !important; border-top: 0 !important; }
+#app .mx-stage.has-game .rb-revealing { flex: 1 1 auto; justify-content: space-between; max-width: 640px; padding: 8px 10px 10px !important; gap: 8px !important; height: 100%; }
+#app .rb-revealing .rb-history-box,
+#app .rb-revealing .rb-sec-label,
+#app .rb-revealing .rb-cats-grid,
+#app .rb-revealing .rb-footnote,
+#app .rb-revealing .rb-live-bets,
+#app .rb-revealing .rb-chips-row,
+#app .rb-revealing .rb-footer-line { display: none !important; }
+#app .rb-revealing .rb-board { flex: 1 1 auto; min-height: 0; gap: 8px !important; }
+#app .rb-revealing .rb-sides { flex: 1 1 auto; min-height: 0; grid-template-columns: 1fr !important; grid-template-rows: 1fr 1fr; gap: 8px !important; }
+#app .rb-revealing .rb-side-card { padding: 8px !important; gap: 6px !important; border-radius: 18px !important; min-height: 0; cursor: default; transform: none !important; }
+#app .rb-revealing .rb-side-card .rb-side-title { order: -1; font-size: 18px !important; }
+#app .rb-revealing .rb-side-card .rb-odds { display: none; }
+#app .rb-revealing .rb-hand-tag { order: -1; font-size: 15px !important; font-weight: 900; }
+#app .rb-revealing .rb-side-card.winner { box-shadow: 0 0 0 3px rgba(250, 204, 21, .75), 0 0 28px rgba(250, 204, 21, .45) !important; }
+#app .rb-revealing .gk-reveal { gap: clamp(4px, 1.4vw, 12px); }
+#app .rb-revealing .gk-reveal .gk-flip,
+#app .rb-revealing .gk-reveal .gk-card.gk-tp {
+  width: min(30vw, 22dvh, 170px) !important;
+  height: auto !important;
+  aspect-ratio: 34 / 49;
+  border-radius: 8px !important;
+}
+#app .rb-revealing .gk-reveal .gk-flip .gk-card { border-radius: 8px !important; box-shadow: 0 8px 18px rgba(0, 0, 0, .4); }
+#app .rb-revealing .rb-place-btn { height: 44px; font-size: 15px; font-weight: 900; flex: 0 0 auto; }

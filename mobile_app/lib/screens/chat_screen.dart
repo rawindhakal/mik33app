@@ -896,7 +896,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       return true;
     }).toList();
     final showWelcome = !room.isDm;
-    final maxGameH = MediaQuery.sizeOf(context).height * 0.48;
+    // Game Arena card reveal takes over most of the screen.
+    final revealing = widget.session.gameState?['type'] == 'royalebattle' && widget.session.gameState?['state'] == 'reveal';
+    final maxGameH = MediaQuery.sizeOf(context).height * (revealing ? 0.72 : 0.48);
     final canDeleteRoom = !room.isSystem &&
         !room.isDm &&
         (room.ownerId == widget.app.me?.id || (widget.app.me?.unlocks['isAdmin'] == true));

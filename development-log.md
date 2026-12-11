@@ -265,3 +265,6 @@
 
 ## Release v1.0.0-beta.23 (build #23) — LIVE
 Released the Buzz social feed, posts on profiles, chat timestamps and centred chat tabs. Server backed up first (`/root/mik33-pre-beta23-20261211-132635.db` and `.tgz`). Verified: site 200, new JS served, APK sha256 90a8d4421ee6ae01e02b9572788d1fba8a1affef6421a4e90547a8f49a1aa589 identical on server and GitHub release, pm2 `mik33` online.
+
+## Game Arena big card reveal (unreleased, after beta.23)
+- While Red and Blue cards are revealed, the game area takes over the screen: chat is hidden (web) / shrunk (Android), history, categories and chips are hidden, and each hand shows three large flipping cards with its hand name and a gold winner highlight. Normal layout returns when betting reopens. Web `rb-revealing` CSS in ui.css; Android `_buildRoyaleReveal` in room_game_panel.dart.

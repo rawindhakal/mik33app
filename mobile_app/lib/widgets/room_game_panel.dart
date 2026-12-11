@@ -662,6 +662,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     final revealComplete = rev != null && _revealDone;
     final noWinners = revealComplete && (rev['noWinners'] == true || ((rev['winners'] as List?)?.isEmpty ?? true));
 
+    // While the cards are being shown, the whole game area becomes the card stage.
+    if (rev != null && !isBetting) {
+      return _buildRoyaleReveal(pal, g, rev, secs, pool, revealComplete, noWinners);
+    }
+
     return Container(
       color: pal.bg,
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
@@ -825,6 +830,114 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 10.5),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Full-space reveal: Red and Blue hands stacked, each with three big flipping cards.
+  Widget _buildRoyaleReveal(MigPalette pal, Map<String, dynamic> g, Map<String, dynamic> rev, int secs, int pool, bool revealComplete, bool noWinners) {
+    final size = MediaQuery.sizeOf(context);
+    final stageH = size.height * 0.72;
+    // header ~46, result bar ~46, paddings/labels ~ 2 * 54
+    final perRow = (stageH - 46 - 46 - 24) / 2 - 54;
+    final byHeight = perRow / 1.43;
+    final byWidth = (size.width - 78) / 3;
+    final cardW = (byHeight < byWidth ? byHeight : byWidth).clamp(48.0, 150.0);
+    final cardH = cardW * 1.43;
+    return Container(
+      color: pal.bg,
+      height: stageH,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+      child: Column(
+        children: [
+          _gameHeader(
+            pal: pal,
+            secs: secs,
+            totalSecs: _totalSecs,
+            title: 'Game Arena',
+            pill: revealComplete ? (noWinners ? 'No one wins' : '${(rev['winSide'] ?? '').toString().toUpperCase()} wins') : 'Revealing…',
+            pillGold: revealComplete,
+            meta: pool > 0 ? 'pool ${_fmtK(pool)}' : '',
+            showStop: false,
+            onMenuTap: () => _showGameArenaMenu(pal, g),
+          ),
+          const SizedBox(height: 6),
+          Expanded(child: _rbBigSide('red', 'Red', pal.isDark ? _Mx.redLight : _Mx.red, pal.isDark ? const Color(0x1FEF4444) : const Color(0xFFFEF2F2), pal.isDark ? const Color(0x61EF4444) : const Color(0xFFFCA5A5), rev, revealComplete, cardW, cardH)),
+          const SizedBox(height: 6),
+          Expanded(child: _rbBigSide('blue', 'Blue', pal.isDark ? _Mx.blueLight : _Mx.blue, pal.isDark ? const Color(0x1F3B82F6) : const Color(0xFFEFF6FF), pal.isDark ? const Color(0x613B82F6) : const Color(0xFF93C5FD), rev, revealComplete, cardW, cardH)),
+          const SizedBox(height: 6),
+          Container(
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: revealComplete && !noWinners ? _Mx.amber.withValues(alpha: 0.18) : pal.raised,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              revealComplete
+                  ? (noWinners ? 'No one wins' : '🏆 ${(rev['winSide'] ?? '').toString().toUpperCase()} won (${rev['winHandName'] ?? ''})')
+                  : 'Revealing cards…',
+              style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 14),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rbBigSide(String key, String title, Color accent, Color bg, Color border, Map<String, dynamic> rev, bool revealComplete, double cardW, double cardH) {
+    final winner = revealComplete && rev['winSide'] == key;
+    final cardsKey = key == 'red' ? 'redCards' : 'blueCards';
+    final handKey = key == 'red' ? 'redHand' : 'blueHand';
+    final cards = (rev[cardsKey] as List?)?.whereType<Map>().toList() ?? [];
+    final schedule = key == 'red' ? _rbRedSchedule : _rbBlueSchedule;
+    final elapsed = (DateTime.now().millisecondsSinceEpoch - _revealStartedAt).clamp(0, 60000);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: winner ? _Mx.amber : border, width: winner ? 2.4 : 1.2),
+        boxShadow: winner ? [BoxShadow(color: _Mx.amber.withValues(alpha: 0.45), blurRadius: 16)] : null,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(title, style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 16)),
+              const SizedBox(width: 8),
+              Text(revealComplete ? (rev[handKey] ?? '').toString() : '…', style: TextStyle(color: _Mx.amber, fontWeight: FontWeight.w900, fontSize: 14)),
+              if (winner) const Text('  🏆', style: TextStyle(fontSize: 16)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(cards.length, (idx) {
+              final c = cards[idx];
+              final sched = idx < schedule.length ? schedule[idx] : (delay: idx * 700, dur: 950);
+              final already = revealComplete || elapsed >= sched.delay + sched.dur;
+              final waitMs = (sched.delay - elapsed).clamp(0, 10000);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: FlipPlayingCard(
+                  key: ValueKey('rb_${_revealKey}_${key}_$idx'),
+                  rank: (c['rank'] ?? '').toString(),
+                  suit: (c['suit'] ?? '').toString(),
+                  isRed: c['isRed'] == true,
+                  width: cardW,
+                  height: cardH,
+                  delay: Duration(milliseconds: waitMs),
+                  duration: Duration(milliseconds: sched.dur),
+                  initialRevealed: already,
+                ),
+              );
+            }),
           ),
         ],
       ),
