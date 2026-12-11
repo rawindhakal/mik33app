@@ -737,7 +737,9 @@ function startTeenPatti(roomId, user, betArg, onClear) {
 }
 
 function joinTeenPatti(g, user) {
-  if (g.state !== 'joining' || g.players.some((p) => p.id === user.id) || g.players.length >= 8) return;
+  if (g.players.some((p) => p.id === user.id)) { botWhisper(g.roomId, user.id, `✅ You've already joined.`); return; }
+  if (g.state !== 'joining') { botWhisper(g.roomId, user.id, `⏳ Joining is closed for this hand.`); return; }
+  if (g.players.length >= 8) { botWhisper(g.roomId, user.id, `⚠️ The table is full.`); return; }
   if (getCredit(user.id) < g.boot) { botWhisper(g.roomId, user.id, `❌ You need ${g.boot} 💳 to join Teen Patti.`); return; }
   addCredit(user.id, -g.boot, 'teenpatti boot');
   g.pot += g.boot;

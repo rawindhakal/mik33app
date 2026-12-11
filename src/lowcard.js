@@ -154,8 +154,8 @@ function addPlayer(game, user) {
 function joinGame(roomId, user) {
   const game = games.get(roomId);
   if (!game) { botWhisper(roomId, user.id, `⚠️ No game running. Type /lowcard or !start to begin one.`); return; }
+  if (game.players.has(user.id)) { botWhisper(roomId, user.id, `✅ You've already joined.`); return; }
   if (game.state !== 'joining') { botWhisper(roomId, user.id, `⏳ Joining is closed for this round.`); return; }
-  if (game.players.has(user.id)) return;
   if (getCredit(user.id) < game.bet) {
     botWhisper(roomId, user.id, `❌ You need ${game.bet} migCredit to join LowCard.`);
     return;
@@ -206,7 +206,9 @@ function drawCard(roomId, user) {
   const game = games.get(roomId);
   if (!game || game.state !== 'drawing') return;
   const p = game.players.get(user.id);
-  if (!p || !p.alive || p.drawn) return;
+  if (!p) { botWhisper(roomId, user.id, `⚠️ You're not in this game — wait for the next one.`); return; }
+  if (!p.alive) { botWhisper(roomId, user.id, `💀 You're out of this game.`); return; }
+  if (p.drawn) { botWhisper(roomId, user.id, `🂠 You've already drawn this round${p.card ? ` (${cardLabel(p.card)})` : ''}.`); return; }
   p.card = game.deck.pop();
   p.drawn = true;
   botSay(roomId, `🂠 ${p.name} drew *${cardLabel(p.card)}*`);

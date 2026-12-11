@@ -1266,6 +1266,18 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     final players = (g['players'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? [];
     final alive = players.where((p) => p['alive'] != false).length;
 
+    // One tap is enough: once joined or drawn, the button says so and stops working.
+    final me = players.where((p) => p['id'] == widget.selfUserId).firstOrNull;
+    final String? doneLabel = state == 'joining'
+        ? (me != null ? 'Already joined ✓' : null)
+        : me == null
+            ? null
+            : me['alive'] == false
+                ? 'You are out'
+                : me['drawn'] == true
+                    ? 'Already drawn ✓'
+                    : null;
+
     return Container(
       color: pal.bg,
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
@@ -1380,10 +1392,12 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: _Mx.coral,
                 foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF475569),
+                disabledForegroundColor: Colors.white70,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
-              onPressed: () => widget.onCommand(state == 'joining' ? '!j' : '!d'),
-              child: Text(state == 'joining' ? 'Join LowCard ($bet)' : 'Draw Card', style: const TextStyle(fontWeight: FontWeight.w800)),
+              onPressed: doneLabel != null ? null : () => widget.onCommand(state == 'joining' ? '!j' : '!d'),
+              child: Text(doneLabel ?? (state == 'joining' ? 'Join LowCard ($bet)' : 'Draw Card'), style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -1397,6 +1411,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     final g = widget.game;
     final pot = (g['pot'] is num) ? (g['pot'] as num).toInt() : 0;
     final bet = (g['bet'] is num) ? (g['bet'] as num).toInt() : 10;
+    final joined = (g['players'] as List?)?.whereType<Map>().any((p) => p['id'] == widget.selfUserId) ?? false;
 
     return Container(
       color: pal.bg,
@@ -1429,10 +1444,12 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: _Mx.coral,
                 foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF475569),
+                disabledForegroundColor: Colors.white70,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
-              onPressed: () => widget.onCommand('!dj'),
-              child: Text('Join & Roll ($bet)', style: const TextStyle(fontWeight: FontWeight.w800)),
+              onPressed: joined ? null : () => widget.onCommand('!dj'),
+              child: Text(joined ? 'Already joined ✓' : 'Join & Roll ($bet)', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -1533,7 +1550,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             runSpacing: 6,
             alignment: WrapAlignment.center,
             children: state == 'joining'
-                ? [_tpPillBtn('Join ($boot)', _Mx.coral, () => widget.onCommand('!j'))]
+                ? [
+                    ((g['players'] as List?)?.whereType<Map>().any((p) => p['id'] == widget.selfUserId) ?? false)
+                        ? _tpPillBtn('Already joined ✓', _Mx.coral, null)
+                        : _tpPillBtn('Join ($boot)', _Mx.coral, () => widget.onCommand('!j'))
+                  ]
                 : [
                     _tpPillBtn('See', const Color(0xFF0EA5E9), () => widget.onCommand('!see')),
                     _tpPillBtn('Bet', _Mx.coral, () => widget.onCommand('!bet')),
@@ -1874,11 +1895,13 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     );
   }
 
-  Widget _tpPillBtn(String label, Color bg, VoidCallback onTap) {
+  Widget _tpPillBtn(String label, Color bg, VoidCallback? onTap) {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         backgroundColor: bg,
         foregroundColor: Colors.white,
+        disabledBackgroundColor: const Color(0xFF475569),
+        disabledForegroundColor: Colors.white70,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         minimumSize: const Size(0, 32),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),

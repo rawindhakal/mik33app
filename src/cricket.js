@@ -146,8 +146,10 @@ function addPlayer(game, user) {
 
 function joinGame(roomId, user) {
   const game = games.get(roomId);
-  if (!game || game.state !== 'joining') return;
-  if (game.players.has(user.id) || game.players.size >= 16) return;
+  if (!game) return;
+  if (game.players.has(user.id)) { botWhisper(roomId, user.id, `✅ You've already joined.`); return; }
+  if (game.state !== 'joining') { botWhisper(roomId, user.id, `⏳ Joining is closed for this match.`); return; }
+  if (game.players.size >= 16) { botWhisper(roomId, user.id, `⚠️ The match is full.`); return; }
   if (getCredit(user.id) < game.bet) {
     botWhisper(roomId, user.id, `❌ You need ${game.bet.toLocaleString()} migCredit to join Cricket.`);
     return;
@@ -202,7 +204,9 @@ function batBall(roomId, user) {
   const game = games.get(roomId);
   if (!game || game.state !== 'batting') return;
   const p = game.players.get(user.id);
-  if (!p || p.out || p.batted) return;
+  if (!p) { botWhisper(roomId, user.id, `⚠️ You're not in this match — wait for the next one.`); return; }
+  if (p.out) { botWhisper(roomId, user.id, `🏏 You're out.`); return; }
+  if (p.batted) { botWhisper(roomId, user.id, `🏏 You've already batted this ball.`); return; }
   const shot = rollDelivery(p.id > 0 && !p.isBot);
   p.batted = true;
   p.balls++;

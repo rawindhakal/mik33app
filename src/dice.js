@@ -76,8 +76,9 @@ function addPlayer(game, user) {
 
 function joinGame(roomId, user) {
   const game = games.get(roomId);
-  if (!game || game.state !== 'joining') return;
-  if (game.players.has(user.id)) return;
+  if (!game) return;
+  if (game.players.has(user.id)) { botWhisper(roomId, user.id, `✅ You've already joined.`); return; }
+  if (game.state !== 'joining') { botWhisper(roomId, user.id, `⏳ Joining is closed for this round.`); return; }
   if (getCredit(user.id) < game.bet) { botWhisper(roomId, user.id, `❌ You need ${game.bet} 💳 to join Dice.`); return; }
   addPlayer(game, user);
   botSay(roomId, `✅ ${user.username} joined the dice game! Players: ${game.players.size}, pot: ${game.pot} 💳.`);
