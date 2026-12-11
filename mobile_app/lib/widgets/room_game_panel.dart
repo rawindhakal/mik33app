@@ -1227,8 +1227,8 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
         builder: (ctx, setLocal) {
           void submit() {
             final v = parse(ctrl.text);
-            if (v == null || v < 500 || v > 50000) {
-              setLocal(() => error = 'Enter 500 – 50,000 (e.g. 750, 5k, 50k)');
+            if (v == null || v < 500 || v > 500000) {
+              setLocal(() => error = 'Enter 500 – 500,000 (e.g. 750, 50k, 500k)');
               return;
             }
             Navigator.of(ctx).pop();
@@ -1237,14 +1237,14 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
           }
 
           return AlertDialog(
-            title: const Text('Custom Bet (500 – 50,000)'),
+            title: const Text('Custom Bet (500 – 500,000)'),
             content: TextField(
               controller: ctrl,
               autofocus: true,
               keyboardType: TextInputType.visiblePassword,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => submit(),
-              decoration: InputDecoration(hintText: 'e.g. 750, 5k, 50k', errorText: error),
+              decoration: InputDecoration(hintText: 'e.g. 750, 50k, 500k', errorText: error),
             ),
             actions: [
               TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
