@@ -24,8 +24,12 @@ void main() {
     }
 
     expect(find.byType(MeScreen), findsOneWidget);
+    // The old option lists now live in the side bar, behind the Menu button.
+    expect(find.text('Settings'), findsNothing);
+    await tester.tap(find.text('Menu'));
+    await tester.pump(const Duration(milliseconds: 400));
     for (final label in ['Friends', 'Discover people', 'Leaderboards', 'Announcements', 'Avatar maker', 'Store', 'Settings', 'Log out']) {
-      await tester.scrollUntilVisible(find.text(label), 200, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.text(label), 200, scrollable: find.ancestor(of: find.text('Friends'), matching: find.byType(Scrollable)).first);
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(tester.takeException(), isNull);
