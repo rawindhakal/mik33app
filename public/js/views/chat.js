@@ -852,6 +852,24 @@ function bindMessageLongPress(node, m, view) {
   }, true);
 }
 
+// A short burst of floating emoji over a fresh Gift Shower line.
+function showerBurst(node) {
+  if (!node.isConnected) return;
+  const box = document.createElement('div');
+  box.className = 'shower-burst';
+  const bits = ['🎁', '✨', '🎉', '💝', '🎊', '⭐'];
+  for (let i = 0; i < 14; i++) {
+    const s = document.createElement('span');
+    s.textContent = bits[i % bits.length];
+    s.style.left = `${4 + Math.random() * 92}%`;
+    s.style.animationDelay = `${Math.random() * 0.5}s`;
+    s.style.fontSize = `${14 + Math.random() * 10}px`;
+    box.appendChild(s);
+  }
+  node.appendChild(box);
+  setTimeout(() => box.remove(), 2200);
+}
+
 function messageNode(m) {
   const view = views.get(m.roomId);
   const cls = unameClass({ id: m.userId, role: m.authorRole, roomRole: m.roomRole, isBot: m.isBot });
@@ -860,10 +878,15 @@ function messageNode(m) {
   if (m.isAction) {
     const isShower = String(m.content || '').includes('*GIFT SHOWER*');
     const safeAction = renderGiftTokensHtml(esc(m.content).replace(/\*([^*]+)\*/g, '<b>$1</b>'), 22);
-    return el(`
-      <div class="msg is-action ${isShower ? 'is-shower' : ''}" data-id="${m.id}" data-uid="${m.userId}" title="${esc(clockTime(m.createdAt))}">
+    const node = el(`
+      <div class="msg is-action ${isShower ? 'is-shower' : ''}" data-id="${m.id}" data-uid="${m.userId}" ${isShower && !m.isDeleted ? `data-viewuser="${m.userId}"` : ''} title="${esc(isShower ? 'Tap to view the sender' : clockTime(m.createdAt))}">
         <span class="msg-action ${m.isDeleted ? 'deleted' : ''} ${isShower ? 'shower-text' : `uname ${cls}`}">${isShower ? '' : '✦ '}${m.isDeleted ? 'action removed' : renderEmoticonsHtml(safeAction)}</span>
       </div>`);
+    if (isShower && !m.isDeleted) {
+      const t = new Date(String(m.createdAt || '').includes('T') ? m.createdAt : String(m.createdAt || '').replace(' ', 'T') + 'Z').getTime();
+      if (t && Date.now() - t < 8000) setTimeout(() => showerBurst(node), 60);
+    }
+    return node;
   }
   const badgeHtml = roleBadge({ role: m.authorRole, roomRole: m.roomRole, isBot: m.isBot });
   const isActivity = isGameActivityFlood(m);
@@ -970,7 +993,13 @@ function emitTyping(roomId) {
   }, 1500);
 }
 
-function sysLine(view, text, isPrivate = false) {
+function sysLine(view, text, isPrivate = false, kind = '') {
+  if (isPrivate && kind === 'gift') {
+    const card = el(`<div class="gift-receipt"><span class="gr-ic">🎁</span><div class="gr-tx"><b>Gift sent</b><span>${esc(String(text).replace(/^🎁\s*/, ''))}</span><em>Only visible to you</em></div></div>`);
+    view.messagesEl.appendChild(card);
+    scrollToBottom(view, false);
+    return;
+  }
   const isWarn = isPrivate || /^[⚠️❌🚫🔇🔒⏳⚔️]/.test(String(text || '').trim());
   const move = /\] has entered\.$/.test(String(text)) ? 'is-join' : /\] has left\.$/.test(String(text)) ? 'is-leave' : '';
   const node = el(`<div class="sys-line ${move} ${isWarn ? 'is-private-warn' : ''}">${isPrivate ? '<span class="priv-tag">Only visible to you</span> ' : ''}${esc(text)}</div>`);
@@ -1175,11 +1204,11 @@ export function chatSocketHandlers(socket) {
     if (view) paintParticipants(view, participants, null, count);
   });
 
-  socket.on('room:system', ({ roomId, text, private: isPriv, syncSeq }) => {
+  socket.on('room:system', ({ roomId, text, private: isPriv, syncSeq, kind }) => {
     const view = views.get(roomId);
     if (view) {
       if (syncSeq) bumpSyncCursors(view, { syncSeq });
-      sysLine(view, text, !!isPriv);
+      sysLine(view, text, !!isPriv, kind);
     }
   });
 

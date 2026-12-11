@@ -1342,7 +1342,7 @@ class AppState extends ChangeNotifier {
             id: -DateTime.now().microsecondsSinceEpoch,
             roomId: rid,
             isSystem: true,
-            gameTag: isPriv ? 'private_warn' : '',
+            gameTag: isPriv ? (data['kind'] == 'gift' ? 'private_gift' : 'private_warn') : '',
             content: rawTxt,
           ));
           _trimMessages(sess);

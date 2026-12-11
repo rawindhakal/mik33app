@@ -26,7 +26,7 @@ export function botSay(roomId, text, opts = {}) {
 }
 
 // Private warning/notice shown ONLY to the target user (never saved or broadcast publicly in the room).
-export function botWhisper(roomId, userId, text) {
+export function botWhisper(roomId, userId, text, kind = '') {
   if (!io || !userId || !text) return;
-  io.to(`user:${userId}`).emit('room:system', { roomId, text, private: true });
+  io.to(`user:${userId}`).emit('room:system', { roomId, text, private: true, ...(kind ? { kind } : {}) });
 }

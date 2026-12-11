@@ -4957,3 +4957,31 @@ html[data-theme="dark"] {
 
 .v2-notif-card { touch-action: pan-y; transition: transform 0.16s ease, opacity 0.16s ease; }
 .v2-notif-card.swiping { transition: none; }
+
+/* ---- Gift Shower: highlighted, animated announcement ---- */
+.mx-room .mx-messages .msg.is-action.is-shower {
+  position: relative; overflow: hidden; cursor: pointer; flex: 0 0 auto; height: auto; min-height: fit-content; display: block;
+  padding: 10px 14px !important; margin: 8px 2px; border-radius: 16px !important; border: 1px solid rgba(249, 115, 22, .55); border-left-width: 1px;
+  background: linear-gradient(110deg, rgba(249, 115, 22, .22), rgba(236, 72, 153, .18), rgba(56, 189, 248, .22), rgba(249, 115, 22, .22)) !important;
+  background-size: 260% 100% !important;
+  animation: showerPop .5s cubic-bezier(.2, 1.4, .4, 1) both, showerShine 5s linear infinite, showerGlow 2.6s ease-in-out infinite;
+  transition: transform .15s;
+}
+.mx-room .mx-messages .msg.is-action.is-shower:hover { transform: translateY(-1px) scale(1.01); }
+.mx-room .mx-messages .msg.is-action.is-shower:active { transform: scale(.98); }
+.msg.is-shower .shower-text { font-size: 14.5px; line-height: 1.5; font-weight: 800; text-align: center; display: block; text-shadow: 0 1px 8px rgba(249, 115, 22, .35); }
+.msg.is-shower .shower-text b { font-size: 12px; letter-spacing: .14em; padding: 2px 9px; border-radius: 999px; background: linear-gradient(90deg, #f97316, #ec4899); color: #fff; margin: 0 2px; }
+@keyframes showerPop { from { opacity: 0; transform: scale(.85) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes showerShine { from { background-position: 0 0; } to { background-position: 260% 0; } }
+@keyframes showerGlow { 0%, 100% { box-shadow: 0 0 10px rgba(249, 115, 22, .25); } 50% { box-shadow: 0 0 26px rgba(249, 115, 22, .55); } }
+.shower-burst { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.shower-burst span { position: absolute; bottom: -10px; opacity: 0; animation: showerRise 1.7s ease-out forwards; }
+@keyframes showerRise { 0% { opacity: 0; transform: translateY(0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70px) rotate(24deg); } }
+
+/* Sender-only receipt */
+.gift-receipt { display: flex; gap: 10px; align-items: flex-start; margin: 6px 2px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, rgba(34, 197, 94, .16), rgba(56, 189, 248, .14)); border: 1px solid rgba(34, 197, 94, .45); animation: showerPop .4s ease both; }
+.gift-receipt .gr-ic { font-size: 24px; line-height: 1; }
+.gift-receipt .gr-tx { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.45; }
+.gift-receipt .gr-tx b { font-size: 14px; color: #16a34a; }
+.gift-receipt .gr-tx em { font-size: 10.5px; font-style: normal; font-weight: 800; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .mx-room .mx-messages .msg.is-action.is-shower, .gift-receipt { animation: none; } .shower-burst { display: none; } }

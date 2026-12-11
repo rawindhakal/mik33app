@@ -246,3 +246,8 @@
 - Web: an edge tab on the left (and a swipe in from the left edge) opens the side bar from any page, chat included (`mountMenuHandle` in `public/js/app.js`, `.sm-handle` in `ui.css`). Side bar now lists Notifications with the unread count.
 - Web notifications: "Read all" and "Clear" buttons in the header. Clear deletes all non-archived notifications (`DELETE /friends/alerts?scope=active`, archived ones are kept).
 - Android: menu button in every header (including inside a chat room next to Back), swipe in from the left (starts ~15dp in, because the very edge is Android's own back gesture), Notifications entry in the side bar. `openSideMenu(context, app)` is now a shared function in `me_screen.dart`.
+
+## Gift Shower receipt and look (unreleased, beta.22)
+- After a Gift Shower only the sender gets a private "Gift sent" card: how many members got the gift, the total spent and the remaining balance, in plain English. `botWhisper(roomId, userId, text, kind)` now takes a `kind` ('gift'); clients draw `kind: 'gift'` as a green receipt card instead of the amber warning style.
+- The shower line in the room is now a highlighted card: animated shimmer border and glow, pop-in, floating emoji burst on web when it is fresh, tap to open the sender's profile (web + Android). Text: "🎉 GIFT SHOWER 🎉 <sender> [lvl] showered a <gift> on <names>! Hurray! 🎊". Web fix: `flex: 0 0 auto` so the card is not squashed by the message list.
+- Tested: two-user socket script (sender gets receipt, other member does not, balance matches), web in the browser pane, Android emulator (`/g all rose`). analyze clean, tests pass.

@@ -241,8 +241,19 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
     if (names.length === 1) targetText = names[0];
     else if (names.length <= 4) targetText = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     else targetText = `${names.slice(0, 4).join(', ')} and ${names.length - 4} others`;
-    const showerLine = `<<  *GIFT SHOWER*  ${sender.username} [${sender.level}] gives a ${giftIconToken(gift.icon)} ${gift.name}  to ${targetText}! Hurray! >>${cleanMsg ? ` "${cleanMsg}"` : ''}`;
-    if (roomId) announce(roomId, sender.id, showerLine);
+    const showerLine = `🎉 *GIFT SHOWER* 🎉  ${sender.username} [${sender.level}] showered a ${giftIconToken(gift.icon)} ${gift.name} on ${targetText}! Hurray! 🎊${cleanMsg ? ` "${cleanMsg}"` : ''}`;
+    if (roomId) {
+      announce(roomId, sender.id, showerLine);
+      // Only the sender sees this receipt.
+      const left = getCredit(sender.id);
+      const n = recipientUsers.length;
+      botWhisper(
+        roomId,
+        sender.id,
+        `🎁 Gift Shower sent! Your ${gift.name} reached ${n} ${n === 1 ? 'member' : 'members'} in the room (${n} × ${gift.price.toLocaleString('en-US')} = ${total.toLocaleString('en-US')} migCredit). Your remaining balance is ${left.toLocaleString('en-US')} migCredit. Thank you for spreading the joy!`,
+        'gift'
+      );
+    }
     postBuzz({
       kind: 'gift',
       actor: sender,

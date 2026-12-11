@@ -1480,6 +1480,43 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   Widget _buildMessageRow(MigMessage m, MigPalette pal) {
     if (m.isSystem) {
+      if (m.gameTag == 'private_gift') {
+        final body = m.content.replaceFirst(RegExp(r'^🎁\s*'), '');
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutBack,
+          builder: (_, t, child) => Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.scale(scale: 0.9 + 0.1 * t, child: child)),
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [const Color(0xFF22C55E).withValues(alpha: 0.16), const Color(0xFF38BDF8).withValues(alpha: 0.14)]),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('🎁', style: TextStyle(fontSize: 24)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Gift sent', style: TextStyle(color: pal.isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A), fontWeight: FontWeight.w900, fontSize: 14)),
+                      const SizedBox(height: 2),
+                      Text(body, style: TextStyle(color: pal.ink, fontSize: 13, height: 1.45)),
+                      const SizedBox(height: 3),
+                      Text('Only visible to you', style: TextStyle(color: pal.muted, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       final isPrivWarn = m.gameTag == 'private_warn' ||
           RegExp(r'^[⚠️❌🚫🔇🔒⏳⚔️]').hasMatch(m.content.trim());
       if (isPrivWarn) {
@@ -1554,24 +1591,46 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         final showerColor = pal.isDark ? const Color(0xFFFBBF24) : const Color(0xFFC2410C);
         final showerBase = TextStyle(color: showerColor, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.42);
         final showerBold = TextStyle(color: showerColor, fontWeight: FontWeight.w900, fontSize: 13.5, height: 1.42);
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0x24F97316), Color(0x2438BDF8)],
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 520),
+          curve: Curves.easeOutBack,
+          builder: (_, t, child) => Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.scale(scale: 0.88 + 0.12 * t, child: child)),
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [BoxShadow(color: const Color(0xFFF97316).withValues(alpha: 0.35), blurRadius: 18)],
             ),
-            borderRadius: BorderRadius.circular(6),
-            border: const Border(left: BorderSide(color: Color(0xFFF97316), width: 3)),
-          ),
-          child: m.isDeleted
-              ? Text('action removed', style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic, fontSize: 13))
-              : RichText(
-                  text: TextSpan(
-                    style: showerBase,
-                    children: withEmojis(_buildBoldSpans(_formatEmotes(m.content), showerBase, showerBold)),
+            child: Material(
+              color: Colors.transparent,
+              child: Ink(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0x38F97316), Color(0x30EC4899), Color(0x3838BDF8)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFF97316).withValues(alpha: 0.6)),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: m.isDeleted || m.author == null ? null : () => showUserProfileSheet(context, widget.app, m.author!.id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: m.isDeleted
+                        ? Text('action removed', style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic, fontSize: 13))
+                        : RichText(
+                            textAlign: TextAlign.center,
+                            text: TextSpan(
+                              style: showerBase.copyWith(fontSize: 14.5, fontWeight: FontWeight.w800),
+                              children: withEmojis(_buildBoldSpans(_formatEmotes(m.content), showerBase.copyWith(fontSize: 14.5, fontWeight: FontWeight.w800), showerBold.copyWith(fontSize: 14.5))),
+                            ),
+                          ),
                   ),
                 ),
+              ),
+            ),
+          ),
         );
       }
       final actionStyle = TextStyle(
