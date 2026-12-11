@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.24 (build 24) — 2026-12-11
+
+Game Arena: card reveal now fills the whole game area with large cards; bids appear as one combined line every 5 seconds instead of flooding chat
+
 ## v1.0.0-beta.23 (build 23) — 2026-12-11
 
 Buzz is now a social feed (posts only, no credits, like/comment/share/delete, double-tap photo like); your posts show on your profile and others' posts on theirs; timestamps on all chat messages; the active chat tab stays centered

@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.23",
-  "buildNumber": 23,
+  "version": "1.0.0-beta.24",
+  "buildNumber": 24,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T07:42:55.510Z",
-  "notes": "Buzz is now a social feed (posts only, no credits, like/comment/share/delete, double-tap photo like); your posts show on your profile and others' posts on theirs; timestamps on all chat messages; the active chat tab stays centered",
-  "apkFilename": "mig33-v1.0.0-beta.23.apk",
-  "apkSize": 64587311,
-  "apkSha256": "90a8d4421ee6ae01e02b9572788d1fba8a1affef6421a4e90547a8f49a1aa589"
+  "releasedAt": "2026-12-11T08:01:55.866Z",
+  "notes": "Game Arena: card reveal now fills the whole game area with large cards; bids appear as one combined line every 5 seconds instead of flooding chat",
+  "apkFilename": "mig33-v1.0.0-beta.24.apk",
+  "apkSize": 64620075,
+  "apkSha256": "291a64c88e52fde0ba0d8f0970edb77d4c4de0ad31772b83d4bf9e2a42fa835f"
 }
