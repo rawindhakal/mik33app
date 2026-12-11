@@ -130,7 +130,7 @@ async function boot() {
   if (api.token) {
     try {
       const { user } = await api.get('/auth/me');
-      if (['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role)) {
+      if (['admin', 'super_admin'].includes(user.role)) {
         ME = user;
         return showShell();
       }
@@ -149,8 +149,8 @@ function wireLogin() {
         login: String(f.get('login') || '').trim().toLowerCase(),
         password: f.get('password'),
       });
-      if (!['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role)) {
-        throw new Error('This account does not have admin or moderator access.');
+      if (!['admin', 'super_admin'].includes(user.role)) {
+        throw new Error('The admin panel is only for Admin and Super Admin accounts.');
       }
       api.token = token;
       localStorage.setItem('mik33_token', token);
@@ -1832,11 +1832,11 @@ async function roles() {
   const rows = permissions.map((p) => {
     const head = p.group !== group ? `<tr><th colspan="${list.length + 1}" style="text-align:left;padding-top:16px">${esc((group = p.group))}</th></tr>` : '';
     return `${head}<tr><td>${esc(p.label)}</td>${list.map((r) =>
-      `<td style="text-align:center"><input type="checkbox" data-role="${r}" data-perm="${p.key}" aria-label="${esc(roleLabel(r))}: ${esc(p.label)}" ${matrix[r].includes(p.key) ? 'checked' : ''}/></td>`).join('')}</tr>`;
+      `<td style="text-align:center"><input type="checkbox" data-role="${r}" data-perm="${p.key}" aria-label="${esc(roleLabel(r))}: ${esc(p.label)}" ${matrix[r].includes(p.key) ? 'checked' : ''} ${p.key === 'panel.view' && r !== 'admin' ? 'disabled title="Only Admin and Super Admin can open the panel"' : ''}/></td>`).join('')}</tr>`;
   }).join('');
   host.innerHTML = `<div class="card">
     <h3>Role Access</h3>
-    <div class="muted" style="margin-bottom:10px">Super Admin always has every permission. Others can only manage accounts ranked below their own.</div>
+    <div class="muted" style="margin-bottom:10px">Super Admin always has every permission. Only Admin and Super Admin can open this panel; Platform Admin, Staff and Moderators keep their chat powers. Others can only manage accounts ranked below their own.</div>
     <div style="overflow-x:auto"><table class="adm-table" style="width:100%">
       <thead><tr><th style="text-align:left">Permission</th>${list.map((r) => `<th>${esc(roleLabel(r))}</th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody>

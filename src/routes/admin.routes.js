@@ -8,7 +8,7 @@ import { db, getAllSettings, setSetting, getSetting } from '../db.js';
 import { publicSmtpSettings, saveAuthSettings, smtpReady, sendMail, otpEmail } from '../mailer.js';
 import { authRequired, superAdminOnly } from '../middleware.js';
 import {
-  requirePerm, can, outranks, rankOf, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
+  requirePerm, can, outranks, panelOnly, rankOf, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
 } from '../perms.js';
 import { publicUser, hashPassword, ageFromDob, checkPassword } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
@@ -36,6 +36,9 @@ const GIFT_IMG_DIR = join(__adminDir, '..', '..', 'public', 'uploads', 'gifts');
 fs.mkdirSync(GIFT_IMG_DIR, { recursive: true });
 
 export const adminRouter = Router();
+
+// Only Admin and Super Admin may use anything under /api/admin.
+adminRouter.use(authRequired, panelOnly);
 
 // Any write aimed at a specific account requires outranking it (Super Admin excepted).
 adminRouter.param('id', (req, res, next, id) => {

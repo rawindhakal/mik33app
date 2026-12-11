@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
-import { requirePerm } from '../perms.js';
+import { requirePerm, panelOnly } from '../perms.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = join(__dirname, '..', '..');
@@ -17,6 +17,7 @@ fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 
 export const releasesRouter = Router();
 export const adminReleasesRouter = Router();
+adminReleasesRouter.use(authRequired, panelOnly);
 
 function safeVersionSlug(v) {
   return String(v || '').trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 40);

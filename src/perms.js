@@ -6,6 +6,10 @@ export const ROLES = ['user', 'moderator', 'staff', 'admin', 'platform_admin', '
 export const isSuperAdmin = (u) => u?.role === 'super_admin';
 export const isPlatformAdmin = (u) => ['platform_admin', 'super_admin'].includes(u?.role);
 export const isAdmin = (u) => ['admin', 'platform_admin', 'super_admin'].includes(u?.role);
+// The admin panel is for Admin and Super Admin only. Platform Admin, Staff and Moderators keep
+// their in-app powers (moderating any room, etc.) but cannot open the panel or call its API.
+export const PANEL_ROLES = ['admin', 'super_admin'];
+export const hasPanelAccess = (u) => PANEL_ROLES.includes(u?.role);
 export const isStaff = (u) => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(u?.role);
 export const rankOf = (role) => Math.max(0, ROLES.indexOf(role));
 // Super admin can act on anyone; everyone else only on strictly lower ranks.
@@ -26,7 +30,7 @@ export const PERMISSIONS = [
   ['dm.anyone', 'Direct messages', 'Message anyone (ignores blocks and friends-only)', ADMINS],
   ['dm.review', 'Direct messages', 'Read other people’s private messages', []],
   ['credits.unlimited', 'Credits', 'Transfer without the daily limit', []],
-  ['panel.view', 'Admin panel', 'Dashboards, search and logs', STAFF],
+  ['panel.view', 'Admin panel', 'Open the admin panel (Admin and Super Admin only)', ['admin']],
   ['users.manage', 'Admin panel', 'Create, edit, delete users, reset passwords, set roles', ADMINS],
   ['users.ban', 'Admin panel', 'Ban and unban users', STAFF],
   ['users.xp', 'Admin panel', 'Grant XP', STAFF],
@@ -53,6 +57,7 @@ export function permissionMatrix() {
   const out = {};
   for (const role of MANAGED_ROLES) {
     out[role] = Array.isArray(saved[role]) ? saved[role].filter((k) => known.has(k)) : defaultsFor(role);
+    if (!PANEL_ROLES.includes(role)) out[role] = out[role].filter((k) => k !== 'panel.view');
   }
   return out;
 }
@@ -62,6 +67,7 @@ export function savePermissionMatrix(input = {}) {
   const out = {};
   for (const role of MANAGED_ROLES) {
     out[role] = Array.isArray(input[role]) ? [...new Set(input[role].filter((k) => known.has(k)))] : permissionMatrix()[role];
+    if (!PANEL_ROLES.includes(role)) out[role] = out[role].filter((k) => k !== 'panel.view');
   }
   setSetting('role_permissions', JSON.stringify(out));
   return out;
@@ -70,6 +76,7 @@ export function savePermissionMatrix(input = {}) {
 export function can(user, perm) {
   if (!user) return false;
   if (user.role === 'super_admin') return true;
+  if (perm === 'panel.view') return hasPanelAccess(user);
   return !!permissionMatrix()[user.role]?.includes(perm);
 }
 
@@ -86,3 +93,7 @@ export function permissionsOf(user) {
 
 export const requirePerm = (perm) => (req, res, next) =>
   can(req.user, perm) ? next() : res.status(403).json({ error: 'Insufficient permissions' });
+
+// Guard for every /api/admin/* route: only Admin and Super Admin.
+export const panelOnly = (req, res, next) =>
+  hasPanelAccess(req.user) ? next() : res.status(403).json({ error: 'The admin panel is only for Admin and Super Admin accounts' });
