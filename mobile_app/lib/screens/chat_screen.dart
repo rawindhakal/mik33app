@@ -1611,7 +1611,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final canLongPress = !isBot && !m.isDeleted;
     return InkWell(
       onLongPress: canLongPress ? () => _showMessageActions(m) : null,
-      onTap: a != null && !isBot && a.id != 0 ? () => showUserProfileSheet(context, widget.app, a.id) : null,
       borderRadius: BorderRadius.circular(6),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 4),
@@ -1656,10 +1655,22 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   if (a != null) ...[
-                    TextSpan(
-                      text: displayAuthor,
-                      style: TextStyle(color: nameColor, fontWeight: FontWeight.w800),
-                    ),
+                    if (!isBot && a.id != 0)
+                      // Only the name opens the profile, not the message text.
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => showUserProfileSheet(context, widget.app, a.id),
+                          child: Text(displayAuthor, style: TextStyle(color: nameColor, fontWeight: FontWeight.w800, fontSize: 14, height: 1.5)),
+                        ),
+                      )
+                    else
+                      TextSpan(
+                        text: displayAuthor,
+                        style: TextStyle(color: nameColor, fontWeight: FontWeight.w800),
+                      ),
                     TextSpan(
                       text: ': ',
                       style: TextStyle(color: colonColor, fontWeight: isBot ? FontWeight.w800 : FontWeight.w600),

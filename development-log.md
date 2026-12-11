@@ -211,3 +211,6 @@
 ### 2026-12-11 — Released v1.0.0-beta.21
 - Pre-release server backup: `/root/mik33-pre-beta21-20261211-045354.db` and `.tgz`.
 - Checked live: pages load, shadow rule gone from the stylesheet, APK and GitHub asset checksums match, pm2 online.
+
+### 2026-12-11 — Profile opens from the name only (Android)
+- Android: tapping message text no longer opens the profile; only the username does. Web already worked this way. Not released yet.
