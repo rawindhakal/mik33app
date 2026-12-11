@@ -94,6 +94,7 @@ void main() {
               },
             ],
           },
+          selfUserId: 2,
           onCommand: (c) => sentCmd = c,
         ),
       ),

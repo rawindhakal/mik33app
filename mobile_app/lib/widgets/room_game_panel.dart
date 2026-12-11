@@ -1266,17 +1266,15 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     final players = (g['players'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? [];
     final alive = players.where((p) => p['alive'] != false).length;
 
-    // One tap is enough: once joined or drawn, the button says so and stops working.
+    // Only seated players get a button: Join while joining, Draw until they have drawn.
     final me = players.where((p) => p['id'] == widget.selfUserId).firstOrNull;
-    final String? doneLabel = state == 'joining'
-        ? (me != null ? 'Already joined ✓' : null)
-        : me == null
-            ? null
-            : me['alive'] == false
-                ? 'You are out'
-                : me['drawn'] == true
-                    ? 'Already drawn ✓'
-                    : null;
+    final canJoin = state == 'joining' && me == null;
+    final canDraw = state == 'drawing' && me != null && me['alive'] != false && me['drawn'] != true;
+    final watchText = state == 'joining'
+        ? 'Joined ✓ — waiting for players…'
+        : me != null && me['drawn'] == true
+            ? 'Already drawn ✓ — waiting for others'
+            : "You're watching this game";
 
     return Container(
       color: pal.bg,
@@ -1388,17 +1386,17 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
           const SizedBox(height: 8),
           SizedBox(
             height: 36,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _Mx.coral,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFF475569),
-                disabledForegroundColor: Colors.white70,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-              ),
-              onPressed: doneLabel != null ? null : () => widget.onCommand(state == 'joining' ? '!j' : '!d'),
-              child: Text(doneLabel ?? (state == 'joining' ? 'Join LowCard ($bet)' : 'Draw Card'), style: const TextStyle(fontWeight: FontWeight.w800)),
-            ),
+            child: canJoin || canDraw
+                ? ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _Mx.coral,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    ),
+                    onPressed: () => widget.onCommand(canJoin ? '!j' : '!d'),
+                    child: Text(canJoin ? 'Join LowCard ($bet)' : 'Draw Card', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  )
+                : Center(child: Text(watchText, style: TextStyle(color: pal.muted, fontWeight: FontWeight.w700, fontSize: 12.5))),
           ),
         ],
       ),

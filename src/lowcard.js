@@ -71,14 +71,16 @@ export const lowcardStop = (roomId, user) => stopGame(roomId, user);
 export function getLowcardPayload(roomId) {
   const g = games.get(roomId);
   if (!g) return null;
-  const drawnRanks = [...g.players.values()].filter((p) => p.card).map((p) => p.card.rank);
+  // Knocked-out players leave the table at once, taking their cards with them.
+  const seated = [...g.players.values()].filter((p) => p.alive);
+  const drawnRanks = seated.filter((p) => p.card).map((p) => p.card.rank);
   const minRank = drawnRanks.length > 1 ? Math.min(...drawnRanks) : null;
   const now = Date.now();
   return {
     type: 'lowcard', label: 'LowCard', icon: '🃏',
     state: g.state, round: g.round, bet: g.bet, pot: g.pot, endsAt: g.endsAt,
     serverNow: now, remainingMs: Math.max(0, (g.endsAt || now) - now),
-    players: [...g.players.values()].map((p) => ({
+    players: seated.map((p) => ({
       id: p.id, name: p.name, alive: p.alive, drawn: p.drawn,
       card: p.card ? cardLabel(p.card) : null,
       cardObj: p.card ? {
@@ -263,8 +265,7 @@ function resolveRound(roomId) {
   const loser = lowest[0];
   loser.alive = false;
   pushLowcard(roomId);
-  const summary = [...game.players.values()].filter((p) => p.card).map((p) => `${p.name} ${cardLabel(p.card)}`).join(' · ');
-  botSay(roomId, `💀 ${loser.name} had the lowest (*${cardLabel(loser.card)}*) and is eliminated.\n${summary}`);
+  botSay(roomId, `💀 ${loser.name} had the lowest (*${cardLabel(loser.card)}*) and is eliminated.`);
 
   const remaining = [...game.players.values()].filter((p) => p.alive);
   if (remaining.length <= 1) finish(roomId);
