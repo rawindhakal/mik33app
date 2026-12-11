@@ -592,10 +592,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  static List<Shadow>? _nameEdge(Color color, MigPalette pal) => !pal.isDark && color.computeLuminance() > 0.5
-      ? const [Shadow(color: Color(0xFF064A02), blurRadius: 1.5), Shadow(color: Color(0xFF064A02), blurRadius: 2.5)]
-      : null;
-
   Color _darkRoleColor(String? role, String? roomRole, bool isBot, bool isSelf) {
     final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
     final custom = MigColors.customColor(tier);
@@ -1662,7 +1658,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   if (a != null) ...[
                     TextSpan(
                       text: displayAuthor,
-                      style: TextStyle(color: nameColor, fontWeight: FontWeight.w800, shadows: _nameEdge(nameColor, pal)),
+                      style: TextStyle(color: nameColor, fontWeight: FontWeight.w800),
                     ),
                     TextSpan(
                       text: ': ',

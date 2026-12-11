@@ -196,8 +196,7 @@ export function applyRoleStyles(styles) {
   let css = '';
   for (const [tier, s] of Object.entries(roleStyles)) {
     if (!NAME_CLASS[tier] || !/^#[0-9a-f]{6}$/.test(s.color || '')) continue;
-    css += `html body .uname${NAME_CLASS[tier]}{color:${s.color}!important;${bright(s.color) ? '' : 'text-shadow:none;'}}`;
-    if (bright(s.color)) css += `:root[data-theme="light"] .uname${NAME_CLASS[tier]}{text-shadow:0 0 1px #000,0 0 1px rgba(0,0,0,.6)}`;
+    css += `html body .uname${NAME_CLASS[tier]}{color:${s.color}!important;text-shadow:none}`;
     css += `html body .rbadge.rb-t-${tier}:not(.rb-img){background:${s.color};border-color:${s.color};color:${bright(s.color) ? '#0b1b2b' : '#fff'}}`;
   }
   let tag = document.getElementById('role-styles');

@@ -230,9 +230,8 @@ button.pf-tile { cursor: pointer; }
 .st-grid.mini { grid-template-columns: repeat(5, 1fr); }
 .st-grid.mini .st-cell img { width: 40px; height: 40px; }
 
-/* ---------- Super Admin neon green: a dark edge keeps it readable on light backgrounds ---------- */
+/* ---------- Super Admin neon green ---------- */
 .mx-room .mx-messages .msg .uname.un-super, :root[data-theme="light"] .mx-room .mx-messages .msg.mine .uname.un-super { color: #2ff924 !important; }
-:root[data-theme="light"] .uname.un-super { text-shadow: 0 0 1px #064a02, 0 0 1px #064a02, 0 1px 2px rgba(6, 74, 2, .55); }
 .rbadge.rb-super, .role-super { color: #053b02; }
 
 /* ---------- Celebrations ---------- */

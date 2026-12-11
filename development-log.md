@@ -204,3 +204,6 @@
 ### 2026-12-10 — Released v1.0.0-beta.20
 - Pre-release server backup: `/root/mik33-pre-beta20-20261210-165622.db` and `.tgz`.
 - Checked live: pages and role-styles load, Badges & Colours is in the admin panel, APK and GitHub asset checksums match, pm2 online.
+
+### 2026-12-11 — Clean role names
+- Removed the dark edge/shadow behind role name colours (web and Android) so every name looks flat like members. Not released yet.
