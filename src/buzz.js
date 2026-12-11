@@ -155,7 +155,7 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null } = {}) {
   }
   const rows = db.prepare(
     `SELECT b.*, (SELECT COUNT(*) FROM buzz_comments c WHERE c.buzz_id = b.id) AS comment_count
-     FROM buzz_feed b WHERE ${where.join(' AND ')} ORDER BY b.id DESC LIMIT ?`
+     FROM buzz_feed b WHERE ${where.join(' AND ')} ORDER BY (CASE WHEN b.headline LIKE '[Official]%' THEN 1 ELSE 0 END) DESC, b.id DESC LIMIT ?`
   ).all(...params, lim);
 
   let likedSet = new Set();

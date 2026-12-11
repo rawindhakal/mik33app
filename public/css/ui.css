@@ -348,8 +348,7 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
 .pf-posts .bz-card { box-shadow: none; border: 1px solid var(--ui-line); }
 
 /* ---- Game Arena: full-space card reveal ---- */
-#app .mx-stage.has-game:has(.rb-revealing) > .chat-col { display: none !important; }
-#app .mx-stage.has-game:has(.rb-revealing) > .room-gamepanel { flex: 1 1 auto !important; max-height: 100% !important; min-height: 0; overflow: hidden !important; border-top: 0 !important; }
+#app .mx-stage.has-game:has(.rb-revealing) > .room-gamepanel { flex: 0 0 auto !important; height: 43dvh !important; max-height: 43dvh !important; min-height: 0; overflow: hidden !important; border-top: 0 !important; }
 #app .mx-stage.has-game .rb-revealing { flex: 1 1 auto; justify-content: space-between; max-width: 640px; padding: 8px 10px 10px !important; gap: 8px !important; height: 100%; }
 #app .rb-revealing .rb-history-box,
 #app .rb-revealing .rb-sec-label,
@@ -368,7 +367,7 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
 #app .rb-revealing .gk-reveal { gap: clamp(4px, 1.4vw, 12px); }
 #app .rb-revealing .gk-reveal .gk-flip,
 #app .rb-revealing .gk-reveal .gk-card.gk-tp {
-  width: min(30vw, 22dvh, 170px) !important;
+  width: min(12vw, 5.1dvh, 70px) !important;
   height: auto !important;
   aspect-ratio: 34 / 49;
   border-radius: 8px !important;
@@ -410,3 +409,8 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
 .mx-room .mx-messages .msg.is-action.gift-line .msg-action.uname { color: #1e293b !important; font-style: normal; text-decoration: none; }
 :root[data-theme="dark"] .mx-room .mx-messages .msg.is-action.gift-line .msg-action.uname { color: #f1f5f9 !important; }
 .mx-room .mx-messages .msg.is-action.gift-line .msg-action.uname .gift-name { color: var(--ga) !important; }
+
+
+/* Official Buzz posts pin to the top of Home in the official orange→pink colour */
+.v2-post-card.is-official { position: relative; border: 1.5px solid rgba(249,115,22,.55) !important; border-left: 5px solid #f97316 !important; background: linear-gradient(135deg, rgba(249,115,22,.13), rgba(236,72,153,.08) 60%, transparent) !important; box-shadow: 0 6px 18px rgba(249,115,22,.16); }
+.v2-post-card.is-official::before { content: "📌 Pinned · Official"; position: absolute; top: -9px; right: 14px; padding: 1px 10px; border-radius: 999px; background: linear-gradient(90deg, #f97316, #ec4899); color: #fff; font-size: 10px; font-weight: 900; letter-spacing: .06em; }

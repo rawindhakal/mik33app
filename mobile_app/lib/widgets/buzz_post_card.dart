@@ -94,7 +94,15 @@ class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderSt
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+      decoration: _it.official
+          ? BoxDecoration(
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0x26F97316), Color(0x14EC4899), Color(0x00FFFFFF)]),
+              color: pal.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0x8CF97316), width: 1.5),
+              boxShadow: const [BoxShadow(color: Color(0x29F97316), blurRadius: 14, offset: Offset(0, 5))],
+            )
+          : BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

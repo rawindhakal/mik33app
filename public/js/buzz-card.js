@@ -11,7 +11,7 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
   const text = it.text || '';
   const photo = isPhotoUrl(it.imageUrl);
   return `
-    <article class="v2-card v2-post-card bz-card" data-post="${it.id}">
+    <article class="v2-card v2-post-card bz-card ${it.official ? 'is-official' : ''}" data-post="${it.id}">
       <div class="v2-post-head">
         ${showAuthor ? `<div class="v2-post-ava clickable" data-view="${it.actorId || ''}">${avatarHtml(it.actorAvatar, it.actorName, 'sm', it.actorFrame)}</div>` : ''}
         <div class="v2-post-meta">

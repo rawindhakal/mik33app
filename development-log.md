@@ -281,3 +281,7 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 - Colouring only the gift name looked rainbow-like, so the whole gift rectangle now takes the price-tier colour (5 slate/black · 20 green · 60 pink · 200+ red).
 - Web: picker tiles and store cards get a tinted gradient, coloured top bar + border, coloured price, hover lift, press shrink and a solid filled selected state. Chat gift lines are a tinted rounded rectangle with a thick coloured left edge, neutral text and a bold name in the tier colour. Shower cards keep their orange look with a plain bold name.
 - Android: new `GiftTile` widget (same design, press/selected animation) used in the gift picker; chat gift lines get the tinted rectangle + left accent; `GiftPill` removed.
+
+## Smaller card reveal + official Buzz pinned on Home (unreleased)
+- Game Arena card reveal window reduced ~40% (web: 43% of screen height, chat stays visible above, cards scaled to fit; Android: reveal stage 0.72 → 0.43 of screen height).
+- Home (Buzz feed): official posts (`[Official]` headline) are pinned to the top of the feed and drawn in the official orange→pink colour (tinted card, orange border, "Pinned · Official" tag) on web and Android. Server `listBuzz` orders official first.

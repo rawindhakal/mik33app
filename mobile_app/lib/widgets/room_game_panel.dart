@@ -839,7 +839,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   /// Full-space reveal: Red and Blue hands stacked, each with three big flipping cards.
   Widget _buildRoyaleReveal(MigPalette pal, Map<String, dynamic> g, Map<String, dynamic> rev, int secs, int pool, bool revealComplete, bool noWinners) {
     final size = MediaQuery.sizeOf(context);
-    final stageH = size.height * 0.72;
+    final stageH = size.height * 0.43;
     // header ~46, result bar ~46, paddings/labels ~ 2 * 54
     final perRow = (stageH - 46 - 46 - 24) / 2 - 54;
     final byHeight = perRow / 1.43;
