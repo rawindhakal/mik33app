@@ -269,3 +269,6 @@ Released the Buzz social feed, posts on profiles, chat timestamps and centred ch
 ## Game Arena big card reveal (unreleased, after beta.23)
 - While Red and Blue cards are revealed, the game area takes over the screen: chat is hidden (web) / shrunk (Android), history, categories and chips are hidden, and each hand shows three large flipping cards with its hand name and a gold winner highlight. Normal layout returns when betting reopens. Web `rb-revealing` CSS in ui.css; Android `_buildRoyaleReveal` in room_game_panel.dart.
 - **Game Arena bids**: instead of one chat line per bid ("X has N coins on the table"), the bot now posts one combined "🎲 New bids: …" line every 5 seconds (up to 6 players, then "+N more"), flushed before the reveal. The live bids strip in the game panel still updates instantly. `flushBetTable` in `src/games-suite.js`.
+
+## Release v1.0.0-beta.24 (build #24) — LIVE
+Game Arena full-area card reveal and 5-second combined bid line. Server backed up first (`/root/mik33-pre-beta24-20261211-134528.db` and `.tgz`). Verified: site 200, new CSS served, APK sha256 291a64c88e52fde0ba0d8f0970edb77d4c4de0ad31772b83d4bf9e2a42fa835f identical on server and GitHub release, pm2 `mik33` online.
