@@ -207,3 +207,7 @@
 
 ### 2026-12-11 — Clean role names
 - Removed the dark edge/shadow behind role name colours (web and Android) so every name looks flat like members. Not released yet.
+
+### 2026-12-11 — Released v1.0.0-beta.21
+- Pre-release server backup: `/root/mik33-pre-beta21-20261211-045354.db` and `.tgz`.
+- Checked live: pages load, shadow rule gone from the stylesheet, APK and GitHub asset checksums match, pm2 online.
