@@ -262,3 +262,6 @@
 - **Profiles**: "My posts" on your own profile and "Posts" on anyone else's profile (web + Android); friends-only posts show only to the author, friends and moderators.
 - **Timestamps**: visible time on every chat-room and private-chat message (web + Android).
 - **Chat tabs**: the active open-chat tab scrolls to the centre of the strip (web + Android).
+
+## Release v1.0.0-beta.23 (build #23) — LIVE
+Released the Buzz social feed, posts on profiles, chat timestamps and centred chat tabs. Server backed up first (`/root/mik33-pre-beta23-20261211-132635.db` and `.tgz`). Verified: site 200, new JS served, APK sha256 90a8d4421ee6ae01e02b9572788d1fba8a1affef6421a4e90547a8f49a1aa589 identical on server and GitHub release, pm2 `mik33` online.
