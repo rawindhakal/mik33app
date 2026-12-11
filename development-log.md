@@ -303,3 +303,6 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 
 ## Single-gift credit receipt (unreleased)
 - Sending a single gift now also shows the sender-only receipt ("Gift sent! <Gift> to <user> cost N migCredit. Your remaining balance is …"), the same kind of message gift showers already had. Server-side, so web and Android both show it. Verified with a socket test: sender gets it, receiver doesn't.
+
+## Gift shower line = single-gift line (unreleased)
+- New showers are announced as "🎁 name showered a <gift> on … 🎊" (no GIFT SHOWER chip, level or Hurray), so web and Android render them with exactly the same compact tier-coloured card as a single gift. Old shower messages keep the old shower card.
