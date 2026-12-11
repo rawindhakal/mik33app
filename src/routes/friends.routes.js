@@ -237,7 +237,9 @@ friendsRouter.delete('/alerts/:id', authRequired, (req, res) => {
 });
 
 friendsRouter.delete('/alerts', authRequired, (req, res) => {
-  if (req.query.all === '1') {
+  if (req.query.scope === 'active') {
+    db.prepare('DELETE FROM alerts WHERE user_id = ? AND COALESCE(is_archived, 0) = 0').run(req.user.id);
+  } else if (req.query.all === '1') {
     db.prepare('DELETE FROM alerts WHERE user_id = ?').run(req.user.id);
   } else {
     db.prepare('DELETE FROM alerts WHERE user_id = ? AND is_read = 1 AND COALESCE(is_archived, 0) = 0').run(req.user.id);

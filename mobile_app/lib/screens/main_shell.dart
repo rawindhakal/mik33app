@@ -24,6 +24,8 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  Offset? _edgeDragStart;
+
   PageController? _chatPageCtrl;
   int _lastChatPageCount = 0;
   StreamSubscription? _navSub;
@@ -145,7 +147,8 @@ class _MainShellState extends State<MainShell> {
           },
           child: Scaffold(
             backgroundColor: pal.bg,
-            body: Column(
+            body: Stack(children: [
+             Column(
               children: [
                 Container(
                   decoration: BoxDecoration(color: pal.card, border: Border(bottom: BorderSide(color: pal.border))),
@@ -156,6 +159,8 @@ class _MainShellState extends State<MainShell> {
                         Row(
                           children: [
                             _roundButton(pal, const Icon(Icons.arrow_back_rounded, size: 20), () => app.selectBottomTab(3)),
+                            const SizedBox(width: 6),
+                            _roundButton(pal, MigIcon('menu', size: 20, color: pal.ink), () => openSideMenu(context, app)),
                             const SizedBox(width: 8),
                             Expanded(child: _roomStrip(app, openRooms, activeChat, pal, acc)),
                           ],
@@ -163,6 +168,8 @@ class _MainShellState extends State<MainShell> {
                       else
                         Row(
                           children: [
+                            _roundButton(pal, MigIcon('menu', size: 21, color: pal.ink), () => openSideMenu(context, app)),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 const ['mig33', 'Friends', 'Rooms', 'Chats', 'Wallet', 'Me'][curTab],
@@ -210,6 +217,24 @@ class _MainShellState extends State<MainShell> {
                 ),
               ],
             ),
+             // Swipe in from the left edge to open the side bar from anywhere (chat included).
+             Positioned(
+               left: 0,
+               top: 120,
+               bottom: 90,
+               width: 44,
+               child: Listener(
+                 behavior: HitTestBehavior.translucent,
+                 onPointerDown: (e) => _edgeDragStart = e.position,
+                 onPointerUp: (e) {
+                   final s = _edgeDragStart;
+                   _edgeDragStart = null;
+                   if (s != null && e.position.dx - s.dx > 70 && (e.position.dy - s.dy).abs() < 60) openSideMenu(context, app);
+                 },
+                 onPointerCancel: (_) => _edgeDragStart = null,
+               ),
+             ),
+            ]),
             bottomNavigationBar: inChatRoom ? null : _bottomBar(app, curTab, pal, acc, openRooms.isNotEmpty, hasUnreadChats),
           ),
         );

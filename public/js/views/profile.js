@@ -46,6 +46,7 @@ const menuSections = (u) => [
     ['leaderboard', 'trophy', 'Leaderboards'],
     ['tournament', 'swords', 'Room tournament', 'Weekly room vs room'],
     ['announcements', 'megaphone', 'Announcements'],
+    ['notifications', 'bell', 'Notifications', State.unread ? `${State.unread} unread` : ''],
   ]],
   ['Style', [
     ['avatar_maker', 'palette', 'Avatar maker'],

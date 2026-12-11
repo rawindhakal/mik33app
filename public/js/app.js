@@ -10,7 +10,7 @@ import { renderChats } from './views/chats.js';
 import { renderMarket } from './views/market.js';
 import { renderLeaderboard } from './views/leaderboard.js';
 import { renderTournament } from './views/tournament.js';
-import { renderProfile, renderEditProfile, renderVisitors, promptCompleteProfile } from './views/profile.js';
+import { renderProfile, renderEditProfile, renderVisitors, promptCompleteProfile, openSideMenu } from './views/profile.js';
 import { renderWallet } from './views/wallet.js';
 import { renderNotifications, renderNotifSettings } from './views/notifications.js';
 import { renderNearby } from './views/nearby.js';
@@ -117,6 +117,29 @@ async function doAuth(path, body) {
   } catch (err) { $('#auth-error').textContent = err.message; }
 }
 
+// A small edge tab (and a swipe from the left edge) that opens the side bar from any page, chat included.
+function mountMenuHandle() {
+  if (document.querySelector('.sm-handle')) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sm-handle';
+  b.setAttribute('aria-label', 'Open menu');
+  b.innerHTML = '<span></span><span></span><span></span>';
+  b.onclick = () => openSideMenu();
+  document.body.appendChild(b);
+  let x0 = null, y0 = 0;
+  document.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    x0 = t.clientX < 18 ? t.clientX : null;
+    y0 = t.clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0];
+    if (x0 !== null && t.clientX - x0 > 60 && Math.abs(t.clientY - y0) < 50) openSideMenu();
+    x0 = null;
+  }, { passive: true });
+}
+
 // --- After login ------------------------------------------------------------
 async function onAuthed(user) {
   State.me = user;
@@ -128,6 +151,7 @@ async function onAuthed(user) {
 
   Tabs.init();
   initBackGuard();
+  mountMenuHandle();
   Tabs.renderers = {
     hub: renderHub,
     home: renderHome,
@@ -283,6 +307,20 @@ export async function markAlertRead(id) {
   renderAlertBadge();
   emit('alerts-updated');
   try { await api.post(`/friends/alerts/${id}/read`); } catch {}
+}
+export async function clearAllAlerts() {
+  State.alerts = [];
+  State.unread = 0;
+  renderAlertBadge();
+  emit('alerts-updated');
+  try { await api.del('/friends/alerts?scope=active'); } catch {}
+}
+export async function markAllAlertsRead() {
+  State.alerts.forEach((a) => { a.isRead = true; });
+  State.unread = 0;
+  renderAlertBadge();
+  emit('alerts-updated');
+  try { await api.post('/friends/alerts/read'); } catch {}
 }
 export async function deleteAlert(id) {
   State.alerts = State.alerts.filter((a) => a.id !== id);

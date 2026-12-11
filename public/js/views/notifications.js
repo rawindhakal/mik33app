@@ -1,6 +1,6 @@
 // Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mig33 theme.
 import { api } from '../api.js';
-import { State, loadAlerts, markAlertRead, deleteAlert, archiveAlert, unarchiveAlert, openTab, openRoomTab } from '../app.js';
+import { State, loadAlerts, markAlertRead, clearAllAlerts, markAllAlertsRead, deleteAlert, archiveAlert, unarchiveAlert, openTab, openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, timeAgo, toast } from '../ui.js';
 import { viewUser } from './usermodal.js';
@@ -117,6 +117,7 @@ function paintList() {
           <button class="v2-back-btn" id="nt-back" aria-label="Back">←</button>
           <h2>Notifications</h2>
           <div class="flex" style="gap:4px">
+            ${!isArchivedTab && State.alerts.length ? `<button class="v2-sh-act nt-txt" id="nt-readall" title="Mark all as read">Read all</button><button class="v2-sh-act nt-txt nt-danger" id="nt-clear" title="Clear all notifications">Clear</button>` : ''}
             <button class="v2-sh-act" id="nt-settings-btn" title="Notification Settings">⚙️</button>
           </div>
         </div>
@@ -138,6 +139,15 @@ function paintList() {
   `;
 
   $('#nt-back', container).onclick = () => Tabs.goBack();
+  const readAll = $('#nt-readall', container);
+  if (readAll) readAll.onclick = async () => { await markAllAlertsRead(); paintList(); toast('All marked as read', 'ok'); };
+  const clearBtn = $('#nt-clear', container);
+  if (clearBtn) clearBtn.onclick = async () => {
+    if (!confirm('Clear all notifications? Archived ones are kept.')) return;
+    await clearAllAlerts();
+    paintList();
+    toast('Notifications cleared', 'ok');
+  };
   $('#nt-settings-btn', container).onclick = () => { subView = 'settings'; paintSettings(); };
   $$('[data-nf]', container).forEach((b) => (b.onclick = () => { activeFilter = b.dataset.nf; paintList(); }));
   $$('.v2-notif-card', container).forEach((row) => {

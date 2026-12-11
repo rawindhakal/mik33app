@@ -309,3 +309,12 @@ html body .rbadge.rb-img { background: none; border: 0; box-shadow: none; }
   .sm-panel, .sm-backdrop, .sm-item { transition: none !important; }
   .sm-item { opacity: 1; transform: none; }
 }
+
+/* Edge tab that opens the side bar from any page */
+.sm-handle { position: fixed; left: 0; top: 42%; z-index: 900; width: 16px; height: 58px; padding: 0; border: 0; border-radius: 0 12px 12px 0; background: var(--accent-grad, var(--accent)); opacity: .55; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; box-shadow: 2px 0 10px rgba(0, 0, 0, .18); transition: width .15s, opacity .15s; }
+.sm-handle span { display: block; width: 7px; height: 2px; border-radius: 2px; background: #fff; }
+.sm-handle:hover, .sm-handle:focus-visible { width: 22px; opacity: 1; outline: 0; }
+.sm-root ~ .sm-handle, body:has(.sm-root) .sm-handle { display: none; }
+#app.hidden ~ .sm-handle, body:has(#auth:not(.hidden)) .sm-handle { display: none; }
+.v2-sh-act.nt-txt { width: auto; padding: 0 10px; font-size: 12.5px; font-weight: 800; }
+.v2-sh-act.nt-danger { color: #e5484d; }

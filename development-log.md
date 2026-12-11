@@ -241,3 +241,8 @@
 - The Social / Style / App lists and Log out were moved out of the Me page into a slide-in side bar on web (`openSideMenu` in `public/js/views/profile.js`, `.sm-*` in `public/css/ui.css`) and Android (`_SideMenu` in `mobile_app/lib/screens/me_screen.dart`).
 - Side bar: gradient header (avatar, name, level, credits; tap to edit profile), search box that filters items, icon tiles with staggered entrance, close via X, backdrop, Esc or swipe left, Log out in the footer. Admin panel and Get-the-app rows only show where they already did (web).
 - Me page now has a "Menu" button over the cover. Verified on web (search, item click, close) and on the emulator (open, Settings item). `flutter analyze` clean, `flutter test` passes.
+
+## Side bar from every page + clear notifications (unreleased, beta.22)
+- Web: an edge tab on the left (and a swipe in from the left edge) opens the side bar from any page, chat included (`mountMenuHandle` in `public/js/app.js`, `.sm-handle` in `ui.css`). Side bar now lists Notifications with the unread count.
+- Web notifications: "Read all" and "Clear" buttons in the header. Clear deletes all non-archived notifications (`DELETE /friends/alerts?scope=active`, archived ones are kept).
+- Android: menu button in every header (including inside a chat room next to Back), swipe in from the left (starts ~15dp in, because the very edge is Android's own back gesture), Notifications entry in the side bar. `openSideMenu(context, app)` is now a shared function in `me_screen.dart`.

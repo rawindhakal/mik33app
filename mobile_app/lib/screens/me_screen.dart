@@ -15,6 +15,55 @@ import 'tournament_screen.dart';
 
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
+void _storeScreen(BuildContext context, AppState app, int tab, String title) {
+  app.storeInitialTab = tab;
+  _push(context, Scaffold(appBar: AppBar(title: Text(title)), body: StoreScreen(app: app)));
+}
+
+/// Opens the slide-in side bar. Works from any screen (Me, chat, tabs).
+void openSideMenu(BuildContext context, AppState app) {
+  final menu = <(String, List<_MenuItem>)>[
+    ('Social', [
+      _MenuItem('friends', 'Friends', '', () => app.selectBottomTab(1)),
+      _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
+      _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),
+      _MenuItem('swords', 'Room tournament', 'Weekly room vs room', () => _push(context, TournamentScreen(app: app))),
+      _MenuItem('megaphone', 'Announcements', '', () => _push(context, AnnouncementsScreen(app: app))),
+      _MenuItem('bell', 'Notifications', app.unreadAlerts > 0 ? '${app.unreadAlerts} unread' : '', () => _push(context, NotificationsV2Screen(app: app))),
+    ]),
+    ('Style', [
+      _MenuItem('palette', 'Avatar maker', '', () => _storeScreen(context, app, 0, 'Avatar Maker')),
+      _MenuItem('store', 'Store', 'Frames, emotes and rewards', () => _storeScreen(context, app, 3, 'Store & Rewards')),
+    ]),
+    ('App', [
+      _MenuItem('settings', 'Settings', 'Appearance, privacy, MPIN, password', () => _push(context, SettingsV2Screen(app: app))),
+      _MenuItem('help', 'Help & support', '', () => _push(context, HelpSupportScreen(app: app))),
+      _MenuItem('scroll', 'About & legal', '', () => _push(context, AboutV2Screen(app: app))),
+      _MenuItem('link', 'Copy invite link', '', () async {
+        await Clipboard.setData(ClipboardData(text: app.api.baseUrl));
+        app.showToast('Invite link copied');
+      }),
+    ]),
+  ];
+
+  showGeneralDialog(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: 'Menu',
+        barrierColor: Colors.black54,
+        transitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (ctx, _, _) => _SideMenu(
+          app: app,
+          sections: menu,
+          onEditProfile: () => _push(context, EditProfileScreen(app: app)),
+        ),
+        transitionBuilder: (ctx, anim, _, child) => SlideTransition(
+          position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+          child: child,
+        ),
+      );
+}
+
 /// The "Me" tab: everything about your account, each thing listed once.
 class MeScreen extends StatelessWidget {
   final AppState app;
@@ -26,11 +75,6 @@ class MeScreen extends StatelessWidget {
     if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(v % 1000000 == 0 ? 0 : 1)}M';
     if (v >= 10000) return '${(v / 1000).toStringAsFixed(v % 1000 == 0 ? 0 : 1)}K';
     return '$v';
-  }
-
-  void _store(BuildContext context, int tab, String title) {
-    app.storeInitialTab = tab;
-    _push(context, Scaffold(appBar: AppBar(title: Text(title)), body: StoreScreen(app: app)));
   }
 
   @override
@@ -65,45 +109,7 @@ class MeScreen extends StatelessWidget {
           ),
         );
 
-    final menu = <(String, List<_MenuItem>)>[
-      ('Social', [
-        _MenuItem('friends', 'Friends', '', () => app.selectBottomTab(1)),
-        _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
-        _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),
-        _MenuItem('swords', 'Room tournament', 'Weekly room vs room', () => _push(context, TournamentScreen(app: app))),
-        _MenuItem('megaphone', 'Announcements', '', () => _push(context, AnnouncementsScreen(app: app))),
-      ]),
-      ('Style', [
-        _MenuItem('palette', 'Avatar maker', '', () => _store(context, 0, 'Avatar Maker')),
-        _MenuItem('store', 'Store', 'Frames, emotes and rewards', () => _store(context, 3, 'Store & Rewards')),
-      ]),
-      ('App', [
-        _MenuItem('settings', 'Settings', 'Appearance, privacy, MPIN, password', () => _push(context, SettingsV2Screen(app: app))),
-        _MenuItem('help', 'Help & support', '', () => _push(context, HelpSupportScreen(app: app))),
-        _MenuItem('scroll', 'About & legal', '', () => _push(context, AboutV2Screen(app: app))),
-        _MenuItem('link', 'Copy invite link', '', () async {
-          await Clipboard.setData(ClipboardData(text: app.api.baseUrl));
-          app.showToast('Invite link copied');
-        }),
-      ]),
-    ];
-
-    void openMenu() => showGeneralDialog(
-          context: context,
-          barrierDismissible: true,
-          barrierLabel: 'Menu',
-          barrierColor: Colors.black54,
-          transitionDuration: const Duration(milliseconds: 260),
-          pageBuilder: (ctx, _, _) => _SideMenu(
-            app: app,
-            sections: menu,
-            onEditProfile: () => _push(context, EditProfileScreen(app: app)),
-          ),
-          transitionBuilder: (ctx, anim, _, child) => SlideTransition(
-            position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
-            child: child,
-          ),
-        );
+    void openMenu() => openSideMenu(context, app);
 
     return RefreshIndicator(
       onRefresh: app.refreshMe,
