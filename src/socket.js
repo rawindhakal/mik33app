@@ -565,6 +565,17 @@ export function registerSocketHandlers(io) {
         return ack?.({ ok: true });
       }
 
+      // Game commands (!d, !bat, !j, /dice …) are never posted to the room: only the sender sees
+      // what they typed. The game bot still announces the results to everyone.
+      if (!isDm && u && GAME_CMDS.includes(cmd0)) {
+        botWhisper(roomId, userId, `⌨️ You: ${content.slice(0, 80)}`);
+        handleLowcardCommand({ roomId, user: u, text: content }) ||
+          handleDiceCommand({ roomId, user: u, text: content }) ||
+          handleCricketCommand({ roomId, user: u, text: content }) ||
+          handleGameControl({ roomId, user: u, text: content });
+        return ack?.({ ok: true });
+      }
+
       // AutoMod scans normal chatroom messages (commands & DMs are exempt).
       if (!isDm && u && !/^[/!]/.test(content) && moderate({ roomId, user: u, content, room })) {
         return ack?.({ ok: false, blocked: true });
