@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.21",
-  "buildNumber": 21,
+  "version": "1.0.0-beta.22",
+  "buildNumber": 22,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T04:54:02.700Z",
-  "notes": "Beta 21 — clean role names without shadows in rooms",
-  "apkFilename": "mig33-v1.0.0-beta.21.apk",
-  "apkSize": 64341375,
-  "apkSha256": "be81eb09cce8d143cf590a8bf6a8619091b846fc9eaaf9364d78cd1364c73459"
+  "releasedAt": "2026-12-11T06:52:41.644Z",
+  "notes": "Side bar menu on every page (edge tab/swipe, header buttons) with Notifications; Read all / Clear notifications on web; Gift Shower: sender-only receipt with remaining balance and a highlighted animated shower card; tap on a message text no longer opens a profile (name only); minimized users stay in the room until idle time; orange bold room announcements and enter/leave lines; no flash of the previous chat when opening a room; Android notifications while minimized; profile menu moved into the side bar",
+  "apkFilename": "mig33-v1.0.0-beta.22.apk",
+  "apkSize": 64570923,
+  "apkSha256": "21e8566f36ace2c48881ac377ae516f33b38e190c0a3248476602f306843f561"
 }
