@@ -85,6 +85,58 @@ class NotificationService {
     }
   }
 
+  static const _backgroundChannel = AndroidNotificationChannel(
+    'mig33_background',
+    'Background connection',
+    description: 'Keeps mig33 connected so messages arrive while the app is minimized',
+    importance: Importance.low,
+    playSound: false,
+    enableVibration: false,
+    showBadge: false,
+  );
+
+  /// Keeps the app process (and its live connection) alive while minimized, so
+  /// messages and alerts still produce notifications. Shows one quiet,
+  /// ongoing notification, as every always-connected chat app has to.
+  Future<void> startBackgroundConnection() async {
+    if (kIsWeb) return;
+    try {
+      await init(onNotificationTap: onTap);
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return;
+      await android.createNotificationChannel(_backgroundChannel);
+      await android.startForegroundService(
+        id: 9001,
+        title: 'mig33 is connected',
+        body: 'You will get messages and alerts while the app is minimized.',
+        notificationDetails: const AndroidNotificationDetails(
+          'mig33_background',
+          'Background connection',
+          channelDescription: 'Keeps mig33 connected so messages arrive while the app is minimized',
+          importance: Importance.low,
+          priority: Priority.low,
+          playSound: false,
+          enableVibration: false,
+          ongoing: true,
+          showWhen: false,
+          icon: '@mipmap/ic_launcher',
+        ),
+        startType: AndroidServiceStartType.startSticky,
+        foregroundServiceTypes: {AndroidServiceForegroundType.foregroundServiceTypeRemoteMessaging},
+      );
+    } catch (e) {
+      debugPrint('[mig33] background connection start error: $e');
+    }
+  }
+
+  Future<void> stopBackgroundConnection() async {
+    if (kIsWeb) return;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await android?.stopForegroundService();
+    } catch (_) {}
+  }
+
   Future<bool> requestPermission() async {
     if (kIsWeb) return false;
     try {

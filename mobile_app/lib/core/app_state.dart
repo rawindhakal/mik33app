@@ -129,6 +129,8 @@ class AppState extends ChangeNotifier {
   String gameChatFilter = 'all'; // 'all' | 'results'
   bool gaSounds = true;
   bool gaChatMsgs = true;
+  /// Keep the connection alive while minimized so notifications still arrive.
+  bool backgroundConnection = true;
 
   /// Given to MaterialApp so any screen can show a short message.
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -151,6 +153,22 @@ class AppState extends ChangeNotifier {
     if (!command.startsWith('!') || command == '!stop') return;
     Fx.play('bet');
     if (command.startsWith('!bet')) _betRounds[roomId] = openChats[roomId]?.gameState?['round'];
+  }
+
+  Future<void> setBackgroundConnection(bool val) async {
+    backgroundConnection = val;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('mig33_bg_conn', val);
+    _syncBackgroundService();
+  }
+
+  void _syncBackgroundService() {
+    if (me != null && backgroundConnection) {
+      NotificationService.instance.startBackgroundConnection();
+    } else {
+      NotificationService.instance.stopBackgroundConnection();
+    }
   }
 
   Future<void> setFxPref(String key, bool val) async {
@@ -205,6 +223,7 @@ class AppState extends ChangeNotifier {
     Fx.notifySound = prefs.getBool('mig33_notify_sound') ?? true;
     Fx.vibration = prefs.getBool('mig33_vibrate') ?? true;
     gaChatMsgs = prefs.getBool('mig33_ga_chat') ?? true;
+    backgroundConnection = prefs.getBool('mig33_bg_conn') ?? true;
     themeMode = savedTheme == 'light'
         ? ThemeMode.light
         : savedTheme == 'dark'
@@ -568,6 +587,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     _disconnectSocket();
+    NotificationService.instance.stopBackgroundConnection();
     openChats.clear();
     activeChatRoomId = null;
     friends = [];
@@ -585,7 +605,7 @@ class AppState extends ChangeNotifier {
   Future<void> _afterAuth() async {
     unawaited(loadRoleStyles());
     _connectSocket();
-    NotificationService.instance.requestPermission();
+    NotificationService.instance.requestPermission().then((_) => _syncBackgroundService());
     api.post('/auth/telemetry', _collectClientMeta()).catchError((_) => <String, dynamic>{});
     await Future.wait([
       refreshFriends(),

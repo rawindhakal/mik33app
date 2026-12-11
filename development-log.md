@@ -231,3 +231,8 @@
 ### 2026-12-11 — Room switching flash and orange system lines
 - Android: opening a room while other rooms/private chats were already open flashed the previously open chat for about a second before sliding to the right room. The chat pager now starts on the correct page. Checked on the emulator.
 - Room welcome block (name, owner, "Currently in room", announcement), entered/left lines and other room notices are now orange (#F97316) and bold on web and Android. Private "only visible to you" warnings keep their own amber style. Not released yet.
+
+### 2026-12-11 — Notifications while the app is minimized (Android)
+- Android froze the app's live connection soon after it was minimized, so messages and alerts produced no notification until it was reopened. The app now runs a small foreground service (quiet "mig33 is connected" notice) while you are logged in, which keeps the connection alive.
+- New switch in Settings → Sound & vibration: "Notifications while minimized" (on by default). Logging out stops the service.
+- Checked on the emulator: minimized the app, another user sent a private message, and "Direct Message from @user" appeared in the notification shade. Some phone brands also need battery saving set to "No restrictions" for mig33. Not released yet.

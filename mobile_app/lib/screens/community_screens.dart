@@ -1504,6 +1504,12 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                         if (v) Fx.play(item.$5);
                                       },
                                     ),
+                                  SwitchListTile(
+                                    value: widget.app.backgroundConnection,
+                                    title: Text('Notifications while minimized', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                                    subtitle: Text('Stay connected in the background so messages and alerts still arrive (shows a small ongoing notice)', style: TextStyle(fontSize: 12, color: pal.muted)),
+                                    onChanged: (v) => widget.app.setBackgroundConnection(v),
+                                  ),
                                 ],
                               ),
                             ),
