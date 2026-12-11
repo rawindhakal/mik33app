@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.28",
-  "buildNumber": 28,
+  "version": "1.0.0-beta.29",
+  "buildNumber": 29,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T15:59:26.987Z",
-  "notes": "Game Arena max bid 50,000 coins, bids announced every 2 seconds, Android custom bid fixed, chat colon matches username colour",
-  "apkFilename": "mig33-v1.0.0-beta.28.apk",
-  "apkSize": 64849947,
-  "apkSha256": "a45a92ac0f0beecfd814abde67bc6ce0eb2f40befc07e38e049a5a171e55d9b7"
+  "releasedAt": "2026-12-11T16:37:23.910Z",
+  "notes": "Swipe gestures between Home, Rooms, Chats, Wallet and Me; swipe right in a chat to go back; bot replies to personal commands are private; new room commands (/users /mods /rules /rank /top /rich /seen /time /report); Game Arena max bid 500,000; admin panel for Platform Admin and Super Admin only",
+  "apkFilename": "mig33-v1.0.0-beta.29.apk",
+  "apkSize": 64866331,
+  "apkSha256": "63d831a29d8e7a8520ce6aaf271c34c2c2334adc00fcdf22521cc1d1e7c08882"
 }

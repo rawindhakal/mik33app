@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.29 (build 29) — 2026-12-11
+
+Swipe gestures between Home, Rooms, Chats, Wallet and Me; swipe right in a chat to go back; bot replies to personal commands are private; new room commands (/users /mods /rules /rank /top /rich /seen /time /report); Game Arena max bid 500,000; admin panel for Platform Admin and Super Admin only
+
 ## v1.0.0-beta.28 (build 28) — 2026-12-11
 
 Game Arena max bid 50,000 coins, bids announced every 2 seconds, Android custom bid fixed, chat colon matches username colour
