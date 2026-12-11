@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.25 (build 25) — 2026-12-11
+
+Gifts: new tiered catalog (5/20/60/200/500/10k/100k) with whole-tile price colours in pickers, store and chat; Game Arena card reveal window 40% smaller; official Buzz posts pinned on top of Home in official colour
+
 ## v1.0.0-beta.24 (build 24) — 2026-12-11
 
 Game Arena: card reveal now fills the whole game area with large cards; bids appear as one combined line every 5 seconds instead of flooding chat

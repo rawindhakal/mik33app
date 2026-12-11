@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.24",
-  "buildNumber": 24,
+  "version": "1.0.0-beta.25",
+  "buildNumber": 25,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T08:01:55.866Z",
-  "notes": "Game Arena: card reveal now fills the whole game area with large cards; bids appear as one combined line every 5 seconds instead of flooding chat",
-  "apkFilename": "mig33-v1.0.0-beta.24.apk",
-  "apkSize": 64620075,
-  "apkSha256": "291a64c88e52fde0ba0d8f0970edb77d4c4de0ad31772b83d4bf9e2a42fa835f"
+  "releasedAt": "2026-12-11T08:47:28.488Z",
+  "notes": "Gifts: new tiered catalog (5/20/60/200/500/10k/100k) with whole-tile price colours in pickers, store and chat; Game Arena card reveal window 40% smaller; official Buzz posts pinned on top of Home in official colour",
+  "apkFilename": "mig33-v1.0.0-beta.25.apk",
+  "apkSize": 64620079,
+  "apkSha256": "f42674f1c321c68a80078224d39e77700456f9108a3c26bb5f215bf8b3666d26"
 }
