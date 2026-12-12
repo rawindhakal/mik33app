@@ -504,8 +504,8 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Text('Popular now', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
-                    const Spacer(),
+                    Expanded(child: Text('Popular now', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink))),
+                    const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => setState(() => _subTab = 'popular'),
                       child: Text('See all ›', style: TextStyle(color: acc.primary, fontWeight: FontWeight.w800, fontSize: 13)),
@@ -522,8 +522,8 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Text('Official rooms', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
-                    const Spacer(),
+                    Expanded(child: Text('Official rooms', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink))),
+                    const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => setState(() => _subTab = 'official'),
                       child: Text('See all ›', style: TextStyle(color: acc.primary, fontWeight: FontWeight.w800, fontSize: 13)),

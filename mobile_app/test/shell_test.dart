@@ -18,6 +18,9 @@ void main() {
       await tester.pumpWidget(MaterialApp(key: ValueKey(dark), theme: dark ? buildMigDarkTheme() : buildMigLightTheme(), home: MainShell(app: app)));
       for (var tab = 0; tab <= 5; tab++) {
         app.selectBottomTab(tab);
+        // The tab pager slides to the new page over a few frames.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull, reason: 'section $tab, dark $dark');
       }

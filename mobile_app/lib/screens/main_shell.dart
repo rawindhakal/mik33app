@@ -27,8 +27,7 @@ class _MainShellState extends State<MainShell> {
   Offset? _edgeDragStart;
   // Swipe navigation between the main tabs (Home, Rooms, Chats, Wallet, Me).
   static const _tabOrder = [0, 2, 3, 4, 5];
-  double _swipeDx = 0;
-  int _swipeDir = 1; // 1 = new page comes in from the right, -1 = from the left
+  PageController? _tabPageCtrl;
   double _chatOverscroll = 0;
   bool _chatSwipeFired = false;
 
@@ -90,6 +89,7 @@ class _MainShellState extends State<MainShell> {
     _navSub?.cancel();
     _idleSub?.cancel();
     _chatPageCtrl?.dispose();
+    _tabPageCtrl?.dispose();
     _stripCtrl.dispose();
     super.dispose();
   }
@@ -274,42 +274,42 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _swipeTo(AppState app, int curTab, int step) {
-    final cur = _tabOrder.indexOf(curTab == 1 ? 3 : curTab);
-    final next = (cur < 0 ? 0 : cur) + step;
-    if (next < 0 || next >= _tabOrder.length) return;
-    _swipeDir = step;
-    HapticFeedback.selectionClick();
-    app.selectBottomTab(_tabOrder[next]);
-  }
-
-  /// The current tab page; swipe left/right anywhere on it to move to the next/previous tab.
+  /// The main tabs as pages that follow the finger, like the open chats do; swipe anywhere on
+  /// a tab to slide to the next or previous one. The bottom bar animates the same pager.
   Widget _swipeTabs(AppState app, int curTab) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: (_) => _swipeDx = 0,
-      onHorizontalDragUpdate: (d) => _swipeDx += d.delta.dx,
-      onHorizontalDragEnd: (d) {
-        final v = d.primaryVelocity ?? 0;
-        if (_swipeDx.abs() > 70 || v.abs() > 700) {
-          _swipeTo(app, curTab, (_swipeDx != 0 ? _swipeDx : v) < 0 ? 1 : -1);
-        }
-        _swipeDx = 0;
+    final idx = _tabOrder.indexOf(curTab == 1 ? 3 : curTab).clamp(0, _tabOrder.length - 1);
+    final ctrl = _tabPageCtrl ??= PageController(initialPage: idx);
+    if (ctrl.hasClients) {
+      final shown = (ctrl.page ?? idx.toDouble()).round();
+      if (shown != idx) {
+        // Changed from the bottom bar (or elsewhere): slide to it, or jump if it is far away.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !ctrl.hasClients) return;
+          if ((ctrl.page ?? idx.toDouble()).round() == idx) return;
+          if ((shown - idx).abs() == 1) {
+            ctrl.animateToPage(idx, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+          } else {
+            ctrl.jumpToPage(idx);
+          }
+        });
+      }
+    }
+    return PageView.builder(
+      controller: ctrl,
+      physics: const PageScrollPhysics(),
+      itemCount: _tabOrder.length,
+      onPageChanged: (i) {
+        final tab = _tabOrder[i];
+        final now = app.bottomTab;
+        if (tab == now || (tab == 3 && now == 1)) return;
+        HapticFeedback.selectionClick();
+        app.selectBottomTab(tab);
       },
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        switchInCurve: Curves.easeOutCubic,
-        // Keep the page tightly sized like before (the default stack gives it loose constraints).
-        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
-        transitionBuilder: (child, anim) => FadeTransition(
-          opacity: anim,
-          child: SlideTransition(
-            position: Tween<Offset>(begin: Offset(0.12 * _swipeDir, 0), end: Offset.zero).animate(anim),
-            child: child,
-          ),
-        ),
-        child: KeyedSubtree(key: ValueKey('tab_$curTab'), child: _tabBody(app, curTab)),
-      ),
+      itemBuilder: (_, i) {
+        final tab = _tabOrder[i];
+        final body = tab == 3 && curTab == 1 ? 1 : tab;
+        return KeyedSubtree(key: ValueKey('tab_$body'), child: _tabBody(app, body));
+      },
     );
   }
 
