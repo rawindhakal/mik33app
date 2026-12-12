@@ -876,9 +876,8 @@ const FLAPPY_INTERVAL_MS = 1400;
 const flappyMaxScore = (elapsedMs) => (elapsedMs + 1500 < FLAPPY_FIRST_MS ? 0 : Math.floor((elapsedMs + 1500 - FLAPPY_FIRST_MS) / FLAPPY_INTERVAL_MS) + 1);
 
 function flappyRanking(g) {
-  // A flyer left standing wins outright, so they head the board whatever the scores were.
-  return [...g.players].sort((a, b) => ((b.id === g.lastStandingId) - (a.id === g.lastStandingId))
-    || (b.score - a.score) || ((a.scoreAt || 1e15) - (b.scoreAt || 1e15)));
+  // Highest score wins; on a tie, whoever reached it first.
+  return [...g.players].sort((a, b) => (b.score - a.score) || ((a.scoreAt || 1e15) - (b.scoreAt || 1e15)));
 }
 
 function buildFlappyPayload(g) {
@@ -992,22 +991,26 @@ export function flappyReport(roomId, user, { score, dead } = {}) {
   pushFlappySoon(g);
 }
 
-/** The race is over once nobody is flying, or when a single flyer is left standing (they win). */
+/** The race is over once nobody is flying, or when the one flyer left has already out-scored everyone
+ *  (their lead can only grow). A survivor who is behind keeps flying to try to catch up. */
 function flappyEnded(g) {
   const alive = g.players.filter((p) => !p.dead);
   if (alive.length === 0) { finishFlappy(g); return true; }
-  if (alive.length === 1 && g.players.length > 1) { finishFlappy(g, alive[0].id); return true; }
+  if (alive.length === 1 && g.players.length > 1) {
+    const me = alive[0];
+    const bestOther = Math.max(...g.players.filter((p) => p !== me).map((p) => p.score));
+    if (me.score > bestOther) { finishFlappy(g); return true; }
+  }
   return false;
 }
 
-function finishFlappy(g, lastStandingId) {
+function finishFlappy(g) {
   if (suiteGames.get(g.roomId) !== g || g.state === 'result') return;
   clearTimeout(g.timer);
   clearInterval(g.watchdog);
   clearTimeout(g.pushTimer);
-  g.lastStandingId = lastStandingId || null;
   const ranked = flappyRanking(g);
-  const top = (lastStandingId && ranked.find((p) => p.id === lastStandingId)) || ranked[0];
+  const top = ranked[0];
   const { take, fee } = takeCommission(g.pot);
   addCredit(top.id, take, 'flappy win');
   awardXp(top.id, 15, 'Flappy Run win');
@@ -1020,7 +1023,7 @@ function finishFlappy(g, lastStandingId) {
   g.phaseMs = FLAPPY_RESULT_MS;
   g.endsAt = Date.now() + FLAPPY_RESULT_MS;
   const board = ranked.slice(0, 5).map((p, i) => `${i + 1}. ${p.name} — ${p.score}`).join(' · ');
-  botSay(g.roomId, `🐤 *Flappy Run result* — ${board}\n🏆 *${top.name}* wins *${take.toLocaleString()}*${lastStandingId ? ' as the last flyer standing' : ` with a score of ${top.score}`}!${fee ? ` (house: ${fee.toLocaleString()})` : ''}`, { gameTag: 'result' });
+  botSay(g.roomId, `🐤 *Flappy Run result* — ${board}\n🏆 *${top.name}* wins *${take.toLocaleString()}* with a score of ${top.score}!${fee ? ` (house: ${fee.toLocaleString()})` : ''}`, { gameTag: 'result' });
   pushFlappy(g);
   g.timer = setTimeout(() => clearSuite(g.roomId, g.onClear), FLAPPY_RESULT_MS);
 }
