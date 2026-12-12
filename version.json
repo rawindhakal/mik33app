@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.31",
-  "buildNumber": 31,
+  "version": "1.0.0-beta.32",
+  "buildNumber": 32,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T04:20:32.585Z",
-  "notes": "Flappy Run game (pick your bet first, everyone flies the same pipes in real time, highest score wins the pot); All/Results chat filter only shows while a game is running; closing the app takes you offline and out of your rooms; Game Arena bid line cleanup",
-  "apkFilename": "mig33-v1.0.0-beta.31.apk",
-  "apkSize": 65177627,
-  "apkSha256": "5836330e7d467b2116f9c4999ab4c9dfdd2bc160bae0858b641dfc8aaa87518c"
+  "releasedAt": "2026-12-12T04:36:53.594Z",
+  "notes": "Flappy Run: the starter sets the bet and everyone joins at it with one tap; race screen covers about 75% of the screen; the last flyer left standing wins at once",
+  "apkFilename": "mig33-v1.0.0-beta.32.apk",
+  "apkSize": 65112091,
+  "apkSha256": "5c870f3317f176415765d18c1e8c940a4a6d59c0dc4f55fa00d863f264be772a"
 }

@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.32 (build 32) — 2026-12-12
+
+Flappy Run: the starter sets the bet and everyone joins at it with one tap; race screen covers about 75% of the screen; the last flyer left standing wins at once
+
 ## v1.0.0-beta.31 (build 31) — 2026-12-12
 
 Flappy Run game (pick your bet first, everyone flies the same pipes in real time, highest score wins the pot); All/Results chat filter only shows while a game is running; closing the app takes you offline and out of your rooms; Game Arena bid line cleanup
