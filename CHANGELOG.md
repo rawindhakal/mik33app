@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.34 (build 34) — 2026-12-12
+
+Game Arena cards: corners are no longer cut off on web; cards show their full rounded edges
+
 ## v1.0.0-beta.33 (build 33) — 2026-12-12
 
 Aurora redesign (coloured canvas, branded app bars, frosted navigation, Auto theme by default, working text size and density settings, Android Light/Night/Auto and text size); migCredit is private and never shown to other users

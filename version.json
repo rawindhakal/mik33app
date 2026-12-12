@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.33",
-  "buildNumber": 33,
+  "version": "1.0.0-beta.34",
+  "buildNumber": 34,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T05:35:15.090Z",
-  "notes": "Aurora redesign (coloured canvas, branded app bars, frosted navigation, Auto theme by default, working text size and density settings, Android Light/Night/Auto and text size); migCredit is private and never shown to other users",
-  "apkFilename": "mig33-v1.0.0-beta.33.apk",
+  "releasedAt": "2026-12-12T09:31:00.926Z",
+  "notes": "Game Arena cards: corners are no longer cut off on web; cards show their full rounded edges",
+  "apkFilename": "mig33-v1.0.0-beta.34.apk",
   "apkSize": 65226811,
-  "apkSha256": "81f8ab528feed8f31df58483b536cfccb414500845d05e52288098b62dfc2770"
+  "apkSha256": "1cf9d5e408b6c010eaffebabfa2ea5771950e3df62c468b886a48b314e4cbfcf"
 }
