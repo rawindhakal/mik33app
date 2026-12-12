@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.36",
-  "buildNumber": 36,
+  "version": "1.0.0-beta.37",
+  "buildNumber": 37,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T10:15:26.674Z",
-  "notes": "Moved to the mig33app.com domain (the app now connects to https://mig33app.com; the old address keeps working for earlier installs); Flappy Run winner is the highest score",
-  "apkFilename": "mig33-v1.0.0-beta.36.apk",
-  "apkSize": 65226807,
-  "apkSha256": "da721ca7673c8b71095685e58c5335111828b326b1606a6c07f8faed2ba6f01d"
+  "releasedAt": "2026-12-12T10:50:26.727Z",
+  "notes": "Android: swiping between Home, Rooms, Chats, Wallet and Me now follows your finger like the chat swipe; Rooms section headers fit large text",
+  "apkFilename": "mig33-v1.0.0-beta.37.apk",
+  "apkSize": 65226811,
+  "apkSha256": "4e33459b5396ba239db3572de181eed3498dec8083ee07d2ccb17956c47d635b"
 }

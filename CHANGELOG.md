@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.37 (build 37) — 2026-12-12
+
+Android: swiping between Home, Rooms, Chats, Wallet and Me now follows your finger like the chat swipe; Rooms section headers fit large text
+
 ## v1.0.0-beta.36 (build 36) — 2026-12-12
 
 Moved to the mig33app.com domain (the app now connects to https://mig33app.com; the old address keeps working for earlier installs); Flappy Run winner is the highest score
