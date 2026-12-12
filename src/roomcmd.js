@@ -190,7 +190,7 @@ export function handleRoomCommand({ roomId, user, text }) {
       botWhisper(roomId, user.id,
         `🏅 *@${t.username}* — Level ${t.level} (#${fmt(pos)} overall) · ${ROLE_LABEL[t.role] || 'Member'}\n` +
         `✨ XP ${fmt(t.xp)}${prog.percent < 100 ? ` · ${fmt(Math.max(0, prog.neededForNext - prog.intoLevel))} XP to next level` : ' · max level'}\n` +
-        `💳 ${fmt(t.mik_credit)} migCredit · 🎁 ${fmt(t.gifts_received)} gifts received · 🔥 ${t.login_streak || 0}-day streak`);
+        `${t.id === user.id ? `💳 ${fmt(t.mik_credit)} migCredit · ` : ''}🎁 ${fmt(t.gifts_received)} gifts received · 🔥 ${t.login_streak || 0}-day streak`);
       return true;
     }
 
@@ -203,8 +203,7 @@ export function handleRoomCommand({ roomId, user, text }) {
 
     case '/rich':
     case '/richest': {
-      const rows = db.prepare('SELECT username, mik_credit FROM users WHERE is_bot = 0 AND is_banned = 0 ORDER BY mik_credit DESC LIMIT 5').all();
-      botWhisper(roomId, user.id, `💰 *Richest members*\n` + rows.map((r, i) => `${i + 1}. @${r.username} — ${fmt(r.mik_credit)} migCredit`).join('\n'));
+      botWhisper(roomId, user.id, `🔒 migCredit balances are private — nobody can see anyone else's. Try /top for the highest levels.`);
       return true;
     }
 

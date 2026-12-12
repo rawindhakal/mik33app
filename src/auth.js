@@ -69,7 +69,6 @@ export function publicUser(u, { includePrivate = false } = {}) {
     role: u.role,
     level: u.level,
     xp: u.xp,
-    mikCredit: u.mik_credit ?? 0,
     status: u.status || 'online',
     statusMessage: u.status_message || '',
     gender: u.gender || '',
@@ -90,7 +89,9 @@ export function publicUser(u, { includePrivate = false } = {}) {
     loginStreak: u.login_streak || 0,
     createdAt: u.created_at,
   };
+  // migCredit is only ever sent to its owner (and admin tools) — never in profiles, lists or rooms.
   if (includePrivate) {
+    out.mikCredit = u.mik_credit ?? 0;
     out.email = u.email;
     out.phone = u.phone || '';
     out.emailVerified = !!u.email_verified;
