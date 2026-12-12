@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.35 (build 35) — 2026-12-12
+
+Flappy Run: the winner is the player with the highest score (not the last one standing); a lone survivor who is behind keeps flying to catch up
+
 ## v1.0.0-beta.34 (build 34) — 2026-12-12
 
 Game Arena cards: corners are no longer cut off on web; cards show their full rounded edges

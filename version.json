@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.34",
-  "buildNumber": 34,
+  "version": "1.0.0-beta.35",
+  "buildNumber": 35,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T09:31:00.926Z",
-  "notes": "Game Arena cards: corners are no longer cut off on web; cards show their full rounded edges",
-  "apkFilename": "mig33-v1.0.0-beta.34.apk",
+  "releasedAt": "2026-12-12T09:35:56.395Z",
+  "notes": "Flappy Run: the winner is the player with the highest score (not the last one standing); a lone survivor who is behind keeps flying to catch up",
+  "apkFilename": "mig33-v1.0.0-beta.35.apk",
   "apkSize": 65226811,
-  "apkSha256": "1cf9d5e408b6c010eaffebabfa2ea5771950e3df62c468b886a48b314e4cbfcf"
+  "apkSha256": "54ca927dfa5594209d1d38511259bc7cdc97fecac5ffe116bd78d370fb7fc521"
 }
