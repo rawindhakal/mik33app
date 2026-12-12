@@ -96,6 +96,15 @@ function applySyncEvent(view, ev, isReplay = false) {
 function applySyncPayload(roomId, payload = {}) {
   const v = views.get(Number(roomId));
   if (!v) return;
+  // Dropped from the room while away and let back in: this is a new visit, so the old messages go.
+  if (payload.reset) {
+    [...v.messagesEl.children].forEach((n) => { if (!n.classList.contains('mx-room-welcome')) n.remove(); });
+    v.seenSeqs.clear();
+    v.lastMsgId = 0;
+    v.lastSyncSeq = 0;
+    v.unreadBelow = 0;
+  }
+  if (payload.notPresent) return; // not inside this room any more: nothing is delivered
   if (payload.game) v.gamePanel?.setGame(payload.game);
   if (Array.isArray(payload.events) && payload.events.length) {
     payload.events.forEach((ev) => applySyncEvent(v, ev, false));
@@ -129,6 +138,7 @@ export function rejoinOpenRooms() {
         participants: ack.participants?.[rid],
         count: ack.counts?.[rid],
         latestSyncSeq: ack.latestSyncSeqs?.[rid],
+        reset: !!ack.resets?.[rid],
       });
     }
   });

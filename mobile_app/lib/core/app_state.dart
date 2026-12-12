@@ -400,6 +400,21 @@ class AppState extends ChangeNotifier {
           }
         }
       }
+      // Dropped from a room while away and let back in: a new visit, so the old messages go.
+      final resets = resp['resets'];
+      if (resets is Map) {
+        for (final entry in resets.entries) {
+          final rid = int.tryParse(entry.key.toString());
+          final sess = rid != null ? openChats[rid] : null;
+          if (sess != null && entry.value == true) {
+            sess.messages.clear();
+            sess.seenSyncSeqs.clear();
+            sess.lastMsgId = 0;
+            sess.lastSyncSeq = 0;
+            sess.unread = 0;
+          }
+        }
+      }
       final events = resp['events'];
       if (events is Map) {
         for (final entry in events.entries) {
@@ -477,6 +492,7 @@ class AppState extends ChangeNotifier {
         if (resp is! Map || resp['ok'] != true) return;
         final target = openChats[rid];
         if (target == null) return;
+        if (resp['notPresent'] == true) return; // not inside this room any more: nothing is delivered
         if (resp['game'] is Map) {
           target.gameState = _stampGame(resp['game'] as Map);
         }

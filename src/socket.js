@@ -181,6 +181,7 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
 
   io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: participantList(roomId), count: displayRoomCount(roomId, isPrivate) });
   broadcastRoomCount(io, roomId, isPrivate, true);
+  if (!isDm) markCleared(roomId, userId); // leaving ends their view of the room, however they left
 }
 
 // Where this person last closed the chat; older messages stay hidden from them.
@@ -193,6 +194,17 @@ function markCleared(roomId, userId) {
   const last = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM messages WHERE room_id = ?').get(roomId).id;
   db.prepare('UPDATE room_members SET cleared_id = ?, cleared_seq = ? WHERE room_id = ? AND user_id = ?')
     .run(last, latestRoomSeq(roomId), roomId, userId);
+}
+
+// A chatroom shows a person only what happened while they were inside it (entry → now).
+// Their entry point is stamped when they walk in and again when they leave, so nothing from
+// before they arrived, or from while they were away, ever reaches their screen.
+function sinceEntry(roomId, userId, events) {
+  const mark = clearedMark(roomId, userId);
+  return events.filter((e) => {
+    const id = e.kind === 'message' ? Number(e.message?.id) : 0;
+    return id > 0 ? id > mark.id : (e.syncSeq || 0) > mark.seq;
+  });
 }
 
 function loadDmHistory(roomId, limit = 80, sinceId = 0) {
@@ -318,6 +330,7 @@ export function registerSocketHandlers(io) {
       const participants = {};
       const counts = {};
       const latestSyncSeqs = {};
+      const resets = {};
       for (const rid of list) {
         const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(rid);
         if (!room) continue;
@@ -333,6 +346,13 @@ export function registerSocketHandlers(io) {
         // is announced again, so the room matches what they see.
         const wasPresent = roomParticipants(rid).includes(userId);
         joinRoomPresence(rid, userId);
+        // Dropped from the room while away: this is a brand-new visit, so the old view is wiped.
+        const freshVisit = !wasPresent && !isDm;
+        if (freshVisit) {
+          db.prepare('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)').run(rid, userId);
+          markCleared(rid, userId);
+          resets[rid] = true;
+        }
         if (!wasPresent && !isDm && !entersSilently(getUserById(userId))) {
           emitPublicRoomSystem(io, rid, `${room.name}: ${socket.username} [${getUserById(userId)?.level || 1}] has entered.`, 'join');
         }
@@ -344,13 +364,14 @@ export function registerSocketHandlers(io) {
           const mark = clearedMark(rid, userId);
           histories[rid] = loadDmHistory(rid, 80, Number(sinceIds[rid] || 0)).filter((m) => m.id > mark.id);
         } else {
-          histories[rid] = getRoomEventsSince(rid, Number(sinceSeqs[rid] || 0), 80);
+          const found = freshVisit ? roomTimeline(rid) : getRoomEventsSince(rid, Number(sinceSeqs[rid] || 0), 80);
+          histories[rid] = sinceEntry(rid, userId, found);
           latestSyncSeqs[rid] = latestRoomSeq(rid);
         }
         participants[rid] = participantList(rid);
         counts[rid] = displayRoomCount(rid, isPriv);
       }
-      ack?.({ ok: true, games, histories, participants, counts, latestSyncSeqs });
+      ack?.({ ok: true, games, histories, participants, counts, latestSyncSeqs, resets });
     });
 
     // Incremental sync endpoint while minimized/backgrounded or checking for missed messages
@@ -361,7 +382,9 @@ export function registerSocketHandlers(io) {
       if (!room) return ack?.({ ok: false });
       const isDm = !!room.slug?.startsWith('dm-');
       const isPriv = !!(room.is_private || isDm);
-      const events = isDm ? loadDmHistory(rid, 80, Number(sinceId || 0)) : getRoomEventsSince(rid, Number(sinceSeq || 0), 80);
+      // Only people currently inside a chatroom receive its messages.
+      if (!isDm && !roomParticipants(rid).includes(userId)) return ack?.({ ok: true, notPresent: true, events: [] });
+      const events = isDm ? loadDmHistory(rid, 80, Number(sinceId || 0)) : sinceEntry(rid, userId, getRoomEventsSince(rid, Number(sinceSeq || 0), 80));
       ack?.({
         ok: true,
         isDm,
@@ -414,6 +437,9 @@ export function registerSocketHandlers(io) {
 
       const isDm = !!room.slug?.startsWith('dm-');
       const isPriv = !!(room.is_private || isDm);
+      // Walking in starts a fresh view: nothing said before this moment is shown. (Coming back to a
+      // minimized room you never left keeps your original entry point, so you catch up on everything since.)
+      if (!isDm && !already) markCleared(roomId, userId);
       const dispCount = displayRoomCount(roomId, isPriv);
       const partsNow = participantList(roomId);
       io.to(`room:${roomId}`).emit('room:participants', { roomId, participants: partsNow, count: dispCount });
@@ -431,10 +457,7 @@ export function registerSocketHandlers(io) {
       if (liveGame) socket.emit('room:game', { roomId, game: liveGame });
       const mark = clearedMark(roomId, userId);
       const history = isDm ? loadDmHistory(roomId, 80).filter((m) => m.id > mark.id) : [];
-      const recentEvents = isDm ? [] : roomTimeline(roomId).filter((e) => {
-        const id = e.kind === 'message' ? Number(e.message?.id) : 0;
-        return id > 0 ? id > mark.id : (e.syncSeq || 0) > mark.seq;
-      });
+      const recentEvents = isDm ? [] : sinceEntry(roomId, userId, roomTimeline(roomId));
       const roomInfo = buildRoomWelcomeInfo(room, userId);
       ack?.({
         ok: true,
