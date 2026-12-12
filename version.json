@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.35",
-  "buildNumber": 35,
+  "version": "1.0.0-beta.36",
+  "buildNumber": 36,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T09:35:56.395Z",
-  "notes": "Flappy Run: the winner is the player with the highest score (not the last one standing); a lone survivor who is behind keeps flying to catch up",
-  "apkFilename": "mig33-v1.0.0-beta.35.apk",
-  "apkSize": 65226811,
-  "apkSha256": "54ca927dfa5594209d1d38511259bc7cdc97fecac5ffe116bd78d370fb7fc521"
+  "releasedAt": "2026-12-12T10:15:26.674Z",
+  "notes": "Moved to the mig33app.com domain (the app now connects to https://mig33app.com; the old address keeps working for earlier installs); Flappy Run winner is the highest score",
+  "apkFilename": "mig33-v1.0.0-beta.36.apk",
+  "apkSize": 65226807,
+  "apkSha256": "da721ca7673c8b71095685e58c5335111828b326b1606a6c07f8faed2ba6f01d"
 }

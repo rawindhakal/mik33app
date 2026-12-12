@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.36 (build 36) — 2026-12-12
+
+Moved to the mig33app.com domain (the app now connects to https://mig33app.com; the old address keeps working for earlier installs); Flappy Run winner is the highest score
+
 ## v1.0.0-beta.35 (build 35) — 2026-12-12
 
 Flappy Run: the winner is the player with the highest score (not the last one standing); a lone survivor who is behind keeps flying to catch up
