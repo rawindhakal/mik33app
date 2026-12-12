@@ -1,6 +1,6 @@
 # ⚡ Mik33 — PWA Chat Platform
 
-**Live:** https://mik33.s3vya.tech
+**Live:** https://mig33app.com
 
 A full-stack, installable **Progressive Web App** chat platform with a gamified
 leveling economy, multi-tier moderation, and a coin-based merchant marketplace.
@@ -127,7 +127,7 @@ public/                # PWA: index.html, manifest, sw.js, css, js (+ js/views)
 
 ## Production deployment
 
-Deployed to `mik33.s3vya.tech` on an Ubuntu 24.04 host, served by **pm2**
+Deployed to `mig33app.com` (the old `mik33.s3vya.tech` is kept as an alias for installed apps) on an Ubuntu 24.04 host, served by **pm2**
 (app `mik33`, port **3210**) behind **nginx** with a Let's Encrypt certificate
 and websocket upgrade headers for Socket.IO.
 

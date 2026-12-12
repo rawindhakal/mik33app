@@ -14,7 +14,7 @@ require_synced
 
 REMOTE_HOST="${MIG33_REMOTE_HOST:-root@147.93.19.1}"
 REMOTE_DIR="${MIG33_REMOTE_DIR:-/var/www/mik33}"
-PUBLIC_URL="${MIG33_PUBLIC_URL:-https://mik33.s3vya.tech}"
+PUBLIC_URL="${MIG33_PUBLIC_URL:-https://mig33app.com}"
 
 BUMP_MODE="beta"
 EXPLICIT_VERSION=""

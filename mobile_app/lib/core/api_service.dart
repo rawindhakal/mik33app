@@ -13,7 +13,7 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-  static const String defaultBaseUrl = 'https://mik33.s3vya.tech';
+  static const String defaultBaseUrl = 'https://mig33app.com';
   static const _tokenKey = 'mig33_jwt_token';
   static const _serverKey = 'mig33_server_url';
   static const _refreshKey = 'mig33_refresh_token';

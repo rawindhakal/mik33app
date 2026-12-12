@@ -837,7 +837,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Server Address'),
-        content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Backend URL', hintText: 'https://mik33.s3vya.tech')),
+        content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Backend URL', hintText: 'https://mig33app.com')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(

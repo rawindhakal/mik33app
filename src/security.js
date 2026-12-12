@@ -4,7 +4,9 @@
 
 // --- Strict CORS allowlist --------------------------------------------------
 const DEFAULT_ORIGINS = [
-  'https://mik33.s3vya.tech',
+  'https://mig33app.com',
+  'https://www.mig33app.com',
+  'https://mik33.s3vya.tech', // old domain, kept so installed apps keep working
   'http://localhost:3100',
   'http://127.0.0.1:3100',
   'http://localhost:3210',
