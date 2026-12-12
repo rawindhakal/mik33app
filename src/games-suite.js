@@ -497,7 +497,7 @@ function flushBetTable(g) {
   if (!lines.length) return;
   const shown = lines.slice(0, 6);
   const more = lines.length > shown.length ? ` · +${lines.length - shown.length} more` : '';
-  botSay(g.roomId, `🎲 New bids: ${shown.join(' · ')}${more}`, { botName: 'Game Arena Bot', gameTag: 'bet_table' });
+  botSay(g.roomId, `New bids: ${shown.join(' · ')}${more}`, { botName: 'Game Arena Bot', gameTag: 'bet_table' });
 }
 
 function betRoyale(g, user, optRaw, amtRaw) {
