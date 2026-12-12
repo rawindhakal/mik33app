@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.30",
-  "buildNumber": 30,
+  "version": "1.0.0-beta.31",
+  "buildNumber": 31,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T03:51:13.768Z",
-  "notes": "Typed game commands (!d, !bat, !j) are visible only to you; repeat taps say already joined / already drawn and Android buttons lock; LowCard removes knocked-out players and their cards; rooms show only messages from while you were inside (fresh on entry, cleared on exit)",
-  "apkFilename": "mig33-v1.0.0-beta.30.apk",
-  "apkSize": 64866331,
-  "apkSha256": "52e254f427786c8fdc3034f8869f5366c5fb0df749ea93c6a78f00f88e43e594"
+  "releasedAt": "2026-12-12T04:20:32.585Z",
+  "notes": "Flappy Run game (pick your bet first, everyone flies the same pipes in real time, highest score wins the pot); All/Results chat filter only shows while a game is running; closing the app takes you offline and out of your rooms; Game Arena bid line cleanup",
+  "apkFilename": "mig33-v1.0.0-beta.31.apk",
+  "apkSize": 65177627,
+  "apkSha256": "5836330e7d467b2116f9c4999ab4c9dfdd2bc160bae0858b641dfc8aaa87518c"
 }

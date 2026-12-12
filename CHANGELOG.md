@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.31 (build 31) — 2026-12-12
+
+Flappy Run game (pick your bet first, everyone flies the same pipes in real time, highest score wins the pot); All/Results chat filter only shows while a game is running; closing the app takes you offline and out of your rooms; Game Arena bid line cleanup
+
 ## v1.0.0-beta.30 (build 30) — 2026-12-12
 
 Typed game commands (!d, !bat, !j) are visible only to you; repeat taps say already joined / already drawn and Android buttons lock; LowCard removes knocked-out players and their cards; rooms show only messages from while you were inside (fresh on entry, cleared on exit)
