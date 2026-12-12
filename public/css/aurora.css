@@ -105,3 +105,16 @@ body, #app .tabarea, #app .view-body { background: var(--aurora-canvas); backgro
 
 /* Sign-in screen: let the brand colour show */
 #auth-screen, .auth-screen { background: var(--aurora-canvas); }
+
+/* Game cards: the PNG art already has its own rounded corners, so the wrapper must not
+   clip, border or paint a square white box behind it (that cut the corners off). */
+.gk-card.face.picture {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  border-radius: 0 !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .4));
+}
+.gk-card.face.picture img { object-fit: contain; border-radius: 0; }
+.gk-card.face.picture.lowest { filter: drop-shadow(0 0 3px rgba(239, 68, 68, .9)); }
