@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.32",
-  "buildNumber": 32,
+  "version": "1.0.0-beta.33",
+  "buildNumber": 33,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T04:36:53.594Z",
-  "notes": "Flappy Run: the starter sets the bet and everyone joins at it with one tap; race screen covers about 75% of the screen; the last flyer left standing wins at once",
-  "apkFilename": "mig33-v1.0.0-beta.32.apk",
-  "apkSize": 65112091,
-  "apkSha256": "5c870f3317f176415765d18c1e8c940a4a6d59c0dc4f55fa00d863f264be772a"
+  "releasedAt": "2026-12-12T05:35:15.090Z",
+  "notes": "Aurora redesign (coloured canvas, branded app bars, frosted navigation, Auto theme by default, working text size and density settings, Android Light/Night/Auto and text size); migCredit is private and never shown to other users",
+  "apkFilename": "mig33-v1.0.0-beta.33.apk",
+  "apkSize": 65226811,
+  "apkSha256": "81f8ab528feed8f31df58483b536cfccb414500845d05e52288098b62dfc2770"
 }

@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.33 (build 33) — 2026-12-12
+
+Aurora redesign (coloured canvas, branded app bars, frosted navigation, Auto theme by default, working text size and density settings, Android Light/Night/Auto and text size); migCredit is private and never shown to other users
+
 ## v1.0.0-beta.32 (build 32) — 2026-12-12
 
 Flappy Run: the starter sets the bet and everyone joins at it with one tap; race screen covers about 75% of the screen; the last flyer left standing wins at once
