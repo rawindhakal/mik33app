@@ -171,6 +171,7 @@ export function createGamePanelController(view, sendRawCmd) {
   };
 
   function destroyFlappy() {
+    view.root?.querySelector('.mx-stage')?.classList.remove('fl-big');
     if (uiState.flappy?.run) uiState.flappy.run.destroy();
     uiState.flappy = null;
     if (view.gameBarEl) delete view.gameBarEl.dataset.fkey;
@@ -1009,6 +1010,8 @@ export function createGamePanelController(view, sendRawCmd) {
         return;
       }
       destroyFlappy();
+      // The race takes over about three quarters of the screen.
+      view.root?.querySelector('.mx-stage')?.classList.add('fl-big');
       host.dataset.fkey = key;
       const flying = !!me && !me.dead;
       host.innerHTML = `

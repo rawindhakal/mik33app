@@ -2034,7 +2034,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
       final seed = (g['seed'] is num) ? (g['seed'] as num).toInt() : 0;
       // Rejoining a run that is already under way means you have crashed out of it.
       final late = me != null && startsIn < -800 && me['dead'] != true;
-      final canvasH = math.max(220.0, MediaQuery.of(context).size.height * 0.68 - 32 - 118 - 34);
+      final canvasH = math.max(260.0, MediaQuery.of(context).size.height * 0.75 - 32 - 26 - 3 * 27 - 8);
       body = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2062,7 +2062,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
               child: Center(child: Text('🐤 Race in progress — watch the scores climb', style: TextStyle(color: pal.ink, fontSize: 12.5, fontWeight: FontWeight.w800))),
             ),
           const SizedBox(height: 4),
-          _flBoard(pal, players, maxRows: 4),
+          _flBoard(pal, players, maxRows: 3),
         ],
       );
     } else {

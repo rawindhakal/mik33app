@@ -5014,3 +5014,13 @@ html[data-theme="dark"] {
 .fl-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #22c55e, #fde047); transition: width .5s ease; }
 .fl-score { text-align: right; color: #fff; font-weight: 900; }
 .fl-winner { text-align: center; font-size: 14px; font-weight: 800; color: #fde047; padding: 6px 4px; }
+
+/* Flappy Run: while a race is on, the course covers about 75% of the screen */
+.mx-stage.fl-big > .room-gamepanel { max-height: 75dvh !important; max-height: 75vh !important; max-height: 75dvh !important; }
+.mx-stage.fl-big > .chat-col { min-height: 0 !important; flex: 1 1 25% !important; }
+.mx-stage.fl-big .fl-canvas { width: 100%; height: calc(75dvh - 134px); aspect-ratio: auto; max-width: 100%; }
+.mx-stage.fl-big .fl-board { max-height: 64px; overflow: hidden; }
+@media (min-width: 920px) {
+  .mx-stage.fl-big > .room-gamepanel { max-height: none !important; }
+  .mx-stage.fl-big .fl-canvas { width: auto; aspect-ratio: 3 / 4; height: calc(100dvh - 190px); }
+}
