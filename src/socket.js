@@ -129,6 +129,9 @@ const ROOM_IDLE_MINUTES = Number(process.env.ROOM_IDLE_MINUTES) || 30;
 // connection, but the person is still in the room as far as everyone else can tell: they
 // only leave once the same idle time as above has passed, and then see the idle notice.
 const ROOM_RECONNECT_GRACE_MS = ROOM_IDLE_MINUTES * 60000;
+// Closing the app (or the page) takes you out of your rooms and offline after a short grace,
+// enough to ride out a dropped signal or a page refresh.
+const APP_CLOSED_GRACE_MS = 25000;
 const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
 const lastActive = new Map(); // `${userId}:${roomId}` -> time of their last action there
 const touchRoom = (userId, roomId) => lastActive.set(`${userId}:${roomId}`, Date.now());
@@ -283,6 +286,7 @@ export function registerSocketHandlers(io) {
     socket.username = user.username;
     socket.userRole = user.role || 'user';
     socket.sessionId = payload.sid || '';
+    socket.clientKind = String(socket.handshake.auth?.client || '');
     next();
   });
 
@@ -796,7 +800,7 @@ export function registerSocketHandlers(io) {
       io.to(`room:${msg.room_id}`).emit('message:reactions', hydrateMessage(mid));
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       clearSocketBuckets(socket.id);
       const heldRooms = [...socket.roomIds];
       const nowOffline = markOffline(userId, socket.id);
@@ -811,6 +815,10 @@ export function registerSocketHandlers(io) {
         const existing = pendingDisconnects.get(userId);
         if (existing) clearTimeout(existing.timer);
         const roomSet = new Set([...(existing?.rooms || []), ...heldRooms]);
+        // The Android app keeps its connection while minimized (foreground service), so a drop
+        // there means it was closed or lost signal; a page that is unloading says goodbye itself.
+        const closedForGood = socket.clientKind === 'android' || reason === 'client namespace disconnect';
+        const graceMs = closedForGood ? APP_CLOSED_GRACE_MS : ROOM_RECONNECT_GRACE_MS;
         const uname = socket.username;
         const timer = setTimeout(() => {
           pendingDisconnects.delete(userId);
@@ -819,7 +827,7 @@ export function registerSocketHandlers(io) {
           for (const fid of friendIdsOf(userId)) {
             io.to(`user:${fid}`).emit('friend:status', { userId, status: 'offline', online: false });
           }
-        }, ROOM_RECONNECT_GRACE_MS);
+        }, graceMs);
         timer.unref?.();
         pendingDisconnects.set(userId, { rooms: roomSet, username: uname, timer });
       } else {

@@ -1178,7 +1178,7 @@ class AppState extends ChangeNotifier {
       api.baseUrl,
       sio.OptionBuilder()
           .setTransports(['websocket', 'polling'])
-          .setAuth({'token': token})
+          .setAuth({'token': token, 'client': 'android'})
           .enableReconnection()
           .setReconnectionAttempts(999999)
           .setReconnectionDelay(1000)

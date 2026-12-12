@@ -383,6 +383,12 @@ function connectSocket() {
     reconnectionDelayMax: 5000,
   });
   State.socket = socket;
+  // Closing the tab or window ends the session: say goodbye so the server can take this person
+  // out of their rooms soon (a refresh reconnects within the grace period and is unaffected).
+  if (!window.__mikPageHide) {
+    window.__mikPageHide = true;
+    window.addEventListener('pagehide', (e) => { if (!e.persisted) try { State.socket?.disconnect(); } catch {} });
+  }
   let hasConnectedOnce = false;
   socket.on('connect', () => {
     if (hasConnectedOnce) rejoinOpenRooms();
