@@ -1919,7 +1919,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     ('🎲', 'Dice', 'Type /dice <bet> to start. Players join (!j) and roll 2d6 (!r) — highest total wins the pot.'),
     ('👑', 'Teen Patti', 'Type /teenpatti <bet> for a 3-card poker showdown with See, Bet, Raise, Show & Pack controls.'),
     ('🏏', 'Cricket', 'Type /cricket <bet> for a 1-Over (6 balls) challenge. Use !bat to swing for 1–6 runs and dodge wickets!'),
-    ('🐤', 'Flappy Run', 'Type /flappy, pick your bet, then tap to flap through the pipes. Highest score wins the pot!'),
+    ('🐤', 'Flappy Run', 'Type /flappy <bet> (you set the bet, everyone joins at it), then tap to flap through the pipes. Highest score wins the pot!'),
   ];
 
   static const _cmds = [
@@ -1929,7 +1929,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     ('/dice <bet>', 'Start a Dice game (!j join, !r roll)'),
     ('/teenpatti <bet>', 'Start a Teen Patti 3-card showdown'),
     ('/cricket <bet>', 'Start a 1-Over Cricket match (!j join, !bat swing)'),
-    ('/flappy', 'Start Flappy Run — choose a bet in the panel, highest score wins'),
+    ('/flappy <bet>', 'Start Flappy Run — everyone joins at your bet, highest score wins'),
     ('/royalebattle', 'Launch the 24/7 Game Arena'),
     ('/me <action>', 'Send a styled emote action line'),
     ('/kick / /mute / /lock', 'Room moderation commands for Room Admin & Mods'),

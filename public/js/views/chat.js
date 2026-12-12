@@ -19,7 +19,7 @@ const QUICK_GAMES = [
   { icon: '🎲', name: 'Dice', cmd: '/dice', needsBet: true, desc: 'Highest 2d6 roll wins pot' },
   { icon: '👑', name: 'Teen Patti', cmd: '/teenpatti', needsBet: true, desc: '3-card poker showdown' },
   { icon: '🏏', name: 'Cricket', cmd: '/cricket', needsBet: true, desc: '1-Over (6 balls) bat vs bat' },
-  { icon: '🐤', name: 'Flappy Run', cmd: '/flappy', needsBet: false, desc: 'Fly the pipes — top score takes the pot' },
+  { icon: '🐤', name: 'Flappy Run', cmd: '/flappy', needsBet: true, desc: 'Starter sets the bet — top score takes the pot' },
 ];
 
 // roomId -> { room, root, messagesEl, ... }

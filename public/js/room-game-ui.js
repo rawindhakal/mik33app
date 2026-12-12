@@ -980,39 +980,23 @@ export function createGamePanelController(view, sendRawCmd) {
     // ---- Betting: choose your bet first, then join -------------------------
     if (g.state === 'betting') {
       destroyFlappy();
-      const chips = [100, 500, 1000, 5000, 10000];
-      const amt = Math.max(g.minBet || 100, Math.min(g.maxBet || 100000, uiState.flappyChip));
+      const bet = g.bet || 500;
       host.innerHTML = `
         <div class="mx-game-shell">
           ${header('Bets open', 'open')}
           <div class="fl-lobby">
-            <div class="fl-hero">🐤<div><b>Fly the same pipes as everyone</b><span>Highest score takes the pot. Tap or press Space to flap.</span></div></div>
-            <div class="rb-sec-label">Choose your bet first</div>
-            <div class="rb-chips-row">
-              ${chips.map((v) => `<button class="rb-chip ${amt === v ? 'active' : ''}" data-fchip="${v}">${fmtK(v)}</button>`).join('')}
-              <button class="rb-chip rb-chip-custom ${chips.includes(amt) ? '' : 'active'}" data-fchip-custom>${chips.includes(amt) ? 'Custom' : fmtK(amt)}</button>
-            </div>
-            <button class="rb-place-btn ${me ? '' : 'ready'}" data-fjoin ${me ? 'disabled' : ''}>${me ? `Joined ✓ — ${fmtK(me.bet)} in` : `🐤 Join with ${amt.toLocaleString()}`}</button>
+            <div class="fl-hero">🐤<div><b>Everyone plays for ${fmtK(bet)}</b><span>Highest score takes the pot. Tap or press Space to flap.</span></div></div>
+            <button class="rb-place-btn ${me ? '' : 'ready'}" data-fjoin ${me ? 'disabled' : ''}>${me ? `Joined ✓ — ${fmtK(me.bet)} in` : `🐤 Join for ${bet.toLocaleString()}`}</button>
             <div class="fl-players">
-              ${(g.players || []).length
-                ? (g.players || []).map((p) => `<span class="rb-lb-pill ${p.id === State.me.id ? 'mine' : ''}"><b>${esc(p.name)}</b> ${fmtK(p.bet)}</span>`).join('')
-                : '<span class="rb-lb-empty">Nobody is in yet — be first!</span>'}
+              ${(g.players || []).map((p) => `<span class="rb-lb-pill ${p.id === State.me.id ? 'mine' : ''}"><b>${esc(p.name)}</b> ${fmtK(p.bet)}</span>`).join('')}
             </div>
             <div class="rb-footnote">Needs 2+ flyers · winner takes the pot (house fee applies)</div>
           </div>
         </div>`;
       $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
       $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
-      $$('[data-fchip]', host).forEach((b) => (b.onclick = () => { uiState.flappyChip = Number(b.dataset.fchip); render(); }));
-      $('[data-fchip-custom]', host).onclick = () => {
-        const raw = String(prompt(`Custom bet (${g.minBet || 100} – ${(g.maxBet || 100000).toLocaleString()}, e.g. 250, 2k):`, String(amt)) || '').trim().toLowerCase().replace(/,/g, '');
-        const m = raw.match(/^(\d+(?:\.\d+)?)([km])?$/);
-        const val = m ? Math.floor(Number(m[1]) * (m[2] === 'm' ? 1_000_000 : m[2] === 'k' ? 1_000 : 1)) : 0;
-        if (val >= (g.minBet || 100) && val <= (g.maxBet || 100000)) { uiState.flappyChip = val; render(); }
-        else if (raw) toast(`Enter between ${g.minBet || 100} and ${(g.maxBet || 100000).toLocaleString()} coins`, 'err');
-      };
       const joinBtn = $('[data-fjoin]', host);
-      if (joinBtn && !me) joinBtn.onclick = () => sendCmd(`!fbet ${amt}`);
+      if (joinBtn && !me) joinBtn.onclick = () => sendCmd('!fjoin');
       return;
     }
 
