@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.29",
-  "buildNumber": 29,
+  "version": "1.0.0-beta.30",
+  "buildNumber": 30,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-11T16:37:23.910Z",
-  "notes": "Swipe gestures between Home, Rooms, Chats, Wallet and Me; swipe right in a chat to go back; bot replies to personal commands are private; new room commands (/users /mods /rules /rank /top /rich /seen /time /report); Game Arena max bid 500,000; admin panel for Platform Admin and Super Admin only",
-  "apkFilename": "mig33-v1.0.0-beta.29.apk",
+  "releasedAt": "2026-12-12T03:51:13.768Z",
+  "notes": "Typed game commands (!d, !bat, !j) are visible only to you; repeat taps say already joined / already drawn and Android buttons lock; LowCard removes knocked-out players and their cards; rooms show only messages from while you were inside (fresh on entry, cleared on exit)",
+  "apkFilename": "mig33-v1.0.0-beta.30.apk",
   "apkSize": 64866331,
-  "apkSha256": "63d831a29d8e7a8520ce6aaf271c34c2c2334adc00fcdf22521cc1d1e7c08882"
+  "apkSha256": "52e254f427786c8fdc3034f8869f5366c5fb0df749ea93c6a78f00f88e43e594"
 }

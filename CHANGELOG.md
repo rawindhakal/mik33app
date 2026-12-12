@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.30 (build 30) — 2026-12-12
+
+Typed game commands (!d, !bat, !j) are visible only to you; repeat taps say already joined / already drawn and Android buttons lock; LowCard removes knocked-out players and their cards; rooms show only messages from while you were inside (fresh on entry, cleared on exit)
+
 ## v1.0.0-beta.29 (build 29) — 2026-12-11
 
 Swipe gestures between Home, Rooms, Chats, Wallet and Me; swipe right in a chat to go back; bot replies to personal commands are private; new room commands (/users /mods /rules /rank /top /rich /seen /time /report); Game Arena max bid 500,000; admin panel for Platform Admin and Super Admin only
