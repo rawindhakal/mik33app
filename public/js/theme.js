@@ -22,9 +22,9 @@ let mediaQuery = null;
 export function getThemePref() {
   try {
     const v = localStorage.getItem(KEY);
-    return VALID.has(v) ? v : 'light';
+    return VALID.has(v) ? v : 'auto';
   } catch {
-    return 'light';
+    return 'auto';
   }
 }
 
@@ -78,7 +78,7 @@ export function applyTheme(pref = getThemePref()) {
   root.style.setProperty('--accent-soft', accent.soft);
   root.style.setProperty('--brand', accent.hex);
   root.style.setProperty('--brand-dark', accent.dark);
-  root.style.fontSize = `${scale}%`;
+  root.style.setProperty('--ui-scale', String(scale / 100));
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', resolved === 'dark' ? '#131824' : accent.hex);

@@ -265,12 +265,12 @@ class MigPalette {
     }
     return const MigPalette._(
       isDark: false,
-      bg: Color(0xFFF4F6FA),
+      bg: Color(0xFFEAF1FB),
       card: Color(0xFFFFFFFF),
-      raised: Color(0xFFEEF1F7),
+      raised: Color(0xFFE9F0FB),
       ink: Color(0xFF101828),
       muted: Color(0xFF667085),
-      border: Color(0xFFE6EAF1),
+      border: Color(0xFFDBE5F3),
       capsule: Color(0xFFFFFFFF),
     );
   }
@@ -287,7 +287,7 @@ ThemeData buildMigLightTheme() {
       secondary: MigColors.orange,
       surface: MigColors.white,
     ),
-    scaffoldBackgroundColor: const Color(0xFFF4F6FA),
+    scaffoldBackgroundColor: const Color(0xFFEAF1FB),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,

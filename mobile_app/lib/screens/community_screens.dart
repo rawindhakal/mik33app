@@ -1411,7 +1411,6 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
       builder: (_, _) {
         final pal = MigPalette.of(context);
         final acc = MigAccent.of(widget.app.accentKey);
-        final isDark = pal.isDark;
 
         Widget sw(String k, String ic, Color bg, String t, String s) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1555,21 +1554,48 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                 ),
                                 Divider(height: 1, color: pal.border),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                  child: Row(
+                                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      _icBox('🌙', const Color(0xFFEDE9FE)),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                          Text('Night View', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: pal.ink)),
-                                          Text('Use darker, lower-glare colors', style: TextStyle(fontSize: 12, color: pal.muted)),
-                                        ]),
+                                      Text('Theme', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: pal.ink)),
+                                      const SizedBox(height: 8),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: SegmentedButton<ThemeMode>(
+                                          showSelectedIcon: false,
+                                          segments: const [
+                                            ButtonSegment(value: ThemeMode.light, label: Text('☀️ Light')),
+                                            ButtonSegment(value: ThemeMode.dark, label: Text('🌙 Night')),
+                                            ButtonSegment(value: ThemeMode.system, label: Text('🔄 Auto')),
+                                          ],
+                                          selected: {widget.app.themeMode},
+                                          onSelectionChanged: (v) => widget.app.setThemeMode(v.first),
+                                        ),
                                       ),
-                                      Switch(
-                                        value: isDark,
-                                        activeTrackColor: acc.primary,
-                                        onChanged: (v) => widget.app.setThemeMode(v ? ThemeMode.dark : ThemeMode.light),
+                                    ],
+                                  ),
+                                ),
+                                Divider(height: 1, color: pal.border),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Text size', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: pal.ink)),
+                                      const SizedBox(height: 8),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: SegmentedButton<double>(
+                                          showSelectedIcon: false,
+                                          segments: const [
+                                            ButtonSegment(value: 0.9, label: Text('Small')),
+                                            ButtonSegment(value: 1.0, label: Text('Normal')),
+                                            ButtonSegment(value: 1.12, label: Text('Large')),
+                                          ],
+                                          selected: {widget.app.textScale <= 0.95 ? 0.9 : widget.app.textScale >= 1.06 ? 1.12 : 1.0},
+                                          onSelectionChanged: (v) => widget.app.setTextScale(v.first),
+                                        ),
                                       ),
                                     ],
                                   ),
