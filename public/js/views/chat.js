@@ -19,6 +19,7 @@ const QUICK_GAMES = [
   { icon: '🎲', name: 'Dice', cmd: '/dice', needsBet: true, desc: 'Highest 2d6 roll wins pot' },
   { icon: '👑', name: 'Teen Patti', cmd: '/teenpatti', needsBet: true, desc: '3-card poker showdown' },
   { icon: '🏏', name: 'Cricket', cmd: '/cricket', needsBet: true, desc: '1-Over (6 balls) bat vs bat' },
+  { icon: '🐤', name: 'Flappy Run', cmd: '/flappy', needsBet: false, desc: 'Fly the pipes — top score takes the pot' },
 ];
 
 // roomId -> { room, root, messagesEl, ... }
@@ -228,7 +229,7 @@ export function mountRoomView(root, room) {
   const peerRole = info.peerRole || room.peerRole || 'user';
 
   const filterToggleHtml = dm ? '' : `
-    <div class="mx-filter-seg" title="Filter game bot messages">
+    <div class="mx-filter-seg hidden" data-gfilter-seg title="Filter game bot messages">
       <button class="${gameChatFilter === 'all' ? 'active' : ''}" data-gfilter="all">All</button>
       <button class="${gameChatFilter === 'results' ? 'active' : ''}" data-gfilter="results">Results</button>
     </div>`;

@@ -13,7 +13,7 @@ import { handleEmote } from './emotes.js';
 import { handleGift } from './gifts.js';
 import { handleDiceCommand } from './dice.js';
 import { handleCricketCommand } from './cricket.js';
-import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames } from './games.js';
+import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames, flappyReport } from './games.js';
 import { handleRoomCommand } from './roomcmd.js';
 import { botSay, botWhisper } from './bot.js';
 import { moderate } from './moderation.js';
@@ -482,6 +482,15 @@ export function registerSocketHandlers(io) {
       socket.emit('room:game', { roomId: rid, game: liveGame || null });
     });
 
+    // Flappy Run: a flyer's live score and crash report (the course itself runs on their device).
+    socket.on('flappy:score', ({ roomId, score, dead } = {}) => {
+      const rid = Number(roomId);
+      if (!rid || !socket.roomIds.has(rid) || !allowSocketEvent(socket.id, 'flappy', 40, 10000)) return;
+      touchRoom(userId, rid);
+      const u = getUserById(userId);
+      if (u) flappyReport(rid, u, { score, dead: !!dead });
+    });
+
     // Taps and typing inside a room count as activity, so reading along is not "idle".
     socket.on('room:active', ({ roomId } = {}) => {
       const rid = Number(roomId);
@@ -548,6 +557,7 @@ export function registerSocketHandlers(io) {
         '!start', '/start', '!j', '!join', '!d', '!draw', '!stop', '!end', '!dice', '!dj',
         '!cricket', '!bat', '!hit', '!b',
         '!see', '!bet', '!bt', '!raise', '!pack', '!fold', '!show', '!games',
+        '/flappy', '/flappyrun', '!fbet', '!fjoin',
       ];
 
       // Consumed commands (not shown publicly in chat): gifts, room management, emotes, Game Arena restrictions/bets.

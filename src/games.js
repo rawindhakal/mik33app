@@ -18,9 +18,10 @@ import {
   getRoyaleControl,
   setRoyaleControl,
   ensureRoyaleBattleRunning,
+  flappyReport,
 } from './games-suite.js';
 
-export { GAME_CATALOG, emitRoomGame, emitRoomFx, getRoyaleControl, setRoyaleControl };
+export { GAME_CATALOG, emitRoomGame, emitRoomFx, getRoyaleControl, setRoyaleControl, flappyReport };
 
 const activeGame = new Map(); // roomId -> 'lowcard' | 'dice' | 'teenpatti' | 'cricket' | 'royalebattle'
 
@@ -76,7 +77,7 @@ export function handleGameControl({ roomId, user, text }) {
     return true;
   }
 
-  if (cmd === '/royalebattle' || cmd === '/gamearena' || cmd === '/teenpatti') {
+  if (cmd === '/royalebattle' || cmd === '/gamearena' || cmd === '/teenpatti' || cmd === '/flappy' || cmd === '/flappyrun') {
     if (g) {
       if ((cmd === '/royalebattle' || cmd === '/gamearena') && g === 'royalebattle') {
         const live = getRoomGameState(roomId);
@@ -87,7 +88,7 @@ export function handleGameControl({ roomId, user, text }) {
       return true;
     }
     const ok = startSuiteGame({ roomId, user, cmd, args, onClear: (rid) => activeGame.delete(rid) });
-    if (ok) activeGame.set(roomId, cmd === '/teenpatti' ? 'teenpatti' : 'royalebattle');
+    if (ok) activeGame.set(roomId, cmd === '/teenpatti' ? 'teenpatti' : (cmd === '/flappy' || cmd === '/flappyrun') ? 'flappyrun' : 'royalebattle');
     return true;
   }
 

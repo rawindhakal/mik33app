@@ -885,7 +885,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final showWelcome = !room.isDm;
     // Game Arena card reveal takes over most of the screen.
     final revealing = widget.session.gameState?['type'] == 'royalebattle' && widget.session.gameState?['state'] == 'reveal';
-    final maxGameH = MediaQuery.sizeOf(context).height * (revealing ? 0.43 : 0.48);
+    final flappyRun = widget.session.gameState?['type'] == 'flappyrun' && widget.session.gameState?['state'] == 'playing';
+    final maxGameH = MediaQuery.sizeOf(context).height * (flappyRun ? 0.72 : revealing ? 0.43 : 0.48);
     final canDeleteRoom = !room.isSystem &&
         !room.isDm &&
         (room.ownerId == widget.app.me?.id || (widget.app.me?.unlocks['isAdmin'] == true));
@@ -971,8 +972,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   if (!room.isDm) ...[
-                    _filterToggle(pal),
-                    const SizedBox(width: 4),
+                    // The All / Results switch only matters while a game is running here.
+                    if (s.gameState != null) ...[
+                      _filterToggle(pal),
+                      const SizedBox(width: 4),
+                    ],
                     _circleHeaderBtn(
                       icon: 'gift',
                       pal: pal,

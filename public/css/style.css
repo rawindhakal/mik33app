@@ -4989,3 +4989,28 @@ html[data-theme="dark"] {
 /* The colon after a username always shares the username's colour */
 .mx-messages .msg-colon.uname { cursor: default; text-decoration: none; }
 .mx-messages .msg-colon.uname:hover { text-decoration: none; }
+
+
+/* ---- Flappy Run ---------------------------------------------------------- */
+.fl-lobby { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
+.fl-hero { display: flex; align-items: center; gap: 10px; font-size: 34px; background: linear-gradient(135deg, #0ea5e9, #22c55e); border-radius: 16px; padding: 10px 14px; color: #fff; }
+.fl-hero b { display: block; font-size: 14px; font-weight: 900; }
+.fl-hero span { display: block; font-size: 11.5px; font-weight: 600; opacity: .92; }
+.fl-players { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.fl-stage { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fl-canvas {
+  display: block; height: min(44vh, 380px); aspect-ratio: 3 / 4; max-width: 100%;
+  border-radius: 18px; border: 2px solid rgba(255,255,255,.55); box-shadow: 0 8px 26px rgba(14,165,233,.35);
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; background: #4cc3e8;
+}
+.fl-spectate { width: 100%; text-align: center; padding: 18px 10px; border-radius: 14px; background: rgba(148,163,184,.14); color: #e2e8f0; font-weight: 800; font-size: 13px; }
+.fl-board { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.fl-row { display: grid; grid-template-columns: 20px minmax(60px, 110px) 1fr 52px; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #e2e8f0; padding: 4px 8px; border-radius: 10px; background: rgba(148,163,184,.12); }
+.fl-row.me { background: rgba(244,91,105,.2); outline: 1px solid rgba(244,91,105,.55); }
+.fl-row.dead { opacity: .62; }
+.fl-rank { color: #94a3b8; font-weight: 900; }
+.fl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-bar { height: 8px; border-radius: 99px; background: rgba(148,163,184,.25); overflow: hidden; }
+.fl-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #22c55e, #fde047); transition: width .5s ease; }
+.fl-score { text-align: right; color: #fff; font-weight: 900; }
+.fl-winner { text-align: center; font-size: 14px; font-weight: 800; color: #fde047; padding: 6px 4px; }

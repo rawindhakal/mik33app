@@ -14,6 +14,7 @@ export const GAME_CATALOG = [
   { id: 'dice',         name: 'Dice',       icon: '🎲', cmd: '/dice',       desc: '2d6 roll-off — highest roll wins the pot!' },
   { id: 'teenpatti',    name: 'Teen Patti', icon: '👑', cmd: '/teenpatti',  desc: 'Classic 3-card poker — Bet, Raise, See, Pack, or Show!' },
   { id: 'cricket',      name: 'Cricket',    icon: '🏏', cmd: '/cricket',    desc: '1-Over (6-Ball) multiplayer cricket — score boundaries & top the innings!' },
+  { id: 'flappyrun',    name: 'Flappy Run', icon: '🐤', cmd: '/flappy',     desc: 'Everyone flies the same course — the highest score takes the pot!' },
   { id: 'royalebattle', name: 'Game Arena', icon: '⚔️', cmd: '/gamearena',  desc: 'Red vs Blue 3-card showdown + Jutt, Color, Run, Double Run & Tirel bets!' },
 ];
 
@@ -54,6 +55,7 @@ export function getSuiteGamePayload(roomId) {
   if (!g) return null;
   if (g.type === 'royalebattle') return buildRoyalePayload(g);
   if (g.type === 'teenpatti') return buildTpPayload(g);
+  if (g.type === 'flappyrun') return buildFlappyPayload(g);
   return null;
 }
 
@@ -76,6 +78,8 @@ function clearSuite(roomId, onClear) {
   if (g?.timer) clearTimeout(g.timer);
   if (g?.revealMsgTimer) clearTimeout(g.revealMsgTimer);
   if (g?.syncInterval) clearInterval(g.syncInterval);
+  if (g?.watchdog) clearInterval(g.watchdog);
+  if (g?.pushTimer) clearTimeout(g.pushTimer);
   suiteGames.delete(roomId);
   onClear?.(roomId);
   emitRoomGame(roomId, null);
@@ -851,11 +855,168 @@ function finishTeenPatti(g) {
   clearSuite(g.roomId, g.onClear);
 }
 
+
+// ============================================================================
+// FLAPPY RUN — pick a bet, then every player flies the SAME pipe course at the
+// same moment; the highest score takes the pot. The course is generated from a
+// seed on every device (see FLAPPY in public/js/flappy-game.js and the Dart copy),
+// clients report their score as they go, and the server caps what is believable.
+// ============================================================================
+const FLAPPY_MIN_BET = 100;
+const FLAPPY_MAX_BET = 100_000;
+const FLAPPY_BET_MS = 25000;
+const FLAPPY_COUNTDOWN_MS = 4000;
+const FLAPPY_HARD_CAP_MS = 120000;
+const FLAPPY_SILENCE_MS = 9000;
+const FLAPPY_RESULT_MS = 9000;
+// Pipe k reaches the bird at (FIRST_MS + k * INTERVAL_MS) after the run starts.
+const FLAPPY_FIRST_MS = 2400;
+const FLAPPY_INTERVAL_MS = 1400;
+
+const flappyMaxScore = (elapsedMs) => (elapsedMs + 1500 < FLAPPY_FIRST_MS ? 0 : Math.floor((elapsedMs + 1500 - FLAPPY_FIRST_MS) / FLAPPY_INTERVAL_MS) + 1);
+
+function flappyRanking(g) {
+  return [...g.players].sort((a, b) => (b.score - a.score) || ((a.scoreAt || 1e15) - (b.scoreAt || 1e15)));
+}
+
+function buildFlappyPayload(g) {
+  const now = Date.now();
+  const startsInMs = g.startAt ? g.startAt - now : null;
+  const ranked = flappyRanking(g);
+  return {
+    type: 'flappyrun', label: 'Flappy Run', icon: '🐤', roomId: g.roomId,
+    state: g.state, round: g.round || 1,
+    pot: g.pot, minBet: FLAPPY_MIN_BET, maxBet: FLAPPY_MAX_BET,
+    endsAt: g.endsAt, serverNow: now, remainingMs: Math.max(0, (g.endsAt || now) - now),
+    phaseDurationMs: g.phaseMs || FLAPPY_BET_MS,
+    seed: g.seed, startsInMs, elapsedMs: g.startAt ? Math.max(0, now - g.startAt) : 0,
+    players: ranked.map((p, i) => ({ id: p.id, name: p.name, bet: p.bet, score: p.score, dead: !!p.dead, rank: i + 1 })),
+    result: g.result || null,
+  };
+}
+
+function pushFlappy(g) {
+  if (suiteGames.get(g.roomId) !== g) return;
+  g.lastPush = Date.now();
+  emitRoomGame(g.roomId, buildFlappyPayload(g));
+}
+
+// At most one live-score broadcast every 600 ms so a busy table stays light.
+function pushFlappySoon(g) {
+  if (g.pushTimer || suiteGames.get(g.roomId) !== g) return;
+  const wait = Math.max(0, 600 - (Date.now() - (g.lastPush || 0)));
+  g.pushTimer = setTimeout(() => { g.pushTimer = null; pushFlappy(g); }, wait);
+}
+
+function startFlappyRun(roomId, user, onClear) {
+  if (suiteGames.get(roomId)) { botWhisper(roomId, user.id, `⚠️ A game is already running here.`); return false; }
+  const g = {
+    type: 'flappyrun', label: 'Flappy Run', icon: '🐤', roomId, round: 1,
+    state: 'betting', pot: 0, bets: [], players: [], starterId: user.id, onClear,
+    phaseMs: FLAPPY_BET_MS, endsAt: Date.now() + FLAPPY_BET_MS, seed: 0, startAt: 0, timer: null,
+  };
+  suiteGames.set(roomId, g);
+  botSay(roomId, `🐤 *Flappy Run* is open, started by ${user.username}! Pick your bet in the game panel (${FLAPPY_BET_MS / 1000}s) — highest score takes the pot!`, { gameTag: 'activity' });
+  emitRoomGame(roomId, buildFlappyPayload(g));
+  g.timer = setTimeout(() => beginFlappyRun(g), FLAPPY_BET_MS);
+  return true;
+}
+
+function joinFlappy(g, user, rawAmt) {
+  if (g.players.some((p) => p.id === user.id)) { botWhisper(g.roomId, user.id, `✅ You've already joined with ${g.players.find((p) => p.id === user.id).bet.toLocaleString()}.`); return; }
+  if (g.state !== 'betting') { botWhisper(g.roomId, user.id, `⏳ This run has already started — join the next one.`); return; }
+  const amt = parseBetAmount(rawAmt);
+  if (!amt) { botWhisper(g.roomId, user.id, `⚠️ Pick a bet first: !fbet 500 (min ${FLAPPY_MIN_BET}, max ${FLAPPY_MAX_BET.toLocaleString()}).`); return; }
+  if (amt < FLAPPY_MIN_BET) { botWhisper(g.roomId, user.id, `⚠️ Minimum bet is ${FLAPPY_MIN_BET} coins.`); return; }
+  if (amt > FLAPPY_MAX_BET) { botWhisper(g.roomId, user.id, `⚠️ Maximum bet is ${FLAPPY_MAX_BET.toLocaleString()} coins.`); return; }
+  if (getCredit(user.id) < amt) { botWhisper(g.roomId, user.id, `❌ You need ${amt.toLocaleString()} migCredit for that bet.`); return; }
+  addCredit(user.id, -amt, 'flappy bet');
+  g.pot += amt;
+  g.bets.push({ userId: user.id, amt, name: user.username });
+  g.players.push({ id: user.id, name: user.username, bet: amt, score: 0, dead: false, scoreAt: 0, lastReport: 0 });
+  botSay(g.roomId, `🐤 ${user.username} is in with *${amt.toLocaleString()}* — pot ${g.pot.toLocaleString()}`, { gameTag: 'activity' });
+  pushFlappy(g);
+}
+
+function beginFlappyRun(g) {
+  if (suiteGames.get(g.roomId) !== g || g.state !== 'betting') return;
+  clearTimeout(g.timer);
+  if (g.players.length < 2) {
+    for (const b of g.bets) addCredit(b.userId, b.amt, 'flappy refund');
+    botSay(g.roomId, `😴 Flappy Run needs at least 2 players. Bets refunded.`);
+    return clearSuite(g.roomId, g.onClear);
+  }
+  g.state = 'playing';
+  g.seed = 1 + Math.floor(Math.random() * 2_000_000_000);
+  g.startAt = Date.now() + FLAPPY_COUNTDOWN_MS;
+  g.phaseMs = FLAPPY_COUNTDOWN_MS + FLAPPY_HARD_CAP_MS;
+  g.endsAt = g.startAt + FLAPPY_HARD_CAP_MS;
+  botSay(g.roomId, `🐤 *Flappy Run* — ${g.players.length} flyers, pot *${g.pot.toLocaleString()}*! Take off in ${FLAPPY_COUNTDOWN_MS / 1000}s — tap to flap!`, { gameTag: 'activity' });
+  pushFlappy(g);
+  g.timer = setTimeout(() => finishFlappy(g), FLAPPY_COUNTDOWN_MS + FLAPPY_HARD_CAP_MS);
+  g.watchdog = setInterval(() => {
+    if (suiteGames.get(g.roomId) !== g) return clearInterval(g.watchdog);
+    const now = Date.now();
+    let changed = false;
+    for (const p of g.players) {
+      // A flyer who stops reporting (closed the app, lost signal) is out.
+      if (!p.dead && now - Math.max(p.lastReport || 0, g.startAt) > FLAPPY_SILENCE_MS) { p.dead = true; changed = true; }
+    }
+    if (changed) {
+      if (g.players.every((p) => p.dead)) return finishFlappy(g);
+      pushFlappy(g);
+    }
+  }, 2000);
+}
+
+/** A flyer's live report from the game screen: current score and whether they crashed. */
+export function flappyReport(roomId, user, { score, dead } = {}) {
+  const g = suiteGames.get(roomId);
+  if (!g || g.type !== 'flappyrun' || g.state !== 'playing') return;
+  const p = g.players.find((x) => x.id === user.id);
+  if (!p || p.dead) return;
+  const now = Date.now();
+  const elapsed = now - g.startAt;
+  if (elapsed < 0) return;
+  const cap = flappyMaxScore(elapsed);
+  const next = Math.max(p.score, Math.min(cap, Math.max(0, Math.floor(Number(score) || 0))));
+  if (next > p.score) { p.score = next; p.scoreAt = now; }
+  p.lastReport = now;
+  if (dead) p.dead = true;
+  if (g.players.every((x) => x.dead)) return finishFlappy(g);
+  pushFlappySoon(g);
+}
+
+function finishFlappy(g) {
+  if (suiteGames.get(g.roomId) !== g || g.state === 'result') return;
+  clearTimeout(g.timer);
+  clearInterval(g.watchdog);
+  clearTimeout(g.pushTimer);
+  const ranked = flappyRanking(g);
+  const top = ranked[0];
+  const { take, fee } = takeCommission(g.pot);
+  addCredit(top.id, take, 'flappy win');
+  awardXp(top.id, 15, 'Flappy Run win');
+  for (const p of g.players) {
+    recordGameStat(p.id, 'flappyrun', p.id === top.id, p.id === top.id ? take : 0);
+    addRoomPoints(g.roomId, p.id, p.id === top.id);
+  }
+  g.state = 'result';
+  g.result = { winnerId: top.id, winnerName: top.name, score: top.score, won: take };
+  g.phaseMs = FLAPPY_RESULT_MS;
+  g.endsAt = Date.now() + FLAPPY_RESULT_MS;
+  const board = ranked.slice(0, 5).map((p, i) => `${i + 1}. ${p.name} — ${p.score}`).join(' · ');
+  botSay(g.roomId, `🐤 *Flappy Run result* — ${board}\n🏆 *${top.name}* wins *${take.toLocaleString()}* with a score of ${top.score}!${fee ? ` (house: ${fee.toLocaleString()})` : ''}`, { gameTag: 'result' });
+  pushFlappy(g);
+  g.timer = setTimeout(() => clearSuite(g.roomId, g.onClear), FLAPPY_RESULT_MS);
+}
+
 // --- Public entrypoints -----------------------------------------------------
 export function startSuiteGame({ roomId, user, cmd, args, onClear }) {
   const bet = Number(args[0]);
   if (cmd === '/royalebattle' || cmd === '/gamearena') return startRoyaleBattle(roomId, user, onClear);
   if (cmd === '/teenpatti') return startTeenPatti(roomId, user, bet, onClear);
+  if (cmd === '/flappy' || cmd === '/flappyrun') return startFlappyRun(roomId, user, onClear);
   return false;
 }
 
@@ -864,7 +1025,12 @@ export function handleSuiteAction({ roomId, user, cmd, args }) {
   if (!g) return false;
   if (cmd === '!j' || cmd === '!join') {
     if (g.type === 'teenpatti') { joinTeenPatti(g, user); return true; }
+    if (g.type === 'flappyrun') { joinFlappy(g, user, args[0]); return true; }
     return false;
+  }
+  if (g.type === 'flappyrun' && ['!fbet', '!fjoin', '!j', '!join', '!bet'].includes(cmd)) {
+    joinFlappy(g, user, args[0]);
+    return true;
   }
   if ((cmd === '!bet' || cmd === '!bt') && g.type === 'royalebattle') {
     betRoyale(g, user, args[0], args[1]);
@@ -901,7 +1067,7 @@ export function stopSuiteGame(roomId, user, force = false) {
   }
   if (g.state === 'joining' && Array.isArray(g.players)) {
     for (const p of g.players) addCredit(p.id, g.boot || 0, `${g.type} refund`);
-  } else if (g.state === 'betting' && Array.isArray(g.bets)) {
+  } else if ((g.state === 'betting' || (g.type === 'flappyrun' && g.state === 'playing')) && Array.isArray(g.bets)) {
     for (const b of g.bets) addCredit(b.userId, b.amt, `${g.type} refund`);
   }
   botSay(roomId, `🛑 *${g.label}* stopped.`);

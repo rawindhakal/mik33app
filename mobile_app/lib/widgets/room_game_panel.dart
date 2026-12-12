@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/fx.dart';
 import '../core/theme.dart';
+import 'flappy_game.dart';
 
 /// Exact MigX palette constants measured from migxapp.com (adaptive via MigPalette)
 class _Mx {
@@ -382,6 +383,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   // custom bet), which used to throw the chosen chip and option away.
   static int _rbChip = 500;
   static String? _rbSelected;
+  static int _flChip = 500;
   bool get _isCustomChip => !_chips.any((c) => c.$1 == _rbChip);
   String? _lastTapOpt;
   DateTime _lastTapAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -565,6 +567,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     if (type == 'dice') return _buildDice(secs, compact);
     if (type == 'teenpatti') return _buildTeenPatti(secs, compact);
     if (type == 'cricket') return _buildCricket(secs, compact);
+    if (type == 'flappyrun') return _buildFlappy(secs, compact);
     return const SizedBox.shrink();
   }
 
@@ -577,6 +580,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     required String meta,
     bool pillGold = false,
     bool showStop = true,
+    bool showCollapse = true,
     VoidCallback? onMenuTap,
   }) {
     return Container(
@@ -624,7 +628,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             _circleIc(Icons.more_horiz_rounded, pal, onMenuTap),
             const SizedBox(width: 3),
           ],
-          _circleIc(Icons.keyboard_arrow_down_rounded, pal, widget.onToggleCollapse),
+          if (showCollapse) _circleIc(Icons.keyboard_arrow_down_rounded, pal, widget.onToggleCollapse),
           if (showStop && widget.canStop) ...[
             const SizedBox(width: 3),
             _circleIc(Icons.close_rounded, pal, () => widget.onCommand('!stop')),
@@ -1888,6 +1892,286 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+
+  // --- 6. FLAPPY RUN: pick a bet, then everyone flies the same course ---------
+  Future<void> _promptFlappyChip(int minB, int maxB) async {
+    final ctl = TextEditingController(text: _flChip.toString());
+    String? error;
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
+        void submit() {
+          final raw = ctl.text.trim().toLowerCase().replaceAll(',', '');
+          final m = RegExp(r'^(\d+(?:\.\d+)?)([km])?$').firstMatch(raw);
+          final n = m == null ? null : (double.parse(m.group(1)!) * (m.group(2) == 'm' ? 1000000 : m.group(2) == 'k' ? 1000 : 1)).floor();
+          if (n == null || n < minB || n > maxB) {
+            setLocal(() => error = 'Enter $minB – $maxB (e.g. 250, 2k)');
+            return;
+          }
+          Navigator.pop(ctx, n);
+        }
+
+        return AlertDialog(
+          title: Text('Custom Bet ($minB – $maxB)'),
+          content: TextField(
+            controller: ctl,
+            autofocus: true,
+            keyboardType: TextInputType.visiblePassword,
+            decoration: InputDecoration(hintText: 'e.g. 250, 2k', errorText: error),
+            onSubmitted: (_) => submit(),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(onPressed: submit, child: const Text('Set bet')),
+          ],
+        );
+      }),
+    );
+    if (v != null) {
+      _flChip = v;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Widget _flBoard(MigPalette pal, List<Map<String, dynamic>> players, {int maxRows = 8}) {
+    final top = players.fold<int>(1, (m, p) => math.max(m, (p['score'] is num) ? (p['score'] as num).toInt() : 0));
+    final rows = players.take(maxRows).toList();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < rows.length; i++)
+          Builder(builder: (_) {
+            final p = rows[i];
+            final sc = (p['score'] is num) ? (p['score'] as num).toInt() : 0;
+            final mine = p['id'] == widget.selfUserId;
+            final dead = p['dead'] == true;
+            return Opacity(
+              opacity: dead ? 0.62 : 1,
+              child: Container(
+                margin: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: mine ? const Color(0x33F45B69) : const Color(0x1F94A3B8),
+                  borderRadius: BorderRadius.circular(10),
+                  border: mine ? Border.all(color: const Color(0x8CF45B69)) : null,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(width: 18, child: Text('${i + 1}', style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w900))),
+                    SizedBox(
+                      width: 86,
+                      child: Text('${p['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: math.max(0.04, sc / top).toDouble(),
+                          minHeight: 7,
+                          backgroundColor: const Color(0x4094A3B8),
+                          valueColor: const AlwaysStoppedAnimation(Color(0xFF22C55E)),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 52,
+                      child: Text('$sc${dead ? ' 💥' : ''}', textAlign: TextAlign.right, style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildFlappy(int secs, bool compact) {
+    final pal = MigPalette.of(context);
+    final g = widget.game;
+    final state = (g['state'] ?? '').toString();
+    final players = (g['players'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? <Map<String, dynamic>>[];
+    final me = players.where((p) => p['id'] == widget.selfUserId).firstOrNull;
+    final pot = (g['pot'] is num) ? (g['pot'] as num).toInt() : 0;
+    final minB = (g['minBet'] is num) ? (g['minBet'] as num).toInt() : 100;
+    final maxB = (g['maxBet'] is num) ? (g['maxBet'] as num).toInt() : 100000;
+    final roomId = (g['roomId'] is num) ? (g['roomId'] as num).toInt() : 0;
+    final flying = state == 'playing' && me != null && me['dead'] != true;
+    final pill = state == 'betting' ? 'Bets open' : state == 'playing' ? (flying ? 'You are flying' : 'Race live') : 'Finished';
+
+    Widget body;
+    if (state == 'betting') {
+      const chipVals = [100, 500, 1000, 5000, 10000];
+      final amt = _flChip.clamp(minB, maxB);
+      final custom = !chipVals.contains(amt);
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF22C55E)]),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Row(
+              children: [
+                Text('🐤', style: TextStyle(fontSize: 32)),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Fly the same pipes as everyone', style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900)),
+                      Text('Highest score takes the pot. Tap to flap.', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(child: Text('Choose your bet first', style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final v in chipVals)
+                ChoiceChip(
+                  label: Text(_fmtK(v), style: TextStyle(fontWeight: FontWeight.w800, color: amt == v ? Colors.white : pal.ink)),
+                  selected: amt == v,
+                  selectedColor: _Mx.coral,
+                  onSelected: me != null ? null : (_) => setState(() => _flChip = v),
+                ),
+              ChoiceChip(
+                label: Text(custom ? _fmtK(amt) : 'Custom', style: TextStyle(fontWeight: FontWeight.w800, color: custom ? Colors.white : pal.ink)),
+                selected: custom,
+                selectedColor: _Mx.coral,
+                onSelected: me != null ? null : (_) => _promptFlappyChip(minB, maxB),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 38,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _Mx.coral,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF475569),
+                disabledForegroundColor: Colors.white70,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              ),
+              onPressed: me != null ? null : () => widget.onCommand('!fbet $amt'),
+              child: Text(me != null ? 'Joined ✓ — ${_fmtK((me['bet'] as num?) ?? 0)} in' : '🐤 Join with ${_fmtK(amt)}', style: const TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (players.isEmpty)
+            Center(child: Text('Nobody is in yet — be first!', style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w600)))
+          else
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 5,
+              runSpacing: 4,
+              children: [
+                for (final p in players)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: p['id'] == widget.selfUserId ? const Color(0x33F45B69) : const Color(0x2294A3B8),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text('${p['name']} ${_fmtK((p['bet'] as num?) ?? 0)}', style: TextStyle(color: pal.ink, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 4),
+          Center(child: Text('Needs 2+ flyers · winner takes the pot', style: TextStyle(color: pal.muted, fontSize: 10, fontWeight: FontWeight.w600))),
+        ],
+      );
+    } else if (state == 'playing') {
+      final receivedAt = (g['_receivedAt'] is num) ? (g['_receivedAt'] as num).toInt() : DateTime.now().millisecondsSinceEpoch;
+      final startsIn = (g['startsInMs'] is num) ? (g['startsInMs'] as num).toInt() : 0;
+      final startAt = receivedAt + startsIn;
+      final seed = (g['seed'] is num) ? (g['seed'] as num).toInt() : 0;
+      // Rejoining a run that is already under way means you have crashed out of it.
+      final late = me != null && startsIn < -800 && me['dead'] != true;
+      final canvasH = math.max(220.0, MediaQuery.of(context).size.height * 0.68 - 32 - 118 - 34);
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (me != null)
+            SizedBox(
+              height: canvasH,
+              child: AspectRatio(
+                aspectRatio: 3 / 4,
+                child: FlappyRunView(
+                  key: ValueKey('flappy_$seed'),
+                  seed: seed,
+                  startAtMs: startAt,
+                  startDead: me['dead'] == true || late,
+                  initialScore: (me['score'] as num?)?.toInt() ?? 0,
+                  onScore: (sc) => widget.app?.reportFlappy(roomId, sc, false),
+                  onDead: (sc) => widget.app?.reportFlappy(roomId, sc, true),
+                ),
+              ),
+            )
+          else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(color: const Color(0x2294A3B8), borderRadius: BorderRadius.circular(14)),
+              child: Center(child: Text('🐤 Race in progress — watch the scores climb', style: TextStyle(color: pal.ink, fontSize: 12.5, fontWeight: FontWeight.w800))),
+            ),
+          const SizedBox(height: 4),
+          _flBoard(pal, players, maxRows: 4),
+        ],
+      );
+    } else {
+      final r = g['result'] is Map ? Map<String, dynamic>.from(g['result'] as Map) : const <String, dynamic>{};
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              '🏆 ${r['winnerName'] ?? '—'} wins ${_fmtK((r['won'] as num?) ?? 0)} with a score of ${r['score'] ?? 0}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFB45309), fontSize: 13.5, fontWeight: FontWeight.w900),
+            ),
+          ),
+          _flBoard(pal, players),
+        ],
+      );
+    }
+
+    return Container(
+      color: pal.bg,
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _gameHeader(
+            pal: pal,
+            secs: secs,
+            totalSecs: _totalSecs,
+            title: 'Flappy Run',
+            pill: pill,
+            meta: pot > 0 ? 'pot ${_fmtK(pot)}' : '',
+            pillGold: state == 'result',
+            showCollapse: !flying,
+          ),
+          const SizedBox(height: 8),
+          body,
         ],
       ),
     );

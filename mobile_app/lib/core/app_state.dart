@@ -149,6 +149,12 @@ class AppState extends ChangeNotifier {
   final Map<int, Object?> _betRounds = {};
 
   /// A game button was pressed: confirm it, and remember the round for the result sound.
+  /// Flappy Run: send this flyer's live score (and whether they crashed) to the server.
+  void reportFlappy(int roomId, int score, bool dead) {
+    if (roomId <= 0) return;
+    _socket?.emit('flappy:score', {'roomId': roomId, 'score': score, 'dead': dead});
+  }
+
   void gameCommandSent(int roomId, String command) {
     if (!command.startsWith('!') || command == '!stop') return;
     Fx.play('bet');

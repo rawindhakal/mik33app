@@ -4,10 +4,11 @@
 // 3. Teen Patti (oval green felt table with mahogany rail, 22x30.8px fanned 3-card hands)
 // 4. Dice (emerald green felt table)
 // Games start ONLY via chatroom commands; once started, this non-scrollable responsive GUI appears.
+import { FlappyRun } from './flappy-game.js';
 import { State } from './app.js';
 import { fx } from './fx.js';
 import { Tabs } from './tabs.js';
-import { $, $$, esc, avatarHtml, modal } from './ui.js';
+import { $, $$, esc, avatarHtml, modal, toast } from './ui.js';
 
 function getGaPref(key, def = true) {
   try {
@@ -165,7 +166,15 @@ export function createGamePanelController(view, sendRawCmd) {
     revealTimer: null,
     lcSeenCards: new Set(),
     tpSeenKey: null,
+    flappyChip: 500,
+    flappy: null,
   };
+
+  function destroyFlappy() {
+    if (uiState.flappy?.run) uiState.flappy.run.destroy();
+    uiState.flappy = null;
+    if (view.gameBarEl) delete view.gameBarEl.dataset.fkey;
+  }
 
   function clearRevealTimer() {
     if (uiState.revealTimer) {
@@ -255,6 +264,8 @@ export function createGamePanelController(view, sendRawCmd) {
 
   function setGame(game) {
     const stage = $('.mx-stage', view.root);
+    // The All / Results switch only matters while a game is running in this room.
+    $('[data-gfilter-seg]', view.root)?.classList.toggle('hidden', !game);
     if (!game) {
       uiState.game = null;
       uiState.localEndsAt = 0;
@@ -265,6 +276,7 @@ export function createGamePanelController(view, sendRawCmd) {
       uiState.lcSeenCards.clear();
       uiState.tpSeenKey = null;
       clearRevealTimer();
+      destroyFlappy();
       ensureTicker(false);
       view.gameBarEl.classList.add('hidden');
       view.gameBarEl.innerHTML = '';
@@ -305,6 +317,7 @@ export function createGamePanelController(view, sendRawCmd) {
       uiState.localEndsAt = 0;
     }
     if (prevType !== game.type) {
+      if (prevType === 'flappyrun') destroyFlappy();
       uiState.collapsed = false;
       uiState.lcSeenCards.clear();
       uiState.tpSeenKey = null;
@@ -337,6 +350,7 @@ export function createGamePanelController(view, sendRawCmd) {
         clearRevealTimer();
       }
     }
+    if (game.type === 'flappyrun' && game.state === 'playing' && (game.players || []).some((p) => p.id === State.me.id && !p.dead)) uiState.collapsed = false;
     ensureTicker(!!uiState.localEndsAt);
     if (uiState.pointerActive) {
       uiState.pendingRender = true;
@@ -384,6 +398,7 @@ export function createGamePanelController(view, sendRawCmd) {
     else if (g.type === 'dice') renderDice(host, g, secs);
     else if (g.type === 'teenpatti') renderTeenPatti(host, g, secs);
     else if (g.type === 'cricket') renderCricket(host, g, secs);
+    else if (g.type === 'flappyrun') renderFlappy(host, g, secs);
     // Official rooms: only staff may stop a game.
     if (view.room?.is_system && !['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(State.me.role)) {
       $$('[data-gcmd="!stop"]', host).forEach((b) => b.remove());
@@ -934,6 +949,137 @@ export function createGamePanelController(view, sendRawCmd) {
 
     $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
     $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+  }
+
+  // --- 6. FLAPPY RUN: pick a bet, then everyone flies the same course ----------
+  function flappyBoardHtml(g) {
+    const players = g.players || [];
+    const top = Math.max(1, ...players.map((p) => p.score || 0));
+    return players.map((p, i) => `
+      <div class="fl-row ${p.id === State.me.id ? 'me' : ''} ${p.dead ? 'dead' : ''}">
+        <span class="fl-rank">${i + 1}</span>
+        <span class="fl-name">${esc(p.name)}</span>
+        <span class="fl-bar"><i style="width:${Math.max(4, Math.round(((p.score || 0) / top) * 100))}%"></i></span>
+        <b class="fl-score">${p.score || 0}${p.dead ? ' 💥' : ''}</b>
+      </div>`).join('');
+  }
+
+  function renderFlappy(host, g, secs) {
+    const me = (g.players || []).find((p) => p.id === State.me.id);
+    const header = (pill, pillCls) => `
+      <div class="mx-game-capsule">
+        ${g.state === 'betting' ? countdownRing(secs, uiState.totalSecs) : '<span class="mx-ring"><span style="font-size:18px">🐤</span></span>'}
+        <span class="mx-g-title">Flappy Run</span>
+        <span class="mx-g-pill ${pillCls}">${pill}</span>
+        <span class="mx-g-meta">pot ${fmtK(g.pot)}</span>
+        <span class="spacer"></span>
+        ${g.state === 'playing' && me && !me.dead ? '' : '<button class="mx-g-ic" data-collapse title="Minimize to chat">▾</button>'}
+        <button class="mx-g-ic" data-gcmd="!stop" title="Stop">✕</button>
+      </div>`;
+
+    // ---- Betting: choose your bet first, then join -------------------------
+    if (g.state === 'betting') {
+      destroyFlappy();
+      const chips = [100, 500, 1000, 5000, 10000];
+      const amt = Math.max(g.minBet || 100, Math.min(g.maxBet || 100000, uiState.flappyChip));
+      host.innerHTML = `
+        <div class="mx-game-shell">
+          ${header('Bets open', 'open')}
+          <div class="fl-lobby">
+            <div class="fl-hero">🐤<div><b>Fly the same pipes as everyone</b><span>Highest score takes the pot. Tap or press Space to flap.</span></div></div>
+            <div class="rb-sec-label">Choose your bet first</div>
+            <div class="rb-chips-row">
+              ${chips.map((v) => `<button class="rb-chip ${amt === v ? 'active' : ''}" data-fchip="${v}">${fmtK(v)}</button>`).join('')}
+              <button class="rb-chip rb-chip-custom ${chips.includes(amt) ? '' : 'active'}" data-fchip-custom>${chips.includes(amt) ? 'Custom' : fmtK(amt)}</button>
+            </div>
+            <button class="rb-place-btn ${me ? '' : 'ready'}" data-fjoin ${me ? 'disabled' : ''}>${me ? `Joined ✓ — ${fmtK(me.bet)} in` : `🐤 Join with ${amt.toLocaleString()}`}</button>
+            <div class="fl-players">
+              ${(g.players || []).length
+                ? (g.players || []).map((p) => `<span class="rb-lb-pill ${p.id === State.me.id ? 'mine' : ''}"><b>${esc(p.name)}</b> ${fmtK(p.bet)}</span>`).join('')
+                : '<span class="rb-lb-empty">Nobody is in yet — be first!</span>'}
+            </div>
+            <div class="rb-footnote">Needs 2+ flyers · winner takes the pot (house fee applies)</div>
+          </div>
+        </div>`;
+      $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+      $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+      $$('[data-fchip]', host).forEach((b) => (b.onclick = () => { uiState.flappyChip = Number(b.dataset.fchip); render(); }));
+      $('[data-fchip-custom]', host).onclick = () => {
+        const raw = String(prompt(`Custom bet (${g.minBet || 100} – ${(g.maxBet || 100000).toLocaleString()}, e.g. 250, 2k):`, String(amt)) || '').trim().toLowerCase().replace(/,/g, '');
+        const m = raw.match(/^(\d+(?:\.\d+)?)([km])?$/);
+        const val = m ? Math.floor(Number(m[1]) * (m[2] === 'm' ? 1_000_000 : m[2] === 'k' ? 1_000 : 1)) : 0;
+        if (val >= (g.minBet || 100) && val <= (g.maxBet || 100000)) { uiState.flappyChip = val; render(); }
+        else if (raw) toast(`Enter between ${g.minBet || 100} and ${(g.maxBet || 100000).toLocaleString()} coins`, 'err');
+      };
+      const joinBtn = $('[data-fjoin]', host);
+      if (joinBtn && !me) joinBtn.onclick = () => sendCmd(`!fbet ${amt}`);
+      return;
+    }
+
+    // ---- Playing: the canvas stays alive while only the live board refreshes ----
+    if (g.state === 'playing') {
+      const key = `${g.round}:${g.seed}`;
+      if (uiState.flappy?.key === key && host.dataset.fkey === key) {
+        const board = $('[data-fboard]', host);
+        if (board) board.innerHTML = flappyBoardHtml(g);
+        return;
+      }
+      destroyFlappy();
+      host.dataset.fkey = key;
+      const flying = !!me && !me.dead;
+      host.innerHTML = `
+        <div class="mx-game-shell">
+          ${header(flying ? 'You are flying' : me ? 'Watching' : 'Race live', 'open')}
+          <div class="fl-stage">
+            ${me ? '<canvas class="fl-canvas" data-fcanvas></canvas>' : '<div class="fl-spectate">🐤 Race in progress — watch the scores climb</div>'}
+            <div class="fl-board" data-fboard>${flappyBoardHtml(g)}</div>
+          </div>
+        </div>`;
+      $('[data-collapse]', host)?.addEventListener('click', () => { uiState.collapsed = true; render(); });
+      $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+      uiState.flappy = { key, run: null };
+      const canvas = $('[data-fcanvas]', host);
+      if (canvas && me) {
+        const startAt = Date.now() + (g.startsInMs || 0);
+        // Rejoining a run that is already under way means you have crashed out of it.
+        if (me.dead || (g.startsInMs || 0) < -800) {
+          const run = new FlappyRun(canvas, { seed: g.seed, startAt, playable: false });
+          run.dead = true;
+          run.score = me.score || 0;
+          run.start();
+          uiState.flappy.run = run;
+          if (!me.dead) State.socket?.emit('flappy:score', { roomId: view.room.id, score: me.score || 0, dead: true });
+        } else {
+          let lastSent = 0;
+          const run = new FlappyRun(canvas, {
+            seed: g.seed, startAt,
+            onScore: (score) => { lastSent = score; State.socket?.emit('flappy:score', { roomId: view.room.id, score, dead: false }); },
+            onDead: (score) => { State.socket?.emit('flappy:score', { roomId: view.room.id, score: Math.max(score, lastSent), dead: true }); },
+          });
+          run.start();
+          uiState.flappy.run = run;
+        }
+      }
+      return;
+    }
+
+    // ---- Result ---------------------------------------------------------------
+    destroyFlappy();
+    const r = g.result;
+    host.innerHTML = `
+      <div class="mx-game-shell">
+        ${header('Finished', 'win')}
+        <div class="fl-lobby">
+          <div class="fl-winner">🏆 <b>${esc(r?.winnerName || '—')}</b> wins ${fmtK(r?.won || 0)} with a score of ${r?.score ?? 0}</div>
+          <div class="fl-board">${flappyBoardHtml(g)}</div>
+        </div>
+      </div>`;
+    $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    $$('[data-gcmd]', host).forEach((b) => (b.onclick = () => sendCmd(b.dataset.gcmd)));
+    if (r && uiState.flappyResultKey !== `${g.round}:${r.winnerId}:${r.score}`) {
+      uiState.flappyResultKey = `${g.round}:${r.winnerId}:${r.score}`;
+      sound(r.winnerId === State.me.id ? 'win' : 'lose');
+    }
   }
 
   return {
