@@ -46,7 +46,7 @@ class _HubScreenState extends State<HubScreen> {
     final acc = MigAccent.of(app.accentKey);
     if (u == null) return const SizedBox.shrink();
 
-    final items = const ['all', 'friends', 'photos'].contains(_filter)
+    final items = const ['all', 'following', 'friends', 'photos'].contains(_filter)
         ? app.buzzItems
         : app.buzzItems.where((b) => b.kind == _filter).toList();
 
@@ -84,7 +84,7 @@ class _HubScreenState extends State<HubScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [('all', 'All'), ('friends', 'Friends'), ('photos', 'Photos')].map((f) {
+              children: [('all', 'For you'), ('following', 'Following'), ('friends', 'Friends'), ('photos', 'Photos')].map((f) {
                 final active = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 7),
@@ -117,7 +117,7 @@ class _HubScreenState extends State<HubScreen> {
               child: Center(child: Text('No posts yet — be the first to share something!', textAlign: TextAlign.center, style: TextStyle(color: pal.muted))),
             )
           else
-            ...items.map((b) => BuzzPostCard(key: ValueKey('hub_${b.id}'), app: app, item: b, onDeleted: () => setState(() {}))),
+            ...items.map((b) => BuzzPostCard(key: ValueKey('hub_${b.id}'), app: app, item: b, onDeleted: () => setState(() {}), onChanged: () => app.refreshBuzz(filter: _filter))),
         ],
       ),
     );

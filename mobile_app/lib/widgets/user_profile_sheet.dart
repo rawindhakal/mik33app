@@ -193,11 +193,17 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                               () => _act(() => api.post('/friends/request', {'userId': u.id}), 'Friend request sent to @${u.username}'),
                               filled: true, color: const Color(0xFF16A34A)),
                       ],
-                      button('Message', Icons.chat_rounded, () {
-                        Navigator.pop(context);
-                        widget.app.openDmWith(u.id);
-                      }, filled: true, color: const Color(0xFFF97316)),
+                      if (relation == 'friend' || u.isBot || (widget.app.me?.isStaff ?? false))
+                        button('Message', Icons.chat_rounded, () {
+                          Navigator.pop(context);
+                          widget.app.openDmWith(u.id);
+                        }, filled: true, color: const Color(0xFFF97316)),
                     ]),
+                    if (!(relation == 'friend' || u.isBot || (widget.app.me?.isStaff ?? false)))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text('Add as a friend to send messages', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12)),
+                      ),
                     Row(children: [
                       button('Send Credits', Icons.payments_outlined, () {
                         Navigator.pop(context);

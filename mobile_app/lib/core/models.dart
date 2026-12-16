@@ -391,14 +391,25 @@ class MigBuzzItem {
   final String detail;
   final int amount;
   final String roomName;
-  final int likes;
+  final int likes; // total reactions
   final bool likedByMe;
   final String createdAt;
   final String imageUrl;
-  final String audience;
+  final List<String> images;
+  final String audience; // public | followers | friends | private
   final int comments;
   final String text;
   final bool official;
+  final Map<String, int> reactions;
+  final String myReaction;
+  final int reposts;
+  final bool repostedByMe;
+  final int tips;
+  final bool pinned;
+  final String editedAt;
+  final int? repostOf;
+  final MigBuzzItem? original;
+  final bool originalMissing;
 
   const MigBuzzItem({
     required this.id,
@@ -417,13 +428,38 @@ class MigBuzzItem {
     this.likedByMe = false,
     this.createdAt = '',
     this.imageUrl = '',
+    this.images = const [],
     this.audience = 'public',
     this.comments = 0,
     this.text = '',
     this.official = false,
+    this.reactions = const {},
+    this.myReaction = '',
+    this.reposts = 0,
+    this.repostedByMe = false,
+    this.tips = 0,
+    this.pinned = false,
+    this.editedAt = '',
+    this.repostOf,
+    this.original,
+    this.originalMissing = false,
   });
 
+  bool get isRepost => repostOf != null;
+
+  /// Reactions, comments, reposts and tips live on the original post when this one is a repost.
+  MigBuzzItem get target => original ?? this;
+
+  List<String> get allImages => images.isNotEmpty ? images : (imageUrl.isNotEmpty ? [imageUrl] : const []);
+
   factory MigBuzzItem.fromJson(Map<String, dynamic> j) {
+    final rx = <String, int>{};
+    if (j['reactions'] is Map) {
+      (j['reactions'] as Map).forEach((k, v) => rx[k.toString()] = _toInt(v));
+    }
+    final orig = j['original'];
+    final origMap = orig is Map ? Map<String, dynamic>.from(orig) : null;
+    final missing = origMap != null && origMap['missing'] == true;
     return MigBuzzItem(
       id: _toInt(j['id']),
       kind: (j['kind'] ?? 'post').toString(),
@@ -441,14 +477,36 @@ class MigBuzzItem {
       likedByMe: j['likedByMe'] == true,
       createdAt: (j['createdAt'] ?? '').toString(),
       imageUrl: (j['imageUrl'] ?? '').toString(),
+      images: j['images'] is List ? (j['images'] as List).map((e) => e.toString()).toList() : const [],
       audience: (j['audience'] ?? 'public').toString(),
       comments: _toInt(j['comments']),
       text: (j['text'] ?? j['detail'] ?? '').toString(),
       official: j['official'] == true,
+      reactions: rx,
+      myReaction: (j['myReaction'] ?? '').toString(),
+      reposts: _toInt(j['reposts']),
+      repostedByMe: j['repostedByMe'] == true,
+      tips: _toInt(j['tips']),
+      pinned: j['pinned'] == true,
+      editedAt: (j['editedAt'] ?? '').toString(),
+      repostOf: j['repostOf'] is num ? (j['repostOf'] as num).toInt() : null,
+      original: origMap != null && !missing ? MigBuzzItem.fromJson(origMap) : null,
+      originalMissing: missing,
     );
   }
 
-  MigBuzzItem copyWith({int? likes, bool? likedByMe, int? comments}) => MigBuzzItem(
+  MigBuzzItem copyWith({
+    int? likes,
+    bool? likedByMe,
+    int? comments,
+    Map<String, int>? reactions,
+    String? myReaction,
+    int? reposts,
+    bool? repostedByMe,
+    int? tips,
+    MigBuzzItem? original,
+  }) =>
+      MigBuzzItem(
         id: id,
         kind: kind,
         actorId: actorId,
@@ -465,10 +523,21 @@ class MigBuzzItem {
         likedByMe: likedByMe ?? this.likedByMe,
         createdAt: createdAt,
         imageUrl: imageUrl,
+        images: images,
         audience: audience,
         comments: comments ?? this.comments,
         text: text,
         official: official,
+        reactions: reactions ?? this.reactions,
+        myReaction: myReaction ?? this.myReaction,
+        reposts: reposts ?? this.reposts,
+        repostedByMe: repostedByMe ?? this.repostedByMe,
+        tips: tips ?? this.tips,
+        pinned: pinned,
+        editedAt: editedAt,
+        repostOf: repostOf,
+        original: original ?? this.original,
+        originalMissing: originalMissing,
       );
 }
 

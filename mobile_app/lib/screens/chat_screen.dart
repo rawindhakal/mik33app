@@ -1,3 +1,4 @@
+import '../widgets/buzz_social.dart';
 import '../widgets/stickers.dart';
 import '../widgets/photo_tools.dart';
 import '../widgets/emote_sheet.dart';
@@ -1836,7 +1837,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     final users = (r['users'] as List?)?.map((u) => u is num ? u.toInt() : -1).toList() ?? const <int>[];
                     final isMine = myId != null && users.contains(myId);
                     return InkWell(
-                      onTap: () => widget.app.reactMessage(m.id, (r['emoji'] ?? '').toString(), roomId: widget.session.room.id),
+                      onTap: () => showMessageReactors(context, widget.app,
+                          messageId: m.id, roomId: widget.session.room.id, reactions: m.reactions.whereType<Map>().toList(), emoji: (r['emoji'] ?? '').toString()),
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

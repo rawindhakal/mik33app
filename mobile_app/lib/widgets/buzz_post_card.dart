@@ -23,24 +23,23 @@ String buzzAgo(String raw) {
   return '${l.day}/${l.month}/${l.year}';
 }
 
-/// A social-media style post card: author, text, photo, like (double-tap the photo too), comments, share, delete.
+/// A social-media style post card: reactions (tap = ❤️, hold = pick), threaded comments, repost, gift, report, ⋯ menu for own posts.
 class BuzzPostCard extends StatefulWidget {
   final AppState app;
   final MigBuzzItem item;
   final bool showAuthor;
   final VoidCallback? onDeleted;
-  const BuzzPostCard({super.key, required this.app, required this.item, this.showAuthor = true, this.onDeleted});
+  final VoidCallback? onChanged;
+  const BuzzPostCard({super.key, required this.app, required this.item, this.showAuthor = true, this.onDeleted, this.onChanged});
 
   @override
   State<BuzzPostCard> createState() => _BuzzPostCardState();
 }
 
-class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderStateMixin {
+class _BuzzPostCardState extends State<BuzzPostCard> {
   late MigBuzzItem _it = widget.item;
-  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
   bool _heart = false;
   bool _expanded = false;
-  bool _confirmDelete = false;
 
   @override
   void didUpdateWidget(covariant BuzzPostCard old) {
@@ -48,40 +47,244 @@ class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderSt
     if (old.item != widget.item) _it = widget.item;
   }
 
-  @override
-  void dispose() {
-    _pop.dispose();
-    super.dispose();
+  /// The post whose numbers we show: the original when this card is a repost.
+  MigBuzzItem get _t => _it.target;
+
+  void _setTarget(MigBuzzItem Function(MigBuzzItem) f) {
+    setState(() => _it = _it.original != null ? _it.copyWith(original: f(_it.original!)) : f(_it));
   }
 
-  Future<void> _like({bool onlyIfNot = false}) async {
-    if (onlyIfNot && _it.likedByMe) return;
+  Future<void> _react(String emoji) async {
+    HapticFeedback.selectionClick();
     try {
-      final r = await widget.app.api.post('/buzz/${_it.id}/like');
+      final r = await widget.app.api.post('/buzz/${_t.id}/react', {'emoji': emoji});
       if (!mounted) return;
-      setState(() => _it = _it.copyWith(likes: (r['likes'] as num).toInt(), likedByMe: r['likedByMe'] == true));
-      _pop.forward(from: 0);
+      final rx = <String, int>{};
+      ((r['reactions'] as Map?) ?? const {}).forEach((k, v) => rx['$k'] = (v as num).toInt());
+      _setTarget((t) => t.copyWith(likes: (r['likes'] as num).toInt(), reactions: rx, myReaction: (r['myReaction'] ?? '').toString(), likedByMe: (r['myReaction'] ?? '') != ''));
     } catch (e) {
-      widget.app.showToast('Could not update like', isError: true);
+      widget.app.showToast(e.toString(), isError: true);
     }
   }
 
-  Future<void> _delete() async {
-    if (!_confirmDelete) {
-      setState(() => _confirmDelete = true);
-      Timer(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _confirmDelete = false);
-      });
-      return;
-    }
+  void _picker() {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final pal = MigPalette.of(ctx);
+        return SafeArea(
+          child: Center(
+            child: Container(
+              margin: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: pal.border)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final e in kBuzzReactions)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _react(e);
+                    },
+                    child: Padding(padding: const EdgeInsets.all(8), child: Text(e, style: const TextStyle(fontSize: 28))),
+                  ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _repost() async {
+    final t = _t;
     try {
-      await widget.app.api.delete('/buzz/${_it.id}');
-      widget.app.showToast('Post deleted');
-      widget.app.buzzItems = widget.app.buzzItems.where((b) => b.id != _it.id).toList();
-      widget.onDeleted?.call();
+      if (t.repostedByMe) {
+        await widget.app.api.delete('/buzz/${t.id}/repost');
+        widget.app.showToast('Repost removed');
+        _setTarget((x) => x.copyWith(reposts: (x.reposts - 1).clamp(0, 1 << 30), repostedByMe: false));
+      } else {
+        final ctrl = TextEditingController();
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Repost to your profile'),
+            content: TextField(controller: ctrl, maxLength: 220, decoration: const InputDecoration(hintText: 'Add a comment (optional)')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Repost')),
+            ],
+          ),
+        );
+        if (ok != true) return;
+        await widget.app.api.post('/buzz/${t.id}/repost', {'text': ctrl.text.trim()});
+        widget.app.showToast('Reposted to your profile 🔁');
+        _setTarget((x) => x.copyWith(reposts: x.reposts + 1, repostedByMe: true));
+        widget.onChanged?.call();
+      }
     } catch (e) {
-      widget.app.showToast('Could not delete post', isError: true);
+      widget.app.showToast(e.toString(), isError: true);
     }
+  }
+
+  Future<void> _more() async {
+    final pal = MigPalette.of(context);
+    final act = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: pal.card,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!_it.isRepost) ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit text (first 15 min)'), onTap: () => Navigator.pop(ctx, 'edit')),
+          ListTile(leading: const Icon(Icons.push_pin_outlined), title: Text(_it.pinned ? 'Unpin from profile' : 'Pin to my profile'), onTap: () => Navigator.pop(ctx, 'pin')),
+          ListTile(leading: const Icon(Icons.visibility_outlined), title: const Text('Who can see this'), onTap: () => Navigator.pop(ctx, 'aud')),
+          ListTile(leading: const Icon(Icons.delete_outline, color: Color(0xFFDC2626)), title: const Text('Delete', style: TextStyle(color: Color(0xFFDC2626))), onTap: () => Navigator.pop(ctx, 'del')),
+        ]),
+      ),
+    );
+    if (act == null || !mounted) return;
+    final api = widget.app.api;
+    try {
+      switch (act) {
+        case 'pin':
+          final r = await api.post('/buzz/${_it.id}/pin');
+          widget.app.showToast(r['pinned'] == true ? 'Pinned to your profile' : 'Unpinned');
+          widget.onChanged?.call();
+        case 'del':
+          await api.delete('/buzz/${_it.id}');
+          widget.app.showToast('Post deleted');
+          widget.app.buzzItems = widget.app.buzzItems.where((b) => b.id != _it.id).toList();
+          widget.onDeleted?.call();
+        case 'edit':
+          final ctrl = TextEditingController(text: _it.text);
+          final ok = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Edit post'),
+              content: TextField(controller: ctrl, maxLength: 220, maxLines: 4),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+              ],
+            ),
+          );
+          if (ok == true) {
+            await api.patch('/buzz/${_it.id}', {'text': ctrl.text});
+            widget.app.showToast('Post updated');
+            widget.onChanged?.call();
+            widget.app.refreshBuzz();
+          }
+        case 'aud':
+          final v = await showDialog<String>(
+            context: context,
+            builder: (ctx) => SimpleDialog(title: const Text('Who can see this?'), children: [
+              for (final a in const ['public', 'followers', 'friends', 'private'])
+                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, a), child: Text(audienceLabel(a) + (a == _it.audience ? '  ✓' : ''))),
+            ]),
+          );
+          if (v != null) {
+            await api.patch('/buzz/${_it.id}', {'audience': v});
+            widget.onChanged?.call();
+            widget.app.refreshBuzz();
+          }
+      }
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  Widget _photos(MigBuzzItem p, {double h = 360}) {
+    final imgs = p.allImages;
+    if (imgs.isEmpty) return const SizedBox.shrink();
+    final app = widget.app;
+    Widget one(String u, double height) => SizedBox(
+          height: height,
+          width: double.infinity,
+          child: Image.network(photoUrl(app, u), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black12)),
+        );
+    Widget body;
+    if (imgs.length == 1) {
+      body = MigPhoto(app: app, url: imgs[0], maxHeight: h, width: double.infinity);
+    } else {
+      final rows = imgs.length == 2 ? 1 : 2;
+      final per = (imgs.length / rows).ceil();
+      body = ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Column(children: [
+          for (var r = 0; r < rows; r++) ...[
+            if (r > 0) const SizedBox(height: 3),
+            Row(children: [
+              for (var i = r * per; i < (r + 1) * per && i < imgs.length; i++) ...[
+                if (i > r * per) const SizedBox(width: 3),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+                      fullscreenDialog: true,
+                      builder: (_) => Scaffold(backgroundColor: Colors.black, appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white), body: Center(child: InteractiveViewer(child: Image.network(photoUrl(app, imgs[i]))))),
+                    )),
+                    child: one(imgs[i], rows == 1 ? 220 : 130),
+                  ),
+                ),
+              ],
+            ]),
+          ],
+        ]),
+      );
+    }
+    return GestureDetector(
+      onDoubleTap: () {
+        setState(() => _heart = true);
+        Timer(const Duration(milliseconds: 800), () {
+          if (mounted) setState(() => _heart = false);
+        });
+        if (_t.myReaction.isEmpty) _react('❤️');
+      },
+      child: Stack(alignment: Alignment.center, children: [
+        body,
+        IgnorePointer(
+          child: AnimatedScale(
+            scale: _heart ? 1.0 : 0.2,
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOutBack,
+            child: AnimatedOpacity(opacity: _heart ? 1 : 0, duration: const Duration(milliseconds: 250), child: const Text('❤️', style: TextStyle(fontSize: 84))),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _embedded(MigBuzzItem? o, MigPalette pal) {
+    if (o == null) {
+      return Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: pal.surfaceSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: pal.border)),
+        child: Text('This post is no longer available.', style: TextStyle(color: pal.muted, fontStyle: FontStyle.italic)),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: pal.surfaceSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: pal.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GestureDetector(
+          onTap: o.actorId != null ? () => showUserProfileSheet(context, widget.app, o.actorId!) : null,
+          child: Row(children: [
+            MigAvatar(avatar: o.actorAvatar, name: o.actorName, size: 24, activeFrame: o.actorFrame),
+            const SizedBox(width: 8),
+            Text('@${o.actorName}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: MigColors.usernameColor(role: o.actorRole))),
+            Text('  ·  ${buzzAgo(o.createdAt)}', style: TextStyle(color: pal.muted, fontSize: 12)),
+          ]),
+        ),
+        if (o.text.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          LinkedText(app: widget.app, text: o.text, style: TextStyle(fontSize: 14.5, height: 1.4, color: pal.ink)),
+        ],
+        if (o.allImages.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: _photos(o, h: 260)),
+      ]),
+    );
   }
 
   @override
@@ -89,8 +292,21 @@ class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderSt
     final app = widget.app;
     final pal = MigPalette.of(context);
     final mine = _it.actorId != null && _it.actorId == app.me?.id;
+    final t = _t;
     final text = _it.text;
     final long = text.length > 160;
+    final mineTarget = t.actorId != null && t.actorId == app.me?.id;
+    final total = t.reactions.values.fold<int>(0, (a, b) => a + b);
+    final top3 = (t.reactions.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(3).map((e) => e.key).join();
+    Widget footBtn(String label, VoidCallback? onTap, {bool on = false, VoidCallback? onLong}) => InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          onLongPress: onLong,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: on ? const Color(0xFFEF4444) : (onTap == null ? pal.muted.withValues(alpha: 0.5) : pal.muted))),
+          ),
+        );
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -106,9 +322,11 @@ class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderSt
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_it.pinned) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('📌 Pinned post', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w800, fontSize: 12))),
+          if (_it.isRepost) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('🔁 @${_it.actorName} reposted', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w800, fontSize: 12))),
           Row(
             children: [
-              if (widget.showAuthor) ...[
+              if (widget.showAuthor || _it.isRepost) ...[
                 GestureDetector(
                   onTap: _it.actorId != null ? () => showUserProfileSheet(context, app, _it.actorId!) : null,
                   child: MigAvatar(avatar: _it.actorAvatar, name: _it.actorName, size: 38, activeFrame: _it.actorFrame),
@@ -119,7 +337,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderSt
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (widget.showAuthor)
+                    if (widget.showAuthor || _it.isRepost)
                       Row(
                         children: [
                           RoleBadgeWidget(role: _it.actorRole),
@@ -141,20 +359,15 @@ class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderSt
                           ],
                         ],
                       ),
-                    Text('${buzzAgo(_it.createdAt)} · ${_it.audience == 'friends' ? '👥 Friends' : '🌍 Public'}', style: TextStyle(fontSize: 11.5, color: pal.muted)),
+                    Text('${buzzAgo(_it.createdAt)} · ${audienceLabel(_it.audience)}${_it.editedAt.isNotEmpty ? ' · edited' : ''}', style: TextStyle(fontSize: 11.5, color: pal.muted)),
                   ],
                 ),
               ),
               if (mine)
                 InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: _delete,
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: _confirmDelete
-                        ? const Text('Delete?', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800, fontSize: 12.5))
-                        : Icon(Icons.delete_outline_rounded, size: 20, color: pal.muted),
-                  ),
+                  onTap: _more,
+                  child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.more_horiz_rounded, size: 22, color: pal.muted)),
                 ),
             ],
           ),
@@ -162,79 +375,47 @@ class _BuzzPostCardState extends State<BuzzPostCard> with SingleTickerProviderSt
             const SizedBox(height: 10),
             GestureDetector(
               onTap: long ? () => setState(() => _expanded = !_expanded) : null,
-              child: Text(
-                text,
+              child: LinkedText(
+                app: app,
+                text: text,
                 maxLines: long && !_expanded ? 4 : null,
-                overflow: long && !_expanded ? TextOverflow.ellipsis : null,
                 style: TextStyle(fontSize: 15.5, height: 1.45, color: pal.ink),
               ),
             ),
           ],
-          if (_it.imageUrl.isNotEmpty) ...[
+          if (_it.isRepost)
+            _embedded(_it.original, pal)
+          else if (_it.allImages.isNotEmpty) ...[
             const SizedBox(height: 10),
-            GestureDetector(
-              onDoubleTap: () async {
-                setState(() => _heart = true);
-                Timer(const Duration(milliseconds: 800), () {
-                  if (mounted) setState(() => _heart = false);
-                });
-                await _like(onlyIfNot: true);
-              },
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(14), child: MigPhoto(app: app, url: _it.imageUrl, maxHeight: 360, width: double.infinity)),
-                  IgnorePointer(
-                    child: AnimatedScale(
-                      scale: _heart ? 1.0 : 0.2,
-                      duration: const Duration(milliseconds: 350),
-                      curve: Curves.easeOutBack,
-                      child: AnimatedOpacity(opacity: _heart ? 1 : 0, duration: const Duration(milliseconds: 250), child: const Text('❤️', style: TextStyle(fontSize: 84))),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _photos(_it),
           ],
-          const SizedBox(height: 10),
+          if (total > 0 || t.comments > 0 || t.reposts > 0 || t.tips > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(children: [
+                if (total > 0)
+                  InkWell(
+                    onTap: () => showReactorsSheet(context, app, t.id),
+                    child: Text('$top3 $total', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                  ),
+                if (t.comments > 0) Padding(padding: const EdgeInsets.only(left: 12), child: Text('${t.comments} comment${t.comments == 1 ? '' : 's'}', style: TextStyle(color: pal.muted, fontSize: 12.5))),
+                if (t.reposts > 0) Padding(padding: const EdgeInsets.only(left: 12), child: Text('${t.reposts} repost${t.reposts == 1 ? '' : 's'}', style: TextStyle(color: pal.muted, fontSize: 12.5))),
+                if (t.tips > 0) Padding(padding: const EdgeInsets.only(left: 12), child: Text('🎁 ${t.tips}', style: TextStyle(color: pal.muted, fontSize: 12.5))),
+              ]),
+            ),
+          const SizedBox(height: 8),
           Divider(height: 1, color: pal.border),
           const SizedBox(height: 4),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: _like,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  child: Row(
-                    children: [
-                      ScaleTransition(
-                        scale: TweenSequence<double>([
-                          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.35), weight: 40),
-                          TweenSequenceItem(tween: Tween(begin: 1.35, end: 1.0), weight: 60),
-                        ]).animate(_pop),
-                        child: Text(_it.likedByMe ? '❤️' : '🤍', style: const TextStyle(fontSize: 16)),
-                      ),
-                      const SizedBox(width: 5),
-                      Text('${_it.likes}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _it.likedByMe ? const Color(0xFFEF4444) : pal.muted)),
-                    ],
-                  ),
-                ),
-              ),
-              BuzzCommentButton(app: app, item: _it),
-              const Spacer(),
-              InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () async {
-                  final line = '${text.isNotEmpty ? '“${text.length > 120 ? text.substring(0, 120) : text}” — ' : ''}@${_it.actorName} on mig33';
-                  await Clipboard.setData(ClipboardData(text: line));
-                  app.showToast('Copied to share!');
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  child: Text('↗ Share', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: pal.muted)),
-                ),
-              ),
+              footBtn('${t.myReaction.isEmpty ? '🤍' : t.myReaction} ${t.likes}', () => _react(t.myReaction.isEmpty ? '❤️' : t.myReaction), on: t.myReaction.isNotEmpty, onLong: _picker),
+              BuzzCommentButton(app: app, item: t),
+              if (!mineTarget && !(_it.isRepost && _it.original == null))
+                footBtn(t.repostedByMe ? '🔁 Reposted' : '🔁 Repost', t.audience == 'public' ? _repost : null, on: t.repostedByMe),
+              if (!mineTarget && !t.official && !(_it.isRepost && _it.original == null))
+                footBtn('🎁', () => showTipSheet(context, app, t, (n) => _setTarget((x) => x.copyWith(tips: n)))),
+              if (!mineTarget && !(_it.isRepost && _it.original == null)) footBtn('⚑ Report', () => showReportSheet(context, app, 'post', t.id)),
             ],
           ),
         ],
@@ -292,6 +473,7 @@ class _BuzzProfilePostsState extends State<BuzzProfilePosts> {
               if (items != null && items.isNotEmpty) Text('${items.length}', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w800)),
             ],
           ),
+          SocialStrip(app: widget.app, userId: widget.userId, own: widget.own),
           const SizedBox(height: 10),
           if (_error != null)
             Text(_error!, style: TextStyle(color: pal.muted))
@@ -306,6 +488,7 @@ class _BuzzProfilePostsState extends State<BuzzProfilePosts> {
                   item: b,
                   showAuthor: false,
                   onDeleted: () => setState(() => _items = items.where((x) => x.id != b.id).toList()),
+                  onChanged: _load,
                 )),
         ],
       ),
