@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.38 (build 38) — 2026-12-16
+
+Baccarat chatroom + Speed Baccarat: instant solo deals with Player, Banker, Tie, Pairs, Perfect Pair and Big/Small, plus your own roadmap bead plate
+
 ## v1.0.0-beta.37 (build 37) — 2026-12-12
 
 Android: swiping between Home, Rooms, Chats, Wallet and Me now follows your finger like the chat swipe; Rooms section headers fit large text

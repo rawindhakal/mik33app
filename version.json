@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.37",
-  "buildNumber": 37,
+  "version": "1.0.0-beta.38",
+  "buildNumber": 38,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-12T10:50:26.727Z",
-  "notes": "Android: swiping between Home, Rooms, Chats, Wallet and Me now follows your finger like the chat swipe; Rooms section headers fit large text",
-  "apkFilename": "mig33-v1.0.0-beta.37.apk",
-  "apkSize": 65226811,
-  "apkSha256": "4e33459b5396ba239db3572de181eed3498dec8083ee07d2ccb17956c47d635b"
+  "releasedAt": "2026-12-16T15:56:49.829Z",
+  "notes": "Baccarat chatroom + Speed Baccarat: instant solo deals with Player, Banker, Tie, Pairs, Perfect Pair and Big/Small, plus your own roadmap bead plate",
+  "apkFilename": "mig33-v1.0.0-beta.38.apk",
+  "apkSize": 65341547,
+  "apkSha256": "813362b74914f30b8e5fd469f77e6d65bfd10090fa2c7a40eed395fef6c05fef"
 }
