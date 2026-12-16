@@ -1957,6 +1957,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     ('/cricket <bet>', 'Start a 1-Over Cricket match (!j join, !bat swing)'),
     ('/flappy <bet>', 'Start Flappy Run — everyone joins at your bet, highest score wins'),
     ('/royalebattle', 'Launch the 24/7 Game Arena'),
+    ('/baccarat', 'Open a Speed Baccarat table (always open in the Baccarat room)'),
     ('/me <action>', 'Send a styled emote action line'),
     ('/kick / /mute / /lock', 'Room moderation commands for Room Admin & Mods'),
   ];

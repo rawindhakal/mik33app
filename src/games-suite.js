@@ -8,6 +8,7 @@ import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
 import { io, roomCount } from './realtime.js';
 import { rollHumanFavor } from './game-rates.js';
+import { buildBaccaratPayload } from './baccarat.js';
 
 export const GAME_CATALOG = [
   { id: 'lowcard',      name: 'LowCard',    icon: '🃏', cmd: '/lowcard',    desc: 'Draw a card each round; lowest card is eliminated until 1 wins the pot.' },
@@ -15,6 +16,7 @@ export const GAME_CATALOG = [
   { id: 'teenpatti',    name: 'Teen Patti', icon: '👑', cmd: '/teenpatti',  desc: 'Classic 3-card poker — Bet, Raise, See, Pack, or Show!' },
   { id: 'cricket',      name: 'Cricket',    icon: '🏏', cmd: '/cricket',    desc: '1-Over (6-Ball) multiplayer cricket — score boundaries & top the innings!' },
   { id: 'flappyrun',    name: 'Flappy Run', icon: '🐤', cmd: '/flappy',     desc: 'Everyone flies the same course — the highest score takes the pot!' },
+  { id: 'baccarat',     name: 'Speed Baccarat', icon: '🎴', cmd: '/baccarat', desc: 'Instant solo Baccarat — Player, Banker, Tie and side bets, dealt as fast as you tap.' },
   { id: 'royalebattle', name: 'Game Arena', icon: '⚔️', cmd: '/gamearena',  desc: 'Red vs Blue 3-card showdown + Jutt, Color, Run, Double Run & Tirel bets!' },
 ];
 
@@ -56,6 +58,7 @@ export function getSuiteGamePayload(roomId) {
   if (g.type === 'royalebattle') return buildRoyalePayload(g);
   if (g.type === 'teenpatti') return buildTpPayload(g);
   if (g.type === 'flappyrun') return buildFlappyPayload(g);
+  if (g.type === 'baccarat') return buildBaccaratPayload(g);
   return null;
 }
 
@@ -1029,8 +1032,41 @@ function finishFlappy(g) {
 }
 
 // --- Public entrypoints -----------------------------------------------------
+function isBaccaratRoom(roomId) {
+  return db.prepare('SELECT slug FROM rooms WHERE id = ?').get(roomId)?.slug === 'baccarat';
+}
+
+/** Speed Baccarat is solo, so the room only needs the table open — nothing is shared or timed. */
+function startBaccarat(roomId, user, onClear) {
+  const existing = suiteGames.get(roomId);
+  if (existing?.type === 'baccarat') {
+    if (user?.id) io?.to(`user:${user.id}`).emit('room:game', { roomId, game: buildBaccaratPayload(existing) });
+    return true;
+  }
+  const official = isBaccaratRoom(roomId);
+  const g = { type: 'baccarat', label: 'Baccarat', icon: '🎴', roomId, state: 'betting', continuous: official, starterId: user?.id || 0, onClear };
+  suiteGames.set(roomId, g);
+  if (!official && roomCount(roomId) > 0) {
+    botSay(roomId, `🎴 *Speed Baccarat* table is open${user?.username ? `, started by ${user.username}` : ''}! Everyone plays their own hands — tap Player, Banker or a side bet, then Deal.`, { botName: 'Baccarat Bot', gameTag: 'activity' });
+  }
+  emitRoomGame(roomId, buildBaccaratPayload(g));
+  return true;
+}
+
+export function ensureBaccaratRunning(onStart) {
+  const room = db.prepare("SELECT id FROM rooms WHERE slug = 'baccarat'").get();
+  if (!room) return false;
+  if (suiteGames.get(room.id)?.type === 'baccarat') return true;
+  const ok = startBaccarat(room.id, null, () => {});
+  if (ok) onStart?.(room.id);
+  return ok;
+}
+
+export function isBaccaratTable(roomId) { return suiteGames.get(roomId)?.type === 'baccarat'; }
+
 export function startSuiteGame({ roomId, user, cmd, args, onClear }) {
   const bet = Number(args[0]);
+  if (cmd === '/baccarat') return startBaccarat(roomId, user, onClear);
   if (cmd === '/royalebattle' || cmd === '/gamearena') return startRoyaleBattle(roomId, user, onClear);
   if (cmd === '/teenpatti') return startTeenPatti(roomId, user, bet, onClear);
   if (cmd === '/flappy' || cmd === '/flappyrun') return startFlappyRun(roomId, user, args[0], onClear);
@@ -1075,6 +1111,10 @@ export function stopSuiteGame(roomId, user, force = false) {
   if (!g) return false;
   if (g.type === 'royalebattle' && !force) {
     botWhisper(roomId, user.id, `⚔️ Game Arena runs continuously 24/7 from the server and cannot be stopped.`);
+    return true;
+  }
+  if (g.type === 'baccarat' && g.continuous && !force) {
+    botWhisper(roomId, user.id, `🎴 The Baccarat table in the official room is always open and cannot be stopped.`);
     return true;
   }
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);

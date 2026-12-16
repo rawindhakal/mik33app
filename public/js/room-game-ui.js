@@ -168,6 +168,7 @@ export function createGamePanelController(view, sendRawCmd) {
     tpSeenKey: null,
     flappyChip: 500,
     flappy: null,
+    bac: null,
   };
 
   function destroyFlappy() {
@@ -278,6 +279,8 @@ export function createGamePanelController(view, sendRawCmd) {
       uiState.tpSeenKey = null;
       clearRevealTimer();
       destroyFlappy();
+      bacClearTimers();
+      uiState.bac = null;
       ensureTicker(false);
       view.gameBarEl.classList.add('hidden');
       view.gameBarEl.innerHTML = '';
@@ -400,6 +403,7 @@ export function createGamePanelController(view, sendRawCmd) {
     else if (g.type === 'teenpatti') renderTeenPatti(host, g, secs);
     else if (g.type === 'cricket') renderCricket(host, g, secs);
     else if (g.type === 'flappyrun') renderFlappy(host, g, secs);
+    else if (g.type === 'baccarat') renderBaccarat(host, g);
     // Official rooms: only staff may stop a game.
     if (view.room?.is_system && !['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(State.me.role)) {
       $$('[data-gcmd="!stop"]', host).forEach((b) => b.remove());
@@ -711,6 +715,236 @@ export function createGamePanelController(view, sendRawCmd) {
       if (!uiState.rbSelected || !isBetting) return;
       sendCmd(`!bet ${uiState.rbSelected} ${uiState.rbChip}`);
     };
+  }
+
+  // --- Speed Baccarat (solo: instant deal, own pace, own roadmap) ---------------
+  const BAC_TILES = [
+    ['tie', 'Tie', '8:1'], ['ppair', 'P. Pair', '11:1'], ['bpair', 'B. Pair', '11:1'],
+    ['perfect', 'Perfect', '25:1'], ['small', 'Small', '1.5:1'], ['big', 'Big', '0.54:1'],
+  ];
+  const BAC_NAMES = { player: 'Player', banker: 'Banker', tie: 'Tie', ppair: 'Player Pair', bpair: 'Banker Pair', perfect: 'Perfect Pair', small: 'Small', big: 'Big' };
+  const BAC_CHIP_LABEL = (n) => (n >= 1000 ? `${n / 1000}k` : String(n));
+  const bacSum = (bets) => Object.values(bets || {}).reduce((s, v) => s + v, 0);
+
+  function bacClearTimers() {
+    const b = uiState.bac;
+    if (b?.timers) b.timers.forEach(clearTimeout);
+    if (b) b.timers = [];
+  }
+
+  function bacInit(g) {
+    if (uiState.bac && uiState.bac.roomId === g.roomId) return uiState.bac;
+    bacClearTimers();
+    const chips = g.chips || [100, 500, 1000, 5000, 10000, 50000];
+    uiState.bac = {
+      roomId: g.roomId, chip: chips.includes(1000) ? 1000 : chips[0], bets: {}, stack: [], last: null,
+      phase: 'idle', result: null, hist: null, balance: null, msg: '', timers: [], min: g.minBet || 100, maxTotal: g.maxTotal || 500000,
+    };
+    State.socket?.emit('baccarat:state', { roomId: g.roomId }, (res) => {
+      const b = uiState.bac;
+      if (!b || b.roomId !== g.roomId) return;
+      if (res?.ok) { b.hist = res.history || []; b.balance = res.balance; } else { b.hist = []; b.msg = res?.error || ''; }
+      if (uiState.game?.type === 'baccarat') render();
+    });
+    return uiState.bac;
+  }
+
+  function bacAddBet(key) {
+    const b = uiState.bac;
+    if (!b || b.phase === 'dealing') return;
+    const total = bacSum(b.bets);
+    if (total + b.chip > b.maxTotal) { b.msg = `Maximum ${b.maxTotal.toLocaleString()} per hand.`; render(); return; }
+    // Player/Banker and Big/Small are either-or.
+    const rival = { player: 'banker', banker: 'player', big: 'small', small: 'big' }[key];
+    if (rival && b.bets[rival]) { b.stack = b.stack.filter((s) => s[0] !== rival); delete b.bets[rival]; }
+    b.bets[key] = (b.bets[key] || 0) + b.chip;
+    b.stack.push([key, b.chip]);
+    b.msg = '';
+    sound('bet');
+    render();
+  }
+
+  function bacUndo() {
+    const b = uiState.bac;
+    if (!b || b.phase === 'dealing' || !b.stack.length) return;
+    const [key, amt] = b.stack.pop();
+    b.bets[key] = (b.bets[key] || 0) - amt;
+    if (b.bets[key] <= 0) delete b.bets[key];
+    b.msg = '';
+    render();
+  }
+
+  function bacClear() {
+    const b = uiState.bac;
+    if (!b || b.phase === 'dealing') return;
+    b.bets = {}; b.stack = []; b.msg = '';
+    render();
+  }
+
+  function bacDeal() {
+    const b = uiState.bac;
+    if (!b || b.phase === 'dealing') return;
+    if (!bacSum(b.bets) && b.last) { b.bets = { ...b.last }; b.stack = Object.entries(b.last); } // Rebet & Deal
+    const bets = { ...b.bets };
+    if (!bacSum(bets)) return;
+    b.phase = 'dealing';
+    b.msg = '';
+    b.result = null;
+    render();
+    State.socket?.emit('baccarat:deal', { roomId: b.roomId, bets }, (res) => {
+      if (!uiState.bac || uiState.bac !== b) return;
+      if (!res?.ok) { b.phase = 'idle'; b.msg = res?.error || 'Could not deal.'; render(); return; }
+      b.result = res.result;
+      b.sentBets = bets;
+      const r = res.result;
+      // Card order: Player, Banker, Player, Banker, then any third cards.
+      const order = [];
+      const pc = r.player.cards; const bc = r.banker.cards;
+      order.push(['p', 0], ['b', 0], ['p', 1], ['b', 1]);
+      if (pc[2]) order.push(['p', 2]);
+      if (bc[2]) order.push(['b', 2]);
+      b.delays = {};
+      order.forEach(([side, i], n) => { b.delays[`${side}${i}`] = 150 + n * 420 + (n >= 4 ? 350 : 0); });
+      const lastDelay = 150 + (order.length - 1) * 420 + (order.length > 4 ? 350 : 0);
+      b.cardKey = `${r.hand}`;
+      order.forEach((_, n) => b.timers.push(setTimeout(() => sound('card'), 150 + n * 420 + (n >= 4 ? 350 : 0) + 120)));
+      render();
+      b.timers.push(setTimeout(() => bacFinish(), lastDelay + 700 + 400));
+    });
+  }
+
+  function bacFinish() {
+    const b = uiState.bac;
+    if (!b || !b.result) return;
+    const r = b.result;
+    b.phase = 'result';
+    b.balance = r.balance;
+    b.hist = [...(b.hist || []), r.entry].slice(-72);
+    b.last = { ...b.sentBets };
+    b.bets = {}; b.stack = [];
+    sound(r.net > 0 ? 'win' : r.net < 0 ? 'lose' : 'bet');
+    if (uiState.game?.type === 'baccarat') render();
+  }
+
+  function bacBeads(hist) {
+    const list = [...(hist || [])].reverse().slice(0, 30);
+    if (!list.length) return '<span class="rb-hist-empty">No hands yet — deal your first!</span>';
+    return list.map((h, i) => `<span class="rb-bead bac-${h.o === 'P' ? 'p' : h.o === 'B' ? 'b' : 't'} ${i === 0 ? 'latest' : ''}" title="${h.pt}–${h.bt}">${h.o}${h.pp ? '<i class="bd-pp"></i>' : ''}${h.bp ? '<i class="bd-bp"></i>' : ''}</span>`).join('');
+  }
+
+  function renderBaccarat(host, g) {
+    const b = bacInit(g);
+    const r = b.result;
+    const dealing = b.phase === 'dealing';
+    const showing = r && (dealing || b.phase === 'result');
+    const done = b.phase === 'result' && r;
+    const hist = b.hist || [];
+    const tally = hist.reduce((t, h) => { t[h.o] = (t[h.o] || 0) + 1; return t; }, {});
+    const total = bacSum(b.bets);
+    const lastTotal = bacSum(b.last);
+
+    const cardsFor = (side, cards) => {
+      if (!showing) return gkFanBack('gk-rb');
+      return `<div class="gk-reveal">${cards.map((c, i) => {
+        const delay = b.delays?.[`${side}${i}`] ?? 0;
+        return dealing ? gkFlipCard(c, 'gk-tp', { delayMs: delay, durationMs: 620 }) : gkFaceCard(c, 'gk-tp');
+      }).join('')}</div>`;
+    };
+    const sideCard = (key, side, cls, label, mult) => {
+      const cards = r ? (key === 'player' ? r.player.cards : r.banker.cards) : [];
+      const tot = r ? (key === 'player' ? r.player.total : r.banker.total) : null;
+      const winner = done && r.outcome === key;
+      const mine = b.bets[key];
+      return `<button class="rb-side-card ${cls} ${mine ? 'selected' : ''} ${winner ? 'winner' : ''}" data-bac-bet="${key}" ${dealing ? 'disabled' : ''}>
+        ${cardsFor(side, cards)}
+        <div class="rb-side-title"><span class="${cls === 'blue' ? 'rb-c-blue' : 'rb-c-red'}">${label}</span> <span class="rb-odds ${cls}">${mult}</span>${done ? `<span class="bac-total">${tot}</span>` : ''}</div>
+        <div class="${mine ? 'rb-in' : 'rb-nobets'}">${mine ? `Bet ${fmtK(mine)}` : (key === 'player' ? '1 : 1' : '0.95 : 1')}${done && r.rows.find((x) => x.key === key) ? ` · ${r.rows.find((x) => x.key === key).status === 'win' ? 'WON' : r.rows.find((x) => x.key === key).status === 'push' ? 'PUSH' : 'lost'}` : ''}</div>
+      </button>`;
+    };
+
+    let banner = '';
+    if (done) {
+      const won = r.outcome === 'tie' ? 'Tie' : `${BAC_NAMES[r.outcome]} wins`;
+      const pairs = [r.playerPair ? 'Player Pair' : '', r.bankerPair ? 'Banker Pair' : '', r.perfectPair ? 'Perfect Pair' : ''].filter(Boolean).join(' · ');
+      const netTxt = r.net > 0 ? `+${r.net.toLocaleString()}` : r.net < 0 ? `−${Math.abs(r.net).toLocaleString()}` : '±0';
+      banner = `<div class="bac-banner ${r.net > 0 ? 'win' : r.net < 0 ? 'lose' : 'push'}">
+        <b>${won}</b> ${r.player.total}–${r.banker.total}${r.natural ? ' · natural' : ''}${pairs ? ` · ${pairs}` : ''}
+        <span class="bac-net">${netTxt}</span></div>`;
+    } else if (b.msg) {
+      banner = `<div class="bac-banner lose">${esc(b.msg)}</div>`;
+    } else {
+      banner = `<div class="bac-banner idle">Pick a chip, tap Player or Banker (and any side bets), then Deal.</div>`;
+    }
+
+    const tile = ([key, name, mult]) => {
+      const mine = b.bets[key];
+      const win = done && r.rows.some((x) => x.key === key && x.status === 'win');
+      return `<button class="rb-cat-tile ${mine ? 'selected' : ''} ${win ? 'winner' : ''}" data-bac-bet="${key}" ${dealing ? 'disabled' : ''}>
+        <div class="rb-cat-name">${name}</div>
+        <span class="rb-cat-mult">${mult}</span>
+        <div class="rb-cat-sub">${mine ? fmtK(mine) : '&nbsp;'}</div>
+      </button>`;
+    };
+
+    const dealLabel = dealing ? 'Dealing…' : total ? `Deal ${total.toLocaleString()}` : lastTotal ? `Rebet & Deal ${lastTotal.toLocaleString()}` : 'Place a bet';
+    const canDeal = !dealing && (total > 0 || lastTotal > 0);
+
+    host.innerHTML = `
+      <div class="mx-game-shell bac-shell">
+        <div class="mx-game-capsule">
+          <span class="mx-g-ic bac-logo">🎴</span>
+          <span class="mx-g-title">Baccarat</span>
+          <span class="mx-g-pill open">Speed</span>
+          <span class="mx-g-meta">${b.balance != null ? `💰 ${b.balance.toLocaleString()}` : ''}</span>
+          <span class="spacer"></span>
+          <button class="mx-g-ic" data-bac-rules title="Rules & payouts">ⓘ</button>
+          <button class="mx-g-ic" data-collapse title="Minimize to chat">▾</button>
+        </div>
+        <div class="rb-board">
+          <div class="rb-history-box">
+            <div class="rb-hist-head">
+              <span class="rb-hist-title">Roadmap</span>
+              <span class="rb-hist-tallies"><span class="rb-c-blue">P ${tally.P || 0}</span> · <span class="rb-c-red">B ${tally.B || 0}</span> · <span class="bac-c-tie">T ${tally.T || 0}</span>${b.hist === null ? ' · …' : ''}</span>
+            </div>
+            <div class="rb-beads">${bacBeads(hist)}</div>
+          </div>
+          <div class="rb-sides">
+            ${sideCard('player', 'p', 'blue', 'Player', '2.0×')}
+            ${sideCard('banker', 'b', 'red', 'Banker', '1.95×')}
+          </div>
+          ${banner}
+          <div class="rb-cats-grid bac-grid">${BAC_TILES.map(tile).join('')}</div>
+          <div class="rb-chips-row bac-chips">
+            ${(g.chips || [100, 500, 1000, 5000, 10000, 50000]).map((c) => `<button class="rb-chip ${b.chip === c ? 'active' : ''}" data-bac-chip="${c}" ${dealing ? 'disabled' : ''}>${BAC_CHIP_LABEL(c)}</button>`).join('')}
+          </div>
+          <div class="bac-actions">
+            <button class="bac-mini" data-bac-undo ${dealing || !b.stack.length ? 'disabled' : ''}>↶ Undo</button>
+            <button class="bac-mini" data-bac-clear ${dealing || !total ? 'disabled' : ''}>Clear</button>
+            <button class="rb-place-btn bac-deal ${canDeal ? 'ready' : ''}" data-bac-deal ${canDeal ? '' : 'disabled'}>${dealLabel}</button>
+          </div>
+        </div>
+      </div>`;
+
+    $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    $('[data-bac-rules]', host).onclick = () => modal('Speed Baccarat — rules & payouts', `
+      <div class="bac-rules">
+        <p>Deal as fast as you like — every hand is yours alone, from your own 8-deck shoe. Closest to 9 wins (A = 1, 10/J/Q/K = 0).</p>
+        <table>
+          <tr><td>Player</td><td>1 : 1 (2.0×)</td></tr>
+          <tr><td>Banker</td><td>0.95 : 1 (1.95×)</td></tr>
+          <tr><td>Tie</td><td>8 : 1 — Player/Banker bets are returned on a tie</td></tr>
+          <tr><td>Player Pair / Banker Pair</td><td>11 : 1 — first two cards same rank</td></tr>
+          <tr><td>Perfect Pair</td><td>25 : 1 — either hand's first two cards identical (rank and suit)</td></tr>
+          <tr><td>Small</td><td>1.5 : 1 — 4 cards in total</td></tr>
+          <tr><td>Big</td><td>0.54 : 1 — 5 or 6 cards in total</td></tr>
+        </table>
+        <p>Minimum bet ${b.min.toLocaleString()} per box, up to ${b.maxTotal.toLocaleString()} per hand. Roadmap: <b style="color:#60a5fa">blue = Player</b>, <b style="color:#f87171">red = Banker</b>, <b style="color:#4ade80">green = Tie</b>; a small corner dot marks a Player/Banker pair. The shoe is reshuffled when about 25% is left.</p>
+      </div>`);
+    $$('[data-bac-bet]', host).forEach((el) => (el.onclick = () => bacAddBet(el.dataset.bacBet)));
+    $$('[data-bac-chip]', host).forEach((el) => (el.onclick = () => { b.chip = Number(el.dataset.bacChip); render(); }));
+    $('[data-bac-undo]', host).onclick = bacUndo;
+    $('[data-bac-clear]', host).onclick = bacClear;
+    $('[data-bac-deal]', host).onclick = bacDeal;
   }
 
   // --- 2. EXACT MIGX LOWCARD GREEN FELT TABLE (40x56px cards) ---------------
@@ -1076,6 +1310,7 @@ export function createGamePanelController(view, sendRawCmd) {
     destroy: () => {
       ensureTicker(false);
       clearRevealTimer();
+      bacClearTimers();
       view.gameBarEl?.removeEventListener('pointerdown', onPtrDown);
       window.removeEventListener('pointerup', onPtrEnd);
       window.removeEventListener('pointercancel', onPtrEnd);

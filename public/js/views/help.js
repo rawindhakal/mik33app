@@ -38,6 +38,7 @@ const COMMANDS = [
   ['/dice <bet>', 'Start a Dice game (!j to join, !r to roll)'],
   ['/teenpatti <bet>', 'Start a Teen Patti showdown (!j to join)'],
   ['/royalebattle', 'Launch the 24/7 Royale Battle card arena'],
+  ['/baccarat', 'Open a Speed Baccarat table (always open in the Baccarat room)'],
   ['/me <action>', 'Send a styled emote action line'],
   ['/kick @user', 'Kick a user from your room (Room Admin / Mod)'],
   ['/mute @user <mins>', 'Temporarily mute a user in your room'],

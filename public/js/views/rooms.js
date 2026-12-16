@@ -240,6 +240,7 @@ function paintBody() {
       lowcard: liveGames.filter((r) => r.gameTag?.code === 'lowcard').length,
       teenpatti: liveGames.filter((r) => r.gameTag?.code === 'teenpatti').length,
       dice: liveGames.filter((r) => r.gameTag?.code === 'dice').length,
+      baccarat: liveGames.filter((r) => r.gameTag?.code === 'baccarat').length,
     };
     const filtered = gameFilter === 'all' ? liveGames : liveGames.filter((r) => r.gameTag?.code === gameFilter);
     body.innerHTML = `
@@ -249,6 +250,7 @@ function paintBody() {
         <button class="v2-fchip ${gameFilter === 'lowcard' ? 'active' : ''}" data-gf="lowcard">LowCard <span>${counts.lowcard}</span></button>
         <button class="v2-fchip ${gameFilter === 'teenpatti' ? 'active' : ''}" data-gf="teenpatti">Teen Patti <span>${counts.teenpatti}</span></button>
         <button class="v2-fchip ${gameFilter === 'dice' ? 'active' : ''}" data-gf="dice">Dice <span>${counts.dice}</span></button>
+        <button class="v2-fchip ${gameFilter === 'baccarat' ? 'active' : ''}" data-gf="baccarat">Baccarat <span>${counts.baccarat}</span></button>
       </div>
       <div class="v2-sec-head"><h3>Playing now <span class="muted">${filtered.length}</span></h3></div>
       <div class="v2-card v2-list-card">

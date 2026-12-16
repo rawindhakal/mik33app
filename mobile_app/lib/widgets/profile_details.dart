@@ -10,7 +10,7 @@ import 'mig_widgets.dart';
 
 const _games = {
   'lowcard': '🃏 LowCard', 'dice': '🎲 Dice', 'teenpatti': '♠ Teen Patti',
-  'cricket': '🏏 Cricket', 'gamearena': '🕹 Game Arena', 'royalebattle': '⚔ Royale Battle',
+  'cricket': '🏏 Cricket', 'gamearena': '🕹 Game Arena', 'royalebattle': '⚔ Royale Battle', 'baccarat': '🎴 Baccarat',
 };
 
 String compactCount(Object? value) {

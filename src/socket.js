@@ -15,6 +15,8 @@ import { handleDiceCommand } from './dice.js';
 import { handleCricketCommand } from './cricket.js';
 import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames, flappyReport } from './games.js';
 import { handleRoomCommand } from './roomcmd.js';
+import { baccaratDeal, baccaratState } from './baccarat.js';
+import { isBaccaratTable } from './games-suite.js';
 import { botSay, botWhisper } from './bot.js';
 import { moderate } from './moderation.js';
 import { helpReply } from './helpbot.js';
@@ -495,6 +497,24 @@ export function registerSocketHandlers(io) {
       if (u) flappyReport(rid, u, { score, dead: !!dead });
     });
 
+    // Speed Baccarat: each player deals their own hands; the answer goes only to the caller.
+    socket.on('baccarat:state', ({ roomId } = {}, ack) => {
+      const rid = Number(roomId);
+      if (!rid || !socket.roomIds.has(rid) || !isBaccaratTable(rid)) return ack?.({ error: 'No Baccarat table here.' });
+      ack?.({ ok: true, ...baccaratState(userId) });
+    });
+    socket.on('baccarat:deal', ({ roomId, bets } = {}, ack) => {
+      const rid = Number(roomId);
+      if (!rid || !socket.roomIds.has(rid) || !isBaccaratTable(rid)) return ack?.({ error: 'No Baccarat table here.' });
+      if (!allowSocketEvent(socket.id, 'baccarat', 14, 10000)) return ack?.({ error: 'Too fast — slow down a little.' });
+      touchRoom(userId, rid);
+      const u = getUserById(userId);
+      if (!u) return ack?.({ error: 'Not signed in.' });
+      const out = baccaratDeal({ roomId: rid, user: u, bets });
+      if (out.error) return ack?.({ error: out.error });
+      ack?.({ ok: true, result: out.result });
+    });
+
     // Taps and typing inside a room count as activity, so reading along is not "idle".
     socket.on('room:active', ({ roomId } = {}) => {
       const rid = Number(roomId);
@@ -561,7 +581,7 @@ export function registerSocketHandlers(io) {
         '!start', '/start', '!j', '!join', '!d', '!draw', '!stop', '!end', '!dice', '!dj',
         '!cricket', '!bat', '!hit', '!b',
         '!see', '!bet', '!bt', '!raise', '!pack', '!fold', '!show', '!games',
-        '/flappy', '/flappyrun', '!fbet', '!fjoin',
+        '/flappy', '/flappyrun', '!fbet', '!fjoin', '/baccarat',
       ];
 
       // Consumed commands (not shown publicly in chat): gifts, room management, emotes, Game Arena restrictions/bets.

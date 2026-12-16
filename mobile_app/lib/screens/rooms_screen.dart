@@ -147,6 +147,10 @@ class _RoomsScreenState extends State<RoomsScreen> {
       gradA = const Color(0xFF10B981);
       gradB = const Color(0xFF047857);
       glyph = '🎲';
+    } else if (gCode == 'baccarat') {
+      gradA = const Color(0xFF0EA5E9);
+      gradB = const Color(0xFF1D4ED8);
+      glyph = '🎴';
     } else if (gCode == 'cricket') {
       gradA = const Color(0xFF059669);
       gradB = const Color(0xFF065F46);
@@ -536,7 +540,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: [('all', 'All'), ('royale', 'Royale'), ('lowcard', 'LowCard'), ('teenpatti', 'Teen Patti'), ('dice', 'Dice')].map((f) {
+                    children: [('all', 'All'), ('royale', 'Royale'), ('lowcard', 'LowCard'), ('teenpatti', 'Teen Patti'), ('dice', 'Dice'), ('baccarat', 'Baccarat')].map((f) {
                       final active = _gameFilter == f.$1;
                       return Padding(
                         padding: const EdgeInsets.only(right: 8, bottom: 10),

@@ -156,6 +156,17 @@ class AppState extends ChangeNotifier {
     _socket?.emit('flappy:score', {'roomId': roomId, 'score': score, 'dead': dead});
   }
 
+  /// Speed Baccarat: ask the server for this player's roadmap, or deal a hand. Always completes.
+  Future<Map<String, dynamic>> baccaratEmit(String event, Map<String, dynamic> data) {
+    final s = _socket;
+    if (s == null) return Future.value({'error': 'Not connected'});
+    final c = Completer<Map<String, dynamic>>();
+    s.emitWithAck(event, data, ack: (resp) {
+      if (!c.isCompleted) c.complete(resp is Map ? Map<String, dynamic>.from(resp) : {'error': 'No response'});
+    });
+    return c.future.timeout(const Duration(seconds: 12), onTimeout: () => {'error': 'No response — check your connection'});
+  }
+
   void gameCommandSent(int roomId, String command) {
     if (!command.startsWith('!') || command == '!stop') return;
     Fx.play('bet');

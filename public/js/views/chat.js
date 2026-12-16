@@ -19,6 +19,7 @@ const QUICK_GAMES = [
   { icon: '🎲', name: 'Dice', cmd: '/dice', needsBet: true, desc: 'Highest 2d6 roll wins pot' },
   { icon: '👑', name: 'Teen Patti', cmd: '/teenpatti', needsBet: true, desc: '3-card poker showdown' },
   { icon: '🏏', name: 'Cricket', cmd: '/cricket', needsBet: true, desc: '1-Over (6 balls) bat vs bat' },
+  { icon: '🎴', name: 'Baccarat', cmd: '/baccarat', needsBet: false, desc: 'Instant solo hands — Player, Banker, Tie & side bets' },
   { icon: '🐤', name: 'Flappy Run', cmd: '/flappy', needsBet: true, desc: 'Starter sets the bet — top score takes the pot' },
 ];
 

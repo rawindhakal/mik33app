@@ -18,6 +18,7 @@ import {
   getRoyaleControl,
   setRoyaleControl,
   ensureRoyaleBattleRunning,
+  ensureBaccaratRunning,
   flappyReport,
 } from './games-suite.js';
 
@@ -27,6 +28,7 @@ const activeGame = new Map(); // roomId -> 'lowcard' | 'dice' | 'teenpatti' | 'c
 
 export function bootContinuousGames() {
   ensureRoyaleBattleRunning((rid) => activeGame.set(rid, 'royalebattle'));
+  ensureBaccaratRunning((rid) => activeGame.set(rid, 'baccarat'));
   ensureBigGameRunning((rid) => activeGame.set(rid, 'lowcard'));
 }
 
@@ -77,9 +79,14 @@ export function handleGameControl({ roomId, user, text }) {
     return true;
   }
 
-  if (cmd === '/royalebattle' || cmd === '/gamearena' || cmd === '/teenpatti' || cmd === '/flappy' || cmd === '/flappyrun') {
+  if (cmd === '/royalebattle' || cmd === '/gamearena' || cmd === '/teenpatti' || cmd === '/flappy' || cmd === '/flappyrun' || cmd === '/baccarat') {
     if (g) {
       if ((cmd === '/royalebattle' || cmd === '/gamearena') && g === 'royalebattle') {
+        const live = getRoomGameState(roomId);
+        if (live) emitRoomGame(roomId, live);
+        return true;
+      }
+      if (cmd === '/baccarat' && g === 'baccarat') {
         const live = getRoomGameState(roomId);
         if (live) emitRoomGame(roomId, live);
         return true;
@@ -88,7 +95,7 @@ export function handleGameControl({ roomId, user, text }) {
       return true;
     }
     const ok = startSuiteGame({ roomId, user, cmd, args, onClear: (rid) => activeGame.delete(rid) });
-    if (ok) activeGame.set(roomId, cmd === '/teenpatti' ? 'teenpatti' : (cmd === '/flappy' || cmd === '/flappyrun') ? 'flappyrun' : 'royalebattle');
+    if (ok) activeGame.set(roomId, cmd === '/teenpatti' ? 'teenpatti' : cmd === '/baccarat' ? 'baccarat' : (cmd === '/flappy' || cmd === '/flappyrun') ? 'flappyrun' : 'royalebattle');
     return true;
   }
 

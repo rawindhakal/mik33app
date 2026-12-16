@@ -66,6 +66,7 @@ export function seed() {
   const starters = [
     { name: 'Lobby', slug: 'lobby', icon: '🏠', desc: 'The main hall — say hello!', system: 1, capacity: 100, category: 'general' },
     { name: 'Game Arena', slug: 'royale-battle', icon: '⚔️', desc: 'Official 24/7 Game Arena — continuous non-stop rounds!', system: 1, capacity: 200, category: 'games' },
+    { name: 'Baccarat', slug: 'baccarat', icon: '🎴', desc: 'Official Speed Baccarat — instant solo deals, play at your own pace!', system: 1, capacity: 200, category: 'games' },
     { name: 'Big Game', slug: 'big-game', icon: '🃏', desc: 'Always-on high-stakes LowCard (min bid 20,000 coins)!', system: 1, capacity: 80, category: 'games' },
     { name: 'LowCard Arena', slug: 'lowcard-arena', icon: '🃏', desc: 'Fast-paced LowCard rounds — type /lowcard to play!', system: 1, capacity: 150, category: 'games' },
     ...Array.from({ length: 5 }, (_, i) => ({

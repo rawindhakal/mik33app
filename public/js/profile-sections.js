@@ -3,7 +3,7 @@ import { esc, avatarHtml, giftIconHtml } from './ui.js';
 import { countryLabel } from './countries.js';
 
 const GENDER = { male: '♂ Male', female: '♀ Female', other: 'Other' };
-const GAME = { lowcard: '🃏 LowCard', dice: '🎲 Dice', teenpatti: '♠ Teen Patti', cricket: '🏏 Cricket', gamearena: '🕹 Game Arena', royalebattle: '⚔ Royale Battle' };
+const GAME = { lowcard: '🃏 LowCard', dice: '🎲 Dice', teenpatti: '♠ Teen Patti', cricket: '🏏 Cricket', gamearena: '🕹 Game Arena', royalebattle: '⚔ Royale Battle', baccarat: '🎴 Baccarat' };
 
 export const compact = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n || 0);
 

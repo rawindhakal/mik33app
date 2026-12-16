@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/fx.dart';
 import '../core/theme.dart';
+import 'baccarat_panel.dart';
 import 'flappy_game.dart';
 
 /// Exact MigX palette constants measured from migxapp.com (adaptive via MigPalette)
@@ -567,6 +568,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     if (type == 'teenpatti') return _buildTeenPatti(secs, compact);
     if (type == 'cricket') return _buildCricket(secs, compact);
     if (type == 'flappyrun') return _buildFlappy(secs, compact);
+    if (type == 'baccarat') return BaccaratPanel(app: widget.app, game: widget.game, onCollapse: widget.onToggleCollapse);
     return const SizedBox.shrink();
   }
 

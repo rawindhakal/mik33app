@@ -94,6 +94,7 @@ function detectCountry(room) {
 function detectGameTag(room, activeGame) {
   if (activeGame?.game) {
     const g = String(activeGame.game).toLowerCase();
+    if (g.includes('baccarat')) return { code: 'baccarat', label: 'Baccarat', icon: '🎴' };
     if (g.includes('royale') || g.includes('arena')) return { code: 'royale', label: 'Game Arena', icon: '⚔️' };
     if (g.includes('lowcard') || g.includes('big game')) return { code: 'lowcard', label: 'LowCard', icon: '🃏' };
     if (g.includes('cricket')) return { code: 'cricket', label: 'Cricket', icon: '🏏' };
@@ -101,6 +102,7 @@ function detectGameTag(room, activeGame) {
     if (g.includes('dice')) return { code: 'dice', label: 'Dice', icon: '🎲' };
   }
   const hay = `${room.name || ''} ${room.slug || ''} ${room.category || ''} ${room.description || ''}`.toLowerCase();
+  if (hay.includes('baccarat')) return { code: 'baccarat', label: 'Baccarat', icon: '🎴' };
   if (hay.includes('royale') || hay.includes('game arena')) return { code: 'royale', label: 'Game Arena', icon: '⚔️' };
   if (hay.includes('lowcard') || hay.includes('big game')) return { code: 'lowcard', label: 'LowCard', icon: '🃏' };
   if (hay.includes('cricket')) return { code: 'cricket', label: 'Cricket', icon: '🏏' };
