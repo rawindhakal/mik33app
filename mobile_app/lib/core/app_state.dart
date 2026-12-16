@@ -80,6 +80,8 @@ class AppState extends ChangeNotifier {
   Map<String, dynamic>? rewardsSummary;
   List<int> recentRoomIds = [];
   bool isAppForeground = true;
+  /// A newer build is available on the server (set by [checkForUpdate]); the shell shows a popup once per version.
+  Map<String, dynamic>? availableUpdate;
   Map<String, dynamic> notificationPrefs = {};
   int announcementsRevision = 0;
   String? sessionNotice;
@@ -336,6 +338,27 @@ class AppState extends ChangeNotifier {
     await prefs.setString('mig33_game_chat_filter', gameChatFilter);
   }
 
+  /// Asks the server for the newest release; sets [availableUpdate] when its build is ahead of this app.
+  Future<void> checkForUpdate() async {
+    try {
+      final r = await api.get('/releases/latest');
+      final build = (r['buildNumber'] as num?)?.toInt() ?? 0;
+      if (build > AppVersion.buildNumber && r['apkAvailable'] != false) {
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getInt('mig33_update_dismissed') == build) return;
+        availableUpdate = r;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> dismissUpdate() async {
+    final build = (availableUpdate?['buildNumber'] as num?)?.toInt() ?? 0;
+    availableUpdate = null;
+    notifyListeners();
+    if (build > 0) (await SharedPreferences.getInstance()).setInt('mig33_update_dismissed', build);
+  }
+
   void onLifecycleChanged(AppLifecycleState state) {
     isAppForeground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed && me != null) {
@@ -348,6 +371,7 @@ class AppState extends ChangeNotifier {
       }
       refreshAlerts();
       refreshFriends();
+      checkForUpdate();
     }
   }
 

@@ -43,6 +43,11 @@ class ApiService {
     final saved = await _storage.read(key: _serverKey);
     if (saved != null && saved.startsWith('http')) {
       _baseUrl = saved.replaceAll(RegExp(r'/$'), '');
+      // The app moved to mig33app.com: anyone still pointing at the old address is switched over.
+      if (_baseUrl.contains('mik33.s3vya.tech')) {
+        _baseUrl = defaultBaseUrl;
+        await _storage.write(key: _serverKey, value: defaultBaseUrl);
+      }
     }
   }
 

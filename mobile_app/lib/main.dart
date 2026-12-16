@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'core/app_state.dart';
 import 'core/theme.dart';
+import 'core/version.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
@@ -32,7 +34,51 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _app.bootstrap();
+    _app.addListener(_maybeShowUpdate);
+    _app.bootstrap().then((_) => _app.checkForUpdate());
+  }
+
+  bool _updateOpen = false;
+
+  /// "Update available" popup: shown once a newer build is on the server, until the user taps Later.
+  void _maybeShowUpdate() {
+    final info = _app.availableUpdate;
+    final ctx = _navKey.currentContext;
+    if (info == null || _updateOpen || ctx == null || _app.me == null) return;
+    _updateOpen = true;
+    final base = _app.api.baseUrl;
+    final notes = (info['notes'] ?? '').toString();
+    showDialog<void>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (dctx) => AlertDialog(
+        title: const Text('Update available'),
+        content: SingleChildScrollView(
+          child: Text(
+            'A new version of mig33 (${info['version']}) is ready — you have v${AppVersion.version}.'
+            '${notes.isNotEmpty ? '\n\nWhat\'s new: $notes' : ''}',
+            style: const TextStyle(height: 1.35),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dctx);
+              _app.dismissUpdate();
+            },
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dctx);
+              launchUrl(Uri.parse('$base/api/releases/download/latest'), mode: LaunchMode.externalApplication);
+              _app.dismissUpdate();
+            },
+            child: const Text('Update now'),
+          ),
+        ],
+      ),
+    ).whenComplete(() => _updateOpen = false);
   }
 
   @override
@@ -42,6 +88,7 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _app.removeListener(_maybeShowUpdate);
     WidgetsBinding.instance.removeObserver(this);
     _app.dispose();
     super.dispose();

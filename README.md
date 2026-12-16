@@ -127,7 +127,7 @@ public/                # PWA: index.html, manifest, sw.js, css, js (+ js/views)
 
 ## Production deployment
 
-Deployed to `mig33app.com` (the old `mik33.s3vya.tech` is kept as an alias for installed apps) on an Ubuntu 24.04 host, served by **pm2**
+Deployed to `mig33app.com` (browser visits to the old `mik33.s3vya.tech` redirect here; its API, sockets and uploads stay up for installed apps) on an Ubuntu 24.04 host, served by **pm2**
 (app `mik33`, port **3210**) behind **nginx** with a Let's Encrypt certificate
 and websocket upgrade headers for Socket.IO.
 
