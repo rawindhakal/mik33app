@@ -15,6 +15,8 @@ import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
 import { io, isOnline, onlineUserIds, roomCount, kickUserOtherSessions } from '../realtime.js';
 import { ageBracket, computeAdSegments } from '../telemetry.js';
 import { pushAlert } from '../alerts.js';
+import { officialUser } from '../social.js';
+import { listReports, resolveReport, deleteBuzzPost } from '../buzz.js';
 import { botSay } from '../bot.js';
 import { postBuzz } from '../buzz.js';
 import { getActiveGamesSummary, forceStopGame, getRoyaleControl, setRoyaleControl } from '../games.js';
@@ -791,7 +793,7 @@ adminRouter.post('/broadcast', authRequired, requirePerm('broadcast'), (req, res
   if (toBuzz) {
     postBuzz({
       kind: 'post',
-      actor: req.user,
+      actor: officialUser(),
       icon: '📢',
       headline: `[Official] ${message}`,
       detail: `Platform announcement by @${req.user.username}`,
@@ -823,7 +825,7 @@ adminRouter.post('/buzz', authRequired, requirePerm('broadcast'), (req, res) => 
   const detail = String(req.body?.detail || '').trim().slice(0, 280);
   const icon = String(req.body?.icon || '📢').trim().slice(0, 8) || '📢';
   if (!headline) return res.status(400).json({ error: 'Headline is required' });
-  const item = postBuzz({ kind: 'post', actor: req.user, icon, headline, detail });
+  const item = postBuzz({ kind: 'post', actor: officialUser(), icon, headline, detail });
   logAudit(req.user, 'buzz:post', `#${item?.id || ''}`, headline.slice(0, 100));
   res.json({ ok: true, item });
 });
@@ -832,8 +834,21 @@ adminRouter.delete('/buzz/:id', authRequired, requirePerm('content.moderate'), (
   const id = Number(req.params.id);
   const row = db.prepare('SELECT id, headline FROM buzz_feed WHERE id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Buzz post not found' });
-  db.prepare('DELETE FROM buzz_feed WHERE id = ?').run(id);
+  deleteBuzzPost(id, req.user);
   logAudit(req.user, 'buzz:delete', `#${id}`, row.headline?.slice(0, 100) || '');
+  res.json({ ok: true });
+});
+
+// --- Reported posts & comments ------------------------------------------------
+adminRouter.get('/reports', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const status = ['open', 'removed', 'dismissed'].includes(req.query.status) ? req.query.status : 'open';
+  res.json({ reports: listReports(status) });
+});
+adminRouter.post('/reports/:id/resolve', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const action = req.body?.action === 'remove' ? 'remove' : 'dismiss';
+  const r = resolveReport(Number(req.params.id), action, req.user);
+  if (r.error) return res.status(r.status || 400).json({ error: r.error });
+  logAudit(req.user, `report:${action}`, `#${req.params.id}`, '');
   res.json({ ok: true });
 });
 

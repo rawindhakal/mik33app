@@ -23,13 +23,43 @@ const FILTERS = [
 function matchesFilter(a, f) {
   if (f === 'all' || f === 'archived') return true;
   if (f === 'mentions') return ['mention', 'dm'].includes(a.type);
-  if (f === 'social') return ['friend_request', 'friend_accept', 'footprint', 'buzz_like'].includes(a.type);
+  if (f === 'social') return ['friend_request', 'friend_accept', 'footprint', 'buzz_like', 'buzz_comment', 'buzz_repost', 'follow'].includes(a.type);
   if (f === 'rewards') return ['gift', 'credit', 'level_up', 'achievement'].includes(a.type);
   if (f === 'system') return ['system', 'announcement'].includes(a.type);
   return true;
 }
 
+// "Ram and 12 others reacted to your post" instead of thirteen separate cards.
+function groupAlerts(list) {
+  const out = [];
+  const map = new Map();
+  for (const a of list) {
+    const b = a.body || {};
+    const key = a.type === 'follow' ? 'follow' : ['buzz_like', 'buzz_comment', 'buzz_repost'].includes(a.type) && b.buzzId ? `${a.type}:${b.buzzId}` : null;
+    if (!key) { out.push(a); continue; }
+    let g = map.get(key);
+    if (!g) { g = { ...a, groupIds: [a.id], names: [b.fromName].filter(Boolean) }; map.set(key, g); out.push(g); }
+    else {
+      g.groupIds.push(a.id);
+      if (b.fromName && !g.names.includes(b.fromName)) g.names.push(b.fromName);
+      if (!a.isRead) g.isRead = false;
+    }
+  }
+  const VERB = { follow: 'started following you', buzz_like: 'reacted to your post', buzz_comment: 'commented on your post', buzz_repost: 'reposted your post' };
+  for (const g of out) {
+    if (!g.groupIds || g.groupIds.length < 2) continue;
+    const n = g.names;
+    const who = n.length <= 1 ? `@${n[0] || 'Someone'}` : n.length === 2 ? `@${n[0]} and @${n[1]}` : `@${n[0]}, @${n[1]} and ${n.length - 2} other${n.length - 2 === 1 ? '' : 's'}`;
+    g.body = { ...g.body, message: `${who} ${VERB[g.type]}` };
+  }
+  return out;
+}
+
 function cornerBadge(a) {
+  if (a.type === 'follow') return '<span class="v2-nc-b" style="background:#0ea5e9">➕</span>';
+  if (a.type === 'buzz_like') return '<span class="v2-nc-b" style="background:#ef4444">❤️</span>';
+  if (a.type === 'buzz_comment') return '<span class="v2-nc-b" style="background:#6366f1">💬</span>';
+  if (a.type === 'buzz_repost') return '<span class="v2-nc-b" style="background:#10b981">🔁</span>';
   if (a.type === 'friend_request' || a.type === 'friend_accept') return '<span class="v2-nc-b" style="background:#3b82f6">👤+</span>';
   if (a.type === 'footprint') return '<span class="v2-nc-b" style="background:#14b8a6">👁</span>';
   if (a.type === 'gift') return '<span class="v2-nc-b" style="background:#ec4899">🎁</span>';
@@ -64,7 +94,7 @@ function paintList() {
   if (!container?.isConnected) return;
   const isArchivedTab = activeFilter === 'archived';
   const source = isArchivedTab ? (State.archivedAlerts || []) : State.alerts;
-  const filtered = source.filter((a) => matchesFilter(a, activeFilter));
+  const filtered = (isArchivedTab ? source : groupAlerts(source)).filter((a) => matchesFilter(a, activeFilter));
   const todayList = filtered.filter((a) => isToday(a.createdAt));
   const earlierList = filtered.filter((a) => !isToday(a.createdAt));
 
@@ -80,7 +110,7 @@ function paintList() {
     const cleanHeadline = quoteMatch ? String(msg).replace(/:\s*"[^"]+"/, '') : msg;
 
     return `
-      <div class="v2-card v2-notif-card ${a.isRead ? '' : 'unread'}" data-aid="${a.id}">
+      <div class="v2-card v2-notif-card ${a.isRead ? '' : 'unread'}" data-aid="${a.id}" data-gids="${(a.groupIds || [a.id]).join(',')}">
         <div class="v2-notif-ava" data-uid="${b.fromId || ''}">
           ${fromName
             ? avatarHtml({}, fromName, 'md')
@@ -153,7 +183,7 @@ function paintList() {
   $$('.v2-notif-card', container).forEach((row) => {
     row.onclick = (e) => {
       if (e.target.closest('button')) return;
-      markAlertRead(Number(row.dataset.aid));
+      (row.dataset.gids || row.dataset.aid).split(',').forEach((x) => markAlertRead(Number(x)));
       row.classList.remove('unread');
     };
     if (!isArchivedTab) {
@@ -177,8 +207,8 @@ function paintList() {
           row.style.transition = 'transform .18s ease, opacity .18s ease';
           row.style.transform = 'translateX(-110%)';
           row.style.opacity = '0';
-          const aid = Number(row.dataset.aid);
-          setTimeout(async () => { await archiveAlert(aid); paintList(); }, 180);
+          const gids = (row.dataset.gids || row.dataset.aid).split(',').map(Number);
+          setTimeout(async () => { for (const g of gids) await archiveAlert(g); paintList(); }, 180);
         } else {
           row.style.transform = '';
           row.style.opacity = '';

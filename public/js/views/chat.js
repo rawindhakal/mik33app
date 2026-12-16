@@ -1,4 +1,5 @@
 import { fx, isMyWin } from '../fx.js';
+import { openMessageReactors } from '../social-ui.js';
 import { stickerText } from '../stickers.js';
 import { api } from '../api.js';
 import { State } from '../app.js';
@@ -961,7 +962,7 @@ function renderReactions(node, m) {
   host.innerHTML = (m.reactions || [])
     .map((r) => `<span class="reaction ${r.users.includes(State.me.id) ? 'mine' : ''}" data-emoji="${esc(r.emoji)}">${esc(r.emoji)} ${r.count}</span>`)
     .join('');
-  $$('.reaction', host).forEach((n) => (n.onclick = () => State.socket.emit('message:react', { messageId: m.id, roomId: m.roomId, emoji: n.dataset.emoji })));
+  $$('.reaction', host).forEach((n) => (n.onclick = () => openMessageReactors(m, m.roomId, n.dataset.emoji)));
 }
 
 function openReactionPicker(anchor, messageId, roomId) {

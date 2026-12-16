@@ -44,6 +44,30 @@ export function hydrateMessage(id) {
   };
 }
 
+// Who reacted to a message (tap a reaction in the chat). Real messages come from the database; bot messages
+// carry their reactors in memory, so the client passes those ids in `userIds`.
+messagesRouter.get('/:messageId/reactors', authRequired, (req, res) => {
+  const mid = Number(req.params.messageId);
+  const cols = 'u.id, u.username, u.role, u.avatar, u.active_frame AS activeFrame';
+  const shape = (u) => { let avatar = {}; try { avatar = JSON.parse(u.avatar || '{}'); } catch {} return { ...u, avatar }; };
+  if (mid > 0) {
+    const msg = db.prepare('SELECT room_id FROM messages WHERE id = ?').get(mid);
+    if (!msg) return res.status(404).json({ error: 'Message not found' });
+    const room = db.prepare('SELECT is_private, slug FROM rooms WHERE id = ?').get(msg.room_id);
+    const isDm = !!room?.slug?.startsWith('dm-');
+    if ((room?.is_private || isDm) && !memberRole(msg.room_id, req.user.id) && !can(req.user, isDm ? 'dm.review' : 'chat.enter_any')) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+    const rows = db.prepare(`SELECT r.emoji, ${cols} FROM reactions r JOIN users u ON u.id = r.user_id WHERE r.message_id = ? ORDER BY r.id`).all(mid);
+    const by = new Map();
+    for (const r of rows) { if (!by.has(r.emoji)) by.set(r.emoji, []); by.get(r.emoji).push(shape(r)); }
+    return res.json({ reactions: [...by.entries()].map(([emoji, users]) => ({ emoji, users })) });
+  }
+  const ids = String(req.query.userIds || '').split(',').map(Number).filter((n) => n > 0).slice(0, 60);
+  const users = ids.length ? db.prepare(`SELECT ${cols} FROM users u WHERE u.id IN (${ids.map(() => '?').join(',')})`).all(...ids).map(shape) : [];
+  res.json({ reactions: [{ emoji: String(req.query.emoji || ''), users }] });
+});
+
 // Batch hydration (2 queries instead of 1 + 2N) + strict private/DM room authorization.
 messagesRouter.get('/:roomId', authRequired, (req, res) => {
   const roomId = Number(req.params.roomId);

@@ -1,34 +1,88 @@
-// Buzz comment threads, shared by the Home feed and the Buzz screen.
+// Buzz comment threads (with replies, likes, report and delete), shared by the Home feed and profiles.
 import { api } from './api.js';
-import { esc, roleColorClass, timeAgo, toast } from './ui.js';
+import { State } from './app.js';
+import { esc, roleColorClass, timeAgo, toast, avatarHtml } from './ui.js';
+import { linkify, bindLinks, openReport } from './social-ui.js';
+import { viewUser } from './views/usermodal.js';
 
 const open = new Set();
 
-function render(root, id, list) {
+function commentHtml(c, { reply = false, postAuthorId = 0 } = {}) {
+  const mine = c.userId === State.me?.id;
+  return `
+    <div class="bz-c ${reply ? 'is-reply' : ''}" data-c="${c.id}">
+      <span class="bz-c-ava" data-vu="${c.userId}">${avatarHtml(c.avatar, c.username, 'sm', c.activeFrame)}</span>
+      <div class="bz-c-main">
+        <div class="bz-c-bubble"><b class="uname ${roleColorClass({ id: c.userId, role: c.role })}" data-vu="${c.userId}">${esc(c.username)}</b> ${linkify(c.content)}</div>
+        <div class="bz-c-meta">
+          <span>${esc(timeAgo(c.createdAt))}</span>
+          <button type="button" data-clike="${c.id}" class="${c.likedByMe ? 'on' : ''}">${c.likedByMe ? '❤️' : '🤍'} ${c.likes || ''}</button>
+          <button type="button" data-creply="${c.id}" data-cname="${esc(c.username)}">Reply</button>
+          ${mine ? '' : `<button type="button" data-creport="${c.id}">Report</button>`}
+          ${mine || postAuthorId === State.me?.id ? `<button type="button" data-cdel="${c.id}">Delete</button>` : ''}
+        </div>
+        <div class="bz-c-replybox" data-rbox="${c.id}"></div>
+      </div>
+    </div>`;
+}
+
+function render(root, id, list, postAuthorId) {
   const box = root.querySelector(`[data-cbox="${id}"]`);
   if (!box) return;
-  const draft = box.querySelector('input')?.value || '';
+  const draft = box.querySelector('[data-main-in]')?.value || '';
   box.classList.remove('hidden');
+  const top = list.filter((c) => !c.parentId);
+  const kids = new Map();
+  list.filter((c) => c.parentId).forEach((c) => { if (!kids.has(c.parentId)) kids.set(c.parentId, []); kids.get(c.parentId).push(c); });
   box.innerHTML = `
-    ${list.map((c) => `<div class="nx-comment"><b class="uname ${roleColorClass({ id: c.userId, role: c.role })}" data-viewuser="${c.userId}">${esc(c.username)}</b> ${esc(c.content)} <span class="muted">${esc(timeAgo(c.createdAt))}</span></div>`).join('') || '<div class="muted">No comments yet.</div>'}
-    <form class="nx-comment-form"><input maxlength="220" placeholder="Add a comment…" aria-label="Add a comment"/><button class="btn-primary btn-sm">Send</button></form>`;
-  box.querySelector('input').value = draft;
-  box.querySelector('form').onsubmit = async (e) => {
-    e.preventDefault();
-    const input = box.querySelector('input');
-    const text = input.value.trim();
-    if (!text) return;
+    ${top.map((c) => commentHtml(c, { postAuthorId }) + (kids.get(c.id) || []).map((r) => commentHtml(r, { reply: true, postAuthorId })).join('')).join('') || '<div class="muted">No comments yet — be the first.</div>'}
+    <form class="nx-comment-form" data-main><input data-main-in maxlength="220" placeholder="Add a comment…" aria-label="Add a comment"/><button class="btn-primary btn-sm">Send</button></form>`;
+  box.querySelector('[data-main-in]').value = draft;
+  bindLinks(box);
+
+  const refresh = async () => render(root, id, (await api.get(`/buzz/${id}/comments`)).comments, postAuthorId);
+  const send = async (text, parentId) => {
     try {
-      const r = await api.post(`/buzz/${id}/comments`, { text });
-      input.value = '';
-      render(root, id, r.comments);
+      const r = await api.post(`/buzz/${id}/comments`, { text, parentId });
+      render(root, id, r.comments, postAuthorId);
     } catch (err) { toast(err.message, 'err'); }
   };
+  box.querySelector('[data-main]').onsubmit = (e) => {
+    e.preventDefault();
+    const input = box.querySelector('[data-main-in]');
+    const text = input.value.trim();
+    if (text) { input.value = ''; send(text, null); }
+  };
+  box.querySelectorAll('[data-vu]').forEach((n) => (n.onclick = () => viewUser(Number(n.dataset.vu))));
+  box.querySelectorAll('[data-clike]').forEach((b) => (b.onclick = async () => {
+    try { await api.post(`/buzz/comments/${b.dataset.clike}/like`); await refresh(); } catch (err) { toast(err.message, 'err'); }
+  }));
+  box.querySelectorAll('[data-cdel]').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Delete this comment?')) return;
+    try { await api.del(`/buzz/comments/${b.dataset.cdel}`); await refresh(); } catch (err) { toast(err.message, 'err'); }
+  }));
+  box.querySelectorAll('[data-creport]').forEach((b) => (b.onclick = () => openReport('comment', Number(b.dataset.creport))));
+  box.querySelectorAll('[data-creply]').forEach((b) => (b.onclick = () => {
+    const rbox = box.querySelector(`[data-rbox="${b.dataset.creply}"]`);
+    if (rbox.innerHTML) { rbox.innerHTML = ''; return; }
+    box.querySelectorAll('[data-rbox]').forEach((x) => (x.innerHTML = ''));
+    rbox.innerHTML = `<form class="nx-comment-form"><input maxlength="220" placeholder="Reply to @${esc(b.dataset.cname)}…" aria-label="Reply"/><button class="btn-primary btn-sm">Reply</button></form>`;
+    const input = rbox.querySelector('input');
+    input.focus();
+    rbox.querySelector('form').onsubmit = (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (text) send(text, Number(b.dataset.creply));
+    };
+  }));
 }
 
 async function show(root, id) {
-  try { render(root, id, (await api.get(`/buzz/${id}/comments`)).comments); }
-  catch (e) { toast(e.message, 'err'); }
+  try {
+    const card = root.querySelector(`[data-cbox="${id}"]`)?.closest('[data-post]');
+    const authorId = Number(card?.querySelector('[data-view]')?.dataset.view) || 0;
+    render(root, id, (await api.get(`/buzz/${id}/comments`)).comments, authorId);
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 // Wire every [data-cmt] button inside root; threads left open are restored after a repaint.
@@ -45,7 +99,7 @@ export function bindComments(root) {
 
 document.addEventListener('mik:buzz:comment', (e) => {
   const { id, comments } = e.detail || {};
-  document.querySelectorAll(`[data-ccnt="${id}"]`).forEach((n) => (n.textContent = String(comments ?? 0)));
+  document.querySelectorAll(`[data-ccount="${id}"]`).forEach((n) => { n.textContent = `${comments} comment${comments === 1 ? '' : 's'}`; });
   const box = [...document.querySelectorAll(`[data-cbox="${id}"]`)].find((n) => !n.classList.contains('hidden'));
   if (box?.parentElement?.parentElement) show(box.parentElement.parentElement, id);
 });

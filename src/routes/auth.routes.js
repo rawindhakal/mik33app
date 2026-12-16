@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { autoFollowOfficial } from '../social.js';
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
 import { config } from '../config.js';
@@ -148,6 +149,7 @@ function createUser(d, passwordHash, emailVerified, req) {
   pushAlert(user.id, 'system', {
     message: `🎉 Welcome to mig33! You received ${SIGNUP_BONUS_COINS.toLocaleString()} FREE bonus coins! Claim up to 1,000,000 more every day in Daily Rewards.`,
   });
+  autoFollowOfficial(user.id); // everyone follows the official mig33 account from day one
   const lobby = db.prepare("SELECT id FROM rooms WHERE slug = 'lobby'").get();
   if (lobby) db.prepare('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)').run(lobby.id, user.id);
   const help = db.prepare("SELECT id FROM users WHERE username = 'mikguide'").get();

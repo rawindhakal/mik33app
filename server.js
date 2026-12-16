@@ -28,12 +28,15 @@ import { friendsRouter } from './src/routes/friends.routes.js';
 import { creditsRouter } from './src/routes/credits.routes.js';
 import { storeRouter } from './src/routes/store.routes.js';
 import { buzzRouter } from './src/routes/buzz.routes.js';
+import { socialRouter } from './src/routes/social.routes.js';
+import { syncOfficialFollows } from './src/social.js';
 import { communityRouter } from './src/routes/community.routes.js';
 import { releasesRouter, adminReleasesRouter, syncVersionJsonToDb, getCurrentReleasePayload } from './src/routes/releases.routes.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 seed();
+syncOfficialFollows();
 syncVersionJsonToDb();
 
 const app = express();
@@ -90,6 +93,7 @@ app.use('/api/friends', friendsRouter);
 app.use('/api/credits', creditsRouter);
 app.use('/api/store', storeRouter);
 app.use('/api/buzz', buzzRouter);
+app.use('/api/social', socialRouter);
 app.use('/api/community', communityRouter);
 app.use('/api/stories', storiesRouter);
 

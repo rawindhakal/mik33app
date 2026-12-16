@@ -21,6 +21,7 @@ import { botSay, botWhisper } from './bot.js';
 import { moderate } from './moderation.js';
 import { helpReply } from './helpbot.js';
 import { pushAlert } from './alerts.js';
+import { areFriends } from './social.js';
 import {
   markOnline, markOffline, isOnline, kickUserOtherSessions,
   joinRoomPresence, leaveRoomPresence, roomParticipants, roomCount,
@@ -574,7 +575,16 @@ export function registerSocketHandlers(io) {
       }
 
       const isDm = !!room.slug?.startsWith('dm-');
-      if (isDm) clearDmTyping(io, roomId, userId);
+      if (isDm) {
+        // Direct Messages are for friends only; old conversations stay readable but can't be continued.
+        const peerId = room.slug.split('-').map(Number).filter((n) => n && n !== userId)[0];
+        const peer = peerId ? getUserById(peerId) : null;
+        const me0 = getUserById(userId);
+        if (peer && !peer.is_bot && !areFriends(userId, peerId) && !can(me0, 'dm.anyone')) {
+          return ack?.({ error: `Add @${peer.username} as a friend to send messages.`, code: 'not_friends' });
+        }
+        clearDmTyping(io, roomId, userId);
+      }
       const cmd0 = content.trim().split(/\s+/)[0].toLowerCase();
       const GAME_CMDS = [
         '/lowcard', '/dice', '/teenpatti', '/royalebattle', '/gamearena', '/cricket', '/games',

@@ -5,6 +5,7 @@ import { publicUser } from '../auth.js';
 import { pushAlert, listAlerts, archiveAlert } from '../alerts.js';
 import { io, isOnline } from '../realtime.js';
 import { writeLimiter } from '../security.js';
+import { followEachOther } from '../social.js';
 
 export const friendsRouter = Router();
 
@@ -248,6 +249,7 @@ friendsRouter.delete('/alerts', authRequired, (req, res) => {
 });
 
 function notifyAccept(me, requesterId) {
+  followEachOther(me.id, requesterId); // friends follow each other
   pushAlert(requesterId, 'friend_accept', {
     fromId: me.id,
     fromName: me.username,

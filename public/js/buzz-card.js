@@ -3,101 +3,249 @@ import { api } from './api.js';
 import { State } from './app.js';
 import { bindComments } from './comments.js';
 import { isPhotoUrl } from './photo.js';
-import { $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast } from './ui.js';
+import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast, modal } from './ui.js';
 import { viewUser } from './views/usermodal.js';
+import { REACTIONS, linkify, bindLinks, openReactors, openReport, openTip, loadSocialStrip } from './social-ui.js';
+
+const AUD = { public: ['🌍', 'Public'], followers: ['👥', 'Followers'], friends: ['🤝', 'Friends'], private: ['🔒', 'Only me'] };
+
+// The numbers and reactions live on the original post when a card is a repost.
+const target = (it) => (it.original && !it.original.missing ? it.original : it);
+const findData = (items, id) => {
+  for (const x of items) {
+    if (x.id === id) return x;
+    if (x.original?.id === id) return x.original;
+  }
+  return null;
+};
+
+function summaryHtml(t) {
+  const entries = Object.entries(t.reactions || {}).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((n, [, c]) => n + c, 0);
+  const bits = [];
+  if (total) bits.push(`<button type="button" class="bz-sum-r" data-rx="${t.id}">${entries.slice(0, 3).map(([e]) => e).join('')} <b>${total}</b></button>`);
+  if (t.comments) bits.push(`<span data-ccount="${t.id}">${t.comments} comment${t.comments === 1 ? '' : 's'}</span>`);
+  if (t.reposts) bits.push(`<span>${t.reposts} repost${t.reposts === 1 ? '' : 's'}</span>`);
+  if (t.tips) bits.push(`<span>🎁 ${t.tips}</span>`);
+  return bits.join('');
+}
+
+function photosHtml(it) {
+  const imgs = (it.images?.length ? it.images : it.imageUrl ? [it.imageUrl] : []).filter(isPhotoUrl);
+  if (!imgs.length) return '';
+  return `<div class="bz-photos n${imgs.length}" data-dbl="${it.id}">${imgs.map((u) => `<img class="nx-bz-photo" data-photo src="${esc(u)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>`).join('')}<span class="bz-heart" aria-hidden="true">❤️</span></div>`;
+}
+
+function embeddedHtml(o) {
+  if (o.missing) return '<div class="bz-embed bz-missing">This post is no longer available.</div>';
+  return `<div class="bz-embed" data-embed="${o.id}">
+    <div class="bz-embed-head">${avatarHtml(o.actorAvatar, o.actorName, 'sm', o.actorFrame)} <b class="uname ${roleColorClass({ id: o.actorId, role: o.actorRole })}" data-view="${o.actorId || ''}">@${esc(o.actorName)}</b> <span class="muted">· ${esc(timeAgo(o.createdAt))}</span></div>
+    ${o.text ? `<div class="bz-text">${linkify(o.text)}</div>` : ''}
+    ${photosHtml({ ...o, id: `e${o.id}` })}
+  </div>`;
+}
 
 export function postCardHtml(it, { showAuthor = true } = {}) {
   const mine = it.actorId === State.me?.id;
-  const text = it.text || '';
-  const photo = isPhotoUrl(it.imageUrl);
+  const isRepost = !!it.repostOf;
+  const t = target(it);
+  const text = isRepost ? it.detail : it.text || '';
+  const aud = AUD[it.audience] || AUD.public;
+  const reactBtn = `<button class="v2-post-act bz-react ${t.myReaction ? 'liked' : ''}" data-react="${t.id}" aria-label="React">${t.myReaction || '🤍'} <span data-lcnt="${t.id}">${t.likes || 0}</span></button>`;
   return `
     <article class="v2-card v2-post-card bz-card ${it.official ? 'is-official' : ''}" data-post="${it.id}">
+      ${it.pinned ? '<div class="bz-banner">📌 Pinned post</div>' : ''}
+      ${isRepost ? `<div class="bz-banner">🔁 <b class="clickable" data-view="${it.actorId || ''}">@${esc(it.actorName)}</b> reposted</div>` : ''}
       <div class="v2-post-head">
-        ${showAuthor ? `<div class="v2-post-ava clickable" data-view="${it.actorId || ''}">${avatarHtml(it.actorAvatar, it.actorName, 'sm', it.actorFrame)}</div>` : ''}
+        ${showAuthor || isRepost ? `<div class="v2-post-ava clickable" data-view="${it.actorId || ''}">${avatarHtml(it.actorAvatar, it.actorName, 'sm', it.actorFrame)}</div>` : ''}
         <div class="v2-post-meta">
-          ${showAuthor ? `<div class="v2-post-author">
+          ${showAuthor || isRepost ? `<div class="v2-post-author">
             ${roleBadge({ role: it.actorRole })}
             <b class="clickable uname ${roleColorClass({ id: it.actorId, role: it.actorRole })}" data-view="${it.actorId || ''}">@${esc(it.actorName)}</b>
             ${it.official ? '<span class="v2-post-tag bz-official">OFFICIAL</span>' : ''}
           </div>` : ''}
-          <div class="v2-post-time">${esc(timeAgo(it.createdAt))}${it.audience === 'friends' ? ' · 👥 Friends' : ' · 🌍 Public'}</div>
+          <div class="v2-post-time">${esc(timeAgo(it.createdAt))} · ${aud[0]} ${aud[1]}${it.editedAt ? ' · edited' : ''}</div>
         </div>
-        ${mine ? `<button type="button" class="bz-more" data-del="${it.id}" title="Delete post" aria-label="Delete post">🗑</button>` : ''}
+        ${mine ? `<button type="button" class="bz-more" data-more="${it.id}" title="More" aria-label="More options">⋯</button>` : ''}
       </div>
-      ${text ? `<div class="bz-text ${text.length > 160 ? 'long' : ''}" data-text>${esc(text)}</div>` : ''}
-      ${photo ? `<div class="bz-photo-wrap" data-dbl="${it.id}"><img class="nx-bz-photo" data-photo src="${esc(it.imageUrl)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/><span class="bz-heart" aria-hidden="true">❤️</span></div>` : ''}
+      ${text ? `<div class="bz-text ${text.length > 160 ? 'long' : ''}" data-text>${linkify(text)}</div>` : ''}
+      ${isRepost ? embeddedHtml(it.original || { missing: true }) : photosHtml(it)}
+      <div class="bz-summary" data-rsum="${t.id}">${summaryHtml(t)}</div>
       <div class="v2-post-foot bz-foot">
-        <button class="v2-post-act ${it.likedByMe ? 'liked' : ''}" data-like="${it.id}">${it.likedByMe ? '❤️' : '🤍'} <span data-lcnt="${it.id}">${it.likes || 0}</span></button>
-        <button class="v2-post-act" data-cmt="${it.id}">💬 <span data-ccnt="${it.id}">${it.comments || 0}</span></button>
+        ${reactBtn}
+        <button class="v2-post-act" data-cmt="${t.id}">💬 Comment</button>
+        ${t.actorId === State.me?.id || (isRepost && t.missing) ? '' : `<button class="v2-post-act ${t.repostedByMe ? 'liked' : ''}" data-repost="${t.id}" ${t.audience !== 'public' ? 'disabled title="Only public posts can be reposted"' : ''}>🔁 ${t.repostedByMe ? 'Reposted' : 'Repost'}</button>`}
+        ${t.actorId === State.me?.id || t.official ? '' : `<button class="v2-post-act" data-tip="${t.id}" title="Send the author a gift">🎁</button>`}
         <span class="bz-spacer"></span>
-        <button class="v2-post-act" data-share="${it.id}">↗ Share</button>
+        ${t.actorId === State.me?.id ? '' : `<button class="v2-post-act" data-report="${t.id}" title="Report this post">⚑ Report</button>`}
       </div>
-      <div class="nx-comments hidden" data-cbox="${it.id}"></div>
+      <div class="nx-comments hidden" data-cbox="${t.id}"></div>
     </article>`;
 }
 
-async function toggleLike(host, items, id, btn) {
-  try {
-    const r = await api.post(`/buzz/${id}/like`);
-    const item = items.find((x) => x.id === r.id);
-    if (item) { item.likes = r.likes; item.likedByMe = r.likedByMe; }
-    const b = btn || host.querySelector(`[data-like="${id}"]`);
-    if (b) {
-      b.classList.toggle('liked', r.likedByMe);
-      b.innerHTML = `${r.likedByMe ? '❤️' : '🤍'} <span data-lcnt="${r.id}">${r.likes}</span>`;
+function applyReaction(host, items, id, r) {
+  const t = findData(items, id);
+  if (t) { t.reactions = r.reactions; t.likes = r.likes; if ('myReaction' in r) { t.myReaction = r.myReaction; t.likedByMe = !!r.myReaction; } }
+  $$(`[data-lcnt="${id}"]`, host).forEach((n) => (n.textContent = String(r.likes)));
+  $$(`[data-rsum="${id}"]`, host).forEach((n) => { if (t) n.innerHTML = summaryHtml(t); bindSummary(n); });
+  if ('myReaction' in r) {
+    $$(`[data-react="${id}"]`, host).forEach((b) => {
+      b.classList.toggle('liked', !!r.myReaction);
+      b.innerHTML = `${r.myReaction || '🤍'} <span data-lcnt="${id}">${r.likes}</span>`;
       b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-    }
-    return r;
-  } catch (e) { toast(e.message, 'err'); return null; }
+    });
+  }
 }
 
-/** Wire up a list of cards. `items` is the array the cards were drawn from; `onDeleted(id)` repaints. */
-export function bindPostCards(host, items, { onDeleted } = {}) {
+function bindSummary(scope) {
+  $$('[data-rx]', scope).forEach((b) => (b.onclick = () => openReactors(Number(b.dataset.rx))));
+}
+
+async function react(host, items, id, emoji) {
+  try { const r = await api.post(`/buzz/${id}/react`, { emoji }); applyReaction(host, items, id, r); return r; }
+  catch (e) { toast(e.message, 'err'); return null; }
+}
+
+function showPicker(host, items, btn, id) {
+  document.querySelector('.bz-picker')?.remove();
+  const pop = document.createElement('div');
+  pop.className = 'bz-picker';
+  pop.innerHTML = REACTIONS.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('');
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect();
+  pop.style.left = `${Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left))}px`;
+  pop.style.top = `${Math.max(8, r.top - pop.offsetHeight - 8)}px`;
+  $$('button', pop).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); pop.remove(); react(host, items, id, b.dataset.e); }));
+  const away = (ev) => { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', away, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+}
+
+function openMore(host, items, it, onChanged) {
+  const t = it;
+  const sheetHtml = `
+    <div class="bz-menu">
+      ${t.repostOf ? '' : `<button class="btn-ghost" data-act="edit">✏️ Edit text <small class="muted">(first 15 min)</small></button>`}
+      <button class="btn-ghost" data-act="pin">${t.pinned ? '📌 Unpin from profile' : '📌 Pin to my profile'}</button>
+      <button class="btn-ghost" data-act="aud">👁 Who can see this</button>
+      <button class="btn-ghost" data-act="del" style="color:#dc2626">🗑 Delete</button>
+    </div>
+    <div class="row"><button class="btn-ghost" data-close style="flex:1">Close</button></div>`;
+  modal('Your post', sheetHtml, (bg, close) => {
+    const act = (name, fn) => { const b = bg.querySelector(`[data-act="${name}"]`); if (b) b.onclick = async () => { try { await fn(close); } catch (e) { toast(e.message, 'err'); } }; };
+    act('pin', async (c) => { const r = await api.post(`/buzz/${it.id}/pin`); toast(r.pinned ? 'Pinned to your profile' : 'Unpinned', 'ok'); c(); onChanged(); });
+    act('del', async (c) => { if (!confirm('Delete this post?')) return; await api.del(`/buzz/${it.id}`); toast('Post deleted', 'ok'); c(); onChanged(it.id); });
+    act('edit', async (c) => {
+      c();
+      modal('Edit post', `<div class="field"><textarea id="ed-t" maxlength="220" rows="4" style="width:100%">${esc(it.detail || '')}</textarea></div>
+        <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="ed-go" style="flex:1">Save</button></div>`, (b2, c2) => {
+        $('#ed-go', b2).onclick = async () => {
+          try { await api.patch(`/buzz/${it.id}`, { text: $('#ed-t', b2).value }); toast('Post updated', 'ok'); c2(); onChanged(); }
+          catch (e) { toast(e.message, 'err'); }
+        };
+      });
+    });
+    act('aud', async (c) => {
+      c();
+      modal('Who can see this?', `<div class="bz-reasons">${Object.entries(AUD).map(([k, [ic, l]]) => `<label class="bz-reason"><input type="radio" name="au" value="${k}" ${it.audience === k ? 'checked' : ''}/> ${ic} ${l}</label>`).join('')}</div>
+        <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="au-go" style="flex:1">Save</button></div>`, (b2, c2) => {
+        $('#au-go', b2).onclick = async () => {
+          try { await api.patch(`/buzz/${it.id}`, { audience: b2.querySelector('input[name="au"]:checked').value }); c2(); onChanged(); }
+          catch (e) { toast(e.message, 'err'); }
+        };
+      });
+    });
+  });
+}
+
+/** Wire up a list of cards. `items` is the array the cards were drawn from; `onDeleted(id)` repaints; `onChanged()` reloads. */
+export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {}) {
   bindComments(host);
-  $$('[data-view]', host).forEach((b) => (b.onclick = () => { const id = Number(b.dataset.view); if (id) viewUser(id); }));
-  $$('[data-like]', host).forEach((b) => (b.onclick = () => toggleLike(host, items, b.dataset.like, b)));
+  bindLinks(host, { onTag });
+  $$('[data-view]', host).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const id = Number(b.dataset.view); if (id) viewUser(id); }));
+  bindSummary(host);
+
+  // Tap = ❤️ (or remove your reaction). Hold or hover = pick any reaction.
+  $$('[data-react]', host).forEach((b) => {
+    const id = Number(b.dataset.react);
+    let timer = null;
+    let held = false;
+    const start = () => { held = false; timer = setTimeout(() => { held = true; showPicker(host, items, b, id); }, 420); };
+    const cancel = () => clearTimeout(timer);
+    b.addEventListener('pointerdown', start);
+    b.addEventListener('pointerup', cancel);
+    b.addEventListener('pointerleave', cancel);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) { timer = setTimeout(() => showPicker(host, items, b, id), 650); } });
+    b.addEventListener('mouseleave', cancel);
+    b.onclick = () => {
+      if (held) { held = false; return; }
+      const t = findData(items, id);
+      react(host, items, id, t?.myReaction || '❤️');
+    };
+  });
+
   // Double-tap a photo to like it.
   $$('[data-dbl]', host).forEach((w) => {
     let last = 0;
     w.addEventListener('click', async () => {
       const now = Date.now();
       if (now - last < 320) {
-        const id = w.dataset.dbl;
-        const item = items.find((x) => String(x.id) === id);
+        const card = w.closest('[data-post]');
+        const row = items.find((x) => String(x.id) === card?.dataset.post);
+        const t = row ? target(row) : null;
         w.classList.remove('boom'); void w.offsetWidth; w.classList.add('boom');
-        if (item && !item.likedByMe) await toggleLike(host, items, id);
+        if (t && !t.myReaction) await react(host, items, t.id, '❤️');
       }
       last = now;
     });
   });
-  $$('[data-text].long', host).forEach((t) => (t.onclick = () => t.classList.toggle('open')));
-  $$('[data-share]', host).forEach((b) => (b.onclick = async () => {
-    const item = items.find((x) => String(x.id) === b.dataset.share);
-    const line = `${item?.text ? `“${item.text.slice(0, 120)}” — ` : ''}@${item?.actorName || ''} on mig33 (${location.origin})`;
+  $$('[data-text].long', host).forEach((t) => (t.onclick = (e) => { if (e.target.closest('a')) return; t.classList.toggle('open'); }));
+
+  $$('[data-repost]', host).forEach((b) => (b.onclick = async () => {
+    const id = Number(b.dataset.repost);
+    const t = findData(items, id);
     try {
-      if (navigator.share) await navigator.share({ text: line });
-      else { await navigator.clipboard.writeText(line); toast('Copied to share!', 'ok'); }
-    } catch {}
+      if (t?.repostedByMe) { await api.del(`/buzz/${id}/repost`); toast('Repost removed', 'ok'); }
+      else {
+        const text = window.prompt('Add a comment to your repost (optional):', '');
+        if (text === null) return;
+        await api.post(`/buzz/${id}/repost`, { text });
+        toast('Reposted to your profile 🔁', 'ok');
+      }
+      onChanged?.();
+    } catch (e) { toast(e.message, 'err'); }
   }));
-  $$('[data-del]', host).forEach((b) => (b.onclick = async () => {
-    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete?'; setTimeout(() => { delete b.dataset.sure; b.textContent = '🗑'; }, 3000); return; }
-    try { await api.del(`/buzz/${b.dataset.del}`); toast('Post deleted', 'ok'); onDeleted?.(Number(b.dataset.del)); }
-    catch (e) { toast(e.message, 'err'); }
+  $$('[data-report]', host).forEach((b) => (b.onclick = () => openReport('post', Number(b.dataset.report))));
+  $$('[data-tip]', host).forEach((b) => (b.onclick = () => openTip(Number(b.dataset.tip), (tips) => {
+    const t = findData(items, Number(b.dataset.tip));
+    if (t) t.tips = tips;
+    $$(`[data-rsum="${b.dataset.tip}"]`, host).forEach((n) => { if (t) { n.innerHTML = summaryHtml(t); bindSummary(n); } });
+  })));
+  $$('[data-more]', host).forEach((b) => (b.onclick = () => {
+    const it = items.find((x) => String(x.id) === b.dataset.more);
+    if (it) openMore(host, items, it, (deleted) => (deleted ? onDeleted?.(deleted) : onChanged?.()));
   }));
 }
 
-/** Fill a profile's [data-posts] box with that person's posts. */
+// Live counts from other people's reactions / tips.
+document.addEventListener('mik:buzz:react', (e) => {
+  const d = e.detail || {};
+  document.querySelectorAll(`[data-lcnt="${d.id}"]`).forEach((n) => (n.textContent = String(d.likes)));
+});
+
+/** Fill a profile's [data-posts] box with that person's posts and reposts. */
 export async function loadProfilePosts(scope, userId, own = false) {
   const box = scope.querySelector('[data-posts]');
   if (!box) return;
+  loadSocialStrip(scope, userId, own);
   let items = [];
+  const reload = async () => { try { items = (await api.get(`/buzz/user/${userId}?limit=30`)).items || []; paint(); } catch (e) { box.innerHTML = `<p class="pf-empty">${esc(e.message)}</p>`; } };
   const paint = () => {
     const cnt = scope.querySelector('[data-pcount]');
     if (cnt) cnt.textContent = items.length ? String(items.length) : '';
     if (!items.length) { box.innerHTML = `<p class="pf-empty">${own ? 'You haven’t posted yet. Share something from Home!' : 'No posts to show yet.'}</p>`; return; }
     box.innerHTML = `<div class="pf-post-list">${items.map((it) => postCardHtml(it, { showAuthor: false })).join('')}</div>`;
-    bindPostCards(box, items, { onDeleted: (id) => { items = items.filter((x) => x.id !== id); paint(); } });
+    bindPostCards(box, items, { onDeleted: (id) => { items = items.filter((x) => x.id !== id); paint(); }, onChanged: reload });
   };
-  try { items = (await api.get(`/buzz/user/${userId}?limit=30`)).items || []; paint(); }
-  catch (e) { box.innerHTML = `<p class="pf-empty">${esc(e.message)}</p>`; }
+  await reload();
 }

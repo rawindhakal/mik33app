@@ -97,7 +97,7 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 let PERMS = [];
 const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
 // Sections that need more than basic panel access.
-const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', badges: 'settings.edit' };
+const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', reports: 'content.moderate', badges: 'settings.edit' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
@@ -107,6 +107,7 @@ const TAB_META = {
   rooms:         { title: 'Community',    sub: 'Chatrooms, Topics & Live Occupancy' },
   bots:       { title: 'Bot Army',     sub: '5,000 Autonomous 24/7 Nepali & English Community Bots' },
   buzz:       { title: 'Social Feed',  sub: 'Buzz Posts & Official Announcements' },
+  reports:    { title: 'Moderation',   sub: 'Reported Posts & Comments' },
   messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
   games:         { title: 'Games',        sub: 'All-Game Win Rates, Game Arena Control & Room Games' },
   gifts:      { title: 'Economy',      sub: 'Virtual Gifts Store Catalog' },
@@ -283,7 +284,7 @@ async function route() {
   $('#adm-page-title').textContent = meta.title;
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
-    overview, users, audience, rooms, bots, buzz, messages, games, gifts, rewards,
+    overview, users, audience, rooms, bots, buzz, reports, messages, games, gifts, rewards,
     accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles, badges,
   };
   await (views[TAB] || overview)();
@@ -1082,6 +1083,33 @@ async function buzz(kind = 'all', q = '') {
     try { await api.del(`/admin/buzz/${b.dataset.bdel}`); toast('Deleted', 'ok'); buzz(kind, q); }
     catch (e) { toast(e.message, 'err'); }
   }));
+}
+
+async function reports(status = 'open') {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading reports…</div>';
+  const { reports: list } = await api.get(`/admin/reports?status=${status}`);
+  host.innerHTML = `
+    <div class="card flex" style="margin-bottom:14px">
+      <b>Reported posts &amp; comments</b>
+      <select id="rp-status" style="width:160px">${['open', 'removed', 'dismissed'].map((k) => `<option value="${k}" ${k === status ? 'selected' : ''}>${k.toUpperCase()}</option>`).join('')}</select>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Reported</th><th>Reason</th><th>By</th><th>When</th><th>Action</th></tr></thead>
+      <tbody>${list.map((r) => `<tr>
+        <td><span class="pill user">${esc(r.kind)}</span> <b>@${esc(r.author || '?')}</b><div class="muted" style="font-size:11px;max-width:380px">${esc(r.preview || '')}</div></td>
+        <td>${esc(r.reason)}${r.note ? `<div class="muted" style="font-size:11px">${esc(r.note)}</div>` : ''}</td>
+        <td>@${esc(r.reporterName)}</td>
+        <td class="muted">${esc((r.createdAt || '').slice(0, 16))}</td>
+        <td>${status === 'open' ? `<button class="btn-danger btn-sm" data-rm="${r.id}">Remove</button> <button class="btn-ghost btn-sm" data-ds="${r.id}">Dismiss</button>` : esc(r.status)}</td>
+      </tr>`).join('') || '<tr><td colspan="5" class="muted">Nothing here — all clear.</td></tr>'}</tbody></table></div>`;
+  $('#rp-status').onchange = (e) => reports(e.target.value);
+  const resolve = (id, action) => async () => {
+    try { await api.post(`/admin/reports/${id}/resolve`, { action }); toast(action === 'remove' ? 'Content removed' : 'Dismissed', 'ok'); reports(status); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $$('[data-rm]', host).forEach((b) => (b.onclick = resolve(b.dataset.rm, 'remove')));
+  $$('[data-ds]', host).forEach((b) => (b.onclick = resolve(b.dataset.ds, 'dismiss')));
 }
 
 // ============================================================================

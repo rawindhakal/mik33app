@@ -6,6 +6,7 @@ import { io, roomCount, roomParticipants } from '../realtime.js';
 import { roomBotCount, sampleRoomBotParticipants } from '../chatbots.js';
 import { publicUser } from '../auth.js';
 import { isAdmin, isStaff, can } from '../perms.js';
+import { areFriends } from '../social.js';
 
 export const roomsRouter = Router();
 
@@ -124,15 +125,13 @@ roomsRouter.post('/dm', authRequired, (req, res) => {
     ).get(req.user.id, other, other, req.user.id);
     if (blocked) return res.status(403).json({ error: 'Cannot message this user (blocked)' });
 
-    try {
-      const prow = db.prepare('SELECT privacy_json FROM user_preferences WHERE user_id = ?').get(other);
-      if (prow?.privacy_json && JSON.parse(prow.privacy_json).messages_from_non_friends === false) {
-        const isFriend = db.prepare(
-          "SELECT 1 FROM friendships WHERE status = 'accepted' AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?))"
-        ).get(req.user.id, other, other, req.user.id);
-        if (!isFriend) return res.status(403).json({ error: `@${target.username} only accepts messages from friends` });
-      }
-    } catch {}
+    // Direct Messages are for friends only. An existing conversation can still be opened and read.
+    if (!target.is_bot && !areFriends(req.user.id, other)) {
+      const a0 = Math.min(req.user.id, other);
+      const b0 = Math.max(req.user.id, other);
+      const existingDm = db.prepare('SELECT id FROM rooms WHERE slug = ?').get(`dm-${a0}-${b0}`);
+      if (!existingDm) return res.status(403).json({ error: `Add @${target.username} as a friend to send messages.`, code: 'not_friends' });
+    }
   }
 
   const a = Math.min(req.user.id, other);

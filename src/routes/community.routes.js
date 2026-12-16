@@ -554,6 +554,9 @@ communityRouter.post('/blocks', authRequired, (req, res) => {
   // A block also ends the friendship and drops any waiting request, either way round.
   db.prepare('DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)')
     .run(req.user.id, targetId, targetId, req.user.id);
+  db.prepare('DELETE FROM follows WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)')
+    .run(req.user.id, targetId, targetId, req.user.id);
+  db.prepare('DELETE FROM user_mutes WHERE user_id = ? AND muted_user_id = ?').run(req.user.id, targetId);
   io?.to(`user:${targetId}`).emit('friend:update');
   io?.to(`user:${req.user.id}`).emit('friend:update');
   res.json({ ok: true });

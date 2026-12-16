@@ -14,7 +14,8 @@ let feedFilter = 'all';
 let feedItems = [];
 let bound = false;
 
-let draftPhoto = '';
+let draftPhotos = [];
+let feedTag = '';
 
 export async function renderHub(root) {
   container = root;
@@ -35,17 +36,20 @@ export async function renderHub(root) {
           <input id="hm-post-in" class="v2-comp-input" maxlength="160" placeholder="What's on your mind, @${esc(u.username)}?"/>
           <button class="v2-comp-post-btn" id="hm-post-btn" title="Post to mig33 feed">Post</button>
         </div>
-        <div class="nx-draft hidden" id="hm-draft"><img alt="Photo to post"/><button class="btn-ghost btn-sm" id="hm-draft-x">Remove photo</button></div>
+        <div class="bz-draft hidden" id="hm-draft"></div>
         <div class="v2-comp-shortcuts">
           <button class="v2-comp-chip" id="hm-photo">Photo</button>
-          <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this"><option value="friends">Friends</option><option value="public">Everyone</option></select>
+          <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this">
+            <option value="public">🌍 Public</option><option value="followers">👥 Followers</option><option value="friends">🤝 Friends</option><option value="private">🔒 Only me</option>
+          </select>
         </div>
       </div>
 
       <!-- Feed Filter Chips -->
       <div class="v2-chip-scroll">
-        ${[['all', 'All'], ['friends', 'Friends'], ['photos', 'Photos']].map(([k, lbl]) => `
-          <button class="v2-fchip ${feedFilter === k ? 'active' : ''}" data-hf="${k}">${lbl}</button>`).join('')}
+        ${[['all', 'For you'], ['following', 'Following'], ['friends', 'Friends'], ['photos', 'Photos']].map(([k, lbl]) => `
+          <button class="v2-fchip ${feedFilter === k && !feedTag ? 'active' : ''}" data-hf="${k}">${lbl}</button>`).join('')}
+        ${feedTag ? `<button class="v2-fchip active" id="hm-tagchip">#${esc(feedTag)} ✕</button>` : ''}
       </div>
 
       <div id="hm-feed" class="v2-feed-stack"><div class="v2-empty">Loading community feed…</div></div>
@@ -56,34 +60,42 @@ export async function renderHub(root) {
   const submitPost = async () => {
     const inp = $('#hm-post-in', root);
     const text = inp.value.trim();
-    if (!draftPhoto && text.length < 2) return toast('Write something or add a photo', 'err');
+    if (!draftPhotos.length && text.length < 2) return toast('Write something or add a photo', 'err');
     const btn = $('#hm-post-btn', root);
     btn.disabled = true;
     try {
-      await api.post('/buzz', { text, imageUrl: draftPhoto, audience: $('#hm-audience', root).value });
+      await api.post('/buzz', { text, images: draftPhotos, audience: $('#hm-audience', root).value });
       inp.value = '';
-      setDraft('');
+      draftPhotos = [];
+      paintDraft();
       toast('Posted to mig33 Home!', 'ok');
       await loadFeed();
     } catch (e) { toast(e.message, 'err'); }
     finally { btn.disabled = false; }
   };
-  const setDraft = (url) => {
-    draftPhoto = url;
-    $('#hm-draft', root).classList.toggle('hidden', !url);
-    if (url) $('#hm-draft img', root).src = url;
+  const paintDraft = () => {
+    const box = $('#hm-draft', root);
+    box.classList.toggle('hidden', !draftPhotos.length);
+    box.innerHTML = draftPhotos.map((u, i) => `<span class="bz-draft-it"><img src="${esc(u)}" alt="Photo ${i + 1}"/><button type="button" data-rm="${i}" aria-label="Remove photo">✕</button></span>`).join('');
+    $$('[data-rm]', box).forEach((b) => (b.onclick = () => { draftPhotos.splice(Number(b.dataset.rm), 1); paintDraft(); }));
+    $('#hm-photo', root).textContent = draftPhotos.length ? `Photo (${draftPhotos.length}/4)` : 'Photo';
   };
-  setDraft(draftPhoto);
-  $('#hm-photo', root).onclick = async () => { const url = await pickPhoto(); if (url) setDraft(url); };
-  $('#hm-draft-x', root).onclick = () => setDraft('');
+  paintDraft();
+  $('#hm-photo', root).onclick = async () => {
+    if (draftPhotos.length >= 4) return toast('You can add up to 4 photos', 'err');
+    const url = await pickPhoto();
+    if (url) { draftPhotos.push(url); paintDraft(); }
+  };
   $('#hm-post-btn', root).onclick = submitPost;
   $('#hm-post-in', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitPost(); } });
 
   $$('[data-hf]', root).forEach((b) => (b.onclick = () => {
     feedFilter = b.dataset.hf;
-    $$('[data-hf]', root).forEach((x) => x.classList.toggle('active', x.dataset.hf === feedFilter));
-    loadFeed();
+    feedTag = '';
+    renderHub(root);
   }));
+  const tagChip = $('#hm-tagchip', root);
+  if (tagChip) tagChip.onclick = () => { feedTag = ''; renderHub(root); };
 
   $('#hm-streak', root).onclick = () => { focusStoreRewardsTab(); openTab('market'); };
   $('#hm-tour', root).onclick = () => openTab('tournament');
@@ -110,7 +122,7 @@ async function loadDaily(root) {
 async function loadFeed() {
   if (!container?.isConnected) return;
   try {
-    const data = await api.get(`/buzz?filter=${encodeURIComponent(feedFilter)}&limit=40`);
+    const data = await api.get(`/buzz?filter=${encodeURIComponent(feedFilter)}&limit=40${feedTag ? `&tag=${encodeURIComponent(feedTag)}` : ''}`);
     feedItems = data.items || [];
     paintFeed();
   } catch (e) {
@@ -129,6 +141,8 @@ function paintFeed() {
   host.innerHTML = feedItems.map((it) => postCardHtml(it)).join('');
   bindPostCards(host, feedItems, {
     onDeleted: (id) => { feedItems = feedItems.filter((x) => x.id !== id); paintFeed(); },
+    onChanged: () => loadFeed(),
+    onTag: (tag) => { feedTag = tag; renderHub(container); },
   });
 }
 
@@ -138,11 +152,19 @@ function bindEvents() {
   document.addEventListener('mik:buzz:new', (e) => {
     const item = e.detail;
     if (!item || !container?.isConnected) return;
-    if (feedFilter === 'friends') return loadFeed();
+    if (feedTag) return;
+    if (feedFilter === 'friends' || feedFilter === 'following') return loadFeed();
     if (feedFilter === 'photos' && !item.imageUrl) return;
     feedItems = [item, ...feedItems.filter((x) => x.id !== item.id)].slice(0, 50);
     paintFeed();
   });
+  document.addEventListener('mik:open-tag', (e) => {
+    feedTag = e.detail || '';
+    document.querySelectorAll('#modal-root .modal-bg').forEach((m) => m.remove());
+    openTab('hub');
+    if (container?.isConnected) renderHub(container);
+  });
+  document.addEventListener('mik:buzz:edit', () => { if (container?.isConnected) loadFeed(); });
   document.addEventListener('mik:buzz:delete', (e) => {
     if (!container?.isConnected) return;
     feedItems = feedItems.filter((x) => x.id !== e.detail?.id);

@@ -44,6 +44,10 @@ export async function viewUser(userId) {
     return '<button class="btn-ok" data-add>＋ Add friend</button>';
   }
 
+  const STAFF_ROLES = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator'];
+  // Direct Messages are for friends (staff and bots are the exception).
+  const canMessage = () => data.relation === 'friend' || data.user.isBot || STAFF_ROLES.includes(State.me?.role);
+
   function paint() {
     const u = data.user;
     box.innerHTML = `
@@ -57,7 +61,8 @@ export async function viewUser(userId) {
         ${u.bio ? `<p class="pf-bio" style="margin-top:8px">${esc(u.bio)}</p>` : ''}
         <div class="pf-chips">${chips(u)}</div>
         ${levelBar(u)}
-        <div class="pf-actions">${friendButtons()}<button class="btn-primary" data-msg>Message</button></div>
+        <div class="pf-actions">${friendButtons()}${canMessage() ? '<button class="btn-primary" data-msg>Message</button>' : ''}</div>
+        ${canMessage() ? '' : '<p class="muted" style="font-size:12px;text-align:center;margin:2px 0 0">Add as a friend to send messages</p>'}
         <div class="pf-actions">
           <button class="btn-ghost" data-xfer>Send credits</button>
           <button class="btn-ghost" data-blk style="color:#dc2626">${data.isBlocked ? 'Unblock' : 'Block'}</button>
@@ -71,7 +76,8 @@ export async function viewUser(userId) {
     loadProfilePosts(box, u.id, false);
     $('[data-close]', box).onclick = close;
     $('[data-xfer]', box).onclick = () => { close(); openTransferModal(u.username); };
-    $('[data-msg]', box).onclick = async () => {
+    const msgBtn = $('[data-msg]', box);
+    if (msgBtn) msgBtn.onclick = async () => {
       try { const { room } = await api.post('/rooms/dm', { userId: u.id }); close(); openRoomTab(room); }
       catch (e) { toast(e.message, 'err'); }
     };

@@ -42,7 +42,7 @@ const card = (title, body, side = '') => `<section class="pf-card"><h4>${title}<
 
 /** Everything below the header: numbers, game record, badges, gifts and mutual friends. */
 /** Placeholder for the person's posts; filled by loadProfilePosts(). */
-export const postsSection = (own) => `<section class="pf-card pf-posts"><h4>${own ? 'My posts' : 'Posts'}<small data-pcount></small></h4><div data-posts><p class="pf-empty">Loading posts…</p></div></section>`;
+export const postsSection = (own) => `<section class="pf-card pf-posts"><div class="pf-social" data-social></div><h4>${own ? 'My posts' : 'Posts'}<small data-pcount></small></h4><div data-posts><p class="pf-empty">Loading posts…</p></div></section>`;
 
 export function profileSections(data, { own = false } = {}) {
   const u = data.user;
