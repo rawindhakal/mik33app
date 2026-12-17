@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.39",
-  "buildNumber": 39,
+  "version": "1.0.0-beta.40",
+  "buildNumber": 40,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-17T09:30:29.030Z",
-  "notes": "Game Lounge (Crash, Mines, duels incl. Ludo & Bagh-Chal, Wordle, Trivia, Season Pass, Lucky Draw, clans, collectibles marketplace, photo challenge, confessions), social feed overhaul, room commands, chat themes, disappearing messages, translate, sticker maker, entry effects, story stickers, short videos, city rooms, new mig33app.com domain",
-  "apkFilename": "mig33-v1.0.0-beta.39.apk",
+  "releasedAt": "2026-12-17T17:08:20.800Z",
+  "notes": "MigX look on web and Android: flat calm surfaces, small type, flat chat rows, top bar in your theme colour, new Rose colour, Eye comfort mode and chat text size for long chats",
+  "apkFilename": "mig33-v1.0.0-beta.40.apk",
   "apkSize": 66507743,
-  "apkSha256": "405c477ab28c622c0cac2cd87d070846799a76a545018fae25865b32d027e9d9"
+  "apkSha256": "912779427a3047b8bdfc8059f8f77206de22365c2120a7f32b41a4309fc84e2a"
 }
