@@ -1,5 +1,6 @@
 import { db, getSetting } from './db.js';
 import { verifyToken, getUserById, isTokenRevoked, isSessionReplaced } from './auth.js';
+import { mustVerifyEmail } from './middleware.js';
 import { allowSocketEvent, clearSocketBuckets } from './security.js';
 import { awardXp, addCoins, grantAchievement } from './leveling.js';
 import { hydrateMessage } from './routes/messages.routes.js';
@@ -290,6 +291,7 @@ export function registerSocketHandlers(io) {
     const user = getUserById(payload.id);
     if (!user || user.is_banned || isTokenRevoked(payload, user)) return next(new Error('unauthorized'));
     if (isSessionReplaced(payload, user)) return next(new Error('session_replaced'));
+    if (mustVerifyEmail(user)) return next(new Error('email_unverified'));
     socket.userId = user.id;
     socket.username = user.username;
     socket.userRole = user.role || 'user';

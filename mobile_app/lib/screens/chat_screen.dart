@@ -1794,7 +1794,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(vertical: 1, horizontal: 2),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             if (a != null && !isSelf && !isBot && widget.session.room.isDm) ...[
               MigAvatar(avatar: a.avatar, name: a.username, size: 26),

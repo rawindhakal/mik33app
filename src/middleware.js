@@ -1,4 +1,11 @@
 import { verifyToken, getUserById, isTokenRevoked, isSessionReplaced } from './auth.js';
+import { authSettings, smtpReady } from './mailer.js';
+
+// True when the platform makes email verification compulsory and this account hasn't done it yet.
+export function mustVerifyEmail(user) {
+  if (!user || user.is_bot || user.email_verified) return false;
+  return authSettings().require_email_verification === '1' && smtpReady();
+}
 
 // Pull the bearer token from the Authorization header (or ?token= for sockets).
 function extractToken(req) {
@@ -23,6 +30,9 @@ export function authRequired(req, res, next) {
   }
   if (user.is_banned) {
     return res.status(403).json({ error: 'You are banned', reason: user.ban_reason });
+  }
+  if (mustVerifyEmail(user) && !String(req.originalUrl || '').startsWith('/api/auth/')) {
+    return res.status(403).json({ error: 'Please verify your email to continue', code: 'EMAIL_UNVERIFIED' });
   }
   req.user = user;
   req.sessionId = payload.sid || '';

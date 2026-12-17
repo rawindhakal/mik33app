@@ -169,20 +169,43 @@ export async function sendMail({ to, subject, text, html }) {
 // ---- Branded templates -----------------------------------------------------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+const SITE = 'https://mig33app.com';
+
+// Branded, table-based HTML (works in Gmail/Outlook/Apple Mail). Colours follow the app's Aurora theme.
+function shell({ preheader, heading, bodyHtml, name }) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#e8f2fb;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e8f2fb"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:22px;overflow:hidden;box-shadow:0 14px 40px rgba(8,64,120,.18)">
+<tr><td align="center" style="background:#0aa5ec;background-image:linear-gradient(135deg,#09b4f3 0%,#0a86d6 55%,#3a6fe0 100%);padding:30px 24px 26px">
+<img src="${SITE}/icons/logo.png" width="132" alt="${esc(name)}" style="display:block;border:0;outline:none;height:auto;margin:0 auto">
+<div style="color:#ffffff;font-size:23px;font-weight:800;letter-spacing:.2px;margin-top:16px">${esc(heading)}</div>
+</td></tr>
+<tr><td style="padding:28px 28px 6px;color:#1e293b;font-size:15.5px;line-height:1.6">${bodyHtml}</td></tr>
+<tr><td style="padding:6px 28px 26px"><div style="height:1px;background:#e6eef6"></div></td></tr>
+<tr><td align="center" style="padding:0 28px 8px">
+<img src="${SITE}/levels/m0.png" width="34" height="34" alt="" style="vertical-align:middle;border:0">
+<span style="color:#64748b;font-size:13px;vertical-align:middle">&nbsp;Chat, play and make friends on ${esc(name)}</span></td></tr>
+<tr><td align="center" style="padding:6px 28px 26px"><a href="${SITE}" style="display:inline-block;background:#f4f8fc;border:1px solid #d5e4f2;color:#0a6fb8;text-decoration:none;font-weight:700;font-size:13px;padding:9px 20px;border-radius:999px">Open ${esc(name)}</a></td></tr>
+</table>
+<div style="max-width:520px;color:#8a9bb0;font-size:11.5px;line-height:1.6;padding:16px 18px;text-align:center">Never share this code with anyone &mdash; ${esc(name)} staff will never ask for it.<br>Sent by ${esc(name)} &middot; <a href="${SITE}" style="color:#8a9bb0">mig33app.com</a></div>
+</td></tr></table></body></html>`;
+}
+
 export function otpEmail({ code, purpose, minutes, name = 'mig33' }) {
-  const title = purpose === 'reset' ? 'Reset your password' : 'Verify your email';
-  const lead = purpose === 'reset'
-    ? 'Use this code to choose a new password.'
-    : 'Welcome! Use this code to finish creating your account.';
-  const text = `${title}\n\n${lead}\nYour code: ${code}\nIt expires in ${minutes} minutes.\n\nIf you did not request this, ignore this email. Never share this code with anyone.`;
-  const digits = String(code).split('').map((d) => `<td style="width:44px;height:54px;background:#eef6ff;border:1px solid #bcd9f5;border-radius:10px;font:800 28px/54px 'Segoe UI',Arial,sans-serif;color:#0b5394;text-align:center">${esc(d)}</td><td style="width:6px"></td>`).join('');
-  const html = `<!doctype html><html><body style="margin:0;background:#eaf3fb;padding:24px 12px;font-family:'Segoe UI',Arial,sans-serif">
-<table role="presentation" align="center" width="100%" style="max-width:480px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 28px rgba(5,51,76,.15)">
-<tr><td style="background:#1e9bf0;padding:26px;text-align:center;color:#fff"><div style="font-size:28px;font-weight:900;letter-spacing:.5px">${esc(name)}</div><div style="opacity:.9;font-size:13px;margin-top:4px">${esc(title)}</div></td></tr>
-<tr><td style="padding:26px 24px 8px;color:#334155;font-size:15px;line-height:1.5">${esc(lead)}</td></tr>
-<tr><td align="center" style="padding:10px 24px 6px"><table role="presentation"><tr>${digits}</tr></table></td></tr>
-<tr><td style="padding:14px 24px 4px;text-align:center;color:#64748b;font-size:13px">This code expires in <b>${minutes} minutes</b>.</td></tr>
-<tr><td style="padding:18px 24px 26px;color:#94a3b8;font-size:12px;line-height:1.5;text-align:center">Didn't request this? You can safely ignore this email.<br/>Never share this code with anyone. ${esc(name)} staff will never ask for it.</td></tr>
-</table></body></html>`;
-  return { subject: `${code} is your ${name} ${purpose === 'reset' ? 'password reset' : 'verification'} code`, text, html };
+  const kinds = {
+    reset: { title: 'Reset your password', lead: 'Use this code to choose a new password for your account.', word: 'password reset' },
+    verify: { title: 'Verify your email', lead: 'Confirm this is your email address to keep using your account.', word: 'verification' },
+    register: { title: 'Welcome to ' + name + '!', lead: 'You are one step away. Enter this code to finish creating your account.', word: 'verification' },
+  };
+  const k = kinds[purpose] || kinds.register;
+  const text = `${k.title}\n\n${k.lead}\nYour code: ${code}\nIt expires in ${minutes} minutes.\n\nIf you did not request this, ignore this email. Never share this code with anyone.`;
+  const digits = String(code).split('').map((d) => `<td align="center" style="width:46px;height:58px;background:#f0f8ff;border:2px solid #b9dcf7;border-radius:12px;font:800 30px/58px 'Segoe UI',Arial,sans-serif;color:#0a6fb8">${esc(d)}</td>`).join('<td style="width:6px"></td>');
+  const bodyHtml = `<p style="margin:0 0 18px">${esc(k.lead)}</p>
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:6px auto 10px"><tr>${digits}</tr></table>
+<p style="margin:14px 0 0;text-align:center;color:#64748b;font-size:13.5px">This code expires in <b style="color:#0a6fb8">${minutes} minutes</b>.</p>
+<p style="margin:18px 0 0;color:#94a3b8;font-size:12.5px;text-align:center">Didn&rsquo;t ask for this? You can safely ignore this email.</p>`;
+  const html = shell({ preheader: `${code} is your ${name} ${k.word} code`, heading: k.title, bodyHtml, name });
+  return { subject: `${code} is your ${name} ${k.word} code`, text, html };
 }

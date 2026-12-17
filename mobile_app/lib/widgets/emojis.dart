@@ -24,6 +24,14 @@ class EmojiImg extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The classic faces are tiny pixel art, so they look best at about 70% of the usual emoji size.
+    if (id.startsWith('cl_')) {
+      return SizedBox(width: size, height: size, child: Center(child: _img(size * 0.7)));
+    }
+    return _img(size);
+  }
+
+  Widget _img(double size) {
     final store = EmojiStore.I;
     if (store.isBundled(id) || !store.ids.contains(id)) {
       return Image.asset(emojiAsset(id), width: size, height: size, semanticLabel: id, filterQuality: FilterQuality.medium);

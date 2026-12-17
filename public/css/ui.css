@@ -227,6 +227,7 @@ button.pf-tile { cursor: pointer; }
 
 /* ---------- mig33 inline emojis ---------- */
 .mx-emoji { width: 22px; height: 22px; vertical-align: -5px; margin: 0 1px; }
+.mx-emoji.cl { width: 16px; height: 16px; vertical-align: -3px; }
 .st-grid.mini { grid-template-columns: repeat(5, 1fr); }
 .st-grid.mini .st-cell img { width: 40px; height: 40px; }
 
@@ -764,3 +765,22 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .rmx-row { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0; }
 .rmx-pick { flex: 0 0 140px; text-align: left; border: 1px solid var(--ui-line, #334155); background: var(--ui-card, #1e293b); color: var(--ui-ink, #fff); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
 .rmx-pick span { font-size: 22px; } .rmx-pick small { color: var(--ui-soft, #94a3b8); }
+
+/* Compulsory email verification gate */
+.vg-root { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: linear-gradient(160deg, #09b4f3 0%, #0a86d6 55%, #3a6fe0 100%); overflow: auto; }
+.vg-card { width: 100%; max-width: 380px; background: #fff; border-radius: 24px; padding: 26px 22px 20px; text-align: center; box-shadow: 0 20px 60px rgba(4,40,90,.35); color: #1e293b; animation: vgIn .35s ease; }
+@keyframes vgIn { from { transform: translateY(14px); opacity: 0; } }
+.vg-logo { width: 110px; height: auto; margin: 0 auto 10px; display: block; }
+.vg-card h2 { margin: 6px 0 8px; font-size: 21px; color: #0a5e9a; }
+.vg-card p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: #475569; }
+.vg-mail { display: flex; gap: 8px; align-items: center; justify-content: center; background: #f0f8ff; border: 1.5px solid #b9dcf7; border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; word-break: break-all; font-size: 14px; }
+.vg-in { width: 100%; box-sizing: border-box; padding: 13px 14px; font-size: 16px; border-radius: 12px; border: 2px solid #cfe0ea; background: #f3f9fc; outline: 0; margin: 6px 0; }
+.vg-in:focus { border-color: #189bd0; background: #fff; }
+.vg-err { min-height: 18px; color: #dc2626; font-size: 13px; margin: 6px 0; }
+.vg-btn { width: 100%; padding: 13px; border: 0; border-radius: 14px; font-weight: 800; font-size: 15px; color: #fff; cursor: pointer; background: linear-gradient(135deg, #09b4f3, #0a86d6); box-shadow: 0 6px 16px rgba(10,134,214,.35); }
+.vg-btn:disabled { opacity: .6; }
+.vg-link { background: none; border: 0; color: #0a86d6; font-weight: 700; font-size: 13.5px; padding: 10px 6px; cursor: pointer; }
+.vg-link:disabled { color: #94a3b8; }
+.vg-link.dim { color: #94a3b8; font-weight: 600; display: block; margin: 0 auto; }
+.vg-row { display: flex; gap: 6px; align-items: center; justify-content: center; color: #94a3b8; }
+.vg-note { font-size: 12px !important; color: #94a3b8 !important; margin: 4px 0 0 !important; }

@@ -171,7 +171,7 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px; }
 .cl-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 6px; border: 0; border-radius: 16px; background: var(--mx-capsule, #fff); box-shadow: 0 1px 3px rgba(16,24,40,.08); cursor: pointer; transition: transform .12s, box-shadow .12s; }
 .cl-cell:hover { transform: translateY(-2px); box-shadow: 0 6px 14px -6px rgba(16,24,40,.3); }
-.cl-cell img { width: 52px; height: 52px; image-rendering: auto; }
+.cl-cell img { width: 36px; height: 36px; image-rendering: auto; }
 .cl-cell small { font-size: 11px; opacity: .65; }
 .cl-cell.pop img, .cl-mini.pop img { animation: clPop .38s cubic-bezier(.3,1.7,.5,1); }
 @keyframes clPop { 0% { transform: scale(1); } 40% { transform: scale(1.5) rotate(-8deg); } 100% { transform: scale(1); } }
@@ -191,7 +191,7 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .emote-pop.dock .cl-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
 .emote-pop.dock .cl-cell { padding: 6px 0; border-radius: 10px; box-shadow: none; background: transparent; }
 .emote-pop.dock .cl-cell:hover { background: rgba(100,116,139,.14); transform: none; box-shadow: none; }
-.emote-pop.dock .cl-cell img { width: 30px; height: 30px; }
+.emote-pop.dock .cl-cell img { width: 22px; height: 22px; }
 .emote-pop.dock .cl-cell small { display: none; }
 .emote-pop.dock .cl-mini { width: 34px; height: 34px; }
 .emote-pop.dock .st-grid.mini { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }

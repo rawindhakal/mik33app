@@ -93,6 +93,8 @@ class AppState extends ChangeNotifier {
   bool eyeComfort = false; // warm, dimmer light for long chats
   String accentKey = 'blue'; // blue (mig33 default) | orange | green | red | purple
   MigUser? me;
+  /// True while the account must confirm its email (compulsory verification) before using the app.
+  bool emailGate = false;
 
   // Navigation state: 0: Home, 1: Friends, 2: Rooms, 3: Chats, 4: Wallet, 5: Me
   int bottomTab = 0;
@@ -276,6 +278,12 @@ class AppState extends ChangeNotifier {
     EmojiStore.I.addListener(notifyListeners);
     unawaited(EmojiStore.I.load(api.baseUrl));
     api.onSessionReplaced = (reason) => _handleSessionKicked(reason);
+    api.onEmailUnverified = () {
+      if (me != null && !emailGate) {
+        emailGate = true;
+        notifyListeners();
+      }
+    };
     await NotificationService.instance.init(onNotificationTap: handleNotificationTap);
 
     // Remember-me: the access token may have expired while the app was closed — swap the refresh token.
@@ -295,7 +303,8 @@ class AppState extends ChangeNotifier {
           }
         }
         me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
-        await _afterAuth();
+        await _checkEmailGate();
+        if (!emailGate) await _afterAuth();
       } on ApiException catch (e) {
         if (e.statusCode == 401 || e.statusCode == 403) {
           await api.setToken(null);
@@ -670,8 +679,29 @@ class AppState extends ChangeNotifier {
   Future<void> _startSession(Map<String, dynamic> res, bool remember) async {
     await api.saveSession(res, remember: remember);
     me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
-    await _afterAuth();
+    await _checkEmailGate();
+    if (!emailGate) await _afterAuth();
     notifyListeners();
+  }
+
+  Future<void> _checkEmailGate() async {
+    emailGate = false;
+    final u = me;
+    if (u == null || u.emailVerified || u.isBot) return;
+    try {
+      emailGate = (await api.get('/auth/config'))['emailVerification'] == true;
+    } catch (_) {}
+  }
+
+  /// Called by the verify screen once the server accepted the code.
+  Future<void> emailVerified(String email) async {
+    try {
+      final res = await api.get('/auth/me');
+      me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
+    } catch (_) {}
+    emailGate = false;
+    notifyListeners();
+    unawaited(_afterAuth());
   }
 
   Future<void> login(String loginStr, String password, {bool remember = true}) async {

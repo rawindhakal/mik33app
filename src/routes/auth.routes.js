@@ -10,6 +10,7 @@ import {
   signToken,
   publicUser,
   getUserByLogin,
+  getUserById,
   ageFromDob,
 } from '../auth.js';
 import { authRequired } from '../middleware.js';
@@ -263,6 +264,37 @@ authRouter.post('/verify', authLimiter, (req, res) => {
     assertAvailable(d);
     const user = createUser(d, d.hash, true, req);
     res.json(issueSession(user, req, { remember: !!req.body?.remember, isSignup: true, client: req.body?.client || {} }));
+  } catch (e) { statusErr(res, e); }
+});
+
+// ---- Verify the email of an existing account (compulsory when the admin switches it on) ----
+authRouter.post('/email/send', authRequired, authLimiter, otpLimiter, async (req, res) => {
+  try {
+    const u = req.user;
+    const want = String(req.body?.email || u.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(want) || want.length > 254) return res.status(400).json({ error: 'Enter a valid email address' });
+    if (want !== String(u.email || '').toLowerCase()
+        && db.prepare('SELECT 1 FROM users WHERE email = ? COLLATE NOCASE AND id != ?').get(want, u.id)) {
+      return res.status(409).json({ error: 'That email is already used by another account' });
+    }
+    if (!smtpReady()) return res.status(503).json({ error: 'Email is not available right now' });
+    const info = await issueOtp(want, 'verify', JSON.stringify({ uid: u.id }));
+    res.json({ email: want, ...info });
+  } catch (e) { statusErr(res, e); }
+});
+
+authRouter.post('/email/confirm', authRequired, authLimiter, (req, res) => {
+  try {
+    const u = req.user;
+    const email = String(req.body?.email || u.email || '').trim().toLowerCase();
+    const row = consumeOtp(email, 'verify', req.body?.code);
+    if (JSON.parse(row.payload || '{}').uid !== u.id) return res.status(400).json({ error: 'Code expired or not found. Request a new one.' });
+    if (email !== String(u.email || '').toLowerCase()
+        && db.prepare('SELECT 1 FROM users WHERE email = ? COLLATE NOCASE AND id != ?').get(email, u.id)) {
+      return res.status(409).json({ error: 'That email is already used by another account' });
+    }
+    db.prepare('UPDATE users SET email = ?, email_verified = 1 WHERE id = ?').run(email, u.id);
+    res.json({ ok: true, user: serialize(getUserById(u.id)) });
   } catch (e) { statusErr(res, e); }
 });
 

@@ -32,7 +32,7 @@ export function renderEmojis(safeHtml) {
   return safeHtml
     .replace(TOKEN, (_all, pack, mood) =>
       `<img class="mx-emoji" src="${emojiUrl(`${pack}_${mood}`)}" alt=":${pack}_${mood}:" title="${pack} ${mood}"/>`)
-    .replace(CLASSIC_TOKEN, (all, id) => (CLASSIC.has(id) ? `<img class="mx-emoji" src="${classicUrl(id)}" alt="${all}" title="${id}"/>` : all));
+    .replace(CLASSIC_TOKEN, (all, id) => (CLASSIC.has(id) ? `<img class="mx-emoji${id.startsWith('cl_') ? ' cl' : ''}" src="${classicUrl(id)}" alt="${all}" title="${id}"/>` : all));
 }
 
 // For one-line previews: replies, banners and notifications.

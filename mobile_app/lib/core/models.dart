@@ -25,6 +25,7 @@ class MigUser {
   final bool isBot;
   final bool online;
   final bool hasTransferPin;
+  final bool emailVerified;
   final Map<String, dynamic> progress;
   final Map<String, dynamic> unlocks;
   final double? distanceKm;
@@ -56,6 +57,7 @@ class MigUser {
     this.isBot = false,
     this.online = false,
     this.hasTransferPin = false,
+    this.emailVerified = false,
     this.progress = const {},
     this.unlocks = const {},
     this.distanceKm,
@@ -93,6 +95,7 @@ class MigUser {
       isBot: j['isBot'] == true || j['is_bot'] == 1,
       online: j['online'] == true,
       hasTransferPin: j['hasTransferPin'] == true,
+      emailVerified: j['emailVerified'] == true,
       progress: j['progress'] is Map ? Map<String, dynamic>.from(j['progress'] as Map) : const {},
       unlocks: j['unlocks'] is Map ? Map<String, dynamic>.from(j['unlocks'] as Map) : const {},
       distanceKm: j['distanceKm'] is num ? (j['distanceKm'] as num).toDouble() : null,
@@ -143,6 +146,7 @@ class MigUser {
       isBot: isBot,
       online: online ?? this.online,
       hasTransferPin: hasTransferPin,
+      emailVerified: emailVerified,
       progress: progress ?? this.progress,
       unlocks: unlocks,
       distanceKm: distanceKm,

@@ -78,6 +78,7 @@ async function request(method, path, body, retried = false) {
     } else if (res.status === 401 && !retried && !path.startsWith('/auth/') && auth.refresh) {
       if (await refreshSession()) return request(method, path, body, true); // silent auto-login
     }
+    if (res.status === 403 && data.code === 'EMAIL_UNVERIFIED' && !window.__vgReload) { window.__vgReload = true; location.reload(); }
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.code = data.code; err.status = res.status; err.retryAfter = data.retryAfter;
     throw err;

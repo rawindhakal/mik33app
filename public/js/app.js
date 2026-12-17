@@ -3,6 +3,7 @@ import { api, auth, collectClientMeta, refreshSession } from './api.js';
 import { mountAuth } from './auth-ui.js';
 import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
 import { initTheme } from './theme.js';
+import { gateEmail } from './verify-gate.js';
 import { Tabs } from './tabs.js';
 import { renderHub } from './views/hub.js';
 import { renderHome } from './views/home.js';
@@ -160,6 +161,16 @@ function mountSwipeNav() {
 // --- After login ------------------------------------------------------------
 async function onAuthed(user) {
   State.me = user;
+  if (!user.emailVerified && !user.isBot) {
+    // Compulsory email verification: block the app until the code is confirmed.
+    let must = false;
+    try { must = (await api.get('/auth/config')).emailVerification; } catch {}
+    if (must) {
+      $('#auth').classList.add('hidden');
+      const ok = await gateEmail(user, { onLogout: () => logout() });
+      if (!ok) return;
+    }
+  }
   $('#auth').classList.add('hidden');
   $('#app').classList.remove('hidden');
 

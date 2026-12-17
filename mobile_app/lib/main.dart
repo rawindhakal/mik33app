@@ -7,6 +7,7 @@ import 'core/version.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/verify_email_screen.dart';
 import 'widgets/dm_banner.dart';
 import 'widgets/mig_widgets.dart';
 
@@ -121,7 +122,9 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
                   ? OnboardingScreen(onComplete: _app.completeOnboarding)
                   : _app.me == null
                       ? AuthScreen(app: _app)
-                      : MainShell(app: _app),
+                      : _app.emailGate
+                          ? VerifyEmailScreen(app: _app)
+                          : MainShell(app: _app),
         );
       },
     );

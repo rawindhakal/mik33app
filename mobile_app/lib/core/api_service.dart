@@ -28,6 +28,7 @@ class ApiService {
   Future<bool>? _refreshing;
   void Function(Map<String, dynamic> session)? onSessionRefreshed;
   void Function(String reason)? onSessionReplaced;
+  void Function()? onEmailUnverified;
 
   String get baseUrl => _baseUrl;
   String? get token => _token;
@@ -178,6 +179,8 @@ class ApiService {
       final errCode = data['code']?.toString();
       if (res.statusCode == 401 && errCode == 'SESSION_REPLACED') {
         onSessionReplaced?.call(errMsg);
+      } else if (res.statusCode == 403 && errCode == 'EMAIL_UNVERIFIED') {
+        onEmailUnverified?.call();
       } else if (res.statusCode == 401 && !retried && !path.startsWith('/auth/') && hasRefresh) {
         if (await refreshSession()) return _request(method, path, body: body, retried: true); // silent auto-login
       }
