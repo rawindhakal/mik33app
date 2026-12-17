@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.40",
-  "buildNumber": 40,
+  "version": "1.0.0-beta.41",
+  "buildNumber": 41,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-17T17:08:20.800Z",
-  "notes": "MigX look on web and Android: flat calm surfaces, small type, flat chat rows, top bar in your theme colour, new Rose colour, Eye comfort mode and chat text size for long chats",
-  "apkFilename": "mig33-v1.0.0-beta.40.apk",
-  "apkSize": 66507743,
-  "apkSha256": "912779427a3047b8bdfc8059f8f77206de22365c2120a7f32b41a4309fc84e2a"
+  "releasedAt": "2026-12-17T17:59:55.141Z",
+  "notes": "Classic pixel emoticons in a full-screen emoji picker (Classic first, stickers last), mig bot pack, level mascots egg to legend (1-1000) beside your level in profile and sidebar, visual Lucky Spin wheel, XP to next level shown with a steeper level curve, sidebar credits open Wallet, chat back goes to Rooms, swipe right on Home opens the menu",
+  "apkFilename": "mig33-v1.0.0-beta.41.apk",
+  "apkSize": 67085281,
+  "apkSha256": "f28df94534ab8067afd5518fc0c5770afdb3f42cb8b73f676aa943c9ac0b729b"
 }

@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.41 (build 41) — 2026-12-17
+
+Classic pixel emoticons in a full-screen emoji picker (Classic first, stickers last), mig bot pack, level mascots egg to legend (1-1000) beside your level in profile and sidebar, visual Lucky Spin wheel, XP to next level shown with a steeper level curve, sidebar credits open Wallet, chat back goes to Rooms, swipe right on Home opens the menu
+
 ## v1.0.0-beta.40 (build 40) — 2026-12-17
 
 MigX look on web and Android: flat calm surfaces, small type, flat chat rows, top bar in your theme colour, new Rose colour, Eye comfort mode and chat text size for long chats
