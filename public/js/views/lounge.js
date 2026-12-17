@@ -9,18 +9,20 @@ import { postCardHtml, bindPostCards } from '../buzz-card.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
 const GAMES = [
-  ['crash', '🚀', 'Live Crash', 'Shared rocket — cash out in time', 'hot'],
-  ['mines', '💎', 'Mines', 'Gems vs bombs'],
-  ['duels', '⚔️', 'Duels', 'Tic-Tac-Toe · Connect 4 · Dice · RPS'],
-  ['wordle', '🔤', 'Daily Word', 'One word a day', 'new'],
-  ['trivia', '🧠', 'Trivia Blitz', 'Nepal & world quiz', 'new'],
-  ['reaction', '⚡', 'Reaction Race', 'How fast are you?', 'new'],
-  ['coin', '🪙', 'Heads or Tails', '1.95× instant'],
-  ['plinko', '🔻', 'Plinko', 'Up to 16×'],
-  ['limbo', '🎯', 'Limbo', 'Pick your multiplier'],
-  ['keno', '🔢', 'Keno', 'Pick up to 8 numbers'],
-  ['blackjack', '🃏', 'Blackjack', 'Beat the dealer'],
+  ['crash', '🚀', 'Live Crash', 'Shared rocket — cash out in time', 'hot', '#7c3aed', '#2563eb'],
+  ['mines', '💎', 'Mines', 'Gems vs bombs', '', '#059669', '#0891b2'],
+  ['duels', '⚔️', 'Duels', 'Tic-Tac-Toe · Connect 4 · Ludo · more', 'pvp', '#e11d48', '#f97316'],
+  ['wordle', '🔤', 'Daily Word', 'One word a day', 'new', '#16a34a', '#84cc16'],
+  ['trivia', '🧠', 'Trivia Blitz', 'Nepal & world quiz', 'new', '#2563eb', '#06b6d4'],
+  ['reaction', '⚡', 'Reaction Race', 'How fast are you?', 'new', '#f59e0b', '#ef4444'],
+  ['coin', '🪙', 'Heads or Tails', '1.95× instant', '', '#ca8a04', '#f59e0b'],
+  ['plinko', '🔻', 'Plinko', 'Up to 16×', '', '#db2777', '#7c3aed'],
+  ['limbo', '🎯', 'Limbo', 'Pick your multiplier', '', '#0ea5e9', '#6366f1'],
+  ['keno', '🔢', 'Keno', 'Pick up to 8 numbers', '', '#a855f7', '#ec4899'],
+  ['blackjack', '🃏', 'Blackjack', 'Beat the dealer', '', '#15803d', '#064e3b'],
 ];
+const CATS = [['all', '✨ All'], ['live', '🔴 Live & PvP'], ['brain', '🧠 Brain'], ['luck', '🎲 Luck']];
+const CAT = { crash: 'live', duels: 'live', wordle: 'brain', trivia: 'brain', reaction: 'brain', mines: 'luck', coin: 'luck', plinko: 'luck', limbo: 'luck', keno: 'luck', blackjack: 'luck' };
 const MOUNT = { crash: G.mountCrash, mines: G.mountMines, wordle: G.mountWordle, trivia: G.mountTrivia, reaction: G.mountReaction, coin: G.mountCoin, plinko: G.mountPlinko, limbo: G.mountLimbo, keno: G.mountKeno, blackjack: G.mountBlackjack };
 
 let host = null, page = 'home', cleanup = null, summary = null;
@@ -44,20 +46,22 @@ function paint() {
   host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels', challenge: 'Photo challenge', confess: 'Confessions', market: 'Collectibles' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true)}<div class="lg-body" data-body></div></div>`;
   $('[data-back]', host).onclick = () => (page === 'home' ? leaveLounge() : go('home'));
   const body = $('[data-body]', host);
-  if (MOUNT[page]) { const c = MOUNT[page](body); if (typeof c === 'function') cleanup = c; return; }
+  if (MOUNT[page]) { const me = page; Promise.resolve(MOUNT[page](body)).then((c) => { if (typeof c !== 'function') return; if (page === me && host.isConnected) cleanup = c; else c(); }); return; }
   ({ pass: paintPass, draw: paintDraw, clans: paintClans, ach: paintAch, refer: paintRefer, streaks: paintStreaks, duels: paintDuels, challenge: paintChallenge, confess: paintConfess, market: paintMarket }[page] || (() => {}))(body);
 }
 
 async function paintHome() {
   host.innerHTML = `<div class="v2-page lg-page">${bar('Game Lounge', true)}<div class="lg-body">
     <div class="lg-tiles" data-tiles><div class="v2-empty">Loading…</div></div>
-    <div class="v2-eyebrow-row"><span class="v2-eyebrow">GAMES</span></div>
-    <div class="lg-games">${GAMES.map(([id, ic, n, d, tag]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small>${tag ? `<em class="${tag}">${tag}</em>` : ''}</button>`).join('')}</div>
+    <div class="gx-hero"><div><small>GAME LOUNGE</small><h2>Play. Win. Level up.</h2><p>${GAMES.length} games · live rooms · 1v1 duels</p></div><span class="gx-hero-ic">🎮</span></div>
+    <div class="gx-cats" data-cats>${CATS.map(([k, n], i) => `<button class="${i ? '' : 'on'}" data-cat="${k}">${n}</button>`).join('')}</div>
+    <div class="lg-games gx-cards">${GAMES.map(([id, ic, n, d, tag, c1, c2], i) => `<button class="lg-game gx-card" data-go="${id}" data-c="${CAT[id]}" style="--a:${c1};--b:${c2};--i:${i}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small>${tag ? `<em class="${tag}">${tag}</em>` : ''}</button>`).join('')}</div>
     <div class="v2-eyebrow-row"><span class="v2-eyebrow">PROGRESS & SOCIAL</span></div>
     <div class="lg-games">${[['pass', '🎟️', 'Season Pass', 'Monthly rewards'], ['draw', '🎰', 'Lucky Draw', 'Hourly jackpot'], ['clans', '🛡️', 'Clans', 'Team up & compete'], ['ach', '🏅', 'Achievements', 'Badge collection'], ['streaks', '🔥', 'Friend streaks', 'Chat daily'], ['refer', '🤝', 'Invite friends', 'Earn credits'], ['challenge', '📸', 'Photo challenge', 'Daily theme · win credits'], ['confess', '🤫', 'Confessions', 'Anonymous & kind'], ['market', '🏷️', 'Collectibles', 'Mint, trade & collect']]
       .map(([id, ic, n, d]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div></div></div>`;
   $('[data-back]', host).onclick = () => leaveLounge();
   $$('[data-go]', host).forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  $$('[data-cat]', host).forEach((c) => (c.onclick = () => { $$('[data-cat]', host).forEach((x) => x.classList.toggle('on', x === c)); $$('.gx-card', host).forEach((g) => (g.hidden = c.dataset.cat !== 'all' && g.dataset.c !== c.dataset.cat)); }));
   try {
     summary = await api.get('/engage/summary');
     const p = summary.pass, d = summary.draw;
