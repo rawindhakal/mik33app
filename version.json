@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.42",
-  "buildNumber": 42,
+  "version": "1.0.0-beta.43",
+  "buildNumber": 43,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-17T18:12:24.410Z",
-  "notes": "Emoji picker now sits under the message box at the height of your keyboard (web and Android), Classic and mig bot first, stickers last, keyboard button to switch back",
-  "apkFilename": "mig33-v1.0.0-beta.42.apk",
+  "releasedAt": "2026-12-17T18:17:38.655Z",
+  "notes": "Emoji picker icons are now chat-sized and compact on web and Android, so more emoji fit in the keyboard-height panel",
+  "apkFilename": "mig33-v1.0.0-beta.43.apk",
   "apkSize": 67101773,
-  "apkSha256": "bf86fb7d80a18c3e5cc9a8d94c51ff74d75b17fb4f2f19c9a9f29d189bf2ea67"
+  "apkSha256": "e8dd07fd00e1d750e2eb7f76b99c721e3f2e41162151b155c51689ef03ca534f"
 }

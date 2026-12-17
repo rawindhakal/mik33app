@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.43 (build 43) — 2026-12-17
+
+Emoji picker icons are now chat-sized and compact on web and Android, so more emoji fit in the keyboard-height panel
+
 ## v1.0.0-beta.42 (build 42) — 2026-12-17
 
 Emoji picker now sits under the message box at the height of your keyboard (web and Android), Classic and mig bot first, stickers last, keyboard button to switch back
