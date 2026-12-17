@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.38",
-  "buildNumber": 38,
+  "version": "1.0.0-beta.39",
+  "buildNumber": 39,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-16T15:56:49.829Z",
-  "notes": "Baccarat chatroom + Speed Baccarat: instant solo deals with Player, Banker, Tie, Pairs, Perfect Pair and Big/Small, plus your own roadmap bead plate",
-  "apkFilename": "mig33-v1.0.0-beta.38.apk",
-  "apkSize": 65341547,
-  "apkSha256": "813362b74914f30b8e5fd469f77e6d65bfd10090fa2c7a40eed395fef6c05fef"
+  "releasedAt": "2026-12-17T09:30:29.030Z",
+  "notes": "Game Lounge (Crash, Mines, duels incl. Ludo & Bagh-Chal, Wordle, Trivia, Season Pass, Lucky Draw, clans, collectibles marketplace, photo challenge, confessions), social feed overhaul, room commands, chat themes, disappearing messages, translate, sticker maker, entry effects, story stickers, short videos, city rooms, new mig33app.com domain",
+  "apkFilename": "mig33-v1.0.0-beta.39.apk",
+  "apkSize": 66507743,
+  "apkSha256": "405c477ab28c622c0cac2cd87d070846799a76a545018fae25865b32d027e9d9"
 }

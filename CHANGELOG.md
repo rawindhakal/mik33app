@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.39 (build 39) — 2026-12-17
+
+Game Lounge (Crash, Mines, duels incl. Ludo & Bagh-Chal, Wordle, Trivia, Season Pass, Lucky Draw, clans, collectibles marketplace, photo challenge, confessions), social feed overhaul, room commands, chat themes, disappearing messages, translate, sticker maker, entry effects, story stickers, short videos, city rooms, new mig33app.com domain
+
 ## v1.0.0-beta.38 (build 38) — 2026-12-16
 
 Baccarat chatroom + Speed Baccarat: instant solo deals with Player, Banker, Tie, Pairs, Perfect Pair and Big/Small, plus your own roadmap bead plate
