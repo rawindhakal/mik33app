@@ -188,9 +188,12 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .emote-pop.dock .emote-grid { flex: 1; max-height: none; padding: 8px; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); align-content: start; }
 .emote-pop.dock .emote-cell { height: 44px; font-size: 24px; }
 .emote-pop.dock .emote-grid.is-stickers { display: block !important; }
-.emote-pop.dock .cl-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
-.emote-pop.dock .cl-cell { padding: 6px 2px 4px; border-radius: 12px; }
-.emote-pop.dock .cl-cell img { width: 40px; height: 40px; }
-.emote-pop.dock .st-grid.mini { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
-.emote-pop.dock .st-grid.mini .st-cell img { width: 40px; height: 40px; }
+.emote-pop.dock .cl-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.emote-pop.dock .cl-cell { padding: 6px 0; border-radius: 10px; box-shadow: none; background: transparent; }
+.emote-pop.dock .cl-cell:hover { background: rgba(100,116,139,.14); transform: none; box-shadow: none; }
+.emote-pop.dock .cl-cell img { width: 30px; height: 30px; }
+.emote-pop.dock .cl-cell small { display: none; }
+.emote-pop.dock .cl-mini { width: 34px; height: 34px; }
+.emote-pop.dock .st-grid.mini { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+.emote-pop.dock .st-grid.mini .st-cell img { width: 30px; height: 30px; }
 :root[data-theme="dark"] .emote-pop.dock { background: #1d2433; border-top-color: #2a3347; }
