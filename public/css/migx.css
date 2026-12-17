@@ -32,17 +32,18 @@ body { font-size: 13.5px; line-height: 1.45; letter-spacing: -.005em; -webkit-fo
 
 /* ---------- canvas + header: flat, no gradients ---------- */
 body, #app .tabarea, #app .view-body { background: var(--page) !important; background-attachment: scroll; }
+/* Top bar follows the user's chosen theme colour */
 #app .shell-header, #app .v2-sub-header, #app .view-head {
-  background: var(--capsule); color: var(--fg); border-bottom: 1px solid var(--hairline); box-shadow: none;
+  background: var(--accent-grad, var(--accent)); color: #fff; border-bottom: 0; box-shadow: none;
 }
-#app .shell-title { color: var(--fg); font-size: 17px; font-weight: 800; text-shadow: none; }
-#app .v2-sh-row h2, #app .view-head h2 { color: var(--fg); font-size: 15px; }
-#app .view-head .sub { color: var(--fg-soft); }
-#app .shell-icon-btn, #app .v2-back-btn, #app .v2-sh-act, #app .v2-inline-back { background: var(--raised); color: var(--fg); backdrop-filter: none; }
-#app .spn-room-pill { background: var(--raised); color: var(--fg-soft); }
-#app .spn-room-pill.active { background: color-mix(in srgb, var(--accent) 14%, var(--capsule)); color: var(--accent); }
+#app .shell-title { color: #fff; font-size: 17px; font-weight: 800; text-shadow: none; }
+#app .v2-sh-row h2, #app .view-head h2 { color: #fff; font-size: 15px; }
+#app .view-head .sub { color: rgba(255, 255, 255, .8); }
+#app .shell-icon-btn, #app .v2-back-btn, #app .v2-sh-act, #app .v2-inline-back { background: rgba(255, 255, 255, .2); color: #fff; backdrop-filter: none; }
+#app .spn-room-pill { background: rgba(255, 255, 255, .2); color: #fff; }
+#app .spn-room-pill.active { background: #fff; color: var(--accent-dark, var(--accent)); }
 #app .spn-room-pill.active .spn-rp-main, #app .spn-room-pill.active .spn-rp-ic,
-#app .spn-room-pill.active .spn-rp-name, #app .spn-room-pill.active .spn-rp-x { color: var(--accent); }
+#app .spn-room-pill.active .spn-rp-name, #app .spn-room-pill.active .spn-rp-x { color: var(--accent-dark, var(--accent)); }
 
 /* ---------- bottom nav: quiet pill ---------- */
 #app .shell-pill-nav { background: var(--capsule); backdrop-filter: none; border-top: 1px solid var(--hairline); }

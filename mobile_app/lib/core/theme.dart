@@ -249,6 +249,18 @@ class MigPalette {
     required this.capsule,
   });
 
+  /// Palette for content drawn on the accent-coloured top bar (white ink, frosted fills).
+  static const onAccent = MigPalette._(
+    isDark: true,
+    bg: Colors.transparent,
+    card: Color(0x33FFFFFF),
+    raised: Color(0x2EFFFFFF),
+    ink: Colors.white,
+    muted: Color(0xCCFFFFFF),
+    border: Colors.transparent,
+    capsule: Color(0x33FFFFFF),
+  );
+
   static MigPalette of(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (dark) {
