@@ -41,6 +41,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   final _inputCtrl = TextEditingController();
   final _inputFocus = FocusNode();
+  bool _focusHooked = false;
   final _scrollCtrl = ScrollController();
   Timer? _typingTimer;
   int _lastMsgId = 0;
@@ -246,22 +247,35 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _scrollToBottom(force: true);
   }
 
-  // Stays open so several emoticons can be picked; closes with Done, a swipe or a tap outside.
+  // The picker sits where the keyboard was, at the same height, and stays open so several can be picked.
+  static double _kbHeight = 0;
+  bool _emoteOpen = false;
+  Future<dynamic>? _emoteCatalog;
+
   void _showEmotePicker() {
-    final catalog = widget.app.api.get('/store/catalog');
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      barrierColor: Colors.black26,
-      backgroundColor: MigPalette.of(context).card,
-      isScrollControlled: true,
-      builder: (sheet) => EmoteSheet(
+    if (_emoteOpen) {
+      setState(() => _emoteOpen = false);
+      _inputFocus.requestFocus();
+      return;
+    }
+    _emoteCatalog ??= widget.app.api.get('/store/catalog');
+    _inputFocus.unfocus();
+    setState(() => _emoteOpen = true);
+  }
+
+  Widget _emotePanel(MigPalette pal) {
+    final h = _kbHeight > 150 ? _kbHeight : MediaQuery.of(context).size.height * 0.38;
+    return Container(
+      height: h,
+      decoration: BoxDecoration(color: pal.card, border: Border(top: BorderSide(color: pal.border))),
+      child: EmoteSheet(
         emotes: _quickEmotes,
-        catalog: catalog,
-        onSticker: (token) {
-          Navigator.pop(sheet);
-          _send(token);
+        catalog: _emoteCatalog!,
+        onClose: () {
+          setState(() => _emoteOpen = false);
+          _inputFocus.requestFocus();
         },
+        onSticker: (token) => _send(token),
         onPick: (e) {
           // Goes in where the cursor is, so it can sit between words.
           final text = _inputCtrl.text;
@@ -882,10 +896,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
+    if (!_focusHooked) {
+      _focusHooked = true;
+      _inputFocus.addListener(() {
+        if (_inputFocus.hasFocus && _emoteOpen && mounted) setState(() => _emoteOpen = false);
+      });
+    }
     final s = widget.session;
     final room = s.room;
     // With the keyboard up there is no room for the game table, so it folds into its bar.
     final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    final kbNow = View.of(context).viewInsets.bottom / View.of(context).devicePixelRatio;
+    if (kbNow > 150 && kbNow > _kbHeight) _kbHeight = kbNow;
     final gameCollapsed = _gameCollapsed || keyboardOpen;
     final hasOpenGame = s.gameState != null && !gameCollapsed;
     final filterResultsOnly = !room.isDm && widget.app.gameChatFilter == 'results';
@@ -1327,6 +1349,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+                if (_emoteOpen) _emotePanel(pal),
               ],
             ),
           ),

@@ -7,6 +7,13 @@ import { renderEmojis, emojiUrl, EMOJI_MOODS, EMOJI_PACKS } from './emojis.js';
 import { CLASSIC_PACKS } from './classic-emoji-index.js';
 import { classicUrl } from './emojis.js';
 
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    const kb = window.innerHeight - window.visualViewport.height;
+    if (kb > 150) window.__kbh = kb;
+  });
+}
+
 export const UNICODE_EMOJIS = [
   '😀','😁','😂','🤣','😊','😇','🥰','😍','😘','😜','🤪','😎','🥳','🤩','🤔','🤭',
   '🤫','😴','🤤','🤒','🤢','🤮','😵','🤯','😡','🤬','😢','😭','😱','😳','🥺','😈',
@@ -230,17 +237,20 @@ let lastEmojiPack = EMOJI_PACKS[0][0];
 
 // Popover emoticon & emoji picker anchored above the chat composer.
 export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null) {
-  document.querySelector('.emote-pop')?.remove();
+  if (document.querySelector('.emote-pop')) { document.querySelector('.emote-pop').remove(); return; }
   const ownedSet = new Set(ownedPacks);
   let activeTab = lastTab === 'stickers' && !onSticker ? 'classic_packs' : lastTab;
   let stickerPacks = null;
   let stickerPack = null;
 
-  const pop = el(`<div class="emote-pop full">
+  const pop = el(`<div class="emote-pop dock">
     <div class="emote-head"><div class="emote-tabs" data-etabs></div><button type="button" class="emote-x" data-ex aria-label="Close emoticons">✕</button></div>
     <div class="emote-grid" data-egrid></div>
   </div>`);
-  document.body.appendChild(pop);
+  // Sits right under the message box, at the height of the phone keyboard (the last one seen).
+  const wrap = anchor.closest?.('.mx-composer-wrap');
+  pop.style.setProperty('--kbh', `${Math.round(window.__kbh || Math.min(Math.max(window.innerHeight * 0.4, 260), 340))}px`);
+  if (wrap) { wrap.after(pop); document.activeElement?.blur?.(); } else { document.body.appendChild(pop); pop.classList.add('float'); }
 
   const tabs = [
     { id: 'classic_packs', icon: `<img class="mx-emoji" src="${classicUrl('cl_smile')}" alt=""/>`, label: 'Classic' },

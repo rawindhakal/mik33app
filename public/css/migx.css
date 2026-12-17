@@ -177,3 +177,20 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 @keyframes clPop { 0% { transform: scale(1); } 40% { transform: scale(1.5) rotate(-8deg); } 100% { transform: scale(1); } }
 :root[data-theme="dark"] .emote-pop.full { background: #0f141e; }
 :root[data-theme="dark"] .emote-pop.full .emote-head { background: #1d2433; }
+
+/* ---------- Emoji picker docked under the message box, keyboard height ---------- */
+.emote-pop.dock { position: relative; inset: auto; width: 100%; height: var(--kbh, 300px); flex: none; border: 0; border-top: 1px solid var(--mx-line, #e4e8f0); border-radius: 0; box-shadow: none; display: flex; flex-direction: column; background: var(--mx-capsule, #fff); z-index: 5; animation: emUp .18s ease-out; }
+.emote-pop.dock.float { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1300; }
+@keyframes emUp { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.emote-pop.dock .emote-head { background: var(--mx-capsule, #fff); }
+.emote-pop.dock .emote-tab { font-size: 12.5px; padding: 6px 10px; }
+.emote-pop.dock .emote-x { width: 38px; height: 38px; }
+.emote-pop.dock .emote-grid { flex: 1; max-height: none; padding: 8px; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); align-content: start; }
+.emote-pop.dock .emote-cell { height: 44px; font-size: 24px; }
+.emote-pop.dock .emote-grid.is-stickers { display: block !important; }
+.emote-pop.dock .cl-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.emote-pop.dock .cl-cell { padding: 6px 2px 4px; border-radius: 12px; }
+.emote-pop.dock .cl-cell img { width: 40px; height: 40px; }
+.emote-pop.dock .st-grid.mini { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
+.emote-pop.dock .st-grid.mini .st-cell img { width: 40px; height: 40px; }
+:root[data-theme="dark"] .emote-pop.dock { background: #1d2433; border-top-color: #2a3347; }
