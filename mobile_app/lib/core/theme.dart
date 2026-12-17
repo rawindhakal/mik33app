@@ -254,23 +254,23 @@ class MigPalette {
     if (dark) {
       return const MigPalette._(
         isDark: true,
-        bg: Color(0xFF0B0F17),
-        card: Color(0xFF141A26),
-        raised: Color(0xFF1B2332),
-        ink: Color(0xFFEEF2F8),
-        muted: Color(0xFF8B97AB),
-        border: Color(0xFF222B3B),
-        capsule: Color(0xFF141A26),
+        bg: Color(0xFF0F141E),
+        card: Color(0xFF1D2433),
+        raised: Color(0xFF252E3F),
+        ink: Color(0xFFE5E7EB),
+        muted: Color(0xFF9AA5B8),
+        border: Color(0xFF2A3446),
+        capsule: Color(0xFF1D2433),
       );
     }
     return const MigPalette._(
       isDark: false,
-      bg: Color(0xFFEAF1FB),
+      bg: Color(0xFFF2F4F8),
       card: Color(0xFFFFFFFF),
-      raised: Color(0xFFE9F0FB),
-      ink: Color(0xFF101828),
-      muted: Color(0xFF667085),
-      border: Color(0xFFDBE5F3),
+      raised: Color(0xFFF1F3F7),
+      ink: Color(0xFF111827),
+      muted: Color(0xFF5B6475),
+      border: Color(0xFFE3E7EE),
       capsule: Color(0xFFFFFFFF),
     );
   }
@@ -287,15 +287,15 @@ ThemeData buildMigLightTheme() {
       secondary: MigColors.orange,
       surface: MigColors.white,
     ),
-    scaffoldBackgroundColor: const Color(0xFFEAF1FB),
+    scaffoldBackgroundColor: const Color(0xFFF2F4F8),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       foregroundColor: Color(0xFF101828),
       elevation: 0,
-      shape: Border(bottom: BorderSide(color: Color(0xFFE6EAF1))),
+      shape: Border(bottom: BorderSide(color: Color(0xFFECEEF2))),
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF101828)),
+      titleTextStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF111827)),
     ),
     cardTheme: CardThemeData(
       color: MigColors.white,
@@ -326,30 +326,30 @@ ThemeData buildMigDarkTheme() {
       brightness: Brightness.dark,
       primary: const Color(0xFF38BDF8),
       secondary: MigColors.orangeTop,
-      surface: const Color(0xFF141A26),
+      surface: const Color(0xFF1D2433),
     ),
-    scaffoldBackgroundColor: const Color(0xFF0B0F17),
+    scaffoldBackgroundColor: const Color(0xFF0F141E),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF141A26),
+      backgroundColor: Color(0xFF1D2433),
       foregroundColor: Color(0xFFEEF2F8),
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFFEEF2F8)),
+      titleTextStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFE5E7EB)),
     ),
     cardTheme: CardThemeData(
-      color: const Color(0xFF141A26),
+      color: const Color(0xFF1D2433),
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFF222B3B)),
+        side: const BorderSide(color: Color(0xFF2A3446)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF0B0F17),
+      fillColor: const Color(0xFF0F141E),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF222B3B))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF222B3B))),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2A3446))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2A3446))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.8)),
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
@@ -383,6 +383,7 @@ class MigAccent {
   Color get soft => primary.withValues(alpha: 0.13);
 
   static const List<MigAccent> all = [
+    MigAccent(key: 'rose', name: 'Rose', primary: Color(0xFFF92756), dark: Color(0xFFD81F5A), light: Color(0xFFFF5C7D)),
     MigAccent(key: 'blue', name: 'Blue', primary: Color(0xFF00A6E8), dark: Color(0xFF0C78BE), light: Color(0xFF27C0F6)),
     MigAccent(key: 'orange', name: 'Orange', primary: Color(0xFFF36523), dark: Color(0xFFD64B10), light: Color(0xFFFF8547)),
     MigAccent(key: 'green', name: 'Green', primary: Color(0xFF22A854), dark: Color(0xFF15803D), light: Color(0xFF34C769)),
@@ -391,6 +392,6 @@ class MigAccent {
   ];
 
   static MigAccent of(String key) {
-    return all.firstWhere((a) => a.key == key, orElse: () => all.first);
+    return all.firstWhere((a) => a.key == key, orElse: () => all[1]);
   }
 }

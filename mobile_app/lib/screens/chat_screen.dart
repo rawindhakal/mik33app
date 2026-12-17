@@ -1525,18 +1525,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Widget _bubble(MigPalette pal, {required bool isSelf, required bool isBot, required Widget child}) {
-    final radius = BorderRadius.only(
-      topLeft: const Radius.circular(16),
-      topRight: const Radius.circular(16),
-      bottomLeft: Radius.circular(isSelf ? 16 : 5),
-      bottomRight: Radius.circular(isSelf ? 5 : 16),
-    );
+    // MigX flat rows: no bubble, a faint tint for your own lines, an accent rail for bots.
+    final acc = MigAccent.of(widget.app.accentKey).primary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: isSelf ? (pal.isDark ? const Color(0xFF1E3A5C) : const Color(0xFFDDF0FF)) : (pal.isDark ? const Color(0xFF1B2232) : Colors.white),
-        borderRadius: radius,
-        border: Border.all(color: isBot ? MigColors.brand.withValues(alpha: 0.45) : pal.border),
+        color: isSelf ? acc.withValues(alpha: pal.isDark ? 0.10 : 0.07) : Colors.transparent,
+        borderRadius: BorderRadius.circular(6),
+        border: isBot ? Border(left: BorderSide(color: MigColors.brand.withValues(alpha: 0.6), width: 2.5)) : null,
       ),
       child: child,
     );
@@ -1747,9 +1743,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       onLongPress: canLongPress ? () => _showMessageActions(m) : null,
       borderRadius: BorderRadius.circular(6),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2.5, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 1, horizontal: 2),
         child: Row(
-          mainAxisAlignment: isSelf ? MainAxisAlignment.end : MainAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             if (a != null && !isSelf && !isBot && widget.session.room.isDm) ...[
@@ -1757,6 +1753,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               const SizedBox(width: 6),
             ],
             Flexible(
+              fit: FlexFit.tight,
               child: _bubble(pal, isSelf: isSelf, isBot: isBot, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1778,7 +1775,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               ),
             RichText(
               text: TextSpan(
-                style: TextStyle(color: pal.ink, fontSize: 14, height: 1.5),
+                style: TextStyle(color: pal.ink, fontSize: 13, height: 1.4),
                 children: [
                   if (a != null && !isBot)
                     WidgetSpan(
@@ -1797,7 +1794,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => showUserProfileSheet(context, widget.app, a.id),
-                          child: Text(displayAuthor, style: TextStyle(color: nameColor, fontWeight: FontWeight.w800, fontSize: 14, height: 1.5)),
+                          child: Text(displayAuthor, style: TextStyle(color: nameColor, fontWeight: FontWeight.w800, fontSize: 13, height: 1.4)),
                         ),
                       )
                     else

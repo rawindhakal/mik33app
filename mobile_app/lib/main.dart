@@ -105,7 +105,11 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
           scaffoldMessengerKey: _app.messengerKey,
           builder: (ctx, child) => MediaQuery(
             data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(_app.textScale)),
-            child: DmBannerHost(app: _app, navigatorKey: _navKey, child: child ?? const SizedBox.shrink()),
+            child: Stack(children: [
+              DmBannerHost(app: _app, navigatorKey: _navKey, child: child ?? const SizedBox.shrink()),
+              if (_app.eyeComfort)
+                Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Color(Theme.of(ctx).brightness == Brightness.dark ? 0x12FF963C : 0x1AFFAA46)))),
+            ]),
           ),
           debugShowCheckedModeBanner: false,
           theme: buildMigLightTheme(),

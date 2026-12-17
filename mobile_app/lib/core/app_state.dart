@@ -89,6 +89,7 @@ class AppState extends ChangeNotifier {
 
   ThemeMode themeMode = ThemeMode.light; // Light, Night, or Auto
   double textScale = 1.0; // Text size setting: 0.9 small, 1.0 normal, 1.12 large
+  bool eyeComfort = false; // warm, dimmer light for long chats
   String accentKey = 'blue'; // blue (mig33 default) | orange | green | red | purple
   MigUser? me;
 
@@ -257,6 +258,7 @@ class AppState extends ChangeNotifier {
     final savedTheme = prefs.getString('mig33_theme_mode') ?? 'auto';
     textScale = (prefs.getDouble('mig33_text_scale') ?? 1.0).clamp(0.85, 1.2);
     accentKey = prefs.getString('mig33_accent_key') ?? 'blue';
+    eyeComfort = prefs.getBool('mig33_eye_comfort') ?? false;
     recentRoomIds = (prefs.getStringList('mig33_recent_rooms') ?? []).map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toList();
     gameChatFilter = prefs.getString('mig33_game_chat_filter') == 'results' ? 'results' : 'all';
     gaSounds = Fx.gameSounds = prefs.getBool('mig33_ga_sounds') ?? true;
@@ -332,6 +334,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('mig33_text_scale', v);
+  }
+
+  Future<void> setEyeComfort(bool v) async {
+    eyeComfort = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('mig33_eye_comfort', v);
   }
 
   Future<void> setAccentKey(String key) async {
