@@ -25,6 +25,8 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   Offset? _edgeDragStart;
+  double _homeOverscroll = 0;
+  bool _homeSwipeFired = false;
   // Swipe navigation between the main tabs (Home, Rooms, Chats, Wallet, Me).
   static const _tabOrder = [0, 2, 3, 4, 5];
   PageController? _tabPageCtrl;
@@ -150,7 +152,7 @@ class _MainShellState extends State<MainShell> {
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
             if (inChatRoom || curTab != 0) {
-              app.selectBottomTab(inChatRoom ? 3 : 0);
+              app.selectBottomTab(inChatRoom ? 2 : 0);
             } else {
               _confirmExit();
             }
@@ -168,7 +170,7 @@ class _MainShellState extends State<MainShell> {
                       if (inChatRoom)
                         Row(
                           children: [
-                            _roundButton(MigPalette.onAccent, const Icon(Icons.arrow_back_rounded, size: 20), () => app.selectBottomTab(3)),
+                            _roundButton(MigPalette.onAccent, const Icon(Icons.arrow_back_rounded, size: 20), () => app.selectBottomTab(2)),
                             const SizedBox(width: 6),
                             _roundButton(MigPalette.onAccent, MigIcon('menu', size: 20, color: Colors.white), () => openSideMenu(context, app)),
                             const SizedBox(width: 8),
@@ -245,7 +247,27 @@ class _MainShellState extends State<MainShell> {
                             );
                           },
                         ))
-                      : _swipeTabs(app, curTab),
+                      : NotificationListener<ScrollNotification>(
+                          onNotification: (n) {
+                            // Right swipe past the first page (Home) opens the side menu.
+                            if (curTab != 0 || n.metrics.axis != Axis.horizontal) return false;
+                            if (n is OverscrollNotification) {
+                              _homeOverscroll += n.overscroll;
+                            } else if (n is ScrollUpdateNotification) {
+                              _homeOverscroll = n.metrics.pixels < n.metrics.minScrollExtent ? n.metrics.pixels - n.metrics.minScrollExtent : 0;
+                            }
+                            if (n is ScrollEndNotification) {
+                              _homeOverscroll = 0;
+                              _homeSwipeFired = false;
+                            } else if (!_homeSwipeFired && _homeOverscroll < -50) {
+                              _homeSwipeFired = true;
+                              HapticFeedback.selectionClick();
+                              openSideMenu(context, app);
+                            }
+                            return false;
+                          },
+                          child: _swipeTabs(app, curTab),
+                        ),
                 ),
               ],
             ),
