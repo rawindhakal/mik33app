@@ -29,7 +29,7 @@ const SHELL = [
   '/sounds/mig_message.wav',
   '/sounds/mig_notify.wav',
   '/css/ui.css',
-  '/css/aurora.css',
+  '/css/aurora.css', '/css/migx.css',
   '/js/views/wallet.js',
   '/js/photo.js',
   '/js/banner.js',

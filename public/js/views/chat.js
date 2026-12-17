@@ -1117,6 +1117,10 @@ function appendMessage(view, m, isReplay = false) {
   if ($(`.msg[data-id="${m.id}"]`, box)) return;
   const isMine = m.userId === State.me.id;
   box.appendChild(messageNode(m));
+  // Keep the DOM light for multi-hour sessions: drop the oldest lines once we are well past the cap.
+  if (view.pinnedToBottom && box.children.length > 450) {
+    for (let i = 0; i < 50 && box.firstElementChild; i++) { const f = box.firstElementChild; if (f.classList.contains('mx-room-welcome')) { if (!f.nextElementSibling) break; f.nextElementSibling.remove(); } else f.remove(); }
+  }
   if (m.isAction && !m.isDeleted) {
     const gm = String(m.content || '').match(/\[gc:([0-9a-fA-F]{6})\|/);
     const age = Date.now() - new Date(String(m.createdAt || '').replace(' ', 'T') + (String(m.createdAt || '').includes('Z') ? '' : 'Z')).getTime();

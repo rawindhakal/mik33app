@@ -7,6 +7,7 @@ import {
   THEME_ACCENTS, getAccentPref, setAccentPref,
   getThemePref, setThemePref, resolveTheme,
   getFontScale, setFontScale, getDensityPref, setDensityPref,
+  getComfort, setComfort, getChatSize, setChatSize,
 } from '../theme.js';
 import { $, $$, esc, avatarHtml, modal, toast } from '../ui.js';
 
@@ -114,6 +115,21 @@ function paint() {
           <span class="v2-sw-track"></span>
         </span>
       </label>
+      <label class="v2-set-row">
+        <span class="v2-set-ic" style="background:#fef3c7">🌅</span>
+        <span class="v2-set-txt"><b>Eye comfort</b><small>Warm, softer light for long chats</small></span>
+        <span class="v2-switch">
+          <input type="checkbox" id="st-comfort" ${getComfort() ? 'checked' : ''}/>
+          <span class="v2-sw-track"></span>
+        </span>
+      </label>
+      <div class="v2-theme-block">
+        <div class="v2-tb-lbl">Chat text size</div>
+        <div class="v2-swatches">
+          ${[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']].map(([k, n]) => `
+            <button type="button" class="v2-swatch-btn ${getChatSize() === k ? 'active' : ''}" data-csize="${k}"><small>${n}</small></button>`).join('')}
+        </div>
+      </div>
     </div>
 
     <div class="v2-sec-lbl">Sound &amp; vibration</div>
@@ -190,6 +206,8 @@ function paint() {
   $('#st-night', body).onchange = (e) => {
     setThemePref(e.target.checked ? 'dark' : 'light');
   };
+  $('#st-comfort', body).onchange = (e) => setComfort(e.target.checked);
+  $$('[data-csize]', body).forEach((b) => (b.onclick = () => { setChatSize(b.dataset.csize); paint(); }));
   $$('[data-acc]', body).forEach((b) => (b.onclick = () => {
     setAccentPref(b.dataset.acc);
     paint();

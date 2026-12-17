@@ -6,10 +6,13 @@ const KEY = 'mig33_theme';
 const ACCENT_KEY = 'mig33_accent';
 const SCALE_KEY = 'mig33_font_scale';
 const DENSITY_KEY = 'mig33_density';
+const COMFORT_KEY = 'mig33_comfort';
+const CHATSIZE_KEY = 'mig33_chat_size';
 
 const VALID = new Set(['light', 'dark', 'auto']);
 
 export const THEME_ACCENTS = {
+  rose:   { name: 'Rose',   hex: '#f92756', dark: '#d81f5a', grad: 'linear-gradient(135deg, #ff5c7d 0%, #f92756 60%, #d81f5a 100%)', soft: 'rgba(249, 39, 86, 0.12)' },
   blue:   { name: 'Blue',   hex: '#00a6e8', dark: '#0d7ec1', grad: 'linear-gradient(135deg, #27c0f6 0%, #009be0 52%, #0c78be 100%)', soft: 'rgba(0, 166, 232, 0.13)' },
   orange: { name: 'Orange', hex: '#f36523', dark: '#d64b10', grad: 'linear-gradient(135deg, #ff8547 0%, #f36523 52%, #db4c12 100%)', soft: 'rgba(243, 101, 35, 0.13)' },
   green:  { name: 'Green',  hex: '#22a854', dark: '#15803d', grad: 'linear-gradient(135deg, #34c769 0%, #22a854 52%, #15803d 100%)', soft: 'rgba(34, 168, 84, 0.13)' },
@@ -55,6 +58,11 @@ export function getDensityPref() {
   }
 }
 
+export function getComfort() { try { return localStorage.getItem(COMFORT_KEY) === '1'; } catch { return false; } }
+export function getChatSize() { try { const v = localStorage.getItem(CHATSIZE_KEY); return ['small', 'medium', 'large'].includes(v) ? v : 'medium'; } catch { return 'medium'; } }
+export function setComfort(on) { try { localStorage.setItem(COMFORT_KEY, on ? '1' : '0'); } catch {} applyTheme(); }
+export function setChatSize(v) { try { localStorage.setItem(CHATSIZE_KEY, v); } catch {} applyTheme(); }
+
 export function resolveTheme(pref = getThemePref()) {
   if (pref === 'light' || pref === 'dark') return pref;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -72,6 +80,8 @@ export function applyTheme(pref = getThemePref()) {
   root.dataset.themePref = pref;
   root.dataset.accent = accentKey;
   root.dataset.density = density;
+  root.dataset.comfort = getComfort() ? 'on' : 'off';
+  root.dataset.chatsize = getChatSize();
   root.style.setProperty('--accent', accent.hex);
   root.style.setProperty('--accent-dark', accent.dark);
   root.style.setProperty('--accent-grad', accent.grad);
