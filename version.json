@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.41",
-  "buildNumber": 41,
+  "version": "1.0.0-beta.42",
+  "buildNumber": 42,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-17T17:59:55.141Z",
-  "notes": "Classic pixel emoticons in a full-screen emoji picker (Classic first, stickers last), mig bot pack, level mascots egg to legend (1-1000) beside your level in profile and sidebar, visual Lucky Spin wheel, XP to next level shown with a steeper level curve, sidebar credits open Wallet, chat back goes to Rooms, swipe right on Home opens the menu",
-  "apkFilename": "mig33-v1.0.0-beta.41.apk",
-  "apkSize": 67085281,
-  "apkSha256": "f28df94534ab8067afd5518fc0c5770afdb3f42cb8b73f676aa943c9ac0b729b"
+  "releasedAt": "2026-12-17T18:12:24.410Z",
+  "notes": "Emoji picker now sits under the message box at the height of your keyboard (web and Android), Classic and mig bot first, stickers last, keyboard button to switch back",
+  "apkFilename": "mig33-v1.0.0-beta.42.apk",
+  "apkSize": 67101773,
+  "apkSha256": "bf86fb7d80a18c3e5cc9a8d94c51ff74d75b17fb4f2f19c9a9f29d189bf2ea67"
 }

@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.42 (build 42) — 2026-12-17
+
+Emoji picker now sits under the message box at the height of your keyboard (web and Android), Classic and mig bot first, stickers last, keyboard button to switch back
+
 ## v1.0.0-beta.41 (build 41) — 2026-12-17
 
 Classic pixel emoticons in a full-screen emoji picker (Classic first, stickers last), mig bot pack, level mascots egg to legend (1-1000) beside your level in profile and sidebar, visual Lucky Spin wheel, XP to next level shown with a steeper level curve, sidebar credits open Wallet, chat back goes to Rooms, swipe right on Home opens the menu
