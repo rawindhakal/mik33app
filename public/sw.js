@@ -9,6 +9,7 @@ const SHELL = [
   '/js/camera.js',
   '/js/fx.js',
   '/js/stickers.js',
+  '/js/spin-wheel.js',
   '/js/emojis.js',
   '/js/celebrate.js',
   '/js/emoji-index.js',

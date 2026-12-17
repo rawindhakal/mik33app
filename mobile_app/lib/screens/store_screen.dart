@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/spin_wheel.dart';
 import '../widgets/stickers.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
@@ -32,6 +33,8 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   int _dailyClaimed = 0;
   String _today = '';
   bool _spinning = false;
+  final GlobalKey<SpinWheelState> _wheelKey = GlobalKey<SpinWheelState>();
+  int _spinWon = 0;
 
   @override
   void initState() {
@@ -87,7 +90,13 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
     setState(() => _spinning = true);
     try {
       final res = await widget.app.api.post('/store/rewards/spin', {});
-      await Future.delayed(const Duration(milliseconds: 650));
+      final prizes = (_spin['prizes'] as List?)?.whereType<Map>().toList() ?? const [];
+      final won = (res['reward'] is num) ? (res['reward'] as num).toInt() : 0;
+      final idx = prizes.indexWhere((p) => p['amount'] == won);
+      setState(() => _spinWon = won);
+      await _wheelKey.currentState?.spinTo(idx < 0 ? 0 : idx);
+      await Future.delayed(const Duration(milliseconds: 1200));
+      _spinWon = 0;
       _applyRewardsData(res);
       widget.app.rewardsSummary = res;
       await widget.app.refreshMe();
@@ -522,29 +531,15 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                   const SizedBox(height: 4),
                   Text('Win 25,000 to 500,000 bonus coins every day!', style: TextStyle(color: pal.muted, fontSize: 12)),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 5,
-                    runSpacing: 5,
-                    children: spinPrizes.map((p) {
-                      final hit = spinClaimed && p['amount'] == spinLastWin;
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: hit ? const Color(0xFFF59E0B) : pal.raised,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: hit ? const Color(0xFFF59E0B) : pal.border),
-                        ),
-                        child: Text(
-                          (p['label'] ?? '').toString(),
-                          style: TextStyle(
-                            color: hit ? Colors.black : pal.ink,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                  Center(
+                    child: SpinWheel(
+                      key: _wheelKey,
+                      labels: spinPrizes.map((p) => (p['label'] ?? '').toString()).toList(),
+                      hitIndex: spinClaimed ? spinPrizes.indexWhere((p) => p['amount'] == spinLastWin) : -1,
+                    ),
                   ),
+                  if (_spinWon > 0)
+                    Center(child: Text('🎉 You won $_spinWon coins!', style: TextStyle(color: MigAccent.of(widget.app.accentKey).primary, fontWeight: FontWeight.w900, fontSize: 15))),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,

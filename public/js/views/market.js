@@ -6,6 +6,7 @@ import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, toast, giftTierClass } from '../ui.js';
 import { mountAvatarMaker } from '../avatar-maker.js';
 import { stickerUrl } from '../stickers.js';
+import { wheelHtml, spinTo } from '../spin-wheel.js';
 
 let container = null;
 let storeTab = 'rewards';
@@ -223,9 +224,7 @@ async function paintRewards(body) {
             <span class="rw-tag">${data.spin?.claimed ? 'Used Today' : '1 Free Spin'}</span>
           </div>
           <div class="muted" style="font-size:12px;margin-bottom:8px">Win <b>25,000 to 500,000</b> bonus coins every single day!</div>
-          <div class="rw-spin-pills" id="rw-spin-pills">
-            ${(data.spin?.prizes || []).map((p, idx) => `<span class="rw-sp-pill ${data.spin?.claimed && data.spin?.lastWin === p.amount ? 'hit' : ''}" data-sp="${idx}">${esc(p.label)}</span>`).join('')}
-          </div>
+          <div id="rw-wheel-host">${wheelHtml(data.spin?.prizes || [], data.spin?.claimed ? (data.spin?.prizes || []).findIndex((p) => p.amount === data.spin?.lastWin) : -1)}</div>
           <button class="${data.spin?.claimed ? 'btn-ghost' : 'btn-primary'}" id="rw-spin-btn" style="width:100%;margin-top:8px" ${data.spin?.claimed ? 'disabled' : ''}>
             ${data.spin?.claimed ? `Won ${(data.spin.lastWin || 0).toLocaleString()} coins today` : 'Spin Now (FREE!)'}
           </button>
@@ -319,21 +318,21 @@ async function paintRewards(body) {
       spinBtn.onclick = async () => {
         spinBtn.disabled = true;
         spinBtn.textContent = 'Spinning…';
-        const pills = $$('[data-sp]', body);
-        let idx = 0;
-        const anim = setInterval(() => {
-          pills.forEach((p, i) => p.classList.toggle('hit', i === idx % pills.length));
-          idx++;
-        }, 90);
+        const prizes = data.spin?.prizes || [];
         try {
           const res = await api.post('/store/rewards/spin', {});
-          await new Promise((r) => setTimeout(r, 950));
-          clearInterval(anim);
+          const idx = Math.max(0, prizes.findIndex((p) => p.amount === res.reward));
+          const host = $('#rw-wheel-host', body);
+          await spinTo(host, idx, prizes.length);
+          const note = document.createElement('div');
+          note.className = 'sw-win';
+          note.textContent = `🎉 You won ${Number(res.reward).toLocaleString()} coins!`;
+          host.appendChild(note);
+          await new Promise((r) => setTimeout(r, 1500));
           State.me.mikCredit = res.mikCredit;
           await loadCatalog();
           paintRewards(body);
         } catch (e) {
-          clearInterval(anim);
           toast(e.message, 'err');
           spinBtn.disabled = false;
           spinBtn.textContent = 'Spin Now (FREE!)';

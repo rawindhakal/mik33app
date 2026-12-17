@@ -1,15 +1,46 @@
-import { db, getSetting } from './db.js';
+import { db, getSetting, setSetting } from './db.js';
 import { io } from './realtime.js';
 import { postBuzz } from './buzz.js';
 import { pushAlert } from './alerts.js';
 
 export const MAX_LEVEL = 1000;
 
-// Total XP needed to *reach* a given level. Smooth quadratic curve so the
-// climb to 1000 stays meaningful but the first levels feel quick.
+// XP needed to climb from `level` to `level + 1`. It grows with every level, so the higher you
+// are the more XP the next level costs: L1→2 = 86, L10→11 ≈ 370, L50→51 ≈ 2.8k, L100→101 ≈ 8.6k,
+// L500→501 ≈ 162k, L999→1000 ≈ 620k.
+export function xpCostOfLevel(level) {
+  const k = Math.max(1, level);
+  return Math.round(60 + 25 * k + 0.6 * k * k);
+}
+
+// Total XP needed to *reach* a given level (sum of the per-level costs below it).
 export function xpForLevel(level) {
   if (level <= 1) return 0;
+  const n = level - 1;
+  return Math.floor(60 * n + (25 * n * (n + 1)) / 2 + (0.6 * n * (n + 1) * (2 * n + 1)) / 6);
+}
+
+// Old gentle curve, only used once to carry existing players over to the new one.
+function oldXpForLevel(level) {
+  if (level <= 1) return 0;
   return Math.floor(40 * Math.pow(level - 1, 2) + 60 * (level - 1));
+}
+
+// One-time: re-express every player's XP on the new curve, keeping their level and how far
+// through it they were, so nobody drops a level when the curve gets steeper.
+export function migrateXpCurve() {
+  if (getSetting('xp_curve_v2', '') === '1') return;
+  const users = db.prepare('SELECT id, xp, level FROM users').all();
+  const upd = db.prepare('UPDATE users SET xp = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const u of users) {
+      const lvl = Math.max(1, u.level || 1);
+      const oldSpan = Math.max(1, oldXpForLevel(lvl + 1) - oldXpForLevel(lvl));
+      const frac = Math.min(0.999, Math.max(0, ((u.xp || 0) - oldXpForLevel(lvl)) / oldSpan));
+      upd.run(xpForLevel(lvl) + Math.floor(frac * xpCostOfLevel(lvl)), u.id);
+    }
+  })();
+  setSetting('xp_curve_v2', '1');
 }
 
 // Resolve a level from a total XP amount (capped at MAX_LEVEL).

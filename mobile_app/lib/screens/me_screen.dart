@@ -679,12 +679,19 @@ class _SideMenuState extends State<_SideMenu> {
                       const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          for (final t in ['Level ${u.level}', '${u.mikCredit.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} credits'])
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(99)),
-                              child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                          for (final t in <(String, VoidCallback?)>[
+                            ('Level ${u.level} · ${(u.neededForNext - u.intoLevel).clamp(0, 999999999).toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} XP to go', null),
+                            ('${u.mikCredit.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} credits ›', () => _pick(() => app.selectBottomTab(4))),
+                          ])
+                            GestureDetector(
+                              onTap: t.$2,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(99)),
+                                child: Text(t.$1, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                              ),
                             ),
                         ],
                       ),

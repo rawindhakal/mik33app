@@ -133,3 +133,14 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 :root[data-theme="light"] .mx-room .mx-messages .msg.mine .msg-text { color: var(--fg); }
 :root[data-theme="dark"] .mx-room .mx-messages .msg .msg-text { color: #d3dae6; }
 .mx-room .mx-messages .msg-time { font-size: 10px; opacity: .55; }
+
+/* ---------- Lucky spin wheel ---------- */
+.sw-wrap { position: relative; width: 230px; height: 230px; margin: 6px auto 8px; }
+.sw-wheel { position: absolute; inset: 0; border-radius: 50%; border: 5px solid var(--capsule); box-shadow: 0 0 0 2px var(--border), var(--card-shadow); overflow: hidden; will-change: transform; }
+.sw-lbl { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: flex; justify-content: center; align-items: center; }
+.sw-lbl b { color: #fff; font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.45); white-space: nowrap; }
+.sw-lbl.hit b { font-size: 14px; text-decoration: underline; }
+.sw-pointer { position: absolute; top: -6px; left: 50%; margin-left: -10px; width: 0; height: 0; z-index: 3; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 20px solid var(--fg); filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+.sw-hub { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: var(--capsule); display: grid; place-items: center; font-size: 22px; box-shadow: var(--card-shadow); z-index: 2; }
+.sw-win { text-align: center; font-weight: 800; color: var(--accent); margin: 2px 0 6px; animation: swPop .5s var(--ease-out-strong); }
+@keyframes swPop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }

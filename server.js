@@ -1,4 +1,5 @@
 import { extrasRouter, sweepExpired } from './src/routes/extras.routes.js';
+import { migrateXpCurve } from './src/leveling.js';
 import express from 'express';
 import { roleStyles } from './src/role-styles.js';
 import compression from 'compression';
@@ -191,6 +192,7 @@ hourlyJobs();
 setInterval(hourlyJobs, 3600 * 1000).unref();
 // The Lucky Draw closes on the minute, not on the hour.
 setInterval(() => { try { hourlyEngageJobs(); } catch {} }, 30 * 1000).unref();
+try { migrateXpCurve(); } catch (e) { console.error('xp curve migration failed', e.message); }
 setInterval(() => { try { sweepExpired(); } catch {} }, 10 * 1000).unref();
 
 server.listen(config.port, () => {
