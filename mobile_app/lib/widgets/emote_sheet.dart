@@ -38,14 +38,14 @@ class EmoteSheet extends StatelessWidget {
           ),
         );
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: SizedBox(
         height: MediaQuery.of(context).size.height - MediaQuery.of(context).padding.top - 8,
         child: Column(
           children: [
             Row(
               children: [
-                const Expanded(child: TabBar(isScrollable: true, tabs: [Tab(text: 'Classic'), Tab(text: 'mig33'), Tab(text: 'Stickers'), Tab(text: 'Emoji'), Tab(text: 'Faces'), Tab(text: 'Shortcuts')])),
+                const Expanded(child: TabBar(isScrollable: true, tabs: [Tab(text: 'Classic'), Tab(text: 'mig bot'), Tab(text: 'mig33'), Tab(text: 'Emoji'), Tab(text: 'Faces'), Tab(text: 'Shortcuts'), Tab(text: 'Stickers')])),
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
               ],
             ),
@@ -53,11 +53,12 @@ class EmoteSheet extends StatelessWidget {
               child: TabBarView(
                 children: [
                   ClassicPicker(onPick: onPick),
+                  ClassicPicker(onPick: onPick, packId: 'mb'),
                   EmojiPicker(onPick: onPick),
-                  StickerPicker(catalog: catalog, onSend: onSticker),
                   grid(_emoji),
                   grid(emotes.where((e) => !text.contains(e)).toList()),
                   grid(text),
+                  StickerPicker(catalog: catalog, onSend: onSticker),
                 ],
               ),
             ),

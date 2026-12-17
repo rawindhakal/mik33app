@@ -110,14 +110,16 @@ class _EmojiPickerState extends State<EmojiPicker> {
 /// The classic pixel faces: big tappable tiles that bounce when you pick one, with a "Recent" row.
 class ClassicPicker extends StatefulWidget {
   final ValueChanged<String> onPick;
-  const ClassicPicker({super.key, required this.onPick});
+  final String packId;
+  const ClassicPicker({super.key, required this.onPick, this.packId = 'cl'});
 
   @override
   State<ClassicPicker> createState() => _ClassicPickerState();
 }
 
 class _ClassicPickerState extends State<ClassicPicker> {
-  static final List<String> _recent = [];
+  static final Map<String, List<String>> _recents = {};
+  List<String> get _recent => _recents.putIfAbsent(widget.packId, () => []);
   String? _popped;
 
   void _tap(String k) {
@@ -128,20 +130,21 @@ class _ClassicPickerState extends State<ClassicPicker> {
       if (_recent.length > 8) _recent.removeLast();
     });
     Future.microtask(() => setState(() => _popped = k));
-    widget.onPick(':cl_$k:');
+    widget.onPick(':${widget.packId}_$k:');
   }
 
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
-    final keys = classicPacks.first.$3;
+    final keys = classicPacks.firstWhere((p) => p.$1 == widget.packId).$3;
+    final pid = widget.packId;
     Widget face(String k, double size) => TweenAnimationBuilder<double>(
           key: ValueKey('$k${_popped == k}'),
           tween: Tween(begin: _popped == k ? 1.6 : 1.0, end: 1.0),
           duration: const Duration(milliseconds: 380),
           curve: Curves.elasticOut,
           builder: (_, v, child) => Transform.scale(scale: v, child: child),
-          child: Image.asset('assets/emojis/c/cl_$k.png', width: size, height: size, filterQuality: FilterQuality.medium),
+          child: Image.asset('assets/emojis/c/${pid}_$k.png', width: size, height: size, filterQuality: FilterQuality.medium),
         );
     return ListView(
       padding: const EdgeInsets.all(12),

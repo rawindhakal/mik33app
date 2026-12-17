@@ -115,7 +115,7 @@ export const EMOTE_PACKS_DATA = {
     ],
   },
   migbot: {
-    label: 'mig bot',
+    label: 'Bot tags',
     icon: '🤖',
     items: [
       { code: '(mig_hi)',    pill: '🤖 HI!',   color: '#189bd0', label: 'mig Hi' },
@@ -244,12 +244,13 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
 
   const tabs = [
     { id: 'classic_packs', icon: `<img class="mx-emoji" src="${classicUrl('cl_smile')}" alt=""/>`, label: 'Classic' },
-    ...(onSticker ? [{ id: 'stickers', icon: '🎭', label: 'Stickers' }] : []),
+    { id: 'migbot_pack', icon: `<img class="mx-emoji" src="${classicUrl('mb_sunny')}" alt=""/>`, label: 'mig bot' },
     { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mig33' },
     { id: 'unicode', icon: '😀', label: 'Emoji' },
     ...Object.entries(EMOTE_PACKS_DATA).map(([id, p]) => ({
       id, icon: p.icon, label: p.label, locked: p.store && !ownedSet.has(p.store),
     })),
+    ...(onSticker ? [{ id: 'stickers', icon: '🎭', label: 'Stickers' }] : []),
   ];
 
   const render = () => {
@@ -264,11 +265,13 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       render();
     }));
 
-    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini' || activeTab === 'classic_packs');
+    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini' || activeTab === 'classic_packs' || activeTab === 'migbot_pack');
     if (activeTab === 'stickers') {
       paintStickers(gHost);
     } else if (activeTab === 'classic_packs') {
-      paintClassic(gHost);
+      paintClassic(gHost, 'cl');
+    } else if (activeTab === 'migbot_pack') {
+      paintClassic(gHost, 'mb');
     } else if (activeTab === 'mini') {
       paintEmojis(gHost);
     } else if (activeTab === 'unicode') {
@@ -289,22 +292,25 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
     $$('[data-ins]', gHost).forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
       b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-      const m = /^:cl_([a-z]+):$/.exec(b.dataset.ins);
+      const m = /^:(cl|mb)_([a-z]+):$/.exec(b.dataset.ins);
       if (m) {
-        const r = JSON.parse(localStorage.getItem('mik33_classic_recent') || '[]').filter((x) => x !== m[1]);
-        localStorage.setItem('mik33_classic_recent', JSON.stringify([m[1], ...r].slice(0, 8)));
+        const rk = `mik33_recent_${m[1]}`;
+        const r = JSON.parse(localStorage.getItem(rk) || '[]').filter((x) => x !== m[2]);
+        localStorage.setItem(rk, JSON.stringify([m[2], ...r].slice(0, 8)));
       }
       onPick(b.dataset.ins);
     }));
   };
 
-  function paintClassic(host) {
-    const recent = JSON.parse(localStorage.getItem('mik33_classic_recent') || '[]').slice(0, 8);
-    const cell = (k) => `<button type="button" class="cl-cell" data-ins=":cl_${k}:" title=":cl_${k}:">
-          <img src="${classicUrl(`cl_${k}`)}" alt="${k}" loading="lazy"/><small>${k}</small></button>`;
+  function paintClassic(host, pid) {
+    const pack = CLASSIC_PACKS.find(([id]) => id === pid);
+    const rk = `mik33_recent_${pid}`;
+    const recent = JSON.parse(localStorage.getItem(rk) || '[]').slice(0, 8);
+    const cell = (k) => `<button type="button" class="cl-cell" data-ins=":${pid}_${k}:" title=":${pid}_${k}:">
+          <img src="${classicUrl(`${pid}_${k}`)}" alt="${k}" loading="lazy"/><small>${k}</small></button>`;
     host.innerHTML = `
-      ${recent.length ? `<div class="cl-recent"><b>Recent</b>${recent.map((k) => `<button type="button" class="cl-mini" data-ins=":cl_${k}:"><img src="${classicUrl(`cl_${k}`)}" alt="${k}"/></button>`).join('')}</div>` : ''}
-      <div class="cl-grid">${CLASSIC_PACKS[0][2].map(cell).join('')}</div>`;
+      ${recent.length ? `<div class="cl-recent"><b>Recent</b>${recent.map((k) => `<button type="button" class="cl-mini" data-ins=":${pid}_${k}:"><img src="${classicUrl(`${pid}_${k}`)}" alt="${k}"/></button>`).join('')}</div>` : ''}
+      <div class="cl-grid">${pack[2].map(cell).join('')}</div>`;
   }
 
   function paintEmojis(host) {
