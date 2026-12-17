@@ -68,7 +68,29 @@ const ACHIEVEMENTS = {
   streak_7: { name: 'Weekly Devotion', icon: '🔥' },
   merchant: { name: 'Open for Business', icon: '🏪' },
   first_room: { name: 'Community Builder', icon: '🏛️' },
+  streak_30: { name: 'Unstoppable', icon: '⚡' },
+  first_win: { name: 'Beginner’s Luck', icon: '🍀' },
+  big_win: { name: 'High Roller', icon: '💎' },
+  games_100: { name: 'Game Addict', icon: '🎮' },
+  referral_1: { name: 'Recruiter', icon: '🤝' },
+  referral_5: { name: 'Influencer', icon: '📣' },
+  clan_member: { name: 'Clan Mate', icon: '🛡️' },
+  clan_founder: { name: 'Clan Founder', icon: '🏰' },
+  lucky_winner: { name: 'Jackpot!', icon: '🎰' },
+  quiz_master: { name: 'Quiz Master', icon: '🧠' },
+  wordle_win: { name: 'Word Wizard', icon: '🔤' },
+  crash_10x: { name: 'To the Moon', icon: '🚀' },
+  friend_streak_7: { name: 'Best Friends', icon: '💞' },
+  pass_premium: { name: 'Pass Holder', icon: '🎟️' },
+  pass_tier_30: { name: 'Season Champion', icon: '🏅' },
+  asked_answered: { name: 'Open Book', icon: '📖' },
+  duel_win_5: { name: 'Duelist', icon: '⚔️' },
 };
+export const ACHIEVEMENT_CATALOG = ACHIEVEMENTS;
+
+// Other modules (Season Pass) listen to XP gains through this single hook.
+var xpHook; // `var`, no initialiser: engage.js may register before this module body runs (import cycle)
+export function setXpHook(fn) { xpHook = fn; }
 
 export function grantAchievement(userId, code) {
   if (Number(userId) <= 0) return false;
@@ -98,6 +120,7 @@ export function awardXp(userId, amount, reason = '') {
   const newLevel = levelFromXp(newXp);
 
   db.prepare('UPDATE users SET xp = ?, level = ? WHERE id = ?').run(newXp, newLevel, userId);
+  if (amount > 0) { try { xpHook?.(userId, amount); } catch {} }
   db.prepare('INSERT INTO xp_log (user_id, amount, reason) VALUES (?, ?, ?)').run(
     userId,
     amount,

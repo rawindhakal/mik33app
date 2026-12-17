@@ -87,6 +87,7 @@ export function publicUser(u, { includePrivate = false } = {}) {
     isBanned: !!u.is_banned,
     banReason: includePrivate ? (u.ban_reason || '') : '',
     loginStreak: u.login_streak || 0,
+    mood: u.mood || '',
     createdAt: u.created_at,
   };
   // migCredit is only ever sent to its owner (and admin tools) — never in profiles, lists or rooms.

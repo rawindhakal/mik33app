@@ -1,0 +1,204 @@
+// 1-v-1 duels: Tic-Tac-Toe, Connect-4, Dice Duel and Rock-Paper-Scissors, with an optional migCredit stake.
+// Both stakes sit in escrow until the match ends; the winner takes the pot minus a 5% house fee.
+import crypto from 'node:crypto';
+import { db } from './db.js';
+import { addCredit, getCredit, grantAchievement } from './leveling.js';
+import { pushAlert } from './alerts.js';
+import { recordGameStat } from './games-suite.js';
+import { onGameResult, addClanPoints, clanOf } from './engage.js';
+
+export const DUEL_GAMES = { ttt: 'Tic-Tac-Toe', c4: 'Connect 4', dice: 'Dice Duel', rps: 'Rock Paper Scissors' };
+const MAX_STAKE = 50_000;
+const INVITE_MS = 60_000;
+const MOVE_MS = 30_000;
+const duels = new Map();             // id -> duel
+const byUser = new Map();            // userId -> duel id (one active duel per player)
+let ioRef = null;
+
+const nameOf = (id) => { const u = db.prepare('SELECT display_name, username FROM users WHERE id = ?').get(id); return u?.display_name || u?.username || 'player'; };
+
+function view(d, forId) {
+  const you = d.players.indexOf(forId);
+  return {
+    id: d.id, game: d.game, title: DUEL_GAMES[d.game], stake: d.stake, status: d.status, you,
+    players: d.players.map((p) => ({ id: p, name: nameOf(p) })),
+    turn: d.turn, board: d.board, deadline: d.deadline,
+    // simultaneous games hide the opponent's move until both have played
+    picks: d.game === 'rps' ? d.players.map((_, i) => (d.status === 'done' || i === you ? d.picks[i] : (d.picks[i] ? 'locked' : null))) : undefined,
+    rolls: d.game === 'dice' ? d.rolls : undefined,
+    winner: d.winner, reason: d.reason, payout: d.payout,
+  };
+}
+function push(d) {
+  for (const p of d.players) ioRef?.to(`user:${p}`).emit('duel:state', view(d, p));
+}
+
+function cleanup(d) { for (const p of d.players) if (byUser.get(p) === d.id) byUser.delete(p); setTimeout(() => duels.delete(d.id), 60_000).unref?.(); }
+
+function finish(d, winnerIdx, reason) {
+  if (d.status === 'done') return;
+  d.status = 'done'; d.winner = winnerIdx; d.reason = reason; d.deadline = 0;
+  const pot = d.stake * 2;
+  if (d.stake > 0) {
+    if (winnerIdx === -1) { for (const p of d.players) addCredit(p, d.stake, 'duel draw refund'); }
+    else { d.payout = Math.floor(pot * 0.95); addCredit(d.players[winnerIdx], d.payout, `duel win ${d.game}`); }
+  }
+  d.players.forEach((p, i) => {
+    if (winnerIdx !== -1) {
+      recordGameStat(p, `duel_${d.game}`, i === winnerIdx, i === winnerIdx ? d.payout : 0);
+      onGameResult(p, i === winnerIdx, i === winnerIdx ? d.payout : 0);
+      if (i === winnerIdx) {
+        const wins = db.prepare("SELECT COALESCE(SUM(wins),0) w FROM game_stats WHERE user_id = ? AND game LIKE 'duel_%'").get(p).w;
+        if (wins >= 5) grantAchievement(p, 'duel_win_5');
+        const c = clanOf(p); if (c) addClanPoints(c, 6);
+      }
+    }
+    ioRef?.to(`user:${p}`).emit('credit', { mikCredit: getCredit(p) });
+  });
+  push(d);
+  cleanup(d);
+}
+
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function tttWinner(b) { for (const [x, y, z] of LINES) if (b[x] !== null && b[x] === b[y] && b[y] === b[z]) return b[x]; return b.every((c) => c !== null) ? -1 : null; }
+const C4_W = 7, C4_H = 6;
+function c4Winner(b) {
+  const at = (r, c) => (r >= 0 && r < C4_H && c >= 0 && c < C4_W ? b[r * C4_W + c] : null);
+  for (let r = 0; r < C4_H; r++) for (let c = 0; c < C4_W; c++) {
+    const v = at(r, c); if (v === null) continue;
+    for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+      if ([1,2,3].every((k) => at(r + dr * k, c + dc * k) === v)) return v;
+    }
+  }
+  return b.every((x) => x !== null) ? -1 : null;
+}
+
+function start(d) {
+  d.status = 'live'; d.turn = 0; d.deadline = Date.now() + MOVE_MS;
+  if (d.game === 'ttt') d.board = Array(9).fill(null);
+  if (d.game === 'c4') d.board = Array(C4_W * C4_H).fill(null);
+  if (d.game === 'dice') { d.rolls = [null, null]; d.turn = null; }
+  if (d.game === 'rps') { d.picks = [null, null]; d.turn = null; }
+  push(d);
+}
+
+function move(d, idx, mv) {
+  if (d.status !== 'live') return { error: 'This duel is not running.' };
+  d.deadline = Date.now() + MOVE_MS;
+  if (d.game === 'ttt') {
+    if (d.turn !== idx) return { error: 'Not your turn.' };
+    const cell = Number(mv);
+    if (!(cell >= 0 && cell < 9) || d.board[cell] !== null) return { error: 'Pick an empty square.' };
+    d.board[cell] = idx;
+    const w = tttWinner(d.board);
+    if (w === null) { d.turn = 1 - idx; push(d); } else finish(d, w === -1 ? -1 : w, w === -1 ? 'Draw' : 'Three in a row');
+  } else if (d.game === 'c4') {
+    if (d.turn !== idx) return { error: 'Not your turn.' };
+    const col = Number(mv);
+    if (!(col >= 0 && col < C4_W)) return { error: 'Pick a column.' };
+    let row = -1;
+    for (let r = C4_H - 1; r >= 0; r--) if (d.board[r * C4_W + col] === null) { row = r; break; }
+    if (row < 0) return { error: 'That column is full.' };
+    d.board[row * C4_W + col] = idx;
+    const w = c4Winner(d.board);
+    if (w === null) { d.turn = 1 - idx; push(d); } else finish(d, w === -1 ? -1 : w, w === -1 ? 'Board full' : 'Four in a row');
+  } else if (d.game === 'dice') {
+    if (d.rolls[idx]) return { error: 'You already rolled.' };
+    d.rolls[idx] = [crypto.randomInt(1, 7), crypto.randomInt(1, 7)];
+    if (d.rolls[0] && d.rolls[1]) {
+      const a = d.rolls[0][0] + d.rolls[0][1], b = d.rolls[1][0] + d.rolls[1][1];
+      if (a === b) { d.rolls = [null, null]; d.reason = 'Tie — roll again!'; push(d); } else finish(d, a > b ? 0 : 1, `${Math.max(a, b)} beats ${Math.min(a, b)}`);
+    } else push(d);
+  } else if (d.game === 'rps') {
+    if (!['rock', 'paper', 'scissors'].includes(mv)) return { error: 'Choose rock, paper or scissors.' };
+    if (d.picks[idx]) return { error: 'You already chose.' };
+    d.picks[idx] = mv;
+    if (d.picks[0] && d.picks[1]) {
+      const [a, b] = d.picks;
+      if (a === b) { d.picks = [null, null]; d.reason = 'Same pick — go again!'; push(d); return { ok: true }; }
+      const win = (a === 'rock' && b === 'scissors') || (a === 'paper' && b === 'rock') || (a === 'scissors' && b === 'paper');
+      finish(d, win ? 0 : 1, `${win ? a : b} beats ${win ? b : a}`);
+    } else push(d);
+  }
+  return { ok: true };
+}
+
+export function registerDuelSocket(io, socket, userId, allow) {
+  ioRef = io;
+  const mine = () => duels.get(byUser.get(userId));
+
+  socket.on('duel:state', (_d, ack) => { const d = mine(); ack?.({ duel: d ? view(d, userId) : null }); });
+
+  socket.on('duel:challenge', ({ toUserId, game, stake } = {}, ack) => {
+    if (!allow('duel', 6, 10000)) return ack?.({ error: 'Slow down.' });
+    toUserId = Number(toUserId); stake = Math.floor(Number(stake) || 0);
+    if (!DUEL_GAMES[game]) return ack?.({ error: 'Pick a game.' });
+    if (!toUserId || toUserId === userId) return ack?.({ error: 'Pick someone to challenge.' });
+    if (stake < 0 || stake > MAX_STAKE) return ack?.({ error: `Stake 0–${MAX_STAKE} migCredit.` });
+    const target = db.prepare('SELECT id, is_bot, is_banned FROM users WHERE id = ?').get(toUserId);
+    if (!target || target.is_banned || target.is_bot) return ack?.({ error: 'You can only challenge real players.' });
+    if (db.prepare('SELECT 1 FROM user_blocks WHERE (user_id = ? AND blocked_user_id = ?) OR (user_id = ? AND blocked_user_id = ?)').get(userId, toUserId, toUserId, userId)) return ack?.({ error: 'You can’t challenge this player.' });
+    if (byUser.has(userId)) return ack?.({ error: 'Finish your current duel first.' });
+    if (byUser.has(toUserId)) return ack?.({ error: 'That player is already in a duel.' });
+    if (stake > 0 && getCredit(userId) < stake) return ack?.({ error: 'Not enough migCredit for that stake.' });
+    if (stake > 0) addCredit(userId, -stake, `duel stake ${game}`);
+    const d = { id: crypto.randomBytes(5).toString('hex'), game, stake, players: [userId, toUserId], status: 'invite',
+      board: null, turn: null, deadline: Date.now() + INVITE_MS, winner: null, reason: '', payout: 0, picks: [null, null], rolls: [null, null] };
+    duels.set(d.id, d); byUser.set(userId, d.id); byUser.set(toUserId, d.id);
+    ack?.({ ok: true, duel: view(d, userId) });
+    push(d);
+    pushAlert(toUserId, 'system', { message: `⚔️ ${nameOf(userId)} challenged you to ${DUEL_GAMES[game]}${stake ? ` for ${stake.toLocaleString()} migCredit` : ''}!` });
+  });
+
+  socket.on('duel:accept', ({ id } = {}, ack) => {
+    const d = duels.get(id);
+    if (!d || d.status !== 'invite' || d.players[1] !== userId) return ack?.({ error: 'That challenge has expired.' });
+    if (d.stake > 0) {
+      if (getCredit(userId) < d.stake) return ack?.({ error: 'Not enough migCredit for that stake.' });
+      addCredit(userId, -d.stake, `duel stake ${d.game}`);
+    }
+    start(d); ack?.({ ok: true });
+  });
+  socket.on('duel:decline', ({ id } = {}, ack) => {
+    const d = duels.get(id);
+    if (!d || d.status !== 'invite' || !d.players.includes(userId)) return ack?.({ error: 'Nothing to decline.' });
+    if (d.stake > 0) addCredit(d.players[0], d.stake, 'duel refund');
+    d.status = 'done'; d.reason = d.players[0] === userId ? 'Challenge cancelled' : 'Challenge declined'; d.winner = -1;
+    ioRef?.to(`user:${d.players[0]}`).emit('credit', { mikCredit: getCredit(d.players[0]) });
+    push(d); cleanup(d); ack?.({ ok: true });
+  });
+  socket.on('duel:move', ({ id, move: mv } = {}, ack) => {
+    const d = duels.get(id);
+    const idx = d ? d.players.indexOf(userId) : -1;
+    if (!d || idx < 0) return ack?.({ error: 'No such duel.' });
+    ack?.(move(d, idx, mv));
+  });
+  socket.on('duel:resign', ({ id } = {}, ack) => {
+    const d = duels.get(id);
+    const idx = d ? d.players.indexOf(userId) : -1;
+    if (!d || idx < 0 || d.status !== 'live') return ack?.({ error: 'No running duel.' });
+    finish(d, 1 - idx, `${nameOf(userId)} resigned`); ack?.({ ok: true });
+  });
+}
+
+// Expire unanswered invites and stalled matches (the player who stopped responding forfeits).
+export function duelSweep() {
+  const now = Date.now();
+  for (const d of duels.values()) {
+    if (!d.deadline || now < d.deadline) continue;
+    if (d.status === 'invite') {
+      if (d.stake > 0) addCredit(d.players[0], d.stake, 'duel refund');
+      d.status = 'done'; d.reason = 'Challenge expired'; d.winner = -1; ioRef?.to(`user:${d.players[0]}`).emit('credit', { mikCredit: getCredit(d.players[0]) });
+      push(d); cleanup(d);
+    } else if (d.status === 'live') {
+      let loser;
+      if (d.turn !== null) loser = d.turn;
+      else { // simultaneous games: whoever has not played yet
+        const done = d.game === 'rps' ? d.picks.map(Boolean) : d.rolls.map(Boolean);
+        loser = done[0] && !done[1] ? 1 : !done[0] && done[1] ? 0 : -1;
+      }
+      finish(d, loser === -1 ? -1 : 1 - loser, loser === -1 ? 'Nobody moved' : 'Time ran out');
+    }
+  }
+}
+setInterval(duelSweep, 3000).unref();

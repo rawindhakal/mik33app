@@ -2,6 +2,7 @@
 // Emits rich live GUI state (`room:game` & private `room:game:hand`) so chatroom
 // players can play entirely via visual buttons & cards without typing commands.
 import { addRoomPoints } from './tournament.js';
+import { onGameResult } from './engage.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit, awardXp } from './leveling.js';
 import { isStaff } from './perms.js';
@@ -22,6 +23,7 @@ export const GAME_CATALOG = [
 
 export function recordGameStat(userId, game, won, creditWon = 0) {
   if (Number(userId) <= 0) return;
+  if (!game.startsWith('duel_') && game !== 'trivia') queueMicrotask(() => onGameResult(userId, won, creditWon));
   db.prepare(
     `INSERT INTO game_stats (user_id, game, games, wins, won) VALUES (?, ?, 1, ?, ?)
      ON CONFLICT(user_id, game) DO UPDATE SET

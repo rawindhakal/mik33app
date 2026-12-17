@@ -30,6 +30,10 @@ import { storeRouter } from './src/routes/store.routes.js';
 import { buzzRouter } from './src/routes/buzz.routes.js';
 import { socialRouter } from './src/routes/social.routes.js';
 import { syncOfficialFollows } from './src/social.js';
+import { engageRouter } from './src/routes/engage.routes.js';
+import { brainRouter } from './src/routes/brain.routes.js';
+import { funzoneRouter } from './src/routes/funzone.routes.js';
+import { hourlyEngageJobs } from './src/engage.js';
 import { communityRouter } from './src/routes/community.routes.js';
 import { releasesRouter, adminReleasesRouter, syncVersionJsonToDb, getCurrentReleasePayload } from './src/routes/releases.routes.js';
 
@@ -95,6 +99,9 @@ app.use('/api/store', storeRouter);
 app.use('/api/buzz', buzzRouter);
 app.use('/api/social', socialRouter);
 app.use('/api/community', communityRouter);
+app.use('/api/engage', engageRouter);
+app.use('/api/brain', brainRouter);
+app.use('/api/funzone', funzoneRouter);
 app.use('/api/stories', storiesRouter);
 
 // --- Separated Standalone Super Admin Panel (/admin) ------------------------
@@ -174,10 +181,12 @@ setInterval(pruneRoomHistory, 6 * 3600 * 1000).unref();
 
 // Expired stories and last week's tournament prizes.
 function hourlyJobs() {
-  try { pruneStories(); settleTournament(); } catch (e) { console.error('[jobs]', e.message); }
+  try { pruneStories(); settleTournament(); hourlyEngageJobs(); } catch (e) { console.error('[jobs]', e.message); }
 }
 hourlyJobs();
 setInterval(hourlyJobs, 3600 * 1000).unref();
+// The Lucky Draw closes on the minute, not on the hour.
+setInterval(() => { try { hourlyEngageJobs(); } catch {} }, 30 * 1000).unref();
 
 server.listen(config.port, () => {
   console.log(`\n  ⚡ mig33 running at http://localhost:${config.port}`);

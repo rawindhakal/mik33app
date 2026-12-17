@@ -22,6 +22,9 @@ import { moderate } from './moderation.js';
 import { helpReply } from './helpbot.js';
 import { pushAlert } from './alerts.js';
 import { areFriends } from './social.js';
+import { registerCrashSocket } from './crash.js';
+import { registerDuelSocket } from './duel.js';
+import { touchFriendStreak } from './engage.js';
 import {
   markOnline, markOffline, isOnline, kickUserOtherSessions,
   joinRoomPresence, leaveRoomPresence, roomParticipants, roomCount,
@@ -328,6 +331,8 @@ export function registerSocketHandlers(io) {
 
     // Keep-alive heartbeat (no-op pong) for backgrounded mobile & browser tabs.
     socket.on('session:ping', (_d, ack) => ack?.({ ok: true, serverNow: Date.now() }));
+    registerCrashSocket(io, socket, userId, (k, n, ms) => allowSocketEvent(socket.id, k, n, ms));
+    registerDuelSocket(io, socket, userId, (k, n, ms) => allowSocketEvent(socket.id, k, n, ms));
 
     // Silent rejoin & continuous sync after reconnect / resume from background (BOTH public chatrooms AND DMs!).
     socket.on('room:rejoin', ({ roomIds, sinceSeqs = {}, sinceIds = {} } = {}, ack) => {
@@ -673,6 +678,10 @@ export function registerSocketHandlers(io) {
       }
       io.to(`room:${roomId}`).emit('message:new', hydrated);
       ack?.({ ok: true, id: info.lastInsertRowid, syncSeq: hydrated?.syncSeq || 0 });
+      if (isDm) {
+        const peer = room.slug.split('-').map(Number).filter((n) => n && n !== userId)[0];
+        if (peer) { try { touchFriendStreak(userId, peer); } catch {} }
+      }
 
       // Friendly Nepali/English community bot replies to greetings & chatter in public rooms
       if (!isDm && !room.is_private && u && !/^[/!]/.test(content)) {

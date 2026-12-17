@@ -1,3 +1,4 @@
+import { applyReferral } from '../engage.js';
 import crypto from 'crypto';
 import { autoFollowOfficial } from '../social.js';
 import { Router } from 'express';
@@ -125,7 +126,7 @@ function cleanSignup(body) {
     if (!cc || national.length < 5 || full.length < 8 || full.length > 15) fail('Enter a valid phone number');
     phone = `+${full}`;
   } else if (st.require_phone === '1') fail('Phone number is required');
-  return { username, email, password, country, dob, gender, phone };
+  return { username, email, password, country, dob, gender, phone, ref: String(body?.ref || '').trim().slice(0, 16) };
 }
 
 function assertAvailable({ username, email, phone }) {
@@ -146,6 +147,7 @@ function createUser(d, passwordHash, emailVerified, req) {
     d.dob, d.gender, d.country, d.phone, emailVerified ? 1 : 0);
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
   db.prepare('INSERT INTO credit_log (user_id, amount, reason) VALUES (?, ?, ?)').run(user.id, SIGNUP_BONUS_COINS, 'welcome signup bonus');
+  try { applyReferral(user.id, d.ref); } catch {}
   pushAlert(user.id, 'system', {
     message: `🎉 Welcome to mig33! You received ${SIGNUP_BONUS_COINS.toLocaleString()} FREE bonus coins! Claim up to 1,000,000 more every day in Daily Rewards.`,
   });
