@@ -144,6 +144,11 @@ class ApiService {
               .post(uri, headers: _headers(), body: body != null ? jsonEncode(body) : null)
               .timeout(const Duration(seconds: 15));
           break;
+        case 'PUT':
+          res = await _client
+              .put(uri, headers: _headers(), body: body != null ? jsonEncode(body) : null)
+              .timeout(const Duration(seconds: 15));
+          break;
         case 'PATCH':
           res = await _client
               .patch(uri, headers: _headers(), body: body != null ? jsonEncode(body) : null)
@@ -184,6 +189,8 @@ class ApiService {
   Future<Map<String, dynamic>> get(String path) => _request('GET', path);
   Future<Map<String, dynamic>> post(String path, [Map<String, dynamic>? body]) =>
       _request('POST', path, body: body);
+  Future<Map<String, dynamic>> put(String path, [Map<String, dynamic>? body]) =>
+      _request('PUT', path, body: body);
   Future<Map<String, dynamic>> patch(String path, [Map<String, dynamic>? body]) =>
       _request('PATCH', path, body: body);
   Future<Map<String, dynamic>> delete(String path) => _request('DELETE', path);

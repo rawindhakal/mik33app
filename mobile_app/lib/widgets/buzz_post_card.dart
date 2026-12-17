@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:url_launcher/url_launcher.dart';
+import '../core/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_state.dart';
@@ -380,6 +382,23 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
                 text: text,
                 maxLines: long && !_expanded ? 4 : null,
                 style: TextStyle(fontSize: 15.5, height: 1.45, color: pal.ink),
+              ),
+            ),
+          ],
+          if (!_it.isRepost && _it.videoUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => launchUrl(Uri.parse('${ApiService.defaultBaseUrl}${_it.videoUrl}'), mode: LaunchMode.externalApplication),
+              child: Container(
+                height: 150,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(14)),
+                child: const Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 52),
+                  SizedBox(height: 4),
+                  Text('Tap to watch video', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ]),
               ),
             ),
           ],

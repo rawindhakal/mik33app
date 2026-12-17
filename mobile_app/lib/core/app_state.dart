@@ -68,6 +68,25 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  /// Chat background theme ('' = classic), synced from the server on first chat.
+  String chatTheme = '';
+  bool _chatThemeLoaded = false;
+  Future<void> loadChatTheme() async {
+    if (_chatThemeLoaded) return;
+    _chatThemeLoaded = true;
+    try {
+      chatTheme = (await api.get('/extras/theme'))['theme']?.toString() ?? '';
+      notifyListeners();
+    } catch (_) {
+      _chatThemeLoaded = false;
+    }
+  }
+
+  void setChatThemeLocal(String t) {
+    chatTheme = t;
+    notifyListeners();
+  }
+
   ThemeMode themeMode = ThemeMode.light; // Light, Night, or Auto
   double textScale = 1.0; // Text size setting: 0.9 small, 1.0 normal, 1.12 large
   String accentKey = 'blue'; // blue (mig33 default) | orange | green | red | purple
@@ -1366,6 +1385,13 @@ class AppState extends ChangeNotifier {
     });
 
     socket.on('story:new', (_) => _storyController.add(null));
+
+    socket.on('room:entry', (data) {
+      if (data is! Map || data['roomId'] is! num) return;
+      final rid = (data['roomId'] as num).toInt();
+      if (activeChatRoomId != rid || !isAppForeground) return;
+      _onRoomFx({'roomId': rid, 'kind': 'entry', 'title': '✨ ${data['name']} has arrived', 'subtitle': ''});
+    });
 
     socket.on('room:fx', (data) {
       if (data is Map && data['roomId'] is num) _onRoomFx(data);

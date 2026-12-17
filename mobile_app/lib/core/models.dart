@@ -395,6 +395,7 @@ class MigBuzzItem {
   final bool likedByMe;
   final String createdAt;
   final String imageUrl;
+  final String videoUrl;
   final List<String> images;
   final String audience; // public | followers | friends | private
   final int comments;
@@ -428,6 +429,7 @@ class MigBuzzItem {
     this.likedByMe = false,
     this.createdAt = '',
     this.imageUrl = '',
+    this.videoUrl = '',
     this.images = const [],
     this.audience = 'public',
     this.comments = 0,
@@ -477,6 +479,7 @@ class MigBuzzItem {
       likedByMe: j['likedByMe'] == true,
       createdAt: (j['createdAt'] ?? '').toString(),
       imageUrl: (j['imageUrl'] ?? '').toString(),
+      videoUrl: (j['videoUrl'] ?? '').toString(),
       images: j['images'] is List ? (j['images'] as List).map((e) => e.toString()).toList() : const [],
       audience: (j['audience'] ?? 'public').toString(),
       comments: _toInt(j['comments']),
@@ -523,6 +526,7 @@ class MigBuzzItem {
         likedByMe: likedByMe ?? this.likedByMe,
         createdAt: createdAt,
         imageUrl: imageUrl,
+        videoUrl: videoUrl,
         images: images,
         audience: audience,
         comments: comments ?? this.comments,

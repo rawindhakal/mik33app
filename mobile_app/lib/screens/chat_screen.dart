@@ -4,6 +4,7 @@ import '../widgets/photo_tools.dart';
 import '../widgets/emote_sheet.dart';
 import '../widgets/emojis.dart';
 import '../widgets/room_fx.dart';
+import '../widgets/chat_extras.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -66,6 +67,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _scrollCtrl.addListener(_onScroll);
     _lastMsgId = widget.session.messages.isNotEmpty ? widget.session.messages.last.id : 0;
     _scrollToBottom(jump: true, force: true);
+    widget.app.loadChatTheme();
   }
 
   void _onScroll() {
@@ -526,6 +528,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     widget.app.showToast('Copied text');
                   },
                 ),
+              if (!m.isDeleted && m.content.isNotEmpty && stickerId(m.content) == null && customStickerId(m.content) == null)
+                ListTile(
+                  dense: true,
+                  leading: Icon(Icons.translate_rounded, color: pal.muted),
+                  title: Text('Translate', style: TextStyle(color: pal.ink)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    translateMessage(context, widget.app, m.content);
+                  },
+                ),
               if (m.author != null && !(m.author!.isBot) && !widget.session.room.isDm)
                 ListTile(
                   dense: true,
@@ -908,7 +920,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
 
     final screen = Container(
-      color: pal.isDark ? const Color(0xFF131824) : const Color(0xFFF5F8FC),
+      decoration: chatBackground(widget.app.chatTheme, pal.isDark ? const Color(0xFF131824) : const Color(0xFFF5F8FC), pal.isDark),
       child: Column(
         children: [
           // Top MigX Capsule Header (identical to Web .mx-room-capsule)
@@ -972,6 +984,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
+                  _circleHeaderBtn(
+                    icon: 'sparkle',
+                    pal: pal,
+                    tooltip: 'Chat tools',
+                    onTap: () => showChatTools(context, widget.app, room.id),
+                  ),
+                  const SizedBox(width: 3),
                   if (!room.isDm) ...[
                     // The All / Results switch only matters while a game is running here.
                     if (s.gameState != null) ...[
@@ -1798,6 +1817,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     )
                   else if (stickerId(m.content) != null)
                     WidgetSpan(child: StickerImage(stickerId(m.content)!))
+                  else if (customStickerId(m.content) != null)
+                    WidgetSpan(child: CustomStickerImage(customStickerId(m.content)!))
                   else if (isBetTable)
                     TextSpan(
                       text: _formatEmotes(m.content),

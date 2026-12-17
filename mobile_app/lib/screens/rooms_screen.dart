@@ -25,12 +25,27 @@ class _RoomsScreenState extends State<RoomsScreen> {
   List<Map<String, dynamic>> _friendsHere = [];
   List<Map<String, dynamic>> _liveGames = [];
   List<Map<String, dynamic>> _rooms = [];
+  Map<String, dynamic>? _city;
+  List<Map<String, dynamic>> _picks = [];
 
   @override
   void initState() {
     super.initState();
     widget.app.addListener(_onAppChange);
     _load();
+    _loadExtras();
+  }
+
+  Future<void> _loadExtras() async {
+    try {
+      final c = await widget.app.api.get('/extras/city-room');
+      final r = await widget.app.api.get('/extras/recommended-rooms');
+      if (!mounted) return;
+      setState(() {
+        _city = c['room'] != null ? Map<String, dynamic>.from(c) : null;
+        _picks = ((r['rooms'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      });
+    } catch (_) {}
   }
 
   @override
@@ -310,6 +325,56 @@ class _RoomsScreenState extends State<RoomsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 88),
             children: [
+              if (_city != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => widget.app.openRoomById((_city!['room']['id'] as num).toInt()),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        gradient: const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF6366F1)]),
+                      ),
+                      child: Row(children: [
+                        Text('📍 ${_city!['city']} city chat', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                        const Spacer(),
+                        Text('${_city!['online'] ?? 0} online', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ]),
+                    ),
+                  ),
+                ),
+              if (_picks.isNotEmpty) ...[
+                Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('✨ Picked for you', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800))),
+                SizedBox(
+                  height: 86,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final r in _picks)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => widget.app.openRoomById((r['id'] as num).toInt()),
+                            child: Container(
+                              width: 140,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: pal.border)),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${r['icon'] ?? '💬'}', style: const TextStyle(fontSize: 20)),
+                                Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                                Text('${r['online']} online${(r['why'] ?? '').toString().isEmpty ? '' : ' · ${r['why']}'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 11)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               // Search pill
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14),

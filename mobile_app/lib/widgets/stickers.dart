@@ -6,6 +6,30 @@ import '../core/theme.dart';
 /// Animated sticker packs sold in migStore. A sticker travels as a message holding only its token.
 final _token = RegExp(r'\[st:([a-z]+)_(\d{1,2})\]');
 
+final _customToken = RegExp(r'\[cs:(\d{1,9})\]');
+
+/// A sticker the user made from a photo: `[cs:ID]`.
+String? customStickerId(String content) {
+  final match = _customToken.firstMatch(content);
+  return match != null && match[0] == content ? match[1] : null;
+}
+
+class CustomStickerImage extends StatelessWidget {
+  final String id;
+  final double size;
+  const CustomStickerImage(this.id, {super.key, this.size = 120});
+
+  @override
+  Widget build(BuildContext context) => Image.network(
+        '${ApiService.defaultBaseUrl}/api/extras/stickers/$id/img',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        semanticLabel: 'Sticker',
+        errorBuilder: (_, _, _) => SizedBox(width: size, height: size, child: const Center(child: Text('🎭'))),
+      );
+}
+
 String? stickerId(String content) {
   final match = _token.firstMatch(content);
   return match != null && match[0] == content ? '${match[1]}_${match[2]}' : null;
@@ -14,7 +38,7 @@ String? stickerId(String content) {
 String stickerPrice(dynamic price) => '${(price as num) ~/ 100000} lakh';
 
 /// For one-line previews: replies and notifications.
-String stickerText(String text) => emojiText(text.replaceAll(_token, '🎭 Sticker'));
+String stickerText(String text) => emojiText(text.replaceAll(_customToken, '🎭 Sticker').replaceAll(_token, '🎭 Sticker'));
 
 String stickerUrl(String id) {
   final parts = id.split('_');
