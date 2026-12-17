@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.44 (build 44) — 2026-12-17
+
+Game Lounge Neon Arcade redesign: animated games and a new duel arena. Daily Rewards page, login Lucky Spin popup, buy-only Store, bigger level mascot. Compulsory email verification with a branded email, 70% classic emoji, server-driven emoji packs, emoji backspace key.
+
 ## v1.0.0-beta.43 (build 43) — 2026-12-17
 
 Emoji picker icons are now chat-sized and compact on web and Android, so more emoji fit in the keyboard-height panel
