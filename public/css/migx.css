@@ -144,3 +144,11 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .sw-hub { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: var(--capsule); display: grid; place-items: center; font-size: 22px; box-shadow: var(--card-shadow); z-index: 2; }
 .sw-win { text-align: center; font-weight: 800; color: var(--accent); margin: 2px 0 6px; animation: swPop .5s var(--ease-out-strong); }
 @keyframes swPop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- Level mascots ---------- */
+.lm { position: relative; display: inline-block; width: var(--lm, 28px); height: var(--lm, 28px); vertical-align: middle; flex-shrink: 0; }
+.lm img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.lm b { position: absolute; left: 50%; top: -4%; transform: translateX(-50%); min-width: 34%; padding: 0 3px; text-align: center; border-radius: 99px; background: #f97316; color: #fff; font-weight: 800; line-height: 1.35; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.pf-level, .ui-xp { align-items: center; }
+.sm-stats .sm-credit { padding: 4px 10px; border-radius: 999px; background: rgba(15, 23, 42, .32); color: #fff; font-size: 12px; font-weight: 750; border: 0; cursor: pointer; }
+.sm-stats span { display: inline-flex; align-items: center; gap: 5px; }

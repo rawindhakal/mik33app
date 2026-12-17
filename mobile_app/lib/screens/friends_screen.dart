@@ -1,3 +1,4 @@
+import '../widgets/level_mascot.dart';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
@@ -92,7 +93,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                             return ListTile(
                               leading: MigAvatar(avatar: u['avatar'] is Map ? Map<String, dynamic>.from(u['avatar']) : const {}, name: (u['username'] ?? '?').toString(), size: 38),
                               title: Text('@${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
-                              subtitle: Text('Level ${u['level'] ?? 1}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                              subtitle: Row(children: [LevelMascot(level: (u['level'] as num?)?.toInt() ?? 1, size: 18), const SizedBox(width: 4), Text('Level ${u['level'] ?? 1}', style: TextStyle(fontSize: 12, color: pal.muted))]),
                               trailing: rel == 'friend'
                                   ? TextButton(onPressed: () { Navigator.pop(ctx); widget.app.openDmWith(uid); }, child: const Text('Chat'))
                                   : rel == 'pending'

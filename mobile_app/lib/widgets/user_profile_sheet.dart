@@ -1,3 +1,4 @@
+import 'level_mascot.dart';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
@@ -155,6 +156,8 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                   ProfileChips(raw),
                   const SizedBox(height: 10),
                   Row(children: [
+                    LevelMascot(level: u.level, size: 36),
+                    const SizedBox(width: 4),
                     Text('Level ${u.level}', style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w800)),
                     const SizedBox(width: 8),
                     Expanded(

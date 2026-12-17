@@ -72,6 +72,8 @@ flutter:
     - assets/images/mig33_logo.png
     - assets/cards/
     - assets/emojis/
+    - assets/emojis/c/
+    - assets/levels/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,3 +1,4 @@
+import '../widgets/level_mascot.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/countries.dart';
@@ -195,6 +196,8 @@ class MeScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
+                    LevelMascot(level: u.level, size: 40),
+                    const SizedBox(width: 6),
                     Text('Level ${u.level}', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w700)),
                     const SizedBox(width: 10),
                     Expanded(
@@ -490,7 +493,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                         activeFrame: '${v['activeFrame'] ?? ''}',
                       ),
                       title: Text('@${v['username']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text('Level ${v['level']}'),
+                      subtitle: Row(children: [LevelMascot(level: (v['level'] as num?)?.toInt() ?? 1, size: 18), const SizedBox(width: 4), Text('Level ${v['level']}')]),
                       onTap: () => showUserProfileSheet(context, widget.app, (v['id'] as num).toInt()),
                     );
                   },
@@ -690,7 +693,10 @@ class _SideMenuState extends State<_SideMenu> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(99)),
-                                child: Text(t.$1, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  if (t.$1.startsWith('Level ')) ...[LevelMascot(level: u.level, size: 26), const SizedBox(width: 4)],
+                                  Text(t.$1, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                                ]),
                               ),
                             ),
                         ],

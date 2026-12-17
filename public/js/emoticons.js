@@ -4,6 +4,8 @@ import { api } from './api.js';
 import { renderStickers, stickerToken, stickerUrl } from './stickers.js';
 import { stickerMaker } from './chat-extras.js';
 import { renderEmojis, emojiUrl, EMOJI_MOODS, EMOJI_PACKS } from './emojis.js';
+import { CLASSIC_PACKS } from './classic-emoji-index.js';
+import { classicUrl } from './emojis.js';
 
 export const UNICODE_EMOJIS = [
   '😀','😁','😂','🤣','😊','😇','🥰','😍','😘','😜','🤪','😎','🥳','🤩','🤔','🤭',
@@ -223,8 +225,10 @@ export function renderEmoticonsHtml(escapedHtml) {
   return out;
 }
 
-let lastTab = 'mini';
+let lastTab = 'classic_packs';
 let lastEmojiPack = EMOJI_PACKS[0][0];
+let lastClassicPack = CLASSIC_PACKS[0][0];
+let lastTab0 = null;
 
 // Popover emoticon & emoji picker anchored above the chat composer.
 export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null) {
@@ -242,6 +246,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
 
   const tabs = [
     ...(onSticker ? [{ id: 'stickers', icon: '🎭', label: 'Stickers' }] : []),
+    { id: 'classic_packs', icon: `<img class="mx-emoji" src="${classicUrl('ex_grin')}" alt=""/>`, label: 'Packs' },
     { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mig33' },
     { id: 'unicode', icon: '😀', label: 'Emoji' },
     ...Object.entries(EMOTE_PACKS_DATA).map(([id, p]) => ({
@@ -261,9 +266,11 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       render();
     }));
 
-    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini');
+    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini' || activeTab === 'classic_packs');
     if (activeTab === 'stickers') {
       paintStickers(gHost);
+    } else if (activeTab === 'classic_packs') {
+      paintClassic(gHost);
     } else if (activeTab === 'mini') {
       paintEmojis(gHost);
     } else if (activeTab === 'unicode') {
@@ -286,6 +293,27 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       onPick(b.dataset.ins);
     }));
   };
+
+  function paintClassic(host) {
+    const scrolled = host.querySelector('.st-packs')?.scrollLeft || 0;
+    const cur = CLASSIC_PACKS.find(([id]) => id === lastClassicPack) || CLASSIC_PACKS[0];
+    host.innerHTML = `
+      <div class="st-packs">${CLASSIC_PACKS.map(([id, name, keys]) => `
+        <button type="button" class="st-pack ${id === cur[0] ? 'on' : ''}" data-cpack="${id}" title="${esc(name)}">
+          <img src="${classicUrl(`${id}_${keys[0]}`)}" alt="${esc(name)}" loading="lazy"/>
+        </button>`).join('')}</div>
+      <div class="st-note"><b>${esc(cur[1])}</b></div>
+      <div class="st-grid mini">${cur[2].map((k) => `
+        <button type="button" class="st-cell" data-ins=":${cur[0]}_${k}:" title="${k}">
+          <img src="${classicUrl(`${cur[0]}_${k}`)}" alt="${k}" loading="lazy"/>
+        </button>`).join('')}</div>`;
+    host.querySelector('.st-packs').scrollLeft = scrolled;
+    $$('[data-cpack]', host).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      lastClassicPack = b.dataset.cpack;
+      render();
+    }));
+  }
 
   function paintEmojis(host) {
     const scrolled = host.querySelector('.st-packs')?.scrollLeft || 0;

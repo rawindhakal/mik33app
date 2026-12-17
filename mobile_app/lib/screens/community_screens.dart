@@ -1,3 +1,4 @@
+import '../widgets/level_mascot.dart';
 import 'package:flutter/material.dart';
 import '../core/fx.dart';
 import '../core/app_state.dart';
@@ -787,7 +788,7 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Lv. ${list[i]['level'] ?? 1}${list[i]['score'] != null ? ' · ⚡ ${list[i]['score']} this week' : ''}${(list[i]['country'] ?? '').toString().isNotEmpty ? ' · ${list[i]['country']}' : ''}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                      Row(children: [LevelMascot(level: (list[i]['level'] as num?)?.toInt() ?? 1, size: 18), const SizedBox(width: 4), Flexible(child: Text('Lv. ${list[i]['level'] ?? 1}${list[i]['score'] != null ? ' · ⚡ ${list[i]['score']} this week' : ''}${(list[i]['country'] ?? '').toString().isNotEmpty ? ' · ${list[i]['country']}' : ''}', style: TextStyle(fontSize: 12, color: pal.muted)))]),
                       if ((list[i]['statusMessage'] ?? '').toString().isNotEmpty)
                         Text(list[i]['statusMessage'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: pal.ink)),
                     ],
@@ -2157,7 +2158,7 @@ class AboutV2Screen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Center(child: Text('2026 mig33. All rights reserved.', style: TextStyle(fontSize: 12.5, color: pal.muted))),
+                Center(child: Text(textAlign: TextAlign.center, '2026 mig33. All rights reserved.\nEmoji packs: Twemoji by Twitter, CC-BY 4.0.', style: TextStyle(fontSize: 12.5, color: pal.muted))),
               ],
             ),
           ),

@@ -13,6 +13,8 @@ const SHELL = [
   '/js/emojis.js',
   '/js/celebrate.js',
   '/js/emoji-index.js',
+  '/js/classic-emoji-index.js',
+  '/js/level-mascot.js',
   '/js/profile-sections.js',
   '/js/back.js',
   '/js/avatar-parts.js',

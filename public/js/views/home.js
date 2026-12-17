@@ -1,4 +1,5 @@
 // Friends Tab — exact layout & placements from Screenshot 3, styled in mig33 theme.
+import { mascotHtml } from '../level-mascot.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, openRoomTab, openTab } from '../app.js';
@@ -272,7 +273,7 @@ async function runGlobalSearch(q) {
         <div class="v2-fr-ava" data-viewuser="${u.id}">${avatarHtml(u.avatar, u.username, 'sm', u.activeFrame)}</div>
         <div class="v2-fr-mid">
           <div class="v2-fr-name uname ${roleColorClass(u)}">${esc(u.username)}</div>
-          <div class="v2-fr-sub">Level ${u.level || 1}${u.country ? ` · ${esc(u.country)}` : ''}</div>
+          <div class="v2-fr-sub">${mascotHtml(u.level || 1, 18)} Level ${u.level || 1}${u.country ? ` · ${esc(u.country)}` : ''}</div>
         </div>
         ${u.relation === 'friend'
           ? `<button class="v2-pill-btn" data-dm="${u.id}">Message</button>`

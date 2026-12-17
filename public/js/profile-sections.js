@@ -31,10 +31,12 @@ export function chips(u) {
   ].filter(Boolean).map((c) => `<span>${c}</span>`).join('');
 }
 
+import { mascotHtml } from './level-mascot.js';
+
 export function levelBar(u) {
   const p = u.progress || { level: u.level, percent: 0, intoLevel: 0, neededForNext: 0 };
   const toGo = Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0));
-  return `<div class="pf-level"><b>Level ${p.level}</b><i><em style="width:${Math.max(3, p.percent || 0)}%"></em></i><small>${toGo.toLocaleString('en-US')} XP to go</small></div>`;
+  return `<div class="pf-level">${mascotHtml(p.level, 40)}<b>Level ${p.level}</b><i><em style="width:${Math.max(3, p.percent || 0)}%"></em></i><small>${toGo.toLocaleString('en-US')} XP to go</small></div>`;
 }
 
 const tile = (value, label, attr = '') => `<${attr ? 'button type="button"' : 'div'} class="pf-tile" ${attr}><b>${value}</b><span>${label}</span></${attr ? 'button' : 'div'}>`;
