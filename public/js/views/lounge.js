@@ -1,0 +1,179 @@
+// Game Lounge: games, season pass, lucky draw, clans, achievements, referrals and streaks in one place.
+import { api } from '../api.js';
+import { State, openTab } from '../app.js';
+import { Tabs } from '../tabs.js';
+import { $, $$, esc, modal, avatarHtml } from '../ui.js';
+import * as G from '../lounge-games.js';
+import { viewUser } from './usermodal.js';
+
+const fmt = (n) => Number(n || 0).toLocaleString();
+const GAMES = [
+  ['crash', '🚀', 'Live Crash', 'Shared rocket — cash out in time', 'hot'],
+  ['mines', '💎', 'Mines', 'Gems vs bombs'],
+  ['duels', '⚔️', 'Duels', 'Tic-Tac-Toe · Connect 4 · Dice · RPS'],
+  ['wordle', '🔤', 'Daily Word', 'One word a day', 'new'],
+  ['trivia', '🧠', 'Trivia Blitz', 'Nepal & world quiz', 'new'],
+  ['reaction', '⚡', 'Reaction Race', 'How fast are you?', 'new'],
+  ['coin', '🪙', 'Heads or Tails', '1.95× instant'],
+  ['plinko', '🔻', 'Plinko', 'Up to 16×'],
+  ['limbo', '🎯', 'Limbo', 'Pick your multiplier'],
+  ['keno', '🔢', 'Keno', 'Pick up to 8 numbers'],
+  ['blackjack', '🃏', 'Blackjack', 'Beat the dealer'],
+];
+const MOUNT = { crash: G.mountCrash, mines: G.mountMines, wordle: G.mountWordle, trivia: G.mountTrivia, reaction: G.mountReaction, coin: G.mountCoin, plinko: G.mountPlinko, limbo: G.mountLimbo, keno: G.mountKeno, blackjack: G.mountBlackjack };
+
+let host = null, page = 'home', cleanup = null, summary = null;
+
+export async function renderLounge(root) {
+  host = root; page = page === 'home' ? 'home' : page;
+  paint();
+}
+// In the Android WebView the Lounge is the whole screen, so Back closes the WebView.
+function leaveLounge() {
+  if (document.body.classList.contains('embed') && window.Embed) window.Embed.postMessage('close');
+  else Tabs.goBack();
+}
+function leave() { try { cleanup?.(); } catch {} cleanup = null; }
+function go(p) { leave(); page = p; paint(); }
+const bar = (title, back = true) => `<div class="ui-bar">${back ? '<button type="button" data-back aria-label="Back">←</button>' : ''}<h2>${title}</h2><span class="lg-bal">💳 <b data-bal>${fmt(State.me?.mikCredit)}</b></span></div>`;
+
+function paint() {
+  if (!host?.isConnected) return;
+  if (page === 'home') return paintHome();
+  host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true)}<div class="lg-body" data-body></div></div>`;
+  $('[data-back]', host).onclick = () => (page === 'home' ? leaveLounge() : go('home'));
+  const body = $('[data-body]', host);
+  if (MOUNT[page]) { const c = MOUNT[page](body); if (typeof c === 'function') cleanup = c; return; }
+  ({ pass: paintPass, draw: paintDraw, clans: paintClans, ach: paintAch, refer: paintRefer, streaks: paintStreaks, duels: paintDuels }[page] || (() => {}))(body);
+}
+
+async function paintHome() {
+  host.innerHTML = `<div class="v2-page lg-page">${bar('Game Lounge', true)}<div class="lg-body">
+    <div class="lg-tiles" data-tiles><div class="v2-empty">Loading…</div></div>
+    <div class="v2-eyebrow-row"><span class="v2-eyebrow">GAMES</span></div>
+    <div class="lg-games">${GAMES.map(([id, ic, n, d, tag]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small>${tag ? `<em class="${tag}">${tag}</em>` : ''}</button>`).join('')}</div>
+    <div class="v2-eyebrow-row"><span class="v2-eyebrow">PROGRESS & SOCIAL</span></div>
+    <div class="lg-games">${[['pass', '🎟️', 'Season Pass', 'Monthly rewards'], ['draw', '🎰', 'Lucky Draw', 'Hourly jackpot'], ['clans', '🛡️', 'Clans', 'Team up & compete'], ['ach', '🏅', 'Achievements', 'Badge collection'], ['streaks', '🔥', 'Friend streaks', 'Chat daily'], ['refer', '🤝', 'Invite friends', 'Earn credits']]
+      .map(([id, ic, n, d]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div></div></div>`;
+  $('[data-back]', host).onclick = () => leaveLounge();
+  $$('[data-go]', host).forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  try {
+    summary = await api.get('/engage/summary');
+    const p = summary.pass, d = summary.draw;
+    $('[data-tiles]', host).innerHTML = `
+      <button class="lg-tile" data-go="pass"><b>🎟️ Season ${esc(p.season)}</b><div class="lg-prog"><i style="width:${Math.round(((p.xp % p.perTier) / p.perTier) * 100)}%"></i></div><small>Tier ${p.tier}/30 ${p.premium ? '· ⭐ Premium' : ''}</small></button>
+      <button class="lg-tile" data-go="draw"><b>🎰 Jackpot ${fmt(d.pot)}</b><small>${d.mine ? `You hold ${d.mine} ticket${d.mine > 1 ? 's' : ''}` : 'Buy a ticket'} · ends ${new Date(d.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></button>
+      ${summary.streaks.length ? `<button class="lg-tile" data-go="streaks"><b>🔥 ${summary.streaks[0].streak}-day streak</b><small>with ${esc(summary.streaks[0].name)}${summary.streaks[0].atRisk ? ' · say hi today!' : ''}</small></button>` : ''}`;
+    $$('[data-go]', $('[data-tiles]', host)).forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  } catch (e) { $('[data-tiles]', host).innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Season pass
+async function paintPass(body) {
+  body.innerHTML = '<div class="v2-empty">Loading…</div>';
+  const draw = (p) => {
+    body.innerHTML = `<div class="v2-card lg-hero"><b>Season ${esc(p.season)}</b><div class="lg-prog big"><i style="width:${p.tier >= 30 ? 100 : Math.round((p.xpIntoTier / p.perTier) * 100)}%"></i></div>
+      <small>Tier <b>${p.tier}</b> / 30 · ${p.tier >= 30 ? 'Maxed!' : `${p.perTier - p.xpIntoTier} XP to next`} · earn XP by chatting, playing and levelling up</small>
+      ${p.premium ? '<span class="lg-badge">⭐ Premium unlocked</span>' : `<button class="btn-primary" data-prem>Unlock Premium · ${fmt(p.price)} 💳</button>`}</div>
+      <div class="lg-pass">${p.tiers.map((t) => `<div class="lg-tier ${t.unlocked ? 'on' : ''}"><span class="n">${t.tier}</span>
+        ${['free', 'premium'].map((k) => `<button data-c="${t.tier}:${k[0]}" class="${t[k].claimed ? 'done' : ''} ${k}" ${!t.unlocked || t[k].claimed || (k === 'premium' && !p.premium) ? 'disabled' : ''}>${k === 'premium' ? '⭐' : '🎁'} ${esc(t[k].label)}${t[k].claimed ? ' ✓' : ''}</button>`).join('')}</div>`).join('')}</div><div class="lg-msg" data-msg></div>`;
+    $('[data-prem]', body)?.addEventListener('click', async () => { try { draw(await api.post('/engage/pass/premium')); G.setBal((State.me.mikCredit -= p.price)); } catch (e) { $('[data-msg]', body).textContent = e.message; } });
+    $$('[data-c]', body).forEach((b) => (b.onclick = async () => { const [tier, track] = b.dataset.c.split(':'); try { const r = await api.post('/engage/pass/claim', { tier: Number(tier), track }); G.setBal((State.me.mikCredit += r.credits)); draw(r); } catch (e) { $('[data-msg]', body).textContent = e.message; } }));
+  };
+  try { draw(await api.get('/engage/pass')); } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Lucky draw
+async function paintDraw(body) {
+  const draw = (d) => {
+    body.innerHTML = `<div class="v2-card lg-hero"><div class="lg-jack">${fmt(Math.floor(d.pot * 0.9))}</div><small>Jackpot (90% of the pot) · ${d.players} player${d.players === 1 ? '' : 's'} · ${d.tickets} tickets</small>
+      <div data-left class="lg-left"></div>
+      <p>You hold <b>${d.mine}</b> ticket${d.mine === 1 ? '' : 's'} · ${fmt(d.price)} 💳 each (max ${d.maxTickets})</p>
+      <div class="lg-ctl"><button class="btn-ghost" data-n="1">+1</button><button class="btn-ghost" data-n="5">+5</button><button class="btn-primary" data-n="20">+20</button></div><div class="lg-msg" data-msg></div></div>
+      ${d.last ? `<div class="v2-card">Last winner: <b>${esc(d.last.winner)}</b> · ${fmt(d.last.prize)} 💳${d.last.you ? ' 🎉 that was you!' : ''}</div>` : ''}
+      <div class="v2-card muted">One winner every hour, chosen by ticket. More tickets = better odds. Needs at least 2 players, otherwise the pot rolls over.</div>`;
+    const tick = () => { const l = $('[data-left]', body); if (!l) return clearInterval(t); const s = Math.max(0, Math.floor((d.endsAt - Date.now()) / 1000)); l.textContent = `⏳ ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+    const t = setInterval(tick, 1000); tick(); cleanup = () => clearInterval(t);
+    $$('[data-n]', body).forEach((b) => (b.onclick = async () => { try { clearInterval(t); const r = await api.post('/engage/draw/buy', { count: Number(b.dataset.n) }); State.me.mikCredit -= d.price * Number(b.dataset.n); G.setBal(State.me.mikCredit); draw(r); } catch (e) { $('[data-msg]', body).textContent = e.message; } }));
+  };
+  try { draw(await api.get('/engage/draw')); } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Achievements
+async function paintAch(body) {
+  try {
+    const r = await api.get('/engage/achievements');
+    body.innerHTML = `<div class="v2-card lg-hero"><b>${r.earned} / ${r.total} badges</b><div class="lg-prog big"><i style="width:${Math.round((r.earned / r.total) * 100)}%"></i></div></div>
+      <div class="lg-badges">${r.badges.map((b) => `<div class="${b.earned ? 'on' : ''}"><span>${b.earned ? b.icon : '🔒'}</span><b>${esc(b.name)}</b></div>`).join('')}</div>`;
+  } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Referral
+async function paintRefer(body) {
+  try {
+    const r = await api.get('/engage/referral');
+    const link = `${location.origin}/?ref=${r.code}`;
+    body.innerHTML = `<div class="v2-card lg-hero"><small>Your invite code</small><div class="lg-jack">${esc(r.code)}</div>
+      <p>You and your friend each get <b>${fmt(r.bonus)}</b> 💳 when they sign up with your code.</p>
+      <div class="lg-ctl"><button class="btn-primary" data-copy>Copy invite link</button>${navigator.share ? '<button class="btn-ghost" data-share>Share</button>' : ''}</div><div class="lg-msg" data-msg></div></div>
+      <div class="v2-card"><b>${r.count} friend${r.count === 1 ? '' : 's'} joined · ${fmt(r.earned)} 💳 earned</b>${r.invited.map((i) => `<div class="lg-row"><span>👤</span><span>@${esc(i.username)}</span></div>`).join('')}</div>`;
+    $('[data-copy]', body).onclick = async () => { try { await navigator.clipboard.writeText(`Join me on mig33! ${link}`); $('[data-msg]', body).textContent = 'Copied!'; } catch { $('[data-msg]', body).textContent = link; } };
+    $('[data-share]', body)?.addEventListener('click', () => navigator.share({ title: 'mig33', text: 'Join me on mig33!', url: link }).catch(() => {}));
+  } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Streaks
+async function paintStreaks(body) {
+  try {
+    const { streaks } = await api.get('/engage/streaks');
+    body.innerHTML = `<div class="v2-card muted">Message a friend in a private chat every day — when you both do, your 🔥 streak grows. Miss a day and it resets.</div>`
+      + (streaks.map((s) => `<div class="v2-card lg-row big"><span>🔥 <b>${s.streak}</b></span><span>${esc(s.name)}<small>${s.doneToday ? ' ✅ done today' : s.atRisk ? ' ⚠️ talk today to keep it' : ' waiting for them'} · best ${s.best}</small></span></div>`).join('') || '<div class="v2-card v2-empty">No streaks yet — start chatting with a friend!</div>');
+  } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Duels
+function paintDuels(body) {
+  body.innerHTML = `<div class="v2-card"><b>Challenge anyone</b><p class="muted">Search a player, pick a game, optionally stake migCredit. Winner takes the pot (5% fee).</p>
+    <input class="lg-search" data-q placeholder="Search @username…" autocomplete="off"/><div data-res></div></div>
+    <div class="v2-card muted">You can also open any profile and tap <b>⚔️ Challenge</b>.</div>`;
+  let timer = 0;
+  $('[data-q]', body).oninput = (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const q = e.target.value.trim(); if (q.length < 2) return ($('[data-res]', body).innerHTML = '');
+      try {
+        const r = await api.get(`/friends/search?q=${encodeURIComponent(q)}`);
+        const list = (r.users || []).filter((u) => u.id !== State.me.id && !u.isBot).slice(0, 8);
+        $('[data-res]', body).innerHTML = list.map((u) => `<div class="lg-row"><span>${avatarHtml(u.avatar, u.displayName || u.username, 'sm')}</span><span>${esc(u.displayName || u.username)}<small> @${esc(u.username)}</small></span><button class="btn-primary btn-sm" data-ch="${u.id}">⚔️</button></div>`).join('') || '<div class="muted">No players found</div>';
+        $$('[data-ch]', body).forEach((b) => (b.onclick = () => G.openChallenge(list.find((u) => u.id === Number(b.dataset.ch)))));
+      } catch (er) { $('[data-res]', body).innerHTML = `<div class="muted">${esc(er.message)}</div>`; }
+    }, 300);
+  };
+}
+
+// ── Clans
+async function paintClans(body) {
+  body.innerHTML = '<div class="v2-empty">Loading…</div>';
+  try {
+    const r = await api.get('/engage/clans');
+    const card = (c) => `<div class="v2-card lg-clan" data-open="${c.id}"><span class="em">${esc(c.emblem)}</span><div><b>[${esc(c.tag)}] ${esc(c.name)}</b><small>${c.members}/${c.max} members · ${fmt(c.weekPoints)} pts this week</small></div>${c.mine ? '<em>YOURS</em>' : ''}</div>`;
+    body.innerHTML = `${r.mine ? `<div class="v2-eyebrow-row"><span class="v2-eyebrow">YOUR CLAN</span></div>${card(r.mine)}` : `<div class="v2-card"><b>Start your own clan</b><p class="muted">Costs ${fmt(20000)} 💳. Every game your members play earns weekly clan points.</p><button class="btn-primary" data-new>Create clan</button></div>`}
+      <div class="v2-eyebrow-row"><span class="v2-eyebrow">WEEKLY LEADERBOARD</span></div>${r.clans.map((c, i) => card(c).replace('<span class="em">', `<span class="em" data-rank="${i + 1}">`)).join('') || '<div class="v2-card v2-empty">No clans yet — be the first!</div>'}`;
+    $$('[data-open]', body).forEach((el) => (el.onclick = () => openClan(Number(el.dataset.open), () => paintClans(body))));
+    $('[data-new]', body)?.addEventListener('click', () => modal('Create clan', `<input data-nm placeholder="Clan name" maxlength="24"/><input data-tg placeholder="TAG (2–4)" maxlength="4"/><input data-em placeholder="Emblem emoji" value="🛡️" maxlength="4"/><input data-ds placeholder="Short description" maxlength="140"/><div class="lg-msg" data-msg></div><div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" data-ok2 style="flex:1">Create</button></div>`, (bg, close) => {
+      $('[data-ok2]', bg).onclick = async () => { try { await api.post('/engage/clans', { name: $('[data-nm]', bg).value, tag: $('[data-tg]', bg).value, emblem: $('[data-em]', bg).value, description: $('[data-ds]', bg).value }); State.me.mikCredit -= 20000; close(); paintClans(body); } catch (e) { $('[data-msg]', bg).textContent = e.message; } };
+    }));
+  } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+async function openClan(id, refresh) {
+  try {
+    const c = await api.get(`/engage/clans/${id}`);
+    modal(`${c.emblem} [${c.tag}] ${c.name}`, `<p class="muted">${esc(c.description || '')}</p><small>${c.members}/${c.max} members · ${fmt(c.weekPoints)} pts this week · ${fmt(c.totalPoints)} all-time</small>
+      <div class="lg-roster">${c.roster.map((u) => `<div class="lg-row" data-u="${u.id}"><span>${avatarHtml(u.avatar, u.displayName || u.username, 'sm')}</span><span>${esc(u.displayName || u.username)}<small> Lv ${u.level}${u.clanRole === 'owner' ? ' · 👑 leader' : ''}</small></span></div>`).join('')}</div><div class="lg-msg" data-msg></div>
+      <div class="row"><button class="btn-ghost" data-close style="flex:1">Close</button>${c.mine ? '<button class="btn-ghost" data-leave style="flex:1">Leave clan</button>' : '<button class="btn-primary" data-join style="flex:1">Join clan</button>'}</div>`, (bg, close) => {
+      $$('[data-u]', bg).forEach((r) => (r.onclick = () => { close(); viewUser(Number(r.dataset.u)); }));
+      $('[data-join]', bg)?.addEventListener('click', async () => { try { await api.post(`/engage/clans/${id}/join`); close(); refresh(); } catch (e) { $('[data-msg]', bg).textContent = e.message; } });
+      $('[data-leave]', bg)?.addEventListener('click', async () => { try { await api.post('/engage/clans/leave'); close(); refresh(); } catch (e) { $('[data-msg]', bg).textContent = e.message; } });
+    });
+  } catch {}
+}

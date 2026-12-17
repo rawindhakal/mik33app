@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../screens/tournament_screen.dart';
+import '../screens/lounge_screen.dart';
 
 /// Streak and tournament summaries on the Home tab.
 class DailyCards extends StatefulWidget {
@@ -71,16 +72,25 @@ class _DailyCardsState extends State<DailyCards> {
             ),
           ),
         );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        card(_streakTitle, _streakSub, widget.onOpenRewards),
-        const SizedBox(width: 8),
-        card('Room vs Room', _tourSub, () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TournamentScreen(app: widget.app)));
+    return Column(children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          card(_streakTitle, _streakSub, widget.onOpenRewards),
+          const SizedBox(width: 8),
+          card('Room vs Room', _tourSub, () async {
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TournamentScreen(app: widget.app)));
+            _load();
+          }),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        card('🎮 Game Lounge', 'Crash · Duels · Season Pass · Clans · Trivia', () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => LoungeScreen(app: widget.app)));
           _load();
         }),
-      ],
-    );
+      ]),
+    ]);
   }
 }

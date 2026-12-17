@@ -43,6 +43,7 @@ dependencies:
   camera: ^0.12.2
   geolocator: ^14.2.0
   image: ^4.13.1
+  webview_flutter: ^4.14.1
   url_launcher: ^6.3.3
 
 dev_dependencies:

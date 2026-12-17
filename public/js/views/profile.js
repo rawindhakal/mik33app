@@ -168,6 +168,7 @@ export function renderProfile(root) {
       </section>
 
       <div class="ui-seg">${STATUS_MODES.map(([k, l, c]) => `<button type="button" data-mood="${k}" class="${status === k ? 'on' : ''}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
+      <div class="pf-moodedit"><input data-mood-in maxlength="60" placeholder="🎧 Your mood or what you are listening to" value="${esc(State.me.mood || '')}"/><button class="btn-primary btn-sm" data-mood-save>Set</button></div>
       <div class="pf-body" data-sections></div>
 
     </div>`;
@@ -180,8 +181,13 @@ export function renderProfile(root) {
     if (!host) return;
     host.innerHTML = profileSections(data, { own: true });
     wire(host);
+    host.insertAdjacentHTML('beforeend', profileExtrasSection());
+    loadProfileExtras(host, u.id);
     loadProfilePosts(host, u.id, true);
   }).catch(() => {});
+  $('[data-mood-save]', root)?.addEventListener('click', async () => {
+    try { const r = await api.put('/engage/mood', { mood: $('[data-mood-in]', root).value }); State.me.mood = r.mood; } catch (e) { toast(e.message, 'err'); }
+  });
   $$('[data-mood]', root).forEach((b) => (b.onclick = async () => {
     try {
       await api.patch('/users/me/status', { status: b.dataset.mood, statusMessage: State.me.statusMessage || '' });

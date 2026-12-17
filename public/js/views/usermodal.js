@@ -5,6 +5,8 @@ import { openTransferModal } from './transfer.js';
 import { $, $$, el, esc, avatarHtml, roleBadge, roleColorClass, toast } from '../ui.js';
 import { chips, coverStyle, levelBar, profileSections } from '../profile-sections.js';
 import { loadProfilePosts } from '../buzz-card.js';
+import { loadProfileExtras, profileExtrasSection } from '../profile-extras.js';
+import { openChallenge } from '../lounge-games.js';
 
 const STATUS = { online: 'Online', busy: 'Busy', away: 'Away', dnd: 'Busy', offline: 'Offline' };
 
@@ -57,6 +59,7 @@ export async function viewUser(userId) {
         <span class="pf-ava">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}<span class="st-dot ${u.online ? 'online' : 'offline'}"></span></span>
         <h3 class="uname ${roleColorClass(u, State.me?.id)}" style="background:none;padding:0">${esc(u.displayName || u.username)}</h3>
         <div class="muted">@${esc(u.username)} ${roleBadge(u, { full: true })} · ${u.online ? STATUS[u.status] || 'Online' : 'Offline'}</div>
+        ${u.mood ? `<p class="pf-mood">${esc(u.mood)}</p>` : ''}
         ${u.statusMessage ? `<p class="pf-quote">“${esc(u.statusMessage)}”</p>` : ''}
         ${u.bio ? `<p class="pf-bio" style="margin-top:8px">${esc(u.bio)}</p>` : ''}
         <div class="pf-chips">${chips(u)}</div>
@@ -65,15 +68,18 @@ export async function viewUser(userId) {
         ${canMessage() ? '' : '<p class="muted" style="font-size:12px;text-align:center;margin:2px 0 0">Add as a friend to send messages</p>'}
         <div class="pf-actions">
           <button class="btn-ghost" data-xfer>Send credits</button>
+          ${u.isBot || u.id === State.me?.id ? '' : '<button class="btn-ghost" data-duel>⚔️ Challenge</button>'}
           <button class="btn-ghost" data-blk style="color:#dc2626">${data.isBlocked ? 'Unblock' : 'Block'}</button>
         </div>
         ${data.joinedRooms?.length
           ? `<div class="pf-rooms">${data.joinedRooms.map((r) => `<button class="v2-pill-btn" data-jrm="${r.id}" data-jname="${esc(r.name)}" data-jic="${esc(r.icon || '💬')}">In ${esc(r.icon || '💬')} ${esc(r.name)}</button>`).join('')}</div>`
           : ''}
       </div>
-      <div class="pf-body">${profileSections(data)}</div>`;
+      <div class="pf-body">${profileSections(data)}${profileExtrasSection()}</div>`;
 
     loadProfilePosts(box, u.id, false);
+    loadProfileExtras(box, u.id);
+    $('[data-duel]', box)?.addEventListener('click', () => { close(); openChallenge(u); });
     $('[data-close]', box).onclick = close;
     $('[data-xfer]', box).onclick = () => { close(); openTransferModal(u.username); };
     const msgBtn = $('[data-msg]', box);

@@ -28,6 +28,7 @@ export async function renderHub(root) {
       <div class="nx-daily">
         <button class="v2-card nx-streak" id="hm-streak"><b>Daily streak</b><small>Loading…</small></button>
         <button class="v2-card nx-tour-mini" id="hm-tour"><b>Room vs Room</b><small>Loading…</small></button>
+        <button class="v2-card nx-tour-mini lg-entry" id="hm-lounge"><b>🎮 Game Lounge</b><small>Crash · Duels · Season Pass · Clans</small></button>
       </div>
       <!-- Social Post / Buzz Composer Card (matching background of Screenshot 1) -->
       <div class="v2-card v2-composer-card">
@@ -99,6 +100,7 @@ export async function renderHub(root) {
 
   $('#hm-streak', root).onclick = () => { focusStoreRewardsTab(); openTab('market'); };
   $('#hm-tour', root).onclick = () => openTab('tournament');
+  $('#hm-lounge', root).onclick = () => openTab('lounge');
   renderStoryRail($('#hm-stories', root));
   loadDaily(root);
 

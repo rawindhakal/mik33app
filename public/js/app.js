@@ -11,6 +11,8 @@ import { renderChats } from './views/chats.js';
 import { renderMarket } from './views/market.js';
 import { renderLeaderboard } from './views/leaderboard.js';
 import { renderTournament } from './views/tournament.js';
+import { renderLounge } from './views/lounge.js';
+import { initDuels } from './lounge-games.js';
 import { renderProfile, renderEditProfile, renderVisitors, promptCompleteProfile, openSideMenu } from './views/profile.js';
 import { renderWallet } from './views/wallet.js';
 import { renderNotifications, renderNotifSettings } from './views/notifications.js';
@@ -192,6 +194,7 @@ async function onAuthed(user) {
     legal_privacy: renderPrivacy,
     transfer: renderTransfer,
     tournament: renderTournament,
+    lounge: renderLounge,
     room: (elm, tab) => mountRoomView(elm, tab.room),
   };
   hydrateIcons();
@@ -199,6 +202,11 @@ async function onAuthed(user) {
 
   Tabs.open({ id: 'hub', type: 'hub', title: 'Home', pinned: true });
   wireShellNav();
+  // The Android app embeds the Lounge in a WebView (?embed=lounge): no shell chrome, Lounge only.
+  if (new URLSearchParams(location.search).get('embed') === 'lounge') {
+    document.body.classList.add('embed');
+    openTab('lounge');
+  }
   api.post('/auth/telemetry', collectClientMeta()).catch(() => {});
   api.get('/store/catalog').then((c) => { State.ownedEmotePacks = c.owned?.emotePacks || []; }).catch(() => {});
   await loadAlerts();
@@ -241,6 +249,7 @@ const TAB_META = {
   legal_privacy: ['legal_privacy', '🛡️', 'Privacy Policy', false],
   transfer: ['transfer', '💳', 'Transfer Credits', false],
   tournament: ['tournament', '🏟️', 'Tournament', false],
+  lounge: ['lounge', '🎮', 'Game Lounge', false],
 };
 
 export function openTab(type) {
@@ -383,6 +392,7 @@ function connectSocket() {
     reconnectionDelayMax: 5000,
   });
   State.socket = socket;
+  initDuels(socket);
   // Closing the tab or window ends the session: say goodbye so the server can take this person
   // out of their rooms soon (a refresh reconnects within the grace period and is unaffected).
   if (!window.__mikPageHide) {
