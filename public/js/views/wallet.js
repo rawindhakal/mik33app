@@ -3,7 +3,6 @@ import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, openTab } from '../app.js';
 import { $, $$, el, esc, fmtDate } from '../ui.js';
-import { focusStoreRewardsTab } from './market.js';
 
 const FILTERS = [['all', 'All'], ['in', 'Received'], ['out', 'Spent']];
 let filter = 'all';
@@ -97,7 +96,7 @@ export function renderWallet(root) {
     load();
   }));
   $$('[data-go]', root).forEach((b) => (b.onclick = () => {
-    if (b.dataset.go === 'rewards') { focusStoreRewardsTab(); return openTab('market'); }
+    if (b.dataset.go === 'rewards') return openTab('rewards');
     openTab(b.dataset.go);
   }));
 

@@ -1,41 +1,33 @@
 // mig33 Store — Avatar Maker, Permanent Avatar Frames, Wardrobe Items,
-// Emoticon Packs, Virtual Gifts Catalog, and Daily Rewards (NO merchant/payout).
+// Emoticon Packs and the Virtual Gifts Catalog: things you can buy. (Daily rewards live in views/rewards.js.)
 import { api } from '../api.js';
-import { State, refreshMe } from '../app.js';
+import { State, refreshMe, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, toast, giftTierClass } from '../ui.js';
-import { mountAvatarMaker } from '../avatar-maker.js';
 import { stickerUrl } from '../stickers.js';
-import { wheelHtml, spinTo } from '../spin-wheel.js';
 
 let container = null;
-let storeTab = 'rewards';
+let storeTab = 'frames';
 let giftCat = 'All';
 let catalog = null;
-
-export function focusStoreRewardsTab() {
-  storeTab = 'rewards';
-  if (container?.isConnected) paint();
-}
 
 export async function renderMarket(main) {
   container = main;
   main.innerHTML = `
     <div class="view-head">
       <button class="v2-inline-back" id="mk-back" aria-label="Back">←</button>
-      <h2>🛒 mig33 Store</h2>
-      <div class="sub">Balance: <b id="st-bal">💳 ${(State.me.mikCredit ?? 0).toLocaleString()} migCredit</b></div>
-      <span class="spacer"></span>
-      <div class="pill-row">
-        <button class="btn-ghost btn-sm" data-st="maker">Avatar Maker</button>
-        <button class="btn-ghost btn-sm" data-st="frames">Frames</button>
-        <button class="btn-ghost btn-sm" data-st="avatar">Wardrobe</button>
-        <button class="btn-ghost btn-sm" data-st="emotes">Emotes</button>
-        <button class="btn-ghost btn-sm" data-st="gifts">Gifts</button>
-        <button class="btn-ghost btn-sm" data-st="rewards">Daily Rewards</button>
-      </div>
+      <h2>🛒 Store</h2><span class="spacer"></span>
+      <div class="st2-bal" id="st-bal">💳 ${(State.me.mikCredit ?? 0).toLocaleString()}</div>
     </div>
-    <div class="view-body" id="store-body"><div class="muted">Loading store…</div></div>`;
+    <div class="view-body">
+      <div class="st2-tabs">
+        <button data-st="frames"><span>🖼️</span>Frames</button>
+        <button data-st="avatar"><span>👕</span>Wardrobe</button>
+        <button data-st="emotes"><span>😎</span>Emotes</button>
+        <button data-st="gifts"><span>🎁</span>Gifts</button>
+      </div>
+      <div id="store-body"><div class="muted">Loading store…</div></div>
+    </div>`;
 
   $('#mk-back', main).onclick = () => Tabs.goBack();
   $$('[data-st]', main).forEach((b) => (b.onclick = () => { storeTab = b.dataset.st; paint(); }));
@@ -49,7 +41,7 @@ async function loadCatalog() {
     State.me.mikCredit = catalog.mikCredit;
     State.me.activeFrame = catalog.activeFrame;
     const bal = $('#st-bal', container);
-    if (bal) bal.textContent = `💳 ${(catalog.mikCredit ?? 0).toLocaleString()} migCredit`;
+    if (bal) bal.textContent = `💳 ${(catalog.mikCredit ?? 0).toLocaleString()}`;
   } catch (e) {
     toast(e.message, 'err');
   }
@@ -59,8 +51,6 @@ function paint() {
   $$('[data-st]', container).forEach((b) => b.classList.toggle('active', b.dataset.st === storeTab));
   const body = $('#store-body', container);
   if (!body) return;
-  if (storeTab === 'maker') { mountAvatarMaker(body); return; }
-  if (storeTab === 'rewards') { paintRewards(body); return; }
   if (!catalog) { body.innerHTML = '<div class="muted">Loading…</div>'; return; }
 
   if (storeTab === 'frames') paintFrames(body);
@@ -130,7 +120,7 @@ function paintAvatarItems(body) {
           </div>`;
       }).join('')}
     </div>`;
-  $('#go-maker', body).onclick = () => { storeTab = 'maker'; paint(); };
+  $('#go-maker', body).onclick = () => openTab('avatar_maker');
   wireBuyAndEquip(body);
 }
 
@@ -188,168 +178,6 @@ function paintGifts(body) {
         </div>`).join('')}
     </div>`;
   $$('[data-gcat]', body).forEach((b) => (b.onclick = () => { giftCat = b.dataset.gcat; paintGifts(body); }));
-}
-
-async function paintRewards(body) {
-  body.innerHTML = '<div class="muted">Loading daily rewards…</div>';
-  try {
-    const data = await api.get('/store/rewards');
-    const dailyPct = Math.min(100, Math.round(((data.dailyClaimed || 0) / Math.max(1, data.dailyMax || 1000000)) * 100));
-    const claimableBundleCount =
-      (data.missions || []).filter((m) => m.ready).length +
-      (data.streak && !data.streak.claimed ? 1 : 0) +
-      (data.milestones || []).filter((m) => m.ready).length;
-    const fmtK = (n) => (n >= 1000000 ? `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
-
-    body.innerHTML = `
-      <div class="rw-hero">
-        <div class="row-between" style="gap:10px;flex-wrap:wrap">
-          <div>
-            <div class="rw-hero-badge">DAILY ACTIVITY REWARDS · ${esc(data.today)}</div>
-            <h3 style="margin:4px 0 2px;color:#fff;font-size:18px">Earn up to ${(data.dailyMax || 1000000).toLocaleString()} Coins Daily!</h3>
-            <div style="font-size:12.5px;color:rgba(255,255,255,.9)">Claimed today: <b>${(data.dailyClaimed || 0).toLocaleString()} / ${(data.dailyMax || 1000000).toLocaleString()} 💳</b> · 🔥 ${data.streak?.days || 1}-day streak</div>
-          </div>
-          ${claimableBundleCount > 0
-            ? `<button class="rw-claim-all" id="rw-claim-all">Claim All Ready (${claimableBundleCount})</button>`
-            : '<span class="rw-hero-pill">Keep playing to unlock more!</span>'}
-        </div>
-        <div class="rw-track"><div class="rw-fill" style="width:${dailyPct}%"></div></div>
-      </div>
-
-      <!-- Free Daily Lucky Spin + 7-Day Streak -->
-      <div class="rw-top-grid">
-        <div class="card rw-spin-card">
-          <div class="row-between" style="margin-bottom:6px">
-            <h4 style="margin:0">Free Daily Lucky Spin</h4>
-            <span class="rw-tag">${data.spin?.claimed ? 'Used Today' : '1 Free Spin'}</span>
-          </div>
-          <div class="muted" style="font-size:12px;margin-bottom:8px">Win <b>25,000 to 500,000</b> bonus coins every single day!</div>
-          <div id="rw-wheel-host">${wheelHtml(data.spin?.prizes || [], data.spin?.claimed ? (data.spin?.prizes || []).findIndex((p) => p.amount === data.spin?.lastWin) : -1)}</div>
-          <button class="${data.spin?.claimed ? 'btn-ghost' : 'btn-primary'}" id="rw-spin-btn" style="width:100%;margin-top:8px" ${data.spin?.claimed ? 'disabled' : ''}>
-            ${data.spin?.claimed ? `Won ${(data.spin.lastWin || 0).toLocaleString()} coins today` : 'Spin Now (FREE!)'}
-          </button>
-        </div>
-
-        <div class="card rw-streak-card">
-          <div class="row-between" style="margin-bottom:6px">
-            <h4 style="margin:0">🔥 7-Day Login Streak</h4>
-            <span class="rw-tag">Day ${data.streak?.dayInCycle || 1} / 7</span>
-          </div>
-          <div class="muted" style="font-size:12px;margin-bottom:8px">Log in daily for escalating bonuses up to <b>500,000 coins</b>!</div>
-          <div class="rw-streak-grid">
-            ${(data.streak?.ladder || []).map((amt, i) => {
-              const d = i + 1;
-              const cur = data.streak?.dayInCycle || 1;
-              const cls = d < cur ? 'done' : d === cur ? 'today' : '';
-              return `<div class="rw-st-day ${cls}"><span>D${d}</span><b>${fmtK(amt)}</b></div>`;
-            }).join('')}
-          </div>
-          <button class="${data.streak?.claimed ? 'btn-ghost' : 'btn-primary'}" data-claim="streak_bonus" style="width:100%;margin-top:8px" ${data.streak?.claimed ? 'disabled' : ''}>
-            ${data.streak?.claimed ? 'Streak Bonus Claimed Today' : `Claim Day ${data.streak?.dayInCycle || 1} (+${(data.streak?.reward || 0).toLocaleString()} 💳)`}
-          </button>
-        </div>
-      </div>
-
-      <!-- Daily Activity Missions -->
-      <h4 class="rw-sec-hd">Today's Activity Missions</h4>
-      <div class="flex-col" style="margin-bottom:16px">
-        ${(data.missions || []).map((m) => {
-          const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
-          return `
-            <div class="card row-between rw-row ${m.ready ? 'ready' : ''}">
-              <div class="flex" style="gap:11px;flex:1;min-width:0">
-                <span style="font-size:26px">${m.icon}</span>
-                <div style="flex:1;min-width:0">
-                  <b>${esc(m.title)}</b> <span class="rw-amt-pill">+${Number(m.reward).toLocaleString()} 💳</span>
-                  <div class="muted" style="font-size:12px">${esc(m.desc)} · +${m.xp} XP</div>
-                  <div class="xp-bar" style="margin-top:5px;max-width:260px"><div class="xp-fill" style="width:${pct}%"></div></div>
-                  <div class="muted" style="font-size:11px;margin-top:2px">${m.progress} / ${m.target}</div>
-                </div>
-              </div>
-              ${m.claimed
-                ? '<button class="btn-ghost btn-sm" disabled>Claimed</button>'
-                : m.ready
-                ? `<button class="btn-primary btn-sm" data-claim="${m.code}">Claim +${fmtK(m.reward)}</button>`
-                : '<button class="btn-ghost btn-sm" disabled>In progress</button>'}
-            </div>`;
-        }).join('')}
-      </div>
-
-      <!-- One-Time Milestone Rewards -->
-      <h4 class="rw-sec-hd">Bonus Milestone Rewards (Up to 1,200,000 Coins)</h4>
-      <div class="flex-col">
-        ${(data.milestones || []).map((m) => {
-          const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
-          return `
-            <div class="card row-between rw-row ${m.ready ? 'ready' : ''}">
-              <div class="flex" style="gap:11px;flex:1;min-width:0">
-                <span style="font-size:26px">${m.icon}</span>
-                <div style="flex:1;min-width:0">
-                  <b>${esc(m.title)}</b> <span class="rw-amt-pill">+${Number(m.reward).toLocaleString()} 💳</span>
-                  <div class="muted" style="font-size:12px">${esc(m.desc)} · +${m.xp} XP</div>
-                  <div class="xp-bar" style="margin-top:5px;max-width:260px"><div class="xp-fill" style="width:${pct}%"></div></div>
-                  <div class="muted" style="font-size:11px;margin-top:2px">${m.progress} / ${m.target}</div>
-                </div>
-              </div>
-              ${m.claimed
-                ? '<button class="btn-ghost btn-sm" disabled>Claimed</button>'
-                : m.ready
-                ? `<button class="btn-primary btn-sm" data-claim="${m.code}">Claim +${fmtK(m.reward)}</button>`
-                : '<button class="btn-ghost btn-sm" disabled>Locked</button>'}
-            </div>`;
-        }).join('')}
-      </div>`;
-
-    const claimAll = $('#rw-claim-all', body);
-    if (claimAll) {
-      claimAll.onclick = async () => {
-        claimAll.disabled = true;
-        try {
-          const res = await api.post('/store/rewards/claim', { code: 'claim_all' });
-          State.me.mikCredit = res.mikCredit;
-          await loadCatalog();
-          paintRewards(body);
-        } catch (e) { toast(e.message, 'err'); claimAll.disabled = false; }
-      };
-    }
-
-    const spinBtn = $('#rw-spin-btn', body);
-    if (spinBtn && !data.spin?.claimed) {
-      spinBtn.onclick = async () => {
-        spinBtn.disabled = true;
-        spinBtn.textContent = 'Spinning…';
-        const prizes = data.spin?.prizes || [];
-        try {
-          const res = await api.post('/store/rewards/spin', {});
-          const idx = Math.max(0, prizes.findIndex((p) => p.amount === res.reward));
-          const host = $('#rw-wheel-host', body);
-          await spinTo(host, idx, prizes.length);
-          const note = document.createElement('div');
-          note.className = 'sw-win';
-          note.textContent = `🎉 You won ${Number(res.reward).toLocaleString()} coins!`;
-          host.appendChild(note);
-          await new Promise((r) => setTimeout(r, 1500));
-          State.me.mikCredit = res.mikCredit;
-          await loadCatalog();
-          paintRewards(body);
-        } catch (e) {
-          toast(e.message, 'err');
-          spinBtn.disabled = false;
-          spinBtn.textContent = 'Spin Now (FREE!)';
-        }
-      };
-    }
-
-    $$('[data-claim]', body).forEach((b) => (b.onclick = async () => {
-      b.disabled = true;
-      try {
-        const res = await api.post('/store/rewards/claim', { code: b.dataset.claim });
-        State.me.mikCredit = res.mikCredit;
-        await loadCatalog();
-        paintRewards(body);
-      } catch (e) { toast(e.message, 'err'); b.disabled = false; }
-    }));
-  } catch (e) { body.innerHTML = `<div class="muted">${esc(e.message)}</div>`; }
 }
 
 function wireBuyAndEquip(body) {

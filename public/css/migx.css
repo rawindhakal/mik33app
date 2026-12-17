@@ -201,3 +201,5 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .emote-bs:active { background: rgba(100,116,139,.18); }
 /* The game folds away while the emoji panel is open and comes back when it closes. */
 .room-view.emote-open .room-gamepanel { display: none; }
+.sm-stats span:first-child { padding-left: 6px; }
+.sm-stats span .lm { margin: -10px 0 -10px -2px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }

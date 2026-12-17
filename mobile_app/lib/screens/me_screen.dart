@@ -12,14 +12,14 @@ import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
 import 'camera_screen.dart';
 import 'community_screens.dart';
+import 'rewards_screen.dart';
 import 'store_screen.dart';
 import 'tournament_screen.dart';
 
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
-void _storeScreen(BuildContext context, AppState app, int tab, String title) {
-  app.storeInitialTab = tab;
-  _push(context, Scaffold(appBar: AppBar(title: Text(title)), body: StoreScreen(app: app)));
+void _storeScreen(BuildContext context, AppState app, {bool maker = false}) {
+  _push(context, Scaffold(appBar: AppBar(title: Text(maker ? 'Avatar Maker' : 'Store')), body: StoreScreen(app: app, maker: maker)));
 }
 
 /// Opens the slide-in side bar. Works from any screen (Me, chat, tabs).
@@ -34,8 +34,9 @@ void openSideMenu(BuildContext context, AppState app) {
       _MenuItem('bell', 'Notifications', app.unreadAlerts > 0 ? '${app.unreadAlerts} unread' : '', () => _push(context, NotificationsV2Screen(app: app))),
     ]),
     ('Style', [
-      _MenuItem('palette', 'Avatar maker', '', () => _storeScreen(context, app, 0, 'Avatar Maker')),
-      _MenuItem('store', 'Store', 'Frames, emotes and rewards', () => _storeScreen(context, app, 3, 'Store & Rewards')),
+      _MenuItem('palette', 'Avatar maker', '', () => _storeScreen(context, app, maker: true)),
+      _MenuItem('gift', 'Daily rewards', 'Spin, streak & missions', () => _push(context, RewardsScreen(app: app))),
+      _MenuItem('store', 'Store', 'Frames, emotes and wardrobe', () => _storeScreen(context, app)),
     ]),
     ('App', [
       _MenuItem('settings', 'Settings', 'Appearance, privacy, MPIN, password', () => _push(context, SettingsV2Screen(app: app))),
@@ -694,7 +695,7 @@ class _SideMenuState extends State<_SideMenu> {
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(99)),
                                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  if (t.$1.startsWith('Level ')) ...[LevelMascot(level: u.level, size: 26), const SizedBox(width: 4)],
+                                  if (t.$1.startsWith('Level ')) ...[Transform.translate(offset: const Offset(-4, 0), child: LevelMascot(level: u.level, size: 46)), const SizedBox(width: 2)],
                                   Text(t.$1, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                                 ]),
                               ),

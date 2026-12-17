@@ -52,7 +52,8 @@ const menuSections = (u) => [
   ]],
   ['Style', [
     ['avatar_maker', 'palette', 'Avatar maker'],
-    ['market', 'store', 'Store', 'Frames, emotes and rewards'],
+    ['rewards', 'gift', 'Daily rewards', 'Spin, streak & missions'],
+    ['market', 'store', 'Store', 'Frames, emotes and gifts'],
   ]],
   ['App', [
     ['settings', 'settings', 'Settings', 'Appearance, privacy, MPIN, password'],
@@ -98,7 +99,7 @@ export function openSideMenu() {
           ${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}
           <span><b>${esc(u.displayName || u.username)}</b><small>@${esc(u.username)}</small></span>
         </button>
-        <div class="sm-stats"><span>${mascotHtml(p.level, 26)} Level ${p.level} · ${Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0)).toLocaleString('en-US')} XP to go</span><button type="button" class="sm-credit" data-go="wallet">${(u.mikCredit ?? 0).toLocaleString('en-US')} credits ›</button></div>
+        <div class="sm-stats"><span>${mascotHtml(p.level, 46)} Level ${p.level} · ${Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0)).toLocaleString('en-US')} XP to go</span><button type="button" class="sm-credit" data-go="wallet">${(u.mikCredit ?? 0).toLocaleString('en-US')} credits ›</button></div>
       </header>
       <label class="sm-search">${icon('search', 16)}<input type="search" data-sm-q placeholder="Search menu" autocomplete="off"/></label>
       <nav class="sm-nav">${sections}<p class="sm-empty hidden" data-sm-empty>Nothing matches that.</p></nav>

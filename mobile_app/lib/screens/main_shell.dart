@@ -5,6 +5,7 @@ import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/user_profile_sheet.dart';
 import 'chat_screen.dart';
+import 'rewards_screen.dart';
 import 'chats_screen.dart';
 import 'community_screens.dart';
 import 'friends_screen.dart';
@@ -60,6 +61,9 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _navSub = widget.app.navEvents.listen(_handleNotificationNav);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeShowSpinPopup(context, widget.app);
+    });
     _idleSub = widget.app.idleNotices.listen((n) {
       if (!mounted) return;
       showDialog<void>(

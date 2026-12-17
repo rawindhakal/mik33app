@@ -7,7 +7,6 @@ import { timeLeft } from './tournament.js';
 import { api } from '../api.js';
 import { State, openTab, openRoomTab } from '../app.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
-import { focusStoreRewardsTab } from './market.js';
 import { viewUser } from './usermodal.js';
 
 let container = null;
@@ -104,7 +103,7 @@ export async function renderHub(root) {
   const tagChip = $('#hm-tagchip', root);
   if (tagChip) tagChip.onclick = () => { feedTag = ''; renderHub(root); };
 
-  $('#hm-streak', root).onclick = () => { focusStoreRewardsTab(); openTab('market'); };
+  $('#hm-streak', root).onclick = () => { openTab('rewards'); };
   $('#hm-tour', root).onclick = () => openTab('tournament');
   $('#hm-lounge', root).onclick = () => openTab('lounge');
   renderStoryRail($('#hm-stories', root));

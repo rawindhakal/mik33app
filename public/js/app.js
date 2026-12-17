@@ -10,6 +10,7 @@ import { renderHome } from './views/home.js';
 import { renderRooms } from './views/rooms.js';
 import { renderChats } from './views/chats.js';
 import { renderMarket } from './views/market.js';
+import { renderRewards, maybeSpinPopup } from './views/rewards.js';
 import { renderLeaderboard } from './views/leaderboard.js';
 import { renderTournament } from './views/tournament.js';
 import { renderLounge } from './views/lounge.js';
@@ -189,6 +190,7 @@ async function onAuthed(user) {
     notifications: renderNotifications,
     notif_settings: renderNotifSettings,
     market: renderMarket,
+    rewards: renderRewards,
     nearby: renderNearby,
     leaderboard: renderLeaderboard,
     profile: renderProfile,
@@ -224,6 +226,7 @@ async function onAuthed(user) {
 
   // First sign-in: ask for gender + date of birth to complete the profile.
   if (!State.me.profileComplete) promptCompleteProfile();
+  maybeSpinPopup();
 }
 
 // --- Top Curved Shell Nav & Floating 4-Tab Pill Bar -------------------------
@@ -244,6 +247,7 @@ const TAB_META = {
   notifications: ['notifications', '🔔', 'Notifications', false],
   notif_settings: ['notif_settings', '⚙️', 'Notification Settings', false],
   market: ['market', '🛒', 'Store', false],
+  rewards: ['rewards', '🎁', 'Daily Rewards', false],
   nearby: ['nearby', '🌍', 'migWorld', false],
   leaderboard: ['leaderboard', '🏆', 'Leaderboards', false],
   profile: ['profile', '👤', 'Me', true],

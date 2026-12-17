@@ -101,6 +101,8 @@ class AppState extends ChangeNotifier {
   int storeInitialTab = 3; // Defaults to Daily Rewards tab when opening Store
   int? activeChatRoomId; // non-null when viewing an open room/DM tab
   Map<String, dynamic>? rewardsSummary;
+  /// The Lucky Spin popup is offered once per sign-in.
+  bool spinPopupChecked = false;
   List<int> recentRoomIds = [];
   bool isAppForeground = true;
   /// A newer build is available on the server (set by [checkForUpdate]); the shell shows a popup once per version.
@@ -700,6 +702,7 @@ class AppState extends ChangeNotifier {
       me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
     } catch (_) {}
     emailGate = false;
+    spinPopupChecked = false;
     notifyListeners();
     unawaited(_afterAuth());
   }
@@ -741,6 +744,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     _disconnectSocket();
+    spinPopupChecked = false;
     NotificationService.instance.stopBackgroundConnection();
     openChats.clear();
     activeChatRoomId = null;
