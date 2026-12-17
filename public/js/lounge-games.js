@@ -224,7 +224,7 @@ export async function mountReaction(root) {
 }
 
 // ───────────── Duels ─────────────
-const DUELS = { ttt: ['❌⭕', 'Tic-Tac-Toe'], c4: ['🔴🟡', 'Connect 4'], dice: ['🎲', 'Dice Duel'], rps: ['✊✋✌️', 'Rock Paper Scissors'], ludo: ['🎲♟️', 'Ludo'] };
+const DUELS = { ttt: ['❌⭕', 'Tic-Tac-Toe'], c4: ['🔴🟡', 'Connect 4'], dice: ['🎲', 'Dice Duel'], rps: ['✊✋✌️', 'Rock Paper Scissors'], ludo: ['🎲♟️', 'Ludo'], bagh: ['🐯🐐', 'Bagh-Chal'] };
 export function openChallenge(user) {
   modal(`⚔️ Challenge ${user.displayName || user.username}`, `<div class="lg-duel-pick">${Object.entries(DUELS).map(([k, [ic, n]], i) => `<label><input type="radio" name="dg" value="${k}" ${i ? '' : 'checked'}/><span>${ic}<small>${n}</small></span></label>`).join('')}</div>
     <label class="lg-bet">Stake <input type="number" min="0" step="50" value="0" data-st/> <small>migCredit (each)</small></label><div class="lg-msg" data-msg></div>
@@ -254,6 +254,34 @@ function ludoBoard(d) {
   const home = [0, 1].map((p) => L.pos[p].filter((x) => x === 56).length);
   return `<div class="lg-ludo" style="width:${S}px;height:${S}px">${cells.join('')}${col}<div class="lg-ludo-mid"><b>${home[0]}–${home[1]}</b><small>home</small></div>${toks}</div>`;
 }
+
+// Bagh-Chal board (5x5 points; diagonals only through even points).
+let baghSel = null;
+function baghBoard(d) {
+  const S = 280, P = S / 4, you = d.you, B = d.board, G = d.bagh;
+  let lines = '';
+  for (let i = 0; i < 5; i++) lines += `<line x1="0" y1="${i * P}" x2="${S}" y2="${i * P}"/><line x1="${i * P}" y1="0" x2="${i * P}" y2="${S}"/>`;
+  lines += `<line x1="0" y1="0" x2="${S}" y2="${S}"/><line x1="${S}" y1="0" x2="0" y2="${S}"/><line x1="${S / 2}" y1="0" x2="${S}" y2="${S / 2}"/><line x1="${S}" y1="${S / 2}" x2="${S / 2}" y2="${S}"/><line x1="${S / 2}" y1="${S}" x2="0" y2="${S / 2}"/><line x1="0" y1="${S / 2}" x2="${S / 2}" y2="0"/>`;
+  const myTurn = d.status === 'live' && d.turn === you;
+  const pts = B.map((v, i) => {
+    const x = (i % 5) * P, y = Math.floor(i / 5) * P;
+    const glyph = v === 'T' ? '🐯' : v === 'G' ? '🐐' : '';
+    const sel = baghSel === i;
+    return `<button class="bc-pt ${sel ? 'sel' : ''}" data-i="${i}" ${myTurn ? '' : 'disabled'} style="left:${x}px;top:${y}px">${glyph}</button>`;
+  }).join('');
+  return `<div class="lg-bagh" style="width:${S}px;height:${S}px"><svg width="${S}" height="${S}" stroke="currentColor" stroke-width="1.5" opacity=".5">${lines}</svg>${pts}</div>
+    <div class="lg-ludo-ctl"><span>${you === 0 ? '🐐 You are the goats' : '🐯 You are the tigers'}</span><span>🐐 left ${G.goatsLeft} · captured ${G.captured}/5</span></div>`;
+}
+function baghClick(d, i, send) {
+  if (d.you === 0) {
+    if (d.bagh.goatsLeft > 0) return send('duel:move', { move: `p${i}` });
+  }
+  if (baghSel === null) { if (d.board[i] === (d.you === 0 ? 'G' : 'T')) { baghSel = i; paintDuel(d); } return; }
+  const from = baghSel; baghSel = null;
+  if (from === i) return paintDuel(d);
+  send('duel:move', { move: `${from}-${i}` });
+  paintDuel(d);
+}
 let duelBox = null;
 const mark = (g, v) => (g === 'ttt' ? ['❌', '⭕'][v] : ['🔴', '🟡'][v]);
 function paintDuel(d) {
@@ -269,6 +297,7 @@ function paintDuel(d) {
   else if (d.game === 'c4') body = `<div class="lg-c4">${Array.from({ length: 7 }, (_, c) => `<button data-m="${c}" ${d.status === 'done' ? 'disabled' : ''}>▼</button>`).join('')}${d.board.map((v) => `<i>${v === null ? '' : mark('c4', v)}</i>`).join('')}</div>`;
   else if (d.game === 'dice') body = `<div class="lg-dice">${d.players.map((p, i) => `<div><b>${esc(p.name)}</b><span>${d.rolls[i] ? `🎲 ${d.rolls[i][0]} + ${d.rolls[i][1]} = ${d.rolls[i][0] + d.rolls[i][1]}` : '…'}</span></div>`).join('')}</div>${d.status === 'live' && !d.rolls[d.you] ? '<button class="btn-primary" data-m="roll">🎲 Roll</button>' : ''}`;
   else if (d.game === 'ludo') body = `${ludoBoard(d)}<div class="lg-ludo-ctl"><span>${d.you === 0 ? '🔵 You' : '🔴 You'} · ${d.ludo.die ? `🎲 ${d.ludo.die}` : ''} ${esc(d.ludo.note || '')}</span>${d.status === 'live' && d.turn === d.you && !d.ludo.die ? '<button class="btn-primary" data-m="roll">🎲 Roll</button>' : ''}</div>`;
+  else if (d.game === 'bagh') body = baghBoard(d);
   else if (d.game === 'rps') body = `<div class="lg-rps">${['rock', 'paper', 'scissors'].map((m) => `<button data-m="${m}" ${d.status !== 'live' || d.picks[d.you] ? 'disabled' : ''}>${{ rock: '✊', paper: '✋', scissors: '✌️' }[m]}</button>`).join('')}</div><p>${d.picks.map((p, i) => `${esc(d.players[i].name)}: ${p === 'locked' ? '🔒' : p ? { rock: '✊', paper: '✋', scissors: '✌️' }[p] : '…'}`).join(' · ')}</p>`;
   const turn = d.status === 'live' && d.turn !== null ? (d.turn === d.you ? '<small class="turn you">Your turn</small>' : `<small class="turn">${esc(opp.name)}’s turn</small>`) : '';
   duelBox.innerHTML = `<div class="lg-duel-card"><div class="lg-duel-top"><b>⚔️ ${esc(d.title)}</b><span>${esc(d.players[0].name)} vs ${esc(d.players[1].name)}${d.stake ? ` · ${fmt(d.stake)} each` : ''}</span>${d.status === 'live' ? '<button class="btn-ghost btn-sm" data-resign>Resign</button>' : ''}</div>${turn}${d.reason && d.status === 'live' ? `<small>${esc(d.reason)}</small>` : ''}${body}${foot}</div>`;
@@ -277,6 +306,7 @@ function paintDuel(d) {
   $('[data-no]', duelBox)?.addEventListener('click', () => send('duel:decline'));
   $('[data-resign]', duelBox)?.addEventListener('click', () => send('duel:resign'));
   $('[data-x]', duelBox)?.addEventListener('click', () => { duelBox.remove(); duelBox = null; });
+  $$('.bc-pt', duelBox).forEach((b) => (b.onclick = () => baghClick(d, Number(b.dataset.i), send)));
   $$('[data-m]', duelBox).forEach((b) => (b.onclick = () => send('duel:move', { move: d.game === 'dice' ? 0 : isNaN(b.dataset.m) ? b.dataset.m : Number(b.dataset.m) })));
 }
 export function initDuels(socket) {

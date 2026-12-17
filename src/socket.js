@@ -15,6 +15,7 @@ import { handleDiceCommand } from './dice.js';
 import { handleCricketCommand } from './cricket.js';
 import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames, flappyReport } from './games.js';
 import { handleRoomCommand } from './roomcmd.js';
+import { stampExpiry, entryFxOf } from './routes/extras.routes.js';
 import { handleFunCommand, onRoomChatMessage } from './funcmds.js';
 import { baccaratDeal, baccaratState } from './baccarat.js';
 import { isBaccaratTable } from './games-suite.js';
@@ -463,6 +464,7 @@ export function registerSocketHandlers(io) {
           onUserEnteredRoom({ roomId, roomName: room.name, isDm: false, username: socket.username });
         }
       }
+      if (!isDm && !already && !entersSilently(getUserById(socket.userId))) { const fx = entryFxOf(userId); if (fx) io.to(`room:${roomId}`).emit('room:entry', { roomId, userId, name: socket.username, fx }); }
       broadcastRoomCount(io, roomId, isPriv, true);
       if (room.slug === 'royale-battle' && !getRoomGameState(roomId)) bootContinuousGames();
       if (room.slug === 'big-game' && !getRoomGameState(roomId)) ensureBigGameRunning();
@@ -672,6 +674,7 @@ export function registerSocketHandlers(io) {
         .run(roomId, userId, content, repId, repUser, repText, photo);
       // Alerts and DM popups show words, not the sticker token.
       const preview = content.startsWith('[st:') ? '🎭 Sticker' : content || '📷 Photo';
+      try { stampExpiry(roomId, info.lastInsertRowid); } catch {}
       const hydrated = hydrateMessage(info.lastInsertRowid);
       if (hydrated && !isDm) {
         hydrated.syncSeq = nextSyncSeq();

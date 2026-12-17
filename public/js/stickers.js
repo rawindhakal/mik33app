@@ -10,9 +10,10 @@ export const stickerUrl = (id) => {
 };
 
 export function renderStickers(safeHtml) {
+  safeHtml = safeHtml.replace(/\[cs:(\d{1,9})\]/g, (_a, id) => `<img class="st-img" src="/api/extras/stickers/${id}/img" alt="Sticker" loading="lazy"/>`);
   return safeHtml.replace(TOKEN, (_all, pack, number) =>
     `<img class="st-img" src="/stickers/${pack}/${number}.webp" alt="Sticker" loading="lazy"/>`);
 }
 
 // For one-line previews: replies, banners and notifications.
-export const stickerText = (text) => emojiText(String(text || '').replace(TOKEN, '🎭 Sticker'));
+export const stickerText = (text) => emojiText(String(text || '').replace(/\[cs:\d+\]/g, '🎭 Sticker').replace(TOKEN, '🎭 Sticker'));

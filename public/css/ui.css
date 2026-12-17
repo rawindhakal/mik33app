@@ -719,3 +719,33 @@ body.embed #shell-header, body.embed #shell-pill-nav { display: none !important;
 @keyframes lgpulse { 50% { transform: scale(1.35); } }
 .lg-ludo-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; display: flex; flex-direction: column; color: var(--ui-ink); }
 .lg-ludo-ctl { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
+.lg-bagh { position: relative; margin: 14px auto; color: var(--ui-ink); }
+.lg-bagh svg { position: absolute; inset: 0; }
+.bc-pt { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid var(--ui-line, #94a3b8); background: var(--ui-card, #1e293b); font-size: 20px; padding: 0; line-height: 1; }
+.bc-pt.sel { border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,.4); }
+/* chat themes */
+body[data-chat-theme="sunset"] .mx-messages { background: linear-gradient(180deg, #4c1d95, #be185d 60%, #f97316) !important; }
+body[data-chat-theme="ocean"] .mx-messages { background: linear-gradient(180deg, #0c4a6e, #0e7490 70%, #14b8a6) !important; }
+body[data-chat-theme="forest"] .mx-messages { background: linear-gradient(180deg, #052e16, #166534 80%) !important; }
+body[data-chat-theme="neon"] .mx-messages { background: linear-gradient(180deg, #0f0524, #2e1065 60%, #0e7490) !important; }
+body[data-chat-theme="rose"] .mx-messages { background: linear-gradient(180deg, #4c0519, #be123c 85%) !important; }
+body[data-chat-theme="midnight"] .mx-messages { background: linear-gradient(180deg, #020617, #1e293b) !important; }
+body[data-chat-theme="gold"] .mx-messages { background: linear-gradient(180deg, #422006, #a16207 85%) !important; }
+body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg .msg-text { color: #fff; }
+.ct-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ct-sw { border: 1px solid var(--ui-line, #475569); background: transparent; color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.ct-sw.on { background: var(--ui-accent, #2563eb); color: #fff; border-color: transparent; }
+.msg-tr { font-size: 12px; opacity: .85; font-style: italic; margin-top: 2px; }
+/* particle effects */
+.fx-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 40; }
+.fx-layer span { position: absolute; top: -30px; animation: fxfall 2.4s ease-in forwards; }
+.fx-layer.rise span { top: auto; bottom: -30px; animation-name: fxrise; }
+@keyframes fxfall { to { transform: translateY(110vh) rotate(360deg); opacity: .2; } }
+@keyframes fxrise { to { transform: translateY(-110vh) rotate(-20deg); opacity: .1; } }
+.fx-banner { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 41; padding: 8px 16px; border-radius: 999px; font-weight: 800; color: #fff; background: linear-gradient(90deg, #7c3aed, #db2777); box-shadow: 0 6px 24px rgba(0,0,0,.4); animation: fxpop .4s ease-out; pointer-events: none; }
+.fx-banner.fx-fire { background: linear-gradient(90deg, #dc2626, #f59e0b); }
+.fx-banner.fx-royal { background: linear-gradient(90deg, #a16207, #fbbf24); }
+.fx-banner.fx-snow { background: linear-gradient(90deg, #0ea5e9, #67e8f9); }
+@keyframes fxpop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }
+.fx-flash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,255,255,.8), transparent 70%); pointer-events: none; z-index: 39; animation: fxflash .9s ease-out forwards; }
+@keyframes fxflash { to { opacity: 0; } }

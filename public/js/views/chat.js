@@ -11,6 +11,7 @@ import { icon } from '../icons.js';
 import { createGamePanelController } from '../room-game-ui.js';
 import { pickPhoto, isPhotoUrl } from '../photo.js';
 import { dmBanner } from '../banner.js';
+import { loadChatTheme, openChatTools, translateInto, playEntryFx, playGiftFx } from '../chat-extras.js';
 
 
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '😮'];
@@ -259,6 +260,7 @@ export function mountRoomView(root, room) {
               </div>
               <div class="mx-head-actions">
                 ${filterToggleHtml}
+                <button class="mx-ic-btn" data-tools-btn title="Chat tools" aria-label="Chat tools">🎨</button>
                 <button class="mx-ic-btn" data-gift-btn title="Send a gift" aria-label="Send a gift">${icon('gift', 19)}</button>
                 ${dm ? '' : `<button class="mx-ic-btn members-toggle" data-parts-toggle title="People in room">${icon('friends', 19)}</button>`}
                 <div class="flex" data-actions></div>
@@ -433,6 +435,8 @@ export function mountRoomView(root, room) {
   };
 
   // Gifts live in the room header, out of the message box.
+  loadChatTheme();
+  $('[data-tools-btn]', root)?.addEventListener('click', () => openChatTools(view));
   const giftBtn = $('[data-gift-btn]', root);
   if (giftBtn) giftBtn.onclick = () => openGiftModal(view);
   $('[data-photo-btn]', root).onclick = async () => {
@@ -779,6 +783,7 @@ function openMessageSheet(m, view) {
         <div class="mx-ms-list">
           ${!m.isDeleted ? '<button type="button" class="mx-ms-btn" data-ms-act="reply">↩️ Reply to this text</button>' : ''}
           ${!m.isDeleted ? '<button type="button" class="mx-ms-btn" data-ms-act="copy">Copy text</button>' : ''}
+          ${!m.isDeleted && m.content && !/^\[st:/.test(m.content) ? '<button type="button" class="mx-ms-btn" data-ms-act="translate">🌐 Translate</button>' : ''}
           ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="tag">Tag @${esc(author)}</button>` : ''}
           ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="profile">View @${esc(author)}</button>` : ''}
           ${canDelete ? '<button type="button" class="mx-ms-btn danger" data-ms-act="delete">Delete message</button>' : ''}
@@ -797,6 +802,7 @@ function openMessageSheet(m, view) {
     const act = b.dataset.msAct;
     close();
     if (act === 'reply') setReplyTo(view, m);
+    else if (act === 'translate') translateInto($(`.msg[data-id="${m.id}"]`, view.root), m);
     else if (act === 'copy') {
       try { await navigator.clipboard.writeText(m.content || ''); toast('Copied!', 'ok'); } catch {}
     } else if (act === 'tag') {
@@ -1111,6 +1117,11 @@ function appendMessage(view, m, isReplay = false) {
   if ($(`.msg[data-id="${m.id}"]`, box)) return;
   const isMine = m.userId === State.me.id;
   box.appendChild(messageNode(m));
+  if (m.isAction && !m.isDeleted) {
+    const gm = String(m.content || '').match(/\[gc:([0-9a-fA-F]{6})\|/);
+    const age = Date.now() - new Date(String(m.createdAt || '').replace(' ', 'T') + (String(m.createdAt || '').includes('Z') ? '' : 'Z')).getTime();
+    if (gm && age < 8000) playGiftFx(view, giftTierClass(gm[1]));
+  }
   if (view.room?.isDm) {
     view.typing.delete(m.userId);
     const tt = view.typingTimers?.get(m.userId);
@@ -1190,6 +1201,17 @@ export function chatSocketHandlers(socket) {
   socket.on('room:game:hand', ({ roomId, cards, seen }) => {
     const view = views.get(roomId);
     if (view) view.gamePanel?.setHand({ cards, seen });
+  });
+
+  socket.on('room:entry', (d) => { const v = views.get(d.roomId); if (v) playEntryFx(v, d); });
+  socket.on('room:disappear', ({ roomId, secs, by }) => {
+    const v = views.get(roomId);
+    if (!v) return;
+    const box = v.messagesEl;
+    const line = document.createElement('div');
+    line.className = 'sys-line';
+    line.textContent = secs ? `⏳ @${by} set messages to disappear after ${secs < 60 ? secs + 's' : secs < 3600 ? secs / 60 + ' min' : secs < 86400 ? secs / 3600 + ' hour' : '1 day'}` : `⏳ @${by} turned off disappearing messages`;
+    box?.appendChild(line);
   });
 
   socket.on('message:deleted', ({ id, roomId }) => {

@@ -7,7 +7,7 @@ import { pushAlert } from './alerts.js';
 import { recordGameStat } from './games-suite.js';
 import { onGameResult, addClanPoints, clanOf } from './engage.js';
 
-export const DUEL_GAMES = { ttt: 'Tic-Tac-Toe', c4: 'Connect 4', dice: 'Dice Duel', rps: 'Rock Paper Scissors', ludo: 'Ludo' };
+export const DUEL_GAMES = { ttt: 'Tic-Tac-Toe', c4: 'Connect 4', dice: 'Dice Duel', rps: 'Rock Paper Scissors', ludo: 'Ludo', bagh: 'Bagh-Chal' };
 const MAX_STAKE = 50_000;
 const INVITE_MS = 60_000;
 const MOVE_MS = 30_000;
@@ -27,6 +27,7 @@ function view(d, forId) {
     picks: d.game === 'rps' ? d.players.map((_, i) => (d.status === 'done' || i === you ? d.picks[i] : (d.picks[i] ? 'locked' : null))) : undefined,
     rolls: d.game === 'dice' ? d.rolls : undefined,
     ludo: d.game === 'ludo' && d.ludo ? { pos: d.ludo.pos, die: d.ludo.die, note: d.ludo.note, movable: d.ludo.die ? ludoMovable(d, d.turn) : [] } : undefined,
+    bagh: d.game === 'bagh' && d.bagh ? { goatsLeft: d.bagh.goatsLeft, captured: d.bagh.captured, phase: d.bagh.goatsLeft > 0 ? 'place' : 'move' } : undefined,
     winner: d.winner, reason: d.reason, payout: d.payout,
   };
 }
@@ -114,11 +115,62 @@ function ludoMove(d, idx, tok) {
   return { ok: true };
 }
 
+// Bagh-Chal (Nepal's national board game): 5x5 points. Player 0 = 20 goats (place, then slide), player 1 = 4 tigers.
+// Tigers win by capturing 5 goats (jumping over them); goats win by trapping every tiger.
+const BC = 5;
+const bcAdj = (i) => {
+  const r = Math.floor(i / BC), c = i % BC, out = [];
+  for (const [dr, dc] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const nr = r + dr, nc = c + dc; if (nr >= 0 && nr < BC && nc >= 0 && nc < BC) out.push([nr * BC + nc, dr, dc]); }
+  if ((r + c) % 2 === 0) for (const [dr, dc] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nr = r + dr, nc = c + dc; if (nr >= 0 && nr < BC && nc >= 0 && nc < BC) out.push([nr * BC + nc, dr, dc]); }
+  return out;
+};
+function bcJump(b, from) { // tiger captures available from a point: [{to, over}]
+  const r = Math.floor(from / BC), c = from % BC, res = [];
+  for (const [over, dr, dc] of bcAdj(from)) {
+    const nr = r + dr * 2, nc = c + dc * 2;
+    if (nr < 0 || nr >= BC || nc < 0 || nc >= BC || b[over] !== 'G') continue;
+    const to = nr * BC + nc;
+    if (b[to] === null && bcAdj(over).some(([x]) => x === to)) res.push({ to, over });
+  }
+  return res;
+}
+function bcTigerMoves(b, from) { return bcAdj(from).filter(([x]) => b[x] === null).map(([x]) => ({ to: x })).concat(bcJump(b, from)); }
+function bcTrapped(b) { return b.every((v, i) => v !== 'T' || bcTigerMoves(b, i).length === 0); }
+function baghMove(d, idx, mv) {
+  if (d.turn !== idx) return { error: 'Not your turn.' };
+  const B = d.board, G = d.bagh, m = String(mv);
+  if (idx === 0) {
+    if (G.goatsLeft > 0) {
+      const m2 = /^p(\d+)$/.exec(m); const cell = m2 ? Number(m2[1]) : -1;
+      if (!(cell >= 0 && cell < 25) || B[cell] !== null) return { error: 'Place a goat on an empty point.' };
+      B[cell] = 'G'; G.goatsLeft--;
+    } else {
+      const m2 = /^(\d+)-(\d+)$/.exec(m); if (!m2) return { error: 'Slide a goat to a neighbouring empty point.' };
+      const [f, t] = [Number(m2[1]), Number(m2[2])];
+      if (B[f] !== 'G' || B[t] !== null || !bcAdj(f).some(([x]) => x === t)) return { error: 'Illegal goat move.' };
+      B[f] = null; B[t] = 'G';
+    }
+    if (bcTrapped(B)) return finish(d, 0, 'All tigers trapped'), { ok: true };
+  } else {
+    const m2 = /^(\d+)-(\d+)$/.exec(m); if (!m2) return { error: 'Move a tiger.' };
+    const [f, t] = [Number(m2[1]), Number(m2[2])];
+    if (B[f] !== 'T') return { error: 'Pick one of your tigers.' };
+    const opt = bcTigerMoves(B, f).find((x) => x.to === t);
+    if (!opt) return { error: 'Illegal tiger move.' };
+    B[f] = null; B[t] = 'T';
+    if (opt.over !== undefined) { B[opt.over] = null; G.captured++; if (G.captured >= 5) return finish(d, 1, '5 goats captured'), { ok: true }; }
+  }
+  d.turn = 1 - idx;
+  push(d);
+  return { ok: true };
+}
+
 function start(d) {
   d.status = 'live'; d.turn = 0; d.deadline = Date.now() + MOVE_MS;
   if (d.game === 'ttt') d.board = Array(9).fill(null);
   if (d.game === 'c4') d.board = Array(C4_W * C4_H).fill(null);
   if (d.game === 'dice') { d.rolls = [null, null]; d.turn = null; }
+  if (d.game === 'bagh') { d.board = Array(25).fill(null); [0, 4, 20, 24].forEach((i) => (d.board[i] = 'T')); d.bagh = { goatsLeft: 20, captured: 0 }; }
   if (d.game === 'ludo') d.ludo = { pos: [[-1, -1, -1, -1], [-1, -1, -1, -1]], die: null, note: '' };
   if (d.game === 'rps') { d.picks = [null, null]; d.turn = null; }
   push(d);
@@ -151,6 +203,8 @@ function move(d, idx, mv) {
       const a = d.rolls[0][0] + d.rolls[0][1], b = d.rolls[1][0] + d.rolls[1][1];
       if (a === b) { d.rolls = [null, null]; d.reason = 'Tie — roll again!'; push(d); } else finish(d, a > b ? 0 : 1, `${Math.max(a, b)} beats ${Math.min(a, b)}`);
     } else push(d);
+  } else if (d.game === 'bagh') {
+    return baghMove(d, idx, mv);
   } else if (d.game === 'ludo') {
     return mv === 'roll' ? ludoRoll(d, idx) : ludoMove(d, idx, mv);
   } else if (d.game === 'rps') {

@@ -2,6 +2,7 @@
 import { $, $$, el, esc } from './ui.js';
 import { api } from './api.js';
 import { renderStickers, stickerToken, stickerUrl } from './stickers.js';
+import { stickerMaker } from './chat-extras.js';
 import { renderEmojis, emojiUrl, EMOJI_MOODS, EMOJI_PACKS } from './emojis.js';
 
 export const UNICODE_EMOJIS = [
@@ -306,6 +307,23 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
     }));
   }
 
+  async function paintMine(host, packs) {
+    let mine = [];
+    try { mine = (await api.get('/extras/stickers/mine')).stickers; } catch { /* empty */ }
+    host.innerHTML = `
+      <div class="st-packs"><button type="button" class="st-pack on" data-pack="__mine">⭐</button>${packs.map((p) => `<button type="button" class="st-pack" data-pack="${p.code}"><img src="${stickerUrl(p.items[0].id)}" alt="" loading="lazy"/></button>`).join('')}</div>
+      <div class="st-note"><b>My stickers</b> · tap to send, long-press to delete</div>
+      <div class="st-grid"><button type="button" class="st-cell" data-make title="Make a sticker" style="font-size:28px">➕</button>${mine.map((m) => `<button type="button" class="st-cell" data-cs="${m.id}"><img src="${m.url}" alt="Sticker" loading="lazy"/></button>`).join('')}</div>`;
+    $$('[data-pack]', host).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); stickerPack = b.dataset.pack; render(); }));
+    $('[data-make]', host).onclick = (e) => { e.stopPropagation(); stickerMaker(() => render()); };
+    $$('[data-cs]', host).forEach((b) => {
+      let t = null, fired = false;
+      b.onpointerdown = () => { fired = false; t = setTimeout(async () => { fired = true; if (confirm('Delete this sticker?')) { await api.del(`/extras/stickers/${b.dataset.cs}`); render(); } }, 700); };
+      b.onpointerup = b.onpointerleave = () => { if (t) clearTimeout(t); };
+      b.onclick = (e) => { e.stopPropagation(); if (fired) return; close(); onSticker(`[cs:${b.dataset.cs}]`); };
+    });
+  }
+
   function paintStickers(host) {
     if (!stickerPacks) {
       host.innerHTML = '<div class="st-note">Loading stickers…</div>';
@@ -318,10 +336,11 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
     }
     // Owned packs come first so they are one tap away.
     const packs = [...stickerPacks].sort((a, b) => ownedSet.has(b.code) - ownedSet.has(a.code));
+    if (stickerPack === '__mine') return paintMine(host, packs);
     const pack = packs.find((p) => p.code === stickerPack) || packs[0];
     const locked = !ownedSet.has(pack.code);
     host.innerHTML = `
-      <div class="st-packs">${packs.map((p) => `
+      <div class="st-packs"><button type="button" class="st-pack" data-pack="__mine" title="My stickers">⭐</button>${packs.map((p) => `
         <button type="button" class="st-pack ${p === pack ? 'on' : ''}" data-pack="${p.code}" title="${esc(p.name)}">
           <img src="${stickerUrl(p.items[0].id)}" alt="${esc(p.name)}" loading="lazy"/>${ownedSet.has(p.code) ? '' : '<i>🔒</i>'}
         </button>`).join('')}</div>

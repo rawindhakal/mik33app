@@ -1,3 +1,4 @@
+import { extrasRouter, sweepExpired } from './src/routes/extras.routes.js';
 import express from 'express';
 import { roleStyles } from './src/role-styles.js';
 import compression from 'compression';
@@ -52,6 +53,7 @@ app.use(compression({ threshold: 1024 }));
 app.use('/api/users/me/avatar-upload', express.json({ limit: '2.5mb' }));
 app.use('/api/admin/gifts/upload-image', express.json({ limit: '3mb' }));
 app.use('/api/uploads', express.json({ limit: '3mb' }));
+app.use('/api/extras/stickers', express.json({ limit: '3mb' }));
 app.use('/api/admin/role-styles', express.json({ limit: '1mb' }));
 app.use(express.json({ limit: '256kb' }));
 
@@ -100,6 +102,7 @@ app.use('/api/buzz', buzzRouter);
 app.use('/api/social', socialRouter);
 app.use('/api/community', communityRouter);
 app.use('/api/engage', engageRouter);
+app.use('/api/extras', extrasRouter);
 app.use('/api/brain', brainRouter);
 app.use('/api/funzone', funzoneRouter);
 app.use('/api/stories', storiesRouter);
@@ -187,6 +190,7 @@ hourlyJobs();
 setInterval(hourlyJobs, 3600 * 1000).unref();
 // The Lucky Draw closes on the minute, not on the hour.
 setInterval(() => { try { hourlyEngageJobs(); } catch {} }, 30 * 1000).unref();
+setInterval(() => { try { sweepExpired(); } catch {} }, 10 * 1000).unref();
 
 server.listen(config.port, () => {
   console.log(`\n  ⚡ mig33 running at http://localhost:${config.port}`);
