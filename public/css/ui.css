@@ -704,3 +704,18 @@ body.embed #shell-header, body.embed #shell-pill-nav { display: none !important;
 .lg-crash-ctl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
 .lg-crash-ctl .btn-primary { flex: 1 1 100%; padding: 12px; font-size: 16px; }
 .lg-crash-ctl .lg-bet input { width: 84px; }
+.lg-colgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+.lg-col { border: 2px solid var(--rc, #64748b); border-radius: 16px; padding: 12px; background: var(--ui-card); color: var(--ui-ink); display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
+.lg-col .ic { font-size: 40px; }
+.lg-col small { color: var(--ui-soft); }
+.lg-subtabs { margin-bottom: 4px; }
+.lg-ludo { position: relative; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle, rgba(148,163,184,.16), transparent 70%); }
+.lg-ludo .lc { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--ui-line, #cbd5e1); }
+.lg-ludo .lc.safe { background: #fbbf24; }
+.lg-ludo .lc.home.p0 { background: #60a5fa; } .lg-ludo .lc.home.p1 { background: #f87171; }
+.lg-ludo .lt { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); color: #fff; font-size: 11px; padding: 0; transition: left .25s, top .25s; }
+.lg-ludo .lt.p0 { background: #2563eb; } .lg-ludo .lt.p1 { background: #dc2626; }
+.lg-ludo .lt.can { cursor: pointer; animation: lgpulse .8s infinite; z-index: 2; }
+@keyframes lgpulse { 50% { transform: scale(1.35); } }
+.lg-ludo-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; display: flex; flex-direction: column; color: var(--ui-ink); }
+.lg-ludo-ctl { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }

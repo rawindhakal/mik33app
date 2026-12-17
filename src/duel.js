@@ -7,7 +7,7 @@ import { pushAlert } from './alerts.js';
 import { recordGameStat } from './games-suite.js';
 import { onGameResult, addClanPoints, clanOf } from './engage.js';
 
-export const DUEL_GAMES = { ttt: 'Tic-Tac-Toe', c4: 'Connect 4', dice: 'Dice Duel', rps: 'Rock Paper Scissors' };
+export const DUEL_GAMES = { ttt: 'Tic-Tac-Toe', c4: 'Connect 4', dice: 'Dice Duel', rps: 'Rock Paper Scissors', ludo: 'Ludo' };
 const MAX_STAKE = 50_000;
 const INVITE_MS = 60_000;
 const MOVE_MS = 30_000;
@@ -26,6 +26,7 @@ function view(d, forId) {
     // simultaneous games hide the opponent's move until both have played
     picks: d.game === 'rps' ? d.players.map((_, i) => (d.status === 'done' || i === you ? d.picks[i] : (d.picks[i] ? 'locked' : null))) : undefined,
     rolls: d.game === 'dice' ? d.rolls : undefined,
+    ludo: d.game === 'ludo' && d.ludo ? { pos: d.ludo.pos, die: d.ludo.die, note: d.ludo.note, movable: d.ludo.die ? ludoMovable(d, d.turn) : [] } : undefined,
     winner: d.winner, reason: d.reason, payout: d.payout,
   };
 }
@@ -73,11 +74,52 @@ function c4Winner(b) {
   return b.every((x) => x !== null) ? -1 : null;
 }
 
+// Ludo (2 players): 52-cell ring, each token walks 0..50 on the ring, then 51..55 up its home column, 56 = home.
+const LUDO_SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const ludoAbs = (p, pos) => (p * 26 + pos) % 52;
+function ludoMovable(d, p) {
+  const die = d.ludo.die;
+  if (!die) return [];
+  return d.ludo.pos[p].map((pos, i) => ((pos === -1 ? die === 6 : pos + die <= 56 && pos !== 56) ? i : -1)).filter((i) => i >= 0);
+}
+function ludoRoll(d, idx) {
+  if (d.turn !== idx) return { error: 'Not your turn.' };
+  if (d.ludo.die) return { error: 'Move a token first.' };
+  d.ludo.die = crypto.randomInt(1, 7);
+  d.ludo.note = '';
+  if (!ludoMovable(d, idx).length) { d.ludo.note = `${nameOf(d.players[idx])} rolled ${d.ludo.die} — no move`; d.ludo.die = null; d.turn = 1 - idx; }
+  push(d);
+  return { ok: true };
+}
+function ludoMove(d, idx, tok) {
+  if (d.turn !== idx || !d.ludo.die) return { error: 'Roll the die first.' };
+  tok = Number(tok);
+  if (!ludoMovable(d, idx).includes(tok)) return { error: 'That token cannot move.' };
+  const die = d.ludo.die, L = d.ludo;
+  const from = L.pos[idx][tok];
+  const to = from === -1 ? 0 : from + die;
+  L.pos[idx][tok] = to;
+  let bonus = die === 6, note = '';
+  if (to <= 50) {
+    const cell = ludoAbs(idx, to);
+    if (!LUDO_SAFE.has(cell)) {
+      L.pos[1 - idx].forEach((pp, i) => { if (pp >= 0 && pp <= 50 && ludoAbs(1 - idx, pp) === cell) { L.pos[1 - idx][i] = -1; bonus = true; note = `${nameOf(d.players[idx])} captured a token!`; } });
+    }
+  }
+  if (to === 56) { bonus = true; note = note || 'A token reached home!'; }
+  L.die = null; L.note = note;
+  if (L.pos[idx].every((x) => x === 56)) return finish(d, idx, 'All four tokens home'), { ok: true };
+  if (!bonus) d.turn = 1 - idx;
+  push(d);
+  return { ok: true };
+}
+
 function start(d) {
   d.status = 'live'; d.turn = 0; d.deadline = Date.now() + MOVE_MS;
   if (d.game === 'ttt') d.board = Array(9).fill(null);
   if (d.game === 'c4') d.board = Array(C4_W * C4_H).fill(null);
   if (d.game === 'dice') { d.rolls = [null, null]; d.turn = null; }
+  if (d.game === 'ludo') d.ludo = { pos: [[-1, -1, -1, -1], [-1, -1, -1, -1]], die: null, note: '' };
   if (d.game === 'rps') { d.picks = [null, null]; d.turn = null; }
   push(d);
 }
@@ -109,6 +151,8 @@ function move(d, idx, mv) {
       const a = d.rolls[0][0] + d.rolls[0][1], b = d.rolls[1][0] + d.rolls[1][1];
       if (a === b) { d.rolls = [null, null]; d.reason = 'Tie — roll again!'; push(d); } else finish(d, a > b ? 0 : 1, `${Math.max(a, b)} beats ${Math.min(a, b)}`);
     } else push(d);
+  } else if (d.game === 'ludo') {
+    return mv === 'roll' ? ludoRoll(d, idx) : ludoMove(d, idx, mv);
   } else if (d.game === 'rps') {
     if (!['rock', 'paper', 'scissors'].includes(mv)) return { error: 'Choose rock, paper or scissors.' };
     if (d.picks[idx]) return { error: 'You already chose.' };
@@ -125,11 +169,19 @@ function move(d, idx, mv) {
 
 export function registerDuelSocket(io, socket, userId, allow) {
   ioRef = io;
+  // A bug in one handler must never take the whole server down.
+  const on = (ev, fn) => socket.on(ev, (...args) => {
+    try { fn(...args); } catch (e) {
+      console.error('[lounge]', ev, e.message);
+      const ack = args[args.length - 1];
+      if (typeof ack === 'function') ack({ error: 'Something went wrong.' });
+    }
+  });
   const mine = () => duels.get(byUser.get(userId));
 
-  socket.on('duel:state', (_d, ack) => { const d = mine(); ack?.({ duel: d ? view(d, userId) : null }); });
+  on('duel:state', (_d, ack) => { const d = mine(); ack?.({ duel: d ? view(d, userId) : null }); });
 
-  socket.on('duel:challenge', ({ toUserId, game, stake } = {}, ack) => {
+  on('duel:challenge', ({ toUserId, game, stake } = {}, ack) => {
     if (!allow('duel', 6, 10000)) return ack?.({ error: 'Slow down.' });
     toUserId = Number(toUserId); stake = Math.floor(Number(stake) || 0);
     if (!DUEL_GAMES[game]) return ack?.({ error: 'Pick a game.' });
@@ -150,7 +202,7 @@ export function registerDuelSocket(io, socket, userId, allow) {
     pushAlert(toUserId, 'system', { message: `⚔️ ${nameOf(userId)} challenged you to ${DUEL_GAMES[game]}${stake ? ` for ${stake.toLocaleString()} migCredit` : ''}!` });
   });
 
-  socket.on('duel:accept', ({ id } = {}, ack) => {
+  on('duel:accept', ({ id } = {}, ack) => {
     const d = duels.get(id);
     if (!d || d.status !== 'invite' || d.players[1] !== userId) return ack?.({ error: 'That challenge has expired.' });
     if (d.stake > 0) {
@@ -159,7 +211,7 @@ export function registerDuelSocket(io, socket, userId, allow) {
     }
     start(d); ack?.({ ok: true });
   });
-  socket.on('duel:decline', ({ id } = {}, ack) => {
+  on('duel:decline', ({ id } = {}, ack) => {
     const d = duels.get(id);
     if (!d || d.status !== 'invite' || !d.players.includes(userId)) return ack?.({ error: 'Nothing to decline.' });
     if (d.stake > 0) addCredit(d.players[0], d.stake, 'duel refund');
@@ -167,13 +219,13 @@ export function registerDuelSocket(io, socket, userId, allow) {
     ioRef?.to(`user:${d.players[0]}`).emit('credit', { mikCredit: getCredit(d.players[0]) });
     push(d); cleanup(d); ack?.({ ok: true });
   });
-  socket.on('duel:move', ({ id, move: mv } = {}, ack) => {
+  on('duel:move', ({ id, move: mv } = {}, ack) => {
     const d = duels.get(id);
     const idx = d ? d.players.indexOf(userId) : -1;
     if (!d || idx < 0) return ack?.({ error: 'No such duel.' });
     ack?.(move(d, idx, mv));
   });
-  socket.on('duel:resign', ({ id } = {}, ack) => {
+  on('duel:resign', ({ id } = {}, ack) => {
     const d = duels.get(id);
     const idx = d ? d.players.indexOf(userId) : -1;
     if (!d || idx < 0 || d.status !== 'live') return ack?.({ error: 'No running duel.' });
@@ -201,4 +253,4 @@ export function duelSweep() {
     }
   }
 }
-setInterval(duelSweep, 3000).unref();
+setInterval(() => { try { duelSweep(); } catch (e) { console.error('[duel sweep]', e.message); } }, 3000).unref();

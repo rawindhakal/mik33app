@@ -224,13 +224,35 @@ export async function mountReaction(root) {
 }
 
 // ───────────── Duels ─────────────
-const DUELS = { ttt: ['❌⭕', 'Tic-Tac-Toe'], c4: ['🔴🟡', 'Connect 4'], dice: ['🎲', 'Dice Duel'], rps: ['✊✋✌️', 'Rock Paper Scissors'] };
+const DUELS = { ttt: ['❌⭕', 'Tic-Tac-Toe'], c4: ['🔴🟡', 'Connect 4'], dice: ['🎲', 'Dice Duel'], rps: ['✊✋✌️', 'Rock Paper Scissors'], ludo: ['🎲♟️', 'Ludo'] };
 export function openChallenge(user) {
   modal(`⚔️ Challenge ${user.displayName || user.username}`, `<div class="lg-duel-pick">${Object.entries(DUELS).map(([k, [ic, n]], i) => `<label><input type="radio" name="dg" value="${k}" ${i ? '' : 'checked'}/><span>${ic}<small>${n}</small></span></label>`).join('')}</div>
     <label class="lg-bet">Stake <input type="number" min="0" step="50" value="0" data-st/> <small>migCredit (each)</small></label><div class="lg-msg" data-msg></div>
     <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" data-send style="flex:1">Send challenge</button></div>`, (bg, close) => {
     $('[data-send]', bg).onclick = () => State.socket.emit('duel:challenge', { toUserId: user.id, game: $('input[name=dg]:checked', bg).value, stake: Number($('[data-st]', bg).value) || 0 }, (r) => { if (r?.error) msg(bg, r.error, true); else close?.(); });
   });
+}
+
+// Ludo board: 52 ring cells on a circle, each player's home column runs toward the centre.
+function ludoBoard(d) {
+  const L = d.ludo, S = 300, C = S / 2, R = 124, cells = [];
+  const ang = (i) => ((i / 52) * 360 - 90) * (Math.PI / 180);
+  const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+  for (let i = 0; i < 52; i++) cells.push(`<i class="lc ${SAFE.has(i) ? 'safe' : ''}" style="left:${C + R * Math.cos(ang(i))}px;top:${C + R * Math.sin(ang(i))}px"></i>`);
+  const pt = (p, pos, tk) => {
+    if (pos === -1) { const bx = p === 0 ? 46 : S - 46, by = p === 0 ? 46 : S - 46; return [bx + (tk % 2) * 22 - 11, by + Math.floor(tk / 2) * 22 - 11]; }
+    if (pos <= 50) { const a = ang((p * 26 + pos) % 52); return [C + R * Math.cos(a), C + R * Math.sin(a)]; }
+    const a = ang((p * 26 + 50) % 52), k = (pos - 50) / 6; // 51..56 toward the centre
+    return [C + R * (1 - k) * Math.cos(a), C + R * (1 - k) * Math.sin(a)];
+  };
+  const col = [0, 1].map((p) => { const a = ang((p * 26 + 50) % 52); return [1, 2, 3, 4, 5].map((k) => `<i class="lc home p${p}" style="left:${C + R * (1 - k / 6) * Math.cos(a)}px;top:${C + R * (1 - k / 6) * Math.sin(a)}px"></i>`).join(''); }).join('');
+  const toks = [0, 1].flatMap((p) => L.pos[p].map((pos, tk) => {
+    const [x, y] = pt(p, pos, tk);
+    const can = d.status === 'live' && d.turn === d.you && p === d.you && L.movable.includes(tk);
+    return `<button class="lt p${p} ${can ? 'can' : ''}" ${can ? `data-m="${tk}"` : 'disabled'} style="left:${x}px;top:${y}px">${pos === 56 ? '✓' : ''}</button>`;
+  })).join('');
+  const home = [0, 1].map((p) => L.pos[p].filter((x) => x === 56).length);
+  return `<div class="lg-ludo" style="width:${S}px;height:${S}px">${cells.join('')}${col}<div class="lg-ludo-mid"><b>${home[0]}–${home[1]}</b><small>home</small></div>${toks}</div>`;
 }
 let duelBox = null;
 const mark = (g, v) => (g === 'ttt' ? ['❌', '⭕'][v] : ['🔴', '🟡'][v]);
@@ -246,6 +268,7 @@ function paintDuel(d) {
   } else if (d.game === 'ttt') body = `<div class="lg-ttt">${d.board.map((c, i) => `<button data-m="${i}" ${c !== null || d.status === 'done' ? 'disabled' : ''}>${c === null ? '' : mark('ttt', c)}</button>`).join('')}</div>`;
   else if (d.game === 'c4') body = `<div class="lg-c4">${Array.from({ length: 7 }, (_, c) => `<button data-m="${c}" ${d.status === 'done' ? 'disabled' : ''}>▼</button>`).join('')}${d.board.map((v) => `<i>${v === null ? '' : mark('c4', v)}</i>`).join('')}</div>`;
   else if (d.game === 'dice') body = `<div class="lg-dice">${d.players.map((p, i) => `<div><b>${esc(p.name)}</b><span>${d.rolls[i] ? `🎲 ${d.rolls[i][0]} + ${d.rolls[i][1]} = ${d.rolls[i][0] + d.rolls[i][1]}` : '…'}</span></div>`).join('')}</div>${d.status === 'live' && !d.rolls[d.you] ? '<button class="btn-primary" data-m="roll">🎲 Roll</button>' : ''}`;
+  else if (d.game === 'ludo') body = `${ludoBoard(d)}<div class="lg-ludo-ctl"><span>${d.you === 0 ? '🔵 You' : '🔴 You'} · ${d.ludo.die ? `🎲 ${d.ludo.die}` : ''} ${esc(d.ludo.note || '')}</span>${d.status === 'live' && d.turn === d.you && !d.ludo.die ? '<button class="btn-primary" data-m="roll">🎲 Roll</button>' : ''}</div>`;
   else if (d.game === 'rps') body = `<div class="lg-rps">${['rock', 'paper', 'scissors'].map((m) => `<button data-m="${m}" ${d.status !== 'live' || d.picks[d.you] ? 'disabled' : ''}>${{ rock: '✊', paper: '✋', scissors: '✌️' }[m]}</button>`).join('')}</div><p>${d.picks.map((p, i) => `${esc(d.players[i].name)}: ${p === 'locked' ? '🔒' : p ? { rock: '✊', paper: '✋', scissors: '✌️' }[p] : '…'}`).join(' · ')}</p>`;
   const turn = d.status === 'live' && d.turn !== null ? (d.turn === d.you ? '<small class="turn you">Your turn</small>' : `<small class="turn">${esc(opp.name)}’s turn</small>`) : '';
   duelBox.innerHTML = `<div class="lg-duel-card"><div class="lg-duel-top"><b>⚔️ ${esc(d.title)}</b><span>${esc(d.players[0].name)} vs ${esc(d.players[1].name)}${d.stake ? ` · ${fmt(d.stake)} each` : ''}</span>${d.status === 'live' ? '<button class="btn-ghost btn-sm" data-resign>Resign</button>' : ''}</div>${turn}${d.reason && d.status === 'live' ? `<small>${esc(d.reason)}</small>` : ''}${body}${foot}</div>`;

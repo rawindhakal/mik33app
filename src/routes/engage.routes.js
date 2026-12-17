@@ -6,7 +6,7 @@ import { publicUser } from '../auth.js';
 import { grantAchievement } from '../leveling.js';
 import {
   passState, passBuyPremium, passClaim, achievementWall, drawState, drawBuy, referralState,
-  friendStreaks, challengeState, listConfessions, postConfession, heartConfession, reportConfession, askQuestion, createClan, joinClan, leaveClan, clanOf, clanCard, addPassXp, weekKeyPublic,
+  friendStreaks, seriesState, mintCollectible, myCollectibles, marketListings, listCollectible, buyCollectible, challengeState, listConfessions, postConfession, heartConfession, reportConfession, askQuestion, createClan, joinClan, leaveClan, clanOf, clanCard, addPassXp, weekKeyPublic,
 } from '../engage.js';
 
 export const engageRouter = Router();
@@ -157,4 +157,24 @@ engageRouter.post('/confessions/:id/report', authRequired, writeLimiter, (req, r
 engageRouter.delete('/confessions/:id', authRequired, writeLimiter, (req, res) => {
   db.prepare("UPDATE confessions SET status = 'removed' WHERE id = ? AND author_id = ?").run(Number(req.params.id), req.user.id);
   res.json({ ok: true });
+});
+
+// ── Collectibles & marketplace
+engageRouter.get('/collectibles/series', authRequired, (req, res) => res.json({ series: seriesState() }));
+engageRouter.post('/collectibles/mint', authRequired, writeLimiter, (req, res) => {
+  const r = mintCollectible(req.user.id, String(req.body?.series || ''));
+  if (r.error) return bad(res, r);
+  res.json(r);
+});
+engageRouter.get('/collectibles/user/:id', authRequired, (req, res) => res.json({ items: myCollectibles(Number(req.params.id), req.user.id).slice(0, 60) }));
+engageRouter.get('/collectibles/market', authRequired, (req, res) => res.json({ items: marketListings(req.user.id, { series: String(req.query.series || ''), sort: String(req.query.sort || 'cheap') }) }));
+engageRouter.post('/collectibles/:id/list', authRequired, writeLimiter, (req, res) => {
+  const r = listCollectible(req.user.id, Number(req.params.id), req.body?.price);
+  if (r.error) return bad(res, r);
+  res.json(r);
+});
+engageRouter.post('/collectibles/:id/buy', authRequired, writeLimiter, (req, res) => {
+  const r = buyCollectible(req.user.id, Number(req.params.id));
+  if (r.error) return bad(res, r);
+  res.json(r);
 });

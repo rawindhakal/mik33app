@@ -532,6 +532,93 @@ export function reportConfession(userId, id) {
   return { ok: true };
 }
 
+// ─────────────────────────── Collectibles & marketplace ───────────────────────────
+// Limited-edition items with serial numbers (#12/100). Mint them from the shop, trade them with other players.
+export const SERIES = [
+  { code: 'neon_cat', name: 'Neon Cat', icon: '🐱', rarity: 'Common', supply: 500, price: 1500 },
+  { code: 'momo_king', name: 'Momo King', icon: '🥟', rarity: 'Common', supply: 500, price: 1500 },
+  { code: 'himal_peak', name: 'Himal Peak', icon: '🏔️', rarity: 'Rare', supply: 200, price: 6000 },
+  { code: 'dragon_egg', name: 'Dragon Egg', icon: '🥚', rarity: 'Rare', supply: 200, price: 6000 },
+  { code: 'gold_crown', name: 'Gold Crown', icon: '👑', rarity: 'Epic', supply: 75, price: 25000 },
+  { code: 'galaxy_orb', name: 'Galaxy Orb', icon: '🔮', rarity: 'Epic', supply: 75, price: 25000 },
+  { code: 'phoenix', name: 'Phoenix', icon: '🔥', rarity: 'Legendary', supply: 20, price: 120000 },
+  { code: 'diamond_mig', name: 'Diamond mig', icon: '💎', rarity: 'Legendary', supply: 10, price: 250000 },
+];
+const SERIES_BY = Object.fromEntries(SERIES.map((x) => [x.code, x]));
+export const MARKET_FEE = 0.05;
+export const MARKET_MAX_PRICE = 50_000_000;
+db.exec(`
+CREATE TABLE IF NOT EXISTS collectibles (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  series     TEXT NOT NULL,
+  serial     INTEGER NOT NULL,
+  owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  list_price INTEGER DEFAULT 0,
+  minted_at  TEXT DEFAULT (datetime('now')),
+  UNIQUE (series, serial)
+);
+CREATE INDEX IF NOT EXISTS idx_collectibles_owner ON collectibles(owner_id);
+CREATE INDEX IF NOT EXISTS idx_collectibles_listed ON collectibles(list_price) WHERE list_price > 0;
+`);
+const shapeCollectible = (c, viewerId) => {
+  const sr = SERIES_BY[c.series];
+  const owner = c.owner_name !== undefined ? c.owner_name : db.prepare('SELECT display_name, username FROM users WHERE id = ?').get(c.owner_id);
+  return { id: c.id, series: c.series, name: sr?.name, icon: sr?.icon, rarity: sr?.rarity, serial: c.serial, supply: sr?.supply,
+    price: c.list_price || 0, listed: c.list_price > 0, mine: c.owner_id === viewerId, ownerId: c.owner_id,
+    owner: typeof owner === 'string' ? owner : (owner?.display_name || owner?.username || '') };
+};
+export function seriesState() {
+  return SERIES.map((x) => {
+    const minted = db.prepare('SELECT COUNT(*) c FROM collectibles WHERE series = ?').get(x.code).c;
+    const floor = db.prepare('SELECT MIN(list_price) p FROM collectibles WHERE series = ? AND list_price > 0').get(x.code).p || 0;
+    return { ...x, minted, left: x.supply - minted, floor };
+  });
+}
+export const mintCollectible = db.transaction((userId, code) => {
+  const sr = SERIES_BY[code];
+  if (!sr) return { error: 'Unknown series.' };
+  const minted = db.prepare('SELECT COUNT(*) c FROM collectibles WHERE series = ?').get(code).c;
+  if (minted >= sr.supply) return { error: 'Sold out — buy one from the marketplace.' };
+  if (getCredit(userId) < sr.price) return { error: 'Not enough migCredit.' };
+  addCredit(userId, -sr.price, `mint ${sr.name}`);
+  const info = db.prepare('INSERT INTO collectibles (series, serial, owner_id) VALUES (?, ?, ?)').run(code, minted + 1, userId);
+  addPassXp(userId, 8);
+  return { ok: true, id: info.lastInsertRowid, serial: minted + 1 };
+});
+export function myCollectibles(ownerId, viewerId) {
+  return db.prepare('SELECT * FROM collectibles WHERE owner_id = ? ORDER BY id DESC LIMIT 200').all(ownerId).map((c) => shapeCollectible(c, viewerId));
+}
+export function marketListings(viewerId, { series = '', sort = 'cheap' } = {}) {
+  const where = ['c.list_price > 0'];
+  const params = [];
+  if (SERIES_BY[series]) { where.push('c.series = ?'); params.push(series); }
+  const order = sort === 'new' ? 'c.id DESC' : sort === 'rare' ? 'c.serial ASC' : 'c.list_price ASC';
+  return db.prepare(`SELECT c.*, COALESCE(u.display_name, u.username) AS owner_name FROM collectibles c JOIN users u ON u.id = c.owner_id
+                     WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT 100`).all(...params).map((c) => shapeCollectible(c, viewerId));
+}
+export function listCollectible(userId, id, price) {
+  price = Math.floor(Number(price) || 0);
+  const c = db.prepare('SELECT * FROM collectibles WHERE id = ? AND owner_id = ?').get(id, userId);
+  if (!c) return { error: 'You do not own that item.' };
+  if (price < 0 || price > MARKET_MAX_PRICE) return { error: `Price must be 1–${MARKET_MAX_PRICE.toLocaleString()}.` };
+  db.prepare('UPDATE collectibles SET list_price = ? WHERE id = ?').run(price, id);
+  return { ok: true };
+}
+export const buyCollectible = db.transaction((userId, id) => {
+  const c = db.prepare('SELECT * FROM collectibles WHERE id = ?').get(id);
+  if (!c || c.list_price <= 0) return { error: 'This item is no longer for sale.' };
+  if (c.owner_id === userId) return { error: 'This is your own listing.' };
+  if (getCredit(userId) < c.list_price) return { error: 'Not enough migCredit.' };
+  const fee = Math.floor(c.list_price * MARKET_FEE);
+  const sr = SERIES_BY[c.series];
+  addCredit(userId, -c.list_price, `buy ${sr?.name} #${c.serial}`);
+  addCredit(c.owner_id, c.list_price - fee, `sold ${sr?.name} #${c.serial}`);
+  db.prepare('UPDATE collectibles SET owner_id = ?, list_price = 0 WHERE id = ?').run(userId, id);
+  const buyer = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
+  pushAlert(c.owner_id, 'system', { message: `🛒 @${buyer?.username} bought your ${sr?.icon} ${sr?.name} #${c.serial} for ${c.list_price.toLocaleString()} (you received ${(c.list_price - fee).toLocaleString()}).` });
+  return { ok: true };
+});
+
 export function hourlyEngageJobs() {
   try { settleChallenge(); } catch (e) { console.error('[challenge]', e.message); }
   try { runDrawIfDue(); } catch (e) { console.error('[draw]', e.message); }

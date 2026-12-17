@@ -49,7 +49,7 @@ function fly() {
   emitState();
   const crashMs = timeAt(R.crashAt);
   clearInterval(R.tick);
-  R.tick = setInterval(() => {
+  R.tick = setInterval(() => { try {
     const elapsed = Date.now() - R.startAt;
     // auto cash-outs
     for (const [uid, b] of R.bets) {
@@ -57,7 +57,7 @@ function fly() {
     }
     if (elapsed >= crashMs) return crash();
     ioRef?.to(ROOM).emit('crash:tick', { m: multAt(elapsed), t: elapsed });
-  }, 100);
+  } catch (e) { console.error('[crash tick]', e.message); } }, 100);
 }
 
 function crash() {
@@ -87,13 +87,21 @@ function settle(uid, m) {
 
 export function registerCrashSocket(io, socket, userId, allow) {
   ioRef = io;
-  socket.on('crash:join', (_d, ack) => {
+  // A bug in one handler must never take the whole server down.
+  const on = (ev, fn) => socket.on(ev, (...args) => {
+    try { fn(...args); } catch (e) {
+      console.error('[lounge]', ev, e.message);
+      const ack = args[args.length - 1];
+      if (typeof ack === 'function') ack({ error: 'Something went wrong.' });
+    }
+  });
+  on('crash:join', (_d, ack) => {
     socket.join(ROOM);
     if (R.phase === 'idle') openRound();
     ack?.({ ok: true, ...snapshot(), mikCredit: getCredit(userId), min: CRASH_MIN_BET, max: CRASH_MAX_BET });
   });
-  socket.on('crash:leave', () => socket.leave(ROOM));
-  socket.on('crash:bet', ({ bet, auto } = {}, ack) => {
+  on('crash:leave', () => socket.leave(ROOM));
+  on('crash:bet', ({ bet, auto } = {}, ack) => {
     if (!allow('crash', 8, 5000)) return ack?.({ error: 'Slow down.' });
     if (R.phase !== 'bet') return ack?.({ error: 'Betting is closed — wait for the next round.' });
     if (R.bets.has(userId)) return ack?.({ error: 'You already bet this round.' });
@@ -107,7 +115,7 @@ export function registerCrashSocket(io, socket, userId, allow) {
     ioRef?.to(ROOM).emit('crash:players', snapshot().players);
     ack?.({ ok: true, mikCredit: getCredit(userId) });
   });
-  socket.on('crash:cashout', (_d, ack) => {
+  on('crash:cashout', (_d, ack) => {
     if (R.phase !== 'fly') return ack?.({ error: 'Nothing to cash out.' });
     const b = R.bets.get(userId);
     if (!b || b.cashedAt) return ack?.({ error: 'No active bet.' });

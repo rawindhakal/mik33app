@@ -41,11 +41,11 @@ const bar = (title, back = true) => `<div class="ui-bar">${back ? '<button type=
 function paint() {
   if (!host?.isConnected) return;
   if (page === 'home') return paintHome();
-  host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels', challenge: 'Photo challenge', confess: 'Confessions' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true)}<div class="lg-body" data-body></div></div>`;
+  host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels', challenge: 'Photo challenge', confess: 'Confessions', market: 'Collectibles' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true)}<div class="lg-body" data-body></div></div>`;
   $('[data-back]', host).onclick = () => (page === 'home' ? leaveLounge() : go('home'));
   const body = $('[data-body]', host);
   if (MOUNT[page]) { const c = MOUNT[page](body); if (typeof c === 'function') cleanup = c; return; }
-  ({ pass: paintPass, draw: paintDraw, clans: paintClans, ach: paintAch, refer: paintRefer, streaks: paintStreaks, duels: paintDuels, challenge: paintChallenge, confess: paintConfess }[page] || (() => {}))(body);
+  ({ pass: paintPass, draw: paintDraw, clans: paintClans, ach: paintAch, refer: paintRefer, streaks: paintStreaks, duels: paintDuels, challenge: paintChallenge, confess: paintConfess, market: paintMarket }[page] || (() => {}))(body);
 }
 
 async function paintHome() {
@@ -54,7 +54,7 @@ async function paintHome() {
     <div class="v2-eyebrow-row"><span class="v2-eyebrow">GAMES</span></div>
     <div class="lg-games">${GAMES.map(([id, ic, n, d, tag]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small>${tag ? `<em class="${tag}">${tag}</em>` : ''}</button>`).join('')}</div>
     <div class="v2-eyebrow-row"><span class="v2-eyebrow">PROGRESS & SOCIAL</span></div>
-    <div class="lg-games">${[['pass', '🎟️', 'Season Pass', 'Monthly rewards'], ['draw', '🎰', 'Lucky Draw', 'Hourly jackpot'], ['clans', '🛡️', 'Clans', 'Team up & compete'], ['ach', '🏅', 'Achievements', 'Badge collection'], ['streaks', '🔥', 'Friend streaks', 'Chat daily'], ['refer', '🤝', 'Invite friends', 'Earn credits'], ['challenge', '📸', 'Photo challenge', 'Daily theme · win credits'], ['confess', '🤫', 'Confessions', 'Anonymous & kind']]
+    <div class="lg-games">${[['pass', '🎟️', 'Season Pass', 'Monthly rewards'], ['draw', '🎰', 'Lucky Draw', 'Hourly jackpot'], ['clans', '🛡️', 'Clans', 'Team up & compete'], ['ach', '🏅', 'Achievements', 'Badge collection'], ['streaks', '🔥', 'Friend streaks', 'Chat daily'], ['refer', '🤝', 'Invite friends', 'Earn credits'], ['challenge', '📸', 'Photo challenge', 'Daily theme · win credits'], ['confess', '🤫', 'Confessions', 'Anonymous & kind'], ['market', '🏷️', 'Collectibles', 'Mint, trade & collect']]
       .map(([id, ic, n, d]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div></div></div>`;
   $('[data-back]', host).onclick = () => leaveLounge();
   $$('[data-go]', host).forEach((b) => (b.onclick = () => go(b.dataset.go)));
@@ -216,4 +216,33 @@ async function paintConfess(body) {
     });
   };
   try { await draw(); } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Collectibles & marketplace
+let marketTab = 'mint';
+async function paintMarket(body) {
+  const RAR = { Common: '#64748b', Rare: '#2563eb', Epic: '#9333ea', Legendary: '#f59e0b' };
+  const tile = (c, actions = '') => `<div class="lg-col" style="--rc:${RAR[c.rarity] || '#64748b'}" data-cid="${c.id || ''}"><span class="ic">${c.icon}</span><b>${esc(c.name)}</b><small>${c.rarity}${c.serial ? ` · #${c.serial}/${c.supply}` : ''}</small>${actions}</div>`;
+  const draw = async () => {
+    body.innerHTML = `<div class="lg-ctl lg-subtabs">${[['mint', 'Mint'], ['market', 'Marketplace'], ['mine', 'My collection']].map(([k, l]) => `<button class="btn-${marketTab === k ? 'primary' : 'ghost'} btn-sm" data-t="${k}">${l}</button>`).join('')}</div><div data-pane></div><div class="lg-msg" data-msg></div>`;
+    $$('[data-t]', body).forEach((b) => (b.onclick = () => { marketTab = b.dataset.t; draw(); }));
+    const pane = $('[data-pane]', body), say = (t) => { const m = $('[data-msg]', body); m.className = 'lg-msg bad'; m.textContent = t; };
+    try {
+      if (marketTab === 'mint') {
+        const { series } = await api.get('/engage/collectibles/series');
+        pane.innerHTML = `<div class="v2-card muted">Limited editions — every item gets a serial number. Lower serials are rarer to find. Trade them on the marketplace (5% fee).</div><div class="lg-colgrid">${series.map((x) => tile({ ...x, id: '' }, `<small>${x.left}/${x.supply} left${x.floor ? ` · floor ${fmt(x.floor)}` : ''}</small><button class="btn-primary btn-sm" data-mint="${x.code}" ${x.left ? '' : 'disabled'}>${x.left ? `Mint · ${fmt(x.price)}` : 'Sold out'}</button>`)).join('')}</div>`;
+        $$('[data-mint]', pane).forEach((b) => (b.onclick = async () => { try { const r = await api.post('/engage/collectibles/mint', { series: b.dataset.mint }); State.me.mikCredit = (await api.get('/auth/me')).user.mikCredit; G.setBal(State.me.mikCredit); marketTab = 'mine'; draw(); } catch (e) { say(e.message); } }));
+      } else if (marketTab === 'market') {
+        const { items } = await api.get('/engage/collectibles/market');
+        pane.innerHTML = `<div class="lg-colgrid">${items.map((c) => tile(c, `<small>by ${esc(c.owner)}</small>${c.mine ? '<small>your listing</small>' : `<button class="btn-primary btn-sm" data-buy="${c.id}">Buy · ${fmt(c.price)}</button>`}`)).join('') || '<div class="v2-card v2-empty">Nothing is listed yet.</div>'}</div>`;
+        $$('[data-buy]', pane).forEach((b) => (b.onclick = async () => { try { await api.post(`/engage/collectibles/${b.dataset.buy}/buy`); State.me.mikCredit = (await api.get('/auth/me')).user.mikCredit; G.setBal(State.me.mikCredit); marketTab = 'mine'; draw(); } catch (e) { say(e.message); } }));
+      } else {
+        const { items } = await api.get(`/engage/collectibles/user/${State.me.id}`);
+        pane.innerHTML = `<div class="lg-colgrid">${items.map((c) => tile(c, c.listed ? `<small>Listed ${fmt(c.price)}</small><button class="btn-ghost btn-sm" data-unl="${c.id}">Unlist</button>` : `<button class="btn-ghost btn-sm" data-sell="${c.id}">Sell</button>`)).join('') || '<div class="v2-card v2-empty">Your collection is empty — mint something!</div>'}</div>`;
+        $$('[data-unl]', pane).forEach((b) => (b.onclick = async () => { await api.post(`/engage/collectibles/${b.dataset.unl}/list`, { price: 0 }); draw(); }));
+        $$('[data-sell]', pane).forEach((b) => (b.onclick = async () => { const v = prompt('Sell for how many migCredit?'); if (!v) return; try { await api.post(`/engage/collectibles/${b.dataset.sell}/list`, { price: Number(v) }); draw(); } catch (e) { say(e.message); } }));
+      }
+    } catch (e) { pane.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+  };
+  draw();
 }
