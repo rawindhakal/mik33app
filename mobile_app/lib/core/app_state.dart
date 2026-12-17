@@ -1,3 +1,4 @@
+import 'emoji_store.dart';
 import 'theme.dart';
 import 'fx.dart';
 import '../widgets/stickers.dart';
@@ -272,6 +273,8 @@ class AppState extends ChangeNotifier {
             ? ThemeMode.dark
             : ThemeMode.system;
     await api.init();
+    EmojiStore.I.addListener(notifyListeners);
+    unawaited(EmojiStore.I.load(api.baseUrl));
     api.onSessionReplaced = (reason) => _handleSessionKicked(reason);
     await NotificationService.instance.init(onNotificationTap: handleNotificationTap);
 

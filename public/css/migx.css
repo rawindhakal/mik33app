@@ -197,3 +197,7 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .emote-pop.dock .st-grid.mini { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 .emote-pop.dock .st-grid.mini .st-cell img { width: 30px; height: 30px; }
 :root[data-theme="dark"] .emote-pop.dock { background: #1d2433; border-top-color: #2a3347; }
+.emote-bs { flex: none; width: 38px; height: 38px; font-size: 18px; color: var(--nx-soft, #667085); border-radius: 10px; touch-action: none; }
+.emote-bs:active { background: rgba(100,116,139,.18); }
+/* The game folds away while the emoji panel is open and comes back when it closes. */
+.room-view.emote-open .room-gamepanel { display: none; }

@@ -3,7 +3,7 @@ import { $, $$, el, esc } from './ui.js';
 import { api } from './api.js';
 import { renderStickers, stickerToken, stickerUrl } from './stickers.js';
 import { stickerMaker } from './chat-extras.js';
-import { renderEmojis, emojiUrl, EMOJI_MOODS, EMOJI_PACKS } from './emojis.js';
+import { renderEmojis, emojiUrl, EMOJI_MOODS, EMOJI_PACKS, loadEmojiManifest } from './emojis.js';
 import { CLASSIC_PACKS } from './classic-emoji-index.js';
 import { classicUrl } from './emojis.js';
 
@@ -13,6 +13,8 @@ if (window.visualViewport) {
     if (kb > 150) window.__kbh = kb;
   });
 }
+
+loadEmojiManifest();
 
 export const UNICODE_EMOJIS = [
   '😀','😁','😂','🤣','😊','😇','🥰','😍','😘','😜','🤪','😎','🥳','🤩','🤔','🤭',
@@ -232,19 +234,19 @@ export function renderEmoticonsHtml(escapedHtml) {
   return out;
 }
 
-let lastTab = 'classic_packs';
+let lastTab = 'cp:cl';
 let lastEmojiPack = EMOJI_PACKS[0][0];
 
 // Popover emoticon & emoji picker anchored above the chat composer.
-export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null) {
-  if (document.querySelector('.emote-pop')) { document.querySelector('.emote-pop').remove(); return; }
+export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null, onBackspace = null) {
+  if (document.querySelector('.emote-pop')) { document.querySelector('.emote-pop').remove(); anchor.closest?.('.room-view')?.classList.remove('emote-open'); return; }
   const ownedSet = new Set(ownedPacks);
-  let activeTab = lastTab === 'stickers' && !onSticker ? 'classic_packs' : lastTab;
+  let activeTab = lastTab === 'stickers' && !onSticker ? 'cp:cl' : lastTab;
   let stickerPacks = null;
   let stickerPack = null;
 
   const pop = el(`<div class="emote-pop dock">
-    <div class="emote-head"><div class="emote-tabs" data-etabs></div><button type="button" class="emote-x" data-ex aria-label="Close emoticons">✕</button></div>
+    <div class="emote-head"><div class="emote-tabs" data-etabs></div><button type="button" class="emote-bs" data-bs aria-label="Backspace" title="Backspace">⌫</button><button type="button" class="emote-x" data-ex aria-label="Close emoticons">✕</button></div>
     <div class="emote-grid" data-egrid></div>
   </div>`);
   // Sits right under the message box, at the height of the phone keyboard (the last one seen).
@@ -253,8 +255,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
   if (wrap) { wrap.after(pop); document.activeElement?.blur?.(); } else { document.body.appendChild(pop); pop.classList.add('float'); }
 
   const tabs = [
-    { id: 'classic_packs', icon: `<img class="mx-emoji" src="${classicUrl('cl_smile')}" alt=""/>`, label: 'Classic' },
-    { id: 'migbot_pack', icon: `<img class="mx-emoji" src="${classicUrl('mb_sunny')}" alt=""/>`, label: 'mig bot' },
+    ...CLASSIC_PACKS.map(([id, name, keys]) => ({ id: `cp:${id}`, icon: `<img class="mx-emoji" src="${classicUrl(`${id}_${keys[Math.min(8, keys.length - 1)]}`)}" alt=""/>`, label: name })),
     { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mig33' },
     { id: 'unicode', icon: '😀', label: 'Emoji' },
     ...Object.entries(EMOTE_PACKS_DATA).map(([id, p]) => ({
@@ -275,13 +276,11 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       render();
     }));
 
-    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini' || activeTab === 'classic_packs' || activeTab === 'migbot_pack');
+    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini' || activeTab.startsWith('cp:'));
     if (activeTab === 'stickers') {
       paintStickers(gHost);
-    } else if (activeTab === 'classic_packs') {
-      paintClassic(gHost, 'cl');
-    } else if (activeTab === 'migbot_pack') {
-      paintClassic(gHost, 'mb');
+    } else if (activeTab.startsWith('cp:')) {
+      paintClassic(gHost, activeTab.slice(3));
     } else if (activeTab === 'mini') {
       paintEmojis(gHost);
     } else if (activeTab === 'unicode') {
@@ -302,7 +301,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
     $$('[data-ins]', gHost).forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
       b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-      const m = /^:(cl|mb)_([a-z]+):$/.exec(b.dataset.ins);
+      const m = /^:([a-z]{2})_([a-z]+):$/.exec(b.dataset.ins);
       if (m) {
         const rk = `mik33_recent_${m[1]}`;
         const r = JSON.parse(localStorage.getItem(rk) || '[]').filter((x) => x !== m[2]);
@@ -313,7 +312,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
   };
 
   function paintClassic(host, pid) {
-    const pack = CLASSIC_PACKS.find(([id]) => id === pid);
+    const pack = CLASSIC_PACKS.find(([id]) => id === pid) || CLASSIC_PACKS[0];
     const rk = `mik33_recent_${pid}`;
     const recent = JSON.parse(localStorage.getItem(rk) || '[]').slice(0, 8);
     const cell = (k) => `<button type="button" class="cl-cell" data-ins=":${pid}_${k}:" title=":${pid}_${k}:">
@@ -398,10 +397,19 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
   }
 
   render();
-  const close = () => { pop.remove(); document.removeEventListener('keydown', onEsc); };
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onEsc); anchor.closest?.('.room-view')?.classList.remove('emote-open'); };
   const onEsc = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onEsc);
   $('[data-ex]', pop).onclick = (e) => { e.stopPropagation(); close(); };
+  const bs = $('[data-bs]', pop);
+  if (!onBackspace) bs.remove();
+  else {
+    let t = null;
+    const stop = () => { clearTimeout(t); clearInterval(t); t = null; };
+    bs.onpointerdown = (e) => { e.preventDefault(); onBackspace(); t = setTimeout(() => { t = setInterval(onBackspace, 70); }, 380); };
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) bs.addEventListener(ev, stop);
+  }
+  anchor.closest?.('.room-view')?.classList.add('emote-open');
 
 
 }

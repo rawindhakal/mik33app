@@ -393,7 +393,7 @@ export function mountRoomView(root, room) {
     let sx = 0; let sy = 0; let tracking = false;
     root.addEventListener('touchstart', (e) => {
       if (e.touches.length !== 1) return;
-      if (e.target.closest('input, textarea, .rb-bets, .v2-hscroll, .tabbar')) return;
+      if (e.target.closest('input, textarea, .rb-bets, .v2-hscroll, .tabbar, .emote-pop')) return;
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
       tracking = true;
@@ -431,7 +431,19 @@ export function mountRoomView(root, room) {
       clearReply(view);
       view.pinnedToBottom = true;
       sendRaw(room.id, token, replyTo);
-    });
+    }, (() => {
+      // Backspace: removes a whole emoji token (or one character) before the cursor.
+      return () => {
+        const pos = input.selectionStart ?? input.value.length;
+        if (input.selectionEnd > pos) { input.setRangeText('', pos, input.selectionEnd, 'end'); return; }
+        const before = input.value.slice(0, pos);
+        const m = /:[a-z]{2}_[a-z]+: ?$/.exec(before);
+        const cut = m ? m.index : [...before].slice(0, -1).join('').length;
+        if (pos === 0) return;
+        input.value = before.slice(0, cut) + input.value.slice(pos);
+        input.setSelectionRange(cut, cut);
+      };
+    })());
   };
 
   // Gifts live in the room header, out of the message box.

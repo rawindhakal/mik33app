@@ -263,6 +263,29 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState(() => _emoteOpen = true);
   }
 
+  // Backspace for the panel: takes off a whole emoji token, or one character.
+  void _backspace() {
+    final text = _inputCtrl.text;
+    var sel = _inputCtrl.selection;
+    if (!sel.isValid) sel = TextSelection.collapsed(offset: text.length);
+    if (!sel.isCollapsed) {
+      _inputCtrl.value = TextEditingValue(
+        text: text.replaceRange(sel.start, sel.end, ''),
+        selection: TextSelection.collapsed(offset: sel.start),
+      );
+      return;
+    }
+    final pos = sel.start;
+    if (pos == 0) return;
+    final before = text.substring(0, pos);
+    final tok = RegExp(r':[a-z]{2}_[a-z]+: ?$').firstMatch(before);
+    final cut = tok?.start ?? before.characters.skipLast(1).string.length;
+    _inputCtrl.value = TextEditingValue(
+      text: text.substring(0, cut) + text.substring(pos),
+      selection: TextSelection.collapsed(offset: cut),
+    );
+  }
+
   Widget _emotePanel(MigPalette pal) {
     final h = _kbHeight > 150 ? _kbHeight : MediaQuery.of(context).size.height * 0.38;
     return Container(
@@ -276,6 +299,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           _inputFocus.requestFocus();
         },
         onSticker: (token) => _send(token),
+        onBackspace: _backspace,
         onPick: (e) {
           // Goes in where the cursor is, so it can sit between words.
           final text = _inputCtrl.text;
@@ -908,7 +932,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final keyboardOpen = View.of(context).viewInsets.bottom > 0;
     final kbNow = View.of(context).viewInsets.bottom / View.of(context).devicePixelRatio;
     if (kbNow > 150 && kbNow > _kbHeight) _kbHeight = kbNow;
-    final gameCollapsed = _gameCollapsed || keyboardOpen;
+    // The game folds away while the keyboard or the emoji panel is up, and comes back after.
+    final gameCollapsed = _gameCollapsed || keyboardOpen || _emoteOpen;
     final hasOpenGame = s.gameState != null && !gameCollapsed;
     final filterResultsOnly = !room.isDm && widget.app.gameChatFilter == 'results';
     final hideGaBot = !room.isDm && !widget.app.gaChatMsgs;

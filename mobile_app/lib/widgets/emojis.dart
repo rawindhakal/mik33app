@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/classic_emoji_index.dart';
+import '../core/emoji_store.dart';
 import '../core/emoji_index.dart';
 import '../core/theme.dart';
 
@@ -10,15 +10,32 @@ final emojiToken = RegExp(
 );
 
 final _classicTok = RegExp(r':([a-z]{2}_[a-z]+):');
-final Set<String> _classicIds = {
-  for (final (id, _, keys) in classicPacks)
-    for (final k in keys) '${id}_$k',
-};
 final _anyToken = RegExp('${emojiToken.pattern}|${_classicTok.pattern}');
-String emojiAsset(String id) => _classicIds.contains(id)
+String emojiAsset(String id) => EmojiStore.I.isBundled(id)
     ? 'assets/emojis/c/$id.png'
     : 'assets/emojis/$id.png';
-bool _isMatch(Match m) => m[1] != null || _classicIds.contains(m[3]);
+bool _isMatch(Match m) => m[1] != null || EmojiStore.I.ids.contains(m[3]);
+
+/// One emoji picture: from the app if it shipped with it, otherwise downloaded once from the server.
+class EmojiImg extends StatelessWidget {
+  final String id;
+  final double size;
+  const EmojiImg(this.id, {super.key, this.size = 22});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = EmojiStore.I;
+    if (store.isBundled(id) || !store.ids.contains(id)) {
+      return Image.asset(emojiAsset(id), width: size, height: size, semanticLabel: id, filterQuality: FilterQuality.medium);
+    }
+    return FutureBuilder(
+      future: store.bytes(id),
+      builder: (_, snap) => snap.data == null
+          ? SizedBox(width: size, height: size)
+          : Image.memory(snap.data!, width: size, height: size, semanticLabel: id, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+    );
+  }
+}
 
 /// For one-line previews: replies, banners and notifications.
 String emojiText(String text) =>
@@ -56,13 +73,7 @@ List<InlineSpan> _split(InlineSpan span, double size) {
     parts.add(
       WidgetSpan(
         alignment: PlaceholderAlignment.middle,
-        child: Image.asset(
-          emojiAsset(id),
-          width: size,
-          height: size,
-          semanticLabel: id,
-          filterQuality: FilterQuality.medium,
-        ),
+        child: EmojiImg(id, size: size),
       ),
     );
     last = m.end;
@@ -176,7 +187,7 @@ class _ClassicPickerState extends State<ClassicPicker> {
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
-    final keys = classicPacks.firstWhere((p) => p.$1 == widget.packId).$3;
+    final keys = EmojiStore.I.packs.firstWhere((p) => p.$1 == widget.packId, orElse: () => EmojiStore.I.packs.first).$3;
     final pid = widget.packId;
     Widget face(String k, double size) => TweenAnimationBuilder<double>(
       key: ValueKey('$k${_popped == k}'),
@@ -184,12 +195,7 @@ class _ClassicPickerState extends State<ClassicPicker> {
       duration: const Duration(milliseconds: 380),
       curve: Curves.elasticOut,
       builder: (_, v, child) => Transform.scale(scale: v, child: child),
-      child: Image.asset(
-        'assets/emojis/c/${pid}_$k.png',
-        width: size,
-        height: size,
-        filterQuality: FilterQuality.medium,
-      ),
+      child: EmojiImg('${pid}_$k', size: size),
     );
     return ListView(
       padding: const EdgeInsets.all(12),
