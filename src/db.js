@@ -455,6 +455,9 @@ db.exec('UPDATE room_members SET cleared_seq = 0 WHERE cleared_seq > 0');
 ensureColumn('stories', 'lat', 'lat REAL');
 ensureColumn('stories', 'lng', 'lng REAL');
 ensureColumn('stories', 'place', "place TEXT DEFAULT ''");
+ensureColumn('stories', 'video_url', "video_url TEXT DEFAULT ''");
+ensureColumn('stories', 'stickers', "stickers TEXT DEFAULT ''");
+ensureColumn('buzz_feed', 'video_url', "video_url TEXT DEFAULT ''");
 
 db.exec(`CREATE TABLE IF NOT EXISTS buzz_comments (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

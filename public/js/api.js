@@ -85,6 +85,17 @@ async function request(method, path, body, retried = false) {
   return data;
 }
 
+// Raw upload of a short video file; resolves to the stored URL.
+export async function uploadVideo(file) {
+  const headers = { 'Content-Type': file.type || 'video/mp4' };
+  if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
+  const res = await fetch('/api/extras/video', { method: 'POST', headers, body: file });
+  let data = {};
+  try { data = await res.json(); } catch { /* ignore */ }
+  if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+  return data.url;
+}
+
 export const api = {
   get: (p) => request('GET', p),
   post: (p, b) => request('POST', p, b),

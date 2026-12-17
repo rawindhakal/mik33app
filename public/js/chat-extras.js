@@ -133,7 +133,7 @@ export async function openChatTools(view) {
       <button class="ct-sw ${fxs.equipped ? '' : 'on'}" data-fx="none">None</button>
       ${fxs.fx.map((f) => `<button class="ct-sw ${fxs.equipped === f.code ? 'on' : ''}" data-fx="${f.code}">${f.icon} ${esc(f.name)}${f.owned ? '' : ` · ${f.price.toLocaleString()}`}</button>`).join('')}</div>
     <b style="display:block;margin-top:12px">🌐 Translate to</b><div class="ct-row">${[['en', 'English'], ['ne', 'नेपाली'], ['hi', 'हिन्दी']].map(([k, n]) => `<button class="ct-sw ${(localStorage.getItem('mik_tr_to') || 'en') === k ? 'on' : ''}" data-tr="${k}">${n}</button>`).join('')}</div>
-    <div class="lg-msg" data-msg></div>`, (bg) => {
+    <div class="lg-msg" data-msg></div><div class="lg-ctl" style="margin-top:12px"><button class="btn-primary" data-close>Done</button></div>`, (bg) => {
     const say = (t) => { const m = $('[data-msg]', bg); m.className = 'lg-msg bad'; m.textContent = t; };
     const mark = (sel, cur) => $$(sel, bg).forEach((b) => b.classList.toggle('on', b === cur));
     $$('[data-theme]', bg).forEach((b) => (b.onclick = async () => { try { await api.put('/extras/theme', { theme: b.dataset.theme }); applyChatTheme(b.dataset.theme); mark('[data-theme]', b); } catch (e) { say(e.message); } }));

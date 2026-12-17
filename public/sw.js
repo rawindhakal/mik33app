@@ -53,6 +53,8 @@ const SHELL = [
   '/js/views/funzone.js',
   '/js/views/lounge.js',
   '/js/lounge-games.js',
+  '/js/chat-extras.js',
+  '/js/video.js',
   '/js/profile-extras.js',
   '/js/views/market.js',
   '/js/views/leaderboard.js',

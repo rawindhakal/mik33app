@@ -1,4 +1,5 @@
 // Buzz: the mig33 social feed — posts, reactions, threaded comments, reposts, pins, edits, tips, reports.
+import { ownVideoUrl } from './videos.js';
 import { db } from './db.js';
 import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
@@ -99,6 +100,7 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
       myReaction: mine.get(row.id) || null,
       likedByMe: mine.has(row.id),
       imageUrl: images[0] || '',
+      videoUrl: row.video_url || '',
       images,
       audience: row.audience || 'public',
       comments: comments.get(row.id) || 0,
@@ -184,6 +186,7 @@ export function postBuzz({
   roomName = '',
   imageUrl = '',
   images = null,
+  videoUrl = '',
   audience = 'public',
   repostOf = null,
 }) {
@@ -225,6 +228,7 @@ export function postBuzz({
         repostOf || null,
         pics.length > 1 ? JSON.stringify(pics) : ''
       );
+    if (videoUrl) db.prepare('UPDATE buzz_feed SET video_url = ? WHERE id = ?').run(videoUrl, info.lastInsertRowid);
 
     // Keep the table bounded; pinned posts and the newest 5000 stay.
     if (info.lastInsertRowid % 50 === 0) {
@@ -247,13 +251,15 @@ export function createPost(user, body = {}) {
   const text = String(body.text || '').trim().slice(0, 220);
   const rawImages = Array.isArray(body.images) ? body.images : body.imageUrl ? [body.imageUrl] : [];
   const images = rawImages.map((u) => ownPhotoUrl(u, user.id)).filter(Boolean).slice(0, 4);
-  if (!images.length && text.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
+  const videoUrl = ownVideoUrl(body.videoUrl, user.id);
+  if (!images.length && !videoUrl && text.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
   const audience = AUDIENCES.includes(body.audience) ? body.audience : 'public';
   const item = postBuzz({
     kind: 'post',
     actor: user,
-    icon: images.length ? '📸' : '📣',
-    headline: images.length ? `@${user.username} shared ${images.length > 1 ? 'photos' : 'a photo'}` : `@${user.username} buzzed`,
+    icon: videoUrl ? '🎬' : images.length ? '📸' : '📣',
+    videoUrl,
+    headline: videoUrl ? `@${user.username} shared a video` : images.length ? `@${user.username} shared ${images.length > 1 ? 'photos' : 'a photo'}` : `@${user.username} buzzed`,
     detail: text,
     images,
     audience,

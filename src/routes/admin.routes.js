@@ -840,6 +840,29 @@ adminRouter.delete('/buzz/:id', authRequired, requirePerm('content.moderate'), (
 });
 
 // --- Reported posts & comments ------------------------------------------------
+// ── Game Lounge overview + confession moderation
+adminRouter.get('/lounge', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const n = (sql) => { try { return db.prepare(sql).get()?.c ?? 0; } catch { return 0; } };
+  res.json({
+    stats: {
+      clans: n('SELECT COUNT(*) c FROM clans'), referrals: n('SELECT COUNT(*) c FROM referrals'),
+      premiumPass: n("SELECT COUNT(*) c FROM pass_progress WHERE premium = 1"), luckyTickets: n('SELECT COUNT(*) c FROM lucky_tickets'),
+      confessions: n("SELECT COUNT(*) c FROM confessions WHERE status = 'ok'"), confessionsRemoved: n("SELECT COUNT(*) c FROM confessions WHERE status = 'removed'"),
+      collectiblesMinted: n('SELECT COUNT(*) c FROM collectibles'), collectiblesListed: n('SELECT COUNT(*) c FROM collectibles WHERE list_price > 0'),
+      customStickers: n('SELECT COUNT(*) c FROM custom_stickers'), videoPosts: n("SELECT COUNT(*) c FROM buzz_feed WHERE video_url != ''"),
+      duelGames: n("SELECT COALESCE(SUM(games),0) c FROM game_stats WHERE game LIKE 'duel_%'"), cityRooms: n("SELECT COUNT(*) c FROM rooms WHERE slug LIKE 'city-%'"),
+    },
+    confessions: db.prepare("SELECT c.id, c.text, c.hearts, c.status, c.created_at, u.username AS author, (SELECT COUNT(*) FROM confession_reports r WHERE r.confession_id = c.id) AS reports FROM confessions c LEFT JOIN users u ON u.id = c.author_id ORDER BY c.id DESC LIMIT 60").all(),
+    market: db.prepare("SELECT c.id, c.series, c.serial, c.list_price, u.username AS owner FROM collectibles c JOIN users u ON u.id = c.owner_id WHERE c.list_price > 0 ORDER BY c.list_price DESC LIMIT 30").all(),
+  });
+});
+adminRouter.post('/lounge/confessions/:id', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const st = req.body?.status === 'ok' ? 'ok' : 'removed';
+  db.prepare('UPDATE confessions SET status = ? WHERE id = ?').run(st, Number(req.params.id));
+  logAudit(req.user, `confession:${st}`, `#${req.params.id}`, '');
+  res.json({ ok: true });
+});
+
 adminRouter.get('/reports', authRequired, requirePerm('content.moderate'), (req, res) => {
   const status = ['open', 'removed', 'dismissed'].includes(req.query.status) ? req.query.status : 'open';
   res.json({ reports: listReports(status) });

@@ -54,6 +54,7 @@ app.use('/api/users/me/avatar-upload', express.json({ limit: '2.5mb' }));
 app.use('/api/admin/gifts/upload-image', express.json({ limit: '3mb' }));
 app.use('/api/uploads', express.json({ limit: '3mb' }));
 app.use('/api/extras/stickers', express.json({ limit: '3mb' }));
+app.use('/api/extras/video', express.raw({ type: () => true, limit: '10mb' }));
 app.use('/api/admin/role-styles', express.json({ limit: '1mb' }));
 app.use(express.json({ limit: '256kb' }));
 

@@ -97,7 +97,7 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 let PERMS = [];
 const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
 // Sections that need more than basic panel access.
-const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', reports: 'content.moderate', badges: 'settings.edit' };
+const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', reports: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
@@ -109,6 +109,7 @@ const TAB_META = {
   buzz:       { title: 'Social Feed',  sub: 'Buzz Posts & Official Announcements' },
   reports:    { title: 'Moderation',   sub: 'Reported Posts & Comments' },
   messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
+  lounge:     { title: 'Game Lounge',  sub: 'Clans, Collectibles, Confessions & Engagement Stats' },
   games:         { title: 'Games',        sub: 'All-Game Win Rates, Game Arena Control & Room Games' },
   gifts:      { title: 'Economy',      sub: 'Virtual Gifts Store Catalog' },
   rewards:    { title: 'Economy',      sub: 'Daily Rewards, Spins & Coin Drops' },
@@ -284,7 +285,7 @@ async function route() {
   $('#adm-page-title').textContent = meta.title;
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
-    overview, users, audience, rooms, bots, buzz, reports, messages, games, gifts, rewards,
+    overview, users, audience, rooms, bots, buzz, reports, lounge, messages, games, gifts, rewards,
     accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles, badges,
   };
   await (views[TAB] || overview)();
@@ -1083,6 +1084,28 @@ async function buzz(kind = 'all', q = '') {
     try { await api.del(`/admin/buzz/${b.dataset.bdel}`); toast('Deleted', 'ok'); buzz(kind, q); }
     catch (e) { toast(e.message, 'err'); }
   }));
+}
+
+async function lounge() {
+  const host = $('#adm-content');
+  host.innerHTML = '<div class="muted">Loading Lounge…</div>';
+  const d = await api.get('/admin/lounge');
+  const st = d.stats;
+  const tile = (n, l) => `<div class="card" style="min-width:130px"><div style="font-size:24px;font-weight:800">${Number(n).toLocaleString()}</div><div class="muted">${l}</div></div>`;
+  host.innerHTML = `
+    <div class="flex" style="flex-wrap:wrap;gap:10px;margin-bottom:14px">
+      ${tile(st.duelGames, 'Duel games played')}${tile(st.clans, 'Clans')}${tile(st.referrals, 'Referrals')}${tile(st.premiumPass, 'Premium passes')}${tile(st.luckyTickets, 'Lucky Draw tickets')}
+      ${tile(st.collectiblesMinted, 'Collectibles minted')}${tile(st.collectiblesListed, 'On the marketplace')}${tile(st.customStickers, 'Custom stickers')}${tile(st.videoPosts, 'Video posts')}${tile(st.cityRooms, 'City rooms')}
+      ${tile(st.confessions, 'Live confessions')}${tile(st.confessionsRemoved, 'Hidden confessions')}
+    </div>
+    <h3>Confessions (anonymous to users — authors visible to moderators only)</h3>
+    <div class="tbl-wrap"><table><thead><tr><th>Text</th><th>Author</th><th>❤️</th><th>Reports</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>${d.confessions.map((c) => `<tr><td style="max-width:420px">${esc(c.text)}</td><td>@${esc(c.author || '?')}</td><td>${c.hearts}</td><td>${c.reports}</td><td>${esc(c.status)}</td>
+      <td>${c.status === 'ok' ? `<button class="btn-danger btn-sm" data-cf="${c.id}" data-st="removed">Hide</button>` : `<button class="btn-ghost btn-sm" data-cf="${c.id}" data-st="ok">Restore</button>`}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No confessions yet.</td></tr>'}</tbody></table></div>
+    <h3 style="margin-top:18px">Marketplace listings</h3>
+    <div class="tbl-wrap"><table><thead><tr><th>Item</th><th>Owner</th><th>Price</th></tr></thead>
+    <tbody>${d.market.map((m) => `<tr><td>${esc(m.series)} #${m.serial}</td><td>@${esc(m.owner)}</td><td>${Number(m.list_price).toLocaleString()}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing listed.</td></tr>'}</tbody></table></div>`;
+  $$('[data-cf]', host).forEach((b) => (b.onclick = async () => { try { await api.post(`/admin/lounge/confessions/${b.dataset.cf}`, { status: b.dataset.st }); lounge(); } catch (e) { toast(e.message, 'err'); } }));
 }
 
 async function reports(status = 'open') {

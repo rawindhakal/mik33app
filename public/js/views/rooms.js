@@ -53,6 +53,7 @@ export async function renderRooms(root) {
           </button>`).join('')}
       </div>
 
+      <div id="rm-extra" class="rmx"></div>
       <div id="rm-body"><div class="v2-empty">Loading chatrooms…</div></div>
 
       <button class="v2-fab" id="rm-create-fab">＋ Create</button>
@@ -71,7 +72,31 @@ export async function renderRooms(root) {
   $('#rm-create-fab', root).onclick = createRoomDialog;
 
   bindEvents();
+  paintExtras(root);
   await loadDiscover();
+}
+
+// "Near you" city room + rooms picked from your habits, your friends and what is busy now.
+async function paintExtras(root) {
+  const host = $('#rm-extra', root);
+  if (!host) return;
+  const [city, recs] = await Promise.all([api.get('/extras/city-room').catch(() => null), api.get('/extras/recommended-rooms').catch(() => null)]);
+  if (!host.isConnected) return;
+  const open = (r) => { trackVisitedRoom(r.id); openRoomTab({ capacity: 100, ...r }); };
+  const cityHtml = city?.room
+    ? `<button class="rmx-city" data-city="${city.room.id}">📍 <b>${esc(city.city)}</b> city chat <small>${city.online || 0} online</small></button>`
+    : '<button class="rmx-city" data-pickcity>📍 Join your city\'s chat</button>';
+  const picks = recs?.rooms?.length
+    ? `<div><b>✨ Picked for you</b><div class="rmx-row">${recs.rooms.map((r) => `<button class="rmx-pick" data-pick="${r.id}"><span>${esc(r.icon || '💬')}</span><b>${esc(r.name)}</b><small>${r.online} online${r.why ? ` · ${esc(r.why)}` : ''}</small></button>`).join('')}</div></div>`
+    : '';
+  host.innerHTML = cityHtml + picks;
+  $('[data-city]', host)?.addEventListener('click', () => open({ ...city.room, icon: '📍' }));
+  $('[data-pickcity]', host)?.addEventListener('click', async () => {
+    const c = prompt('Which city are you in?');
+    if (!c) return;
+    try { const r = await api.get(`/extras/city-room?city=${encodeURIComponent(c)}`); if (r.room) open(r.room); } catch (e) { toast(e.message, 'err'); }
+  });
+  $$('[data-pick]', host).forEach((b) => (b.onclick = () => open(recs.rooms.find((r) => r.id === Number(b.dataset.pick)))));
 }
 
 async function loadDiscover() {

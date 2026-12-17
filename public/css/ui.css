@@ -749,3 +749,18 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 @keyframes fxpop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }
 .fx-flash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,255,255,.8), transparent 70%); pointer-events: none; z-index: 39; animation: fxflash .9s ease-out forwards; }
 @keyframes fxflash { to { opacity: 0; } }
+.bz-video { width: 100%; max-height: 420px; border-radius: 14px; background: #000; margin-top: 8px; }
+.bz-draft-it video { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
+.nx-viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.nx-stk { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; } .nx-stk input, .nx-stk select { padding: 8px; border-radius: 10px; border: 1px solid var(--ui-line, #475569); background: transparent; color: inherit; }
+.nx-stkcard { position: absolute; left: 12px; right: 12px; bottom: 80px; z-index: 5; background: rgba(15,23,42,.88); color: #fff; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.nx-stkcard input[type=text], .nx-stkcard [data-ans] { padding: 8px; border-radius: 10px; border: 0; }
+.nx-opts { display: flex; gap: 8px; } .nx-opts button { flex: 1; padding: 10px; border-radius: 12px; border: 0; font-weight: 700; background: #fff; color: #111; }
+.nx-bar { position: relative; background: rgba(255,255,255,.18); border-radius: 10px; height: 30px; overflow: hidden; } .nx-bar i { position: absolute; inset: 0 auto 0 0; background: #2563eb; } .nx-bar span { position: relative; line-height: 30px; padding-left: 10px; font-weight: 700; }
+.nx-emo { text-align: center; font-size: 28px; }
+.rmx { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.rmx-city { text-align: left; border: 0; border-radius: 14px; padding: 12px 14px; background: linear-gradient(90deg, #0ea5e9, #6366f1); color: #fff; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+.rmx-city small { margin-left: auto; opacity: .85; }
+.rmx-row { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0; }
+.rmx-pick { flex: 0 0 140px; text-align: left; border: 1px solid var(--ui-line, #334155); background: var(--ui-card, #1e293b); color: var(--ui-ink, #fff); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.rmx-pick span { font-size: 22px; } .rmx-pick small { color: var(--ui-soft, #94a3b8); }

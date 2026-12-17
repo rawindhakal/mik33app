@@ -1,5 +1,6 @@
 // Home Tab (1st primary pill tab) — Modern social feed + Shoutout Composer + Quick Access + Android Beta Download.
 import { pickPhoto, isPhotoUrl } from '../photo.js';
+import { pickVideo } from '../video.js';
 import { postCardHtml, bindPostCards } from '../buzz-card.js';
 import { renderStoryRail } from '../stories.js';
 import { timeLeft } from './tournament.js';
@@ -15,6 +16,7 @@ let feedItems = [];
 let bound = false;
 
 let draftPhotos = [];
+let draftVideo = '';
 let feedTag = '';
 
 export async function renderHub(root) {
@@ -40,6 +42,7 @@ export async function renderHub(root) {
         <div class="bz-draft hidden" id="hm-draft"></div>
         <div class="v2-comp-shortcuts">
           <button class="v2-comp-chip" id="hm-photo">Photo</button>
+          <button class="v2-comp-chip" id="hm-video">🎬 Video</button>
           <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this">
             <option value="public">🌍 Public</option><option value="followers">👥 Followers</option><option value="friends">🤝 Friends</option><option value="private">🔒 Only me</option>
           </select>
@@ -61,13 +64,14 @@ export async function renderHub(root) {
   const submitPost = async () => {
     const inp = $('#hm-post-in', root);
     const text = inp.value.trim();
-    if (!draftPhotos.length && text.length < 2) return toast('Write something or add a photo', 'err');
+    if (!draftPhotos.length && !draftVideo && text.length < 2) return toast('Write something or add a photo', 'err');
     const btn = $('#hm-post-btn', root);
     btn.disabled = true;
     try {
-      await api.post('/buzz', { text, images: draftPhotos, audience: $('#hm-audience', root).value });
+      await api.post('/buzz', { text, images: draftPhotos, videoUrl: draftVideo, audience: $('#hm-audience', root).value });
       inp.value = '';
       draftPhotos = [];
+      draftVideo = '';
       paintDraft();
       toast('Posted to mig33 Home!', 'ok');
       await loadFeed();
@@ -76,8 +80,9 @@ export async function renderHub(root) {
   };
   const paintDraft = () => {
     const box = $('#hm-draft', root);
-    box.classList.toggle('hidden', !draftPhotos.length);
-    box.innerHTML = draftPhotos.map((u, i) => `<span class="bz-draft-it"><img src="${esc(u)}" alt="Photo ${i + 1}"/><button type="button" data-rm="${i}" aria-label="Remove photo">✕</button></span>`).join('');
+    box.classList.toggle('hidden', !draftPhotos.length && !draftVideo);
+    box.innerHTML = (draftVideo ? `<span class="bz-draft-it"><video src="${esc(draftVideo)}" muted playsinline></video><button type="button" data-rmv aria-label="Remove video">✕</button></span>` : '') + draftPhotos.map((u, i) => `<span class="bz-draft-it"><img src="${esc(u)}" alt="Photo ${i + 1}"/><button type="button" data-rm="${i}" aria-label="Remove photo">✕</button></span>`).join('');
+    $('[data-rmv]', box)?.addEventListener('click', () => { draftVideo = ''; paintDraft(); });
     $$('[data-rm]', box).forEach((b) => (b.onclick = () => { draftPhotos.splice(Number(b.dataset.rm), 1); paintDraft(); }));
     $('#hm-photo', root).textContent = draftPhotos.length ? `Photo (${draftPhotos.length}/4)` : 'Photo';
   };
@@ -87,6 +92,7 @@ export async function renderHub(root) {
     const url = await pickPhoto();
     if (url) { draftPhotos.push(url); paintDraft(); }
   };
+  $('#hm-video', root).onclick = async () => { const u = await pickVideo(); if (u) { draftVideo = u; paintDraft(); } };
   $('#hm-post-btn', root).onclick = submitPost;
   $('#hm-post-in', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitPost(); } });
 

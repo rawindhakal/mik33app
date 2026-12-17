@@ -69,7 +69,7 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
         ${mine ? `<button type="button" class="bz-more" data-more="${it.id}" title="More" aria-label="More options">⋯</button>` : ''}
       </div>
       ${text ? `<div class="bz-text ${text.length > 160 ? 'long' : ''}" data-text>${linkify(text)}</div>` : ''}
-      ${isRepost ? embeddedHtml(it.original || { missing: true }) : photosHtml(it)}
+      ${isRepost ? embeddedHtml(it.original || { missing: true }) : (it.videoUrl ? `<video class="bz-video" src="${esc(it.videoUrl)}" controls playsinline preload="metadata" muted loop></video>` : '') + photosHtml(it)}
       <div class="bz-summary" data-rsum="${t.id}">${summaryHtml(t)}</div>
       <div class="v2-post-foot bz-foot">
         ${reactBtn}

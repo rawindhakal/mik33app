@@ -7,6 +7,7 @@ import { io, roomParticipants } from '../realtime.js';
 import { saveImage, ownPhotoUrl } from '../uploads.js';
 import { addCredit, getCredit } from '../leveling.js';
 import { canModerateRoom } from './rooms.routes.js';
+import { saveVideo } from '../videos.js';
 
 export const extrasRouter = Router();
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -177,4 +178,13 @@ extrasRouter.get('/recommended-rooms', authRequired, (req, res) => {
     return { ...r, online: parts.length, friends, why: friends ? `${friends} friend${friends > 1 ? 's' : ''} here` : (mine.get(r.id) ? 'You chat here' : parts.length > 5 ? 'Busy right now' : ''), score };
   }).filter((r) => r.score > 0).sort((a, b) => b.score - a.score).slice(0, 6);
   res.json({ rooms: scored });
+});
+
+// ── Short video upload (raw body: video/mp4 or video/webm)
+extrasRouter.post('/video', authRequired, writeLimiter, (req, res) => {
+  const n = db.prepare("SELECT COUNT(*) c FROM buzz_feed WHERE actor_id = ? AND video_url != '' AND created_at > datetime('now','-1 day')").get(req.user.id).c;
+  if (n >= 10) return bad(res, 'You can post 10 videos a day.');
+  const r = saveVideo(req.user.id, req.body);
+  if (r.error) return bad(res, r.error);
+  res.json({ ok: true, url: r.url });
 });
