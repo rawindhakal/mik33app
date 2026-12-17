@@ -54,14 +54,7 @@ class EmojiPicker extends StatefulWidget {
 }
 
 class _EmojiPickerState extends State<EmojiPicker> {
-  static String _last = classicPacks.first.$1;
-
-  (String, String, List<String>)? get _classic {
-    for (final p in classicPacks) {
-      if (p.$1 == _last) return p;
-    }
-    return null;
-  }
+  static String _last = emojiPacks.first.$1;
 
   @override
   Widget build(BuildContext context) {
@@ -74,24 +67,6 @@ class _EmojiPickerState extends State<EmojiPicker> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             children: [
-              for (final (id, name, keys) in classicPacks)
-                Tooltip(
-                  message: name,
-                  child: GestureDetector(
-                    onTap: () => setState(() => _last = id),
-                    child: Container(
-                      width: 44,
-                      margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: id == _last ? pal.surfaceSoft : null,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: id == _last ? MigColors.brand : Colors.transparent),
-                      ),
-                      child: Image.asset('assets/emojis/c/${id}_${keys.first}.png'),
-                    ),
-                  ),
-                ),
               for (final (id, name) in emojiPacks)
                 Tooltip(
                   message: name,
@@ -118,14 +93,94 @@ class _EmojiPickerState extends State<EmojiPicker> {
             crossAxisCount: 5,
             padding: const EdgeInsets.all(10),
             children: [
-              for (final mood in _classic == null ? emojiMoods : _classic!.$3)
+              for (final mood in emojiMoods)
                 InkWell(
                   onTap: () => widget.onPick(':${_last}_$mood:'),
                   borderRadius: BorderRadius.circular(12),
-                  child: Center(child: Image.asset(_classic == null ? emojiAsset('${_last}_$mood') : 'assets/emojis/c/${_last}_$mood.png', width: 40, height: 40, filterQuality: FilterQuality.medium)),
+                  child: Center(child: Image.asset(emojiAsset('${_last}_$mood'), width: 40, height: 40, filterQuality: FilterQuality.medium)),
                 ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The classic pixel faces: big tappable tiles that bounce when you pick one, with a "Recent" row.
+class ClassicPicker extends StatefulWidget {
+  final ValueChanged<String> onPick;
+  const ClassicPicker({super.key, required this.onPick});
+
+  @override
+  State<ClassicPicker> createState() => _ClassicPickerState();
+}
+
+class _ClassicPickerState extends State<ClassicPicker> {
+  static final List<String> _recent = [];
+  String? _popped;
+
+  void _tap(String k) {
+    setState(() {
+      _popped = null;
+      _recent.remove(k);
+      _recent.insert(0, k);
+      if (_recent.length > 8) _recent.removeLast();
+    });
+    Future.microtask(() => setState(() => _popped = k));
+    widget.onPick(':cl_$k:');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    final keys = classicPacks.first.$3;
+    Widget face(String k, double size) => TweenAnimationBuilder<double>(
+          key: ValueKey('$k${_popped == k}'),
+          tween: Tween(begin: _popped == k ? 1.6 : 1.0, end: 1.0),
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.elasticOut,
+          builder: (_, v, child) => Transform.scale(scale: v, child: child),
+          child: Image.asset('assets/emojis/c/cl_$k.png', width: size, height: size, filterQuality: FilterQuality.medium),
+        );
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        if (_recent.isNotEmpty) ...[
+          Text('Recent', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: pal.muted)),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 44,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final k in _recent)
+                GestureDetector(onTap: () => _tap(k), child: Padding(padding: const EdgeInsets.only(right: 10), child: face(k, 38))),
+            ]),
+          ),
+          const SizedBox(height: 10),
+        ],
+        GridView.count(
+          crossAxisCount: 4,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.95,
+          children: [
+            for (final k in keys)
+              Material(
+                color: pal.surfaceSoft,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _tap(k),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    face(k, 52),
+                    const SizedBox(height: 4),
+                    Text(k, style: TextStyle(fontSize: 11, color: pal.muted)),
+                  ]),
+                ),
+              ),
+          ],
         ),
       ],
     );

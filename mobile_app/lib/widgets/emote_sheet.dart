@@ -38,20 +38,21 @@ class EmoteSheet extends StatelessWidget {
           ),
         );
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: SizedBox(
-        height: 340,
+        height: MediaQuery.of(context).size.height - MediaQuery.of(context).padding.top - 8,
         child: Column(
           children: [
             Row(
               children: [
-                const Expanded(child: TabBar(isScrollable: true, tabs: [Tab(text: 'mig33'), Tab(text: 'Stickers'), Tab(text: 'Emoji'), Tab(text: 'Classic'), Tab(text: 'Shortcuts')])),
+                const Expanded(child: TabBar(isScrollable: true, tabs: [Tab(text: 'Classic'), Tab(text: 'mig33'), Tab(text: 'Stickers'), Tab(text: 'Emoji'), Tab(text: 'Faces'), Tab(text: 'Shortcuts')])),
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
               ],
             ),
             Expanded(
               child: TabBarView(
                 children: [
+                  ClassicPicker(onPick: onPick),
                   EmojiPicker(onPick: onPick),
                   StickerPicker(catalog: catalog, onSend: onSticker),
                   grid(_emoji),

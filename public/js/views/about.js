@@ -49,7 +49,7 @@ export function renderAbout(root) {
           </button>
         </div>
 
-        <div class="v2-about-foot">2026 mig33. All rights reserved.<br/><small>Emoji packs: Twemoji by Twitter, CC-BY 4.0.</small></div>
+        <div class="v2-about-foot">2026 mig33. All rights reserved.</div>
       </div>
     </div>
   `;

@@ -2158,7 +2158,7 @@ class AboutV2Screen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Center(child: Text(textAlign: TextAlign.center, '2026 mig33. All rights reserved.\nEmoji packs: Twemoji by Twitter, CC-BY 4.0.', style: TextStyle(fontSize: 12.5, color: pal.muted))),
+                Center(child: Text('2026 mig33. All rights reserved.', style: TextStyle(fontSize: 12.5, color: pal.muted))),
               ],
             ),
           ),

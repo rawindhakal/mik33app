@@ -16,7 +16,7 @@ export const UNICODE_EMOJIS = [
 // Pack definitions: code -> { label, icon, items: [{ code, glyph, pill?, color?, label }] }
 export const EMOTE_PACKS_DATA = {
   classic: {
-    label: 'Classic',
+    label: 'Faces',
     icon: '😎',
     items: [
       { code: '(happy)', glyph: '😊', label: 'Happy' },
@@ -227,26 +227,24 @@ export function renderEmoticonsHtml(escapedHtml) {
 
 let lastTab = 'classic_packs';
 let lastEmojiPack = EMOJI_PACKS[0][0];
-let lastClassicPack = CLASSIC_PACKS[0][0];
-let lastTab0 = null;
 
 // Popover emoticon & emoji picker anchored above the chat composer.
 export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null) {
   document.querySelector('.emote-pop')?.remove();
   const ownedSet = new Set(ownedPacks);
-  let activeTab = lastTab === 'stickers' && !onSticker ? 'classic' : lastTab;
+  let activeTab = lastTab === 'stickers' && !onSticker ? 'classic_packs' : lastTab;
   let stickerPacks = null;
   let stickerPack = null;
 
-  const pop = el(`<div class="emote-pop">
+  const pop = el(`<div class="emote-pop full">
     <div class="emote-head"><div class="emote-tabs" data-etabs></div><button type="button" class="emote-x" data-ex aria-label="Close emoticons">✕</button></div>
     <div class="emote-grid" data-egrid></div>
   </div>`);
   document.body.appendChild(pop);
 
   const tabs = [
+    { id: 'classic_packs', icon: `<img class="mx-emoji" src="${classicUrl('cl_smile')}" alt=""/>`, label: 'Classic' },
     ...(onSticker ? [{ id: 'stickers', icon: '🎭', label: 'Stickers' }] : []),
-    { id: 'classic_packs', icon: `<img class="mx-emoji" src="${classicUrl('ex_grin')}" alt=""/>`, label: 'Packs' },
     { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mig33' },
     { id: 'unicode', icon: '😀', label: 'Emoji' },
     ...Object.entries(EMOTE_PACKS_DATA).map(([id, p]) => ({
@@ -290,29 +288,23 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
 
     $$('[data-ins]', gHost).forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
+      b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+      const m = /^:cl_([a-z]+):$/.exec(b.dataset.ins);
+      if (m) {
+        const r = JSON.parse(localStorage.getItem('mik33_classic_recent') || '[]').filter((x) => x !== m[1]);
+        localStorage.setItem('mik33_classic_recent', JSON.stringify([m[1], ...r].slice(0, 8)));
+      }
       onPick(b.dataset.ins);
     }));
   };
 
   function paintClassic(host) {
-    const scrolled = host.querySelector('.st-packs')?.scrollLeft || 0;
-    const cur = CLASSIC_PACKS.find(([id]) => id === lastClassicPack) || CLASSIC_PACKS[0];
+    const recent = JSON.parse(localStorage.getItem('mik33_classic_recent') || '[]').slice(0, 8);
+    const cell = (k) => `<button type="button" class="cl-cell" data-ins=":cl_${k}:" title=":cl_${k}:">
+          <img src="${classicUrl(`cl_${k}`)}" alt="${k}" loading="lazy"/><small>${k}</small></button>`;
     host.innerHTML = `
-      <div class="st-packs">${CLASSIC_PACKS.map(([id, name, keys]) => `
-        <button type="button" class="st-pack ${id === cur[0] ? 'on' : ''}" data-cpack="${id}" title="${esc(name)}">
-          <img src="${classicUrl(`${id}_${keys[0]}`)}" alt="${esc(name)}" loading="lazy"/>
-        </button>`).join('')}</div>
-      <div class="st-note"><b>${esc(cur[1])}</b></div>
-      <div class="st-grid mini">${cur[2].map((k) => `
-        <button type="button" class="st-cell" data-ins=":${cur[0]}_${k}:" title="${k}">
-          <img src="${classicUrl(`${cur[0]}_${k}`)}" alt="${k}" loading="lazy"/>
-        </button>`).join('')}</div>`;
-    host.querySelector('.st-packs').scrollLeft = scrolled;
-    $$('[data-cpack]', host).forEach((b) => (b.onclick = (e) => {
-      e.stopPropagation();
-      lastClassicPack = b.dataset.cpack;
-      render();
-    }));
+      ${recent.length ? `<div class="cl-recent"><b>Recent</b>${recent.map((k) => `<button type="button" class="cl-mini" data-ins=":cl_${k}:"><img src="${classicUrl(`cl_${k}`)}" alt="${k}"/></button>`).join('')}</div>` : ''}
+      <div class="cl-grid">${CLASSIC_PACKS[0][2].map(cell).join('')}</div>`;
   }
 
   function paintEmojis(host) {
@@ -390,20 +382,10 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
   }
 
   render();
-  const close = () => { pop.remove(); document.removeEventListener('click', outside); };
+  const close = () => { pop.remove(); document.removeEventListener('keydown', onEsc); };
+  const onEsc = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onEsc);
   $('[data-ex]', pop).onclick = (e) => { e.stopPropagation(); close(); };
-  function outside(e) {
-    if (!pop.isConnected) return close();
-    // Typing in the message box keeps the picker open.
-    if (!pop.contains(e.target) && e.target !== anchor && !e.target.closest('input[data-input]')) close();
-  }
 
-  // Position neatly above the anchor button
-  const r = anchor.getBoundingClientRect();
-  const w = Math.min(350, window.innerWidth - 16);
-  pop.style.width = `${w}px`;
-  pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
-  pop.style.bottom = `${Math.max(12, window.innerHeight - r.top + 8)}px`;
 
-  setTimeout(() => document.addEventListener('click', outside), 0);
 }
