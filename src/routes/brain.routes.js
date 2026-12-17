@@ -97,7 +97,7 @@ brainRouter.post('/wordle/guess', authRequired, writeLimiter, (req, res) => {
 
 // ───────────── Trivia Blitz ─────────────
 // [question, [options], answerIndex, category]
-const QUIZ = [
+export const QUIZ = [
   ['What is the capital of Nepal?', ['Pokhara', 'Kathmandu', 'Lalitpur', 'Biratnagar'], 1, 'Nepal'],
   ['Which is the highest mountain in the world?', ['K2', 'Kangchenjunga', 'Everest', 'Lhotse'], 2, 'Nepal'],
   ['Birthplace of Lord Buddha is…', ['Lumbini', 'Janakpur', 'Bhaktapur', 'Gorkha'], 0, 'Nepal'],

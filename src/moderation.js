@@ -30,7 +30,7 @@ function normalize(t) {
     .trim();
 }
 
-function detectAbuse(content) {
+export function detectAbuse(content) {
   const norm = normalize(content);
   const tokens = norm.split(/\s+/);
   for (const tok of tokens) if (ABUSE_SET.has(tok)) return tok;

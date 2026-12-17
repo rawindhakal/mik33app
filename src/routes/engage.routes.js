@@ -6,7 +6,7 @@ import { publicUser } from '../auth.js';
 import { grantAchievement } from '../leveling.js';
 import {
   passState, passBuyPremium, passClaim, achievementWall, drawState, drawBuy, referralState,
-  friendStreaks, askQuestion, createClan, joinClan, leaveClan, clanOf, clanCard, addPassXp, weekKeyPublic,
+  friendStreaks, challengeState, listConfessions, postConfession, heartConfession, reportConfession, askQuestion, createClan, joinClan, leaveClan, clanOf, clanCard, addPassXp, weekKeyPublic,
 } from '../engage.js';
 
 export const engageRouter = Router();
@@ -136,4 +136,25 @@ engageRouter.post('/clans/leave', authRequired, writeLimiter, (req, res) => {
   const r = leaveClan(req.user.id);
   if (r.error) return bad(res, r);
   res.json(r);
+});
+
+// ── Photo challenge
+engageRouter.get('/challenge', authRequired, (req, res) => res.json(challengeState(req.user.id)));
+
+// ── Confessions (anonymous)
+engageRouter.get('/confessions', authRequired, (req, res) => res.json({ confessions: listConfessions(req.user.id) }));
+engageRouter.post('/confessions', authRequired, writeLimiter, (req, res) => {
+  const r = postConfession(req.user.id, req.body?.text);
+  if (r.error) return bad(res, r);
+  res.json(r);
+});
+engageRouter.post('/confessions/:id/heart', authRequired, writeLimiter, (req, res) => {
+  const r = heartConfession(req.user.id, Number(req.params.id));
+  if (r.error) return bad(res, r);
+  res.json(r);
+});
+engageRouter.post('/confessions/:id/report', authRequired, writeLimiter, (req, res) => res.json(reportConfession(req.user.id, Number(req.params.id))));
+engageRouter.delete('/confessions/:id', authRequired, writeLimiter, (req, res) => {
+  db.prepare("UPDATE confessions SET status = 'removed' WHERE id = ? AND author_id = ?").run(Number(req.params.id), req.user.id);
+  res.json({ ok: true });
 });

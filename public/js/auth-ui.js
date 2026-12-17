@@ -42,6 +42,8 @@ function field({ name, type = 'text', icon, ph, ac = '', extra = '', pw = false,
 }
 
 export function mountAuth({ onSession, showError }) {
+  // An invite link (?ref=CODE) is remembered until the person signs up.
+  try { const ref = new URLSearchParams(location.search).get('ref'); if (ref) localStorage.setItem('mik_ref', ref.slice(0, 16)); } catch {}
   const stage = $('#auth-stage');
   const errEl = $('#auth-error');
   const S = { view: 'login', step: 1, cfg: { emailVerification: false, requirePhone: true, minAge: 13, otpMinutes: 10 }, detected: null,
@@ -170,6 +172,8 @@ export function mountAuth({ onSession, showError }) {
         <label class="au-f"><span class="au-ic">📱</span><input name="phone" type="tel" inputmode="tel" placeholder="Phone number" autocomplete="tel-national" value="${esc(r.phone)}" maxlength="16"/></label></div>
       <label class="au-lbl">Gender <small>(optional)</small></label>
       <div class="au-chips">${[['male', '♂ Male'], ['female', '♀ Female'], ['other', '⚧ Other'], ['', 'Skip']].map(([v, l]) => `<button type="button" class="au-chip ${r.gender === v ? 'on' : ''}" data-g="${v}">${l}</button>`).join('')}</div>
+      <label class="au-lbl">Invite code <small>(optional — you both get bonus credits)</small></label>
+      <label class="au-f"><span class="au-ic">🤝</span><input name="ref" type="text" placeholder="Friend’s invite code" autocomplete="off" autocapitalize="characters" maxlength="16" value="${esc(r.ref || localStorage.getItem('mik_ref') || '')}"/></label>
       <p class="au-note">By creating an account you agree to the Terms of Use and Privacy Policy.</p>
       <div class="au-two"><button type="button" class="au-btn ghost" id="au-back"><span>← Back</span></button>${submitBtn(S.cfg.emailVerification ? 'Send code' : 'Create account')}</div>
     </form>`, dir);
@@ -190,7 +194,7 @@ export function mountAuth({ onSession, showError }) {
       if (S.cfg.requirePhone && !r.phone.replace(/\D/g, '')) return setErr('Enter your phone number');
       const btn = $('button[type=submit]', e.target); busy(btn, true, 'Please wait…');
       try {
-        const res = await api.post('/auth/register', { username: r.username, email: r.email, password: r.password, dob: r.dob, country: r.country, gender: r.gender, phoneCode: r.dial, phone: r.phone, remember: true, client: collectClientMeta() });
+        const res = await api.post('/auth/register', { username: r.username, email: r.email, password: r.password, dob: r.dob, country: r.country, gender: r.gender, phoneCode: r.dial, phone: r.phone, ref: ($('[name=ref]', stage)?.value || '').trim(), remember: true, client: collectClientMeta() });
         if (res.verify) { S.pendingEmail = res.email; S.step = 3; S.resendAt = Date.now() + (res.resendIn || 60) * 1000; renderReg(1); }
         else await welcome(res, true);
       } catch (err) { setErr(err.message); busy(btn, false, true); }

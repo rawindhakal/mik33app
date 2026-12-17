@@ -5,6 +5,7 @@ import { Tabs } from '../tabs.js';
 import { $, $$, esc, modal, avatarHtml } from '../ui.js';
 import * as G from '../lounge-games.js';
 import { viewUser } from './usermodal.js';
+import { postCardHtml, bindPostCards } from '../buzz-card.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
 const GAMES = [
@@ -40,11 +41,11 @@ const bar = (title, back = true) => `<div class="ui-bar">${back ? '<button type=
 function paint() {
   if (!host?.isConnected) return;
   if (page === 'home') return paintHome();
-  host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true)}<div class="lg-body" data-body></div></div>`;
+  host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels', challenge: 'Photo challenge', confess: 'Confessions' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true)}<div class="lg-body" data-body></div></div>`;
   $('[data-back]', host).onclick = () => (page === 'home' ? leaveLounge() : go('home'));
   const body = $('[data-body]', host);
   if (MOUNT[page]) { const c = MOUNT[page](body); if (typeof c === 'function') cleanup = c; return; }
-  ({ pass: paintPass, draw: paintDraw, clans: paintClans, ach: paintAch, refer: paintRefer, streaks: paintStreaks, duels: paintDuels }[page] || (() => {}))(body);
+  ({ pass: paintPass, draw: paintDraw, clans: paintClans, ach: paintAch, refer: paintRefer, streaks: paintStreaks, duels: paintDuels, challenge: paintChallenge, confess: paintConfess }[page] || (() => {}))(body);
 }
 
 async function paintHome() {
@@ -53,7 +54,7 @@ async function paintHome() {
     <div class="v2-eyebrow-row"><span class="v2-eyebrow">GAMES</span></div>
     <div class="lg-games">${GAMES.map(([id, ic, n, d, tag]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small>${tag ? `<em class="${tag}">${tag}</em>` : ''}</button>`).join('')}</div>
     <div class="v2-eyebrow-row"><span class="v2-eyebrow">PROGRESS & SOCIAL</span></div>
-    <div class="lg-games">${[['pass', '🎟️', 'Season Pass', 'Monthly rewards'], ['draw', '🎰', 'Lucky Draw', 'Hourly jackpot'], ['clans', '🛡️', 'Clans', 'Team up & compete'], ['ach', '🏅', 'Achievements', 'Badge collection'], ['streaks', '🔥', 'Friend streaks', 'Chat daily'], ['refer', '🤝', 'Invite friends', 'Earn credits']]
+    <div class="lg-games">${[['pass', '🎟️', 'Season Pass', 'Monthly rewards'], ['draw', '🎰', 'Lucky Draw', 'Hourly jackpot'], ['clans', '🛡️', 'Clans', 'Team up & compete'], ['ach', '🏅', 'Achievements', 'Badge collection'], ['streaks', '🔥', 'Friend streaks', 'Chat daily'], ['refer', '🤝', 'Invite friends', 'Earn credits'], ['challenge', '📸', 'Photo challenge', 'Daily theme · win credits'], ['confess', '🤫', 'Confessions', 'Anonymous & kind']]
       .map(([id, ic, n, d]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div></div></div>`;
   $('[data-back]', host).onclick = () => leaveLounge();
   $$('[data-go]', host).forEach((b) => (b.onclick = () => go(b.dataset.go)));
@@ -176,4 +177,43 @@ async function openClan(id, refresh) {
       $('[data-leave]', bg)?.addEventListener('click', async () => { try { await api.post('/engage/clans/leave'); close(); refresh(); } catch (e) { $('[data-msg]', bg).textContent = e.message; } });
     });
   } catch {}
+}
+
+// ── Photo challenge
+async function paintChallenge(body) {
+  body.innerHTML = '<div class="v2-empty">Loading…</div>';
+  try {
+    const c = await api.get('/engage/challenge');
+    body.innerHTML = `<div class="v2-card lg-hero"><small>Today’s theme</small><div class="lg-jack">#${esc(c.tag)}</div>
+      <p>Post a photo with <b>#${esc(c.tag)}</b>. The most-loved photo at midnight (UTC) wins <b>${fmt(c.prize)}</b> 💳.</p>
+      <button class="btn-primary" data-join>📸 Post my photo</button>
+      ${c.yesterday ? `<small>Yesterday’s winner: <b>${esc(c.yesterday.winner)}</b> (#${esc(c.yesterday.tag)}) · ${c.yesterday.reactions} reactions</small>` : ''}</div>
+      <div class="v2-eyebrow-row"><span class="v2-eyebrow">TODAY’S ENTRIES</span></div><div data-entries></div>`;
+    $('[data-join]', body).onclick = () => {
+      openTab('hub');
+      setTimeout(() => { const i = document.querySelector('#hm-post-in'); if (i) { i.value = `#${c.tag} `; i.focus(); } }, 400);
+    };
+    const host = $('[data-entries]', body);
+    host.innerHTML = c.items.map((it) => postCardHtml(it)).join('') || '<div class="v2-card v2-empty">No entries yet — be the first!</div>';
+    bindPostCards(host, c.items, { onChanged: () => paintChallenge(body), onDeleted: () => paintChallenge(body) });
+  } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
+}
+
+// ── Confessions
+async function paintConfess(body) {
+  const draw = async () => {
+    const { confessions } = await api.get('/engage/confessions');
+    body.innerHTML = `<div class="v2-card"><b>🤫 Say it anonymously</b><p class="muted">Nobody sees who wrote it. Be kind — abusive posts are blocked and 3 reports hide a post.</p>
+      <textarea class="lg-search" data-t rows="3" maxlength="400" placeholder="I have a confession…"></textarea><div class="lg-ctl"><button class="btn-primary" data-post>Post anonymously</button></div><div class="lg-msg" data-msg></div></div>
+      ${confessions.map((c) => `<div class="v2-card lg-conf" data-id="${c.id}"><p>${esc(c.text)}</p><div class="lg-ctl"><button class="btn-ghost btn-sm ${c.hearted ? 'on' : ''}" data-heart>${c.hearted ? '❤️' : '🤍'} ${c.hearts}</button>
+        ${c.mine ? '<button class="btn-ghost btn-sm" data-del>Delete</button>' : '<button class="btn-ghost btn-sm" data-rep>⚑ Report</button>'}<small class="muted">${esc(new Date(c.createdAt + 'Z').toLocaleString())}</small></div></div>`).join('') || '<div class="v2-card v2-empty">No confessions yet.</div>'}`;
+    $('[data-post]', body).onclick = async () => { try { await api.post('/engage/confessions', { text: $('[data-t]', body).value }); await draw(); } catch (e) { const m = $('[data-msg]', body); m.className = 'lg-msg bad'; m.textContent = e.message; } };
+    $$('[data-id]', body).forEach((el) => {
+      const id = el.dataset.id;
+      $('[data-heart]', el)?.addEventListener('click', async () => { try { const r = await api.post(`/engage/confessions/${id}/heart`); $('[data-heart]', el).textContent = `${r.hearted ? '❤️' : '🤍'} ${r.hearts}`; } catch {} });
+      $('[data-rep]', el)?.addEventListener('click', async () => { await api.post(`/engage/confessions/${id}/report`); el.remove(); });
+      $('[data-del]', el)?.addEventListener('click', async () => { await api.del(`/engage/confessions/${id}`); el.remove(); });
+    });
+  };
+  try { await draw(); } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
 }

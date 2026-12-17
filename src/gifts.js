@@ -267,6 +267,7 @@ function recordGift(sender, recipient, gift, code, message, roomId = null) {
 }
 
 // Direct programmatic gift send (used by in-room Gift Picker API).
+const giftCombos = new Map();
 export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, message = '' }) {
   const gift = GIFTS[String(code || '').toLowerCase()];
   if (!gift) return { error: 'Unknown gift' };
@@ -323,6 +324,15 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
 
   addCredit(sender.id, -gift.price, `gift ${gift.name} to ${recipient.username}`);
   recordGift(sender, recipient, gift, code, cleanMsg, roomId);
+  // Combo: the same gift to the same person again within 12 seconds keeps a counter going.
+  const comboKey = `${sender.id}:${recipient.id}:${gift.name}`;
+  const prevCombo = giftCombos.get(comboKey);
+  const combo = prevCombo && Date.now() - prevCombo.t < 12_000 ? prevCombo.n + 1 : 1;
+  giftCombos.set(comboKey, { n: combo, t: Date.now() });
+  if (giftCombos.size > 2000) for (const [k, v] of giftCombos) if (Date.now() - v.t > 12_000) giftCombos.delete(k);
+  if (roomId && combo >= 3) {
+    announce(roomId, sender.id, `🔥 COMBO x${combo}! ${sender.username} keeps the ${giftIconToken(gift.icon)} ${giftNameToken(gift)} coming for ${recipient.username}!`);
+  }
   if (roomId) {
     announce(roomId, sender.id, `🎁 ${sender.username} sent a ${giftIconToken(gift.icon)} ${giftNameToken(gift)} to ${recipient.username}!${cleanMsg ? ` 💬 "${cleanMsg}"` : ''}`);
     // Only the sender sees this receipt.

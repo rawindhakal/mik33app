@@ -15,6 +15,7 @@ import { handleDiceCommand } from './dice.js';
 import { handleCricketCommand } from './cricket.js';
 import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames, flappyReport } from './games.js';
 import { handleRoomCommand } from './roomcmd.js';
+import { handleFunCommand, onRoomChatMessage } from './funcmds.js';
 import { baccaratDeal, baccaratState } from './baccarat.js';
 import { isBaccaratTable } from './games-suite.js';
 import { botSay, botWhisper } from './bot.js';
@@ -627,7 +628,7 @@ export function registerSocketHandlers(io) {
           handleLowcardCommand({ roomId, user: u, text: content });
           return ack?.({ ok: true });
         }
-        if (!isDm && content.startsWith('/') && handleRoomCommand({ roomId, user: u, text: content })) return ack?.({ ok: true });
+        if (!isDm && content.startsWith('/') && (handleFunCommand({ roomId, user: u, text: content }) || handleRoomCommand({ roomId, user: u, text: content }))) return ack?.({ ok: true });
         if (content.startsWith('/') && handleEmote({ roomId, user: u, text: content })) return ack?.({ ok: true });
       }
 
@@ -686,6 +687,7 @@ export function registerSocketHandlers(io) {
       // Friendly Nepali/English community bot replies to greetings & chatter in public rooms
       if (!isDm && !room.is_private && u && !/^[/!]/.test(content)) {
         onRealUserMessage({ roomId, isDm: false, username: u.username, content });
+        try { onRoomChatMessage({ roomId, user: u, content }); } catch {}
       }
 
       // Game commands for the 5 active games (LowCard, Dice, Teen Patti, Game Arena, Cricket)

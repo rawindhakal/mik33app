@@ -39,6 +39,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _refCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
   final _otpFocus = FocusNode();
   DateTime? _dob;
@@ -70,7 +71,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    for (final c in [_loginCtrl, _userCtrl, _emailCtrl, _passCtrl, _phoneCtrl, _otpCtrl]) {
+    for (final c in [_loginCtrl, _userCtrl, _emailCtrl, _passCtrl, _phoneCtrl, _refCtrl, _otpCtrl]) {
       c.dispose();
     }
     _otpFocus.dispose();
@@ -215,6 +216,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
         'gender': _gender,
         'phoneCode': (_dialCountry ?? _country)!.dial,
         'phone': phone,
+        'ref': _refCtrl.text.trim(),
       });
       if (res['verify'] == true) {
         _pendingEmail = (res['email'] ?? _emailCtrl.text).toString();
@@ -709,6 +711,13 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
           ),
         ),
       ]),
+      const SizedBox(height: 14),
+      TextField(
+        controller: _refCtrl,
+        textCapitalization: TextCapitalization.characters,
+        inputFormatters: [LengthLimitingTextInputFormatter(16)],
+        decoration: _deco('Invite code (optional) — you both get bonus credits', Icons.handshake_rounded),
+      ),
       const SizedBox(height: 14),
       const Text('Gender (optional)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
       const SizedBox(height: 6),

@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import { db, getSetting, setSetting } from './db.js';
 import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
+import { detectAbuse } from './moderation.js';
+import { listBuzz } from './buzz.js';
 import { addCredit, getCredit, awardXp, grantAchievement, setXpHook, ACHIEVEMENT_CATALOG } from './leveling.js';
 
 function hasColumn(table, column) {
@@ -436,7 +438,102 @@ export function birthdaySweep() {
   }
 }
 
+
+// ─────────────────────────── Photo challenge ───────────────────────────
+const THEMES = ['NepalSunrise', 'MyCityNight', 'MomoTime', 'BlueSky', 'StreetLife', 'PetPower', 'Greenery', 'MyDesk', 'RainyDay', 'FestivalVibes',
+  'GoldenHour', 'Smile', 'HomeCooking', 'Reflections', 'MountainView', 'WeekendMood', 'Shadows', 'RedColour', 'Selfie', 'TravelDiaries',
+  'TeaTime', 'OldMemories', 'LocalMarket', 'Sunset', 'FlowerPower', 'Minimal', 'Friends', 'Skyline', 'Handmade', 'Throwback'];
+export const challengeTheme = (dayStr = today()) => {
+  const d = new Date(`${dayStr}T00:00:00Z`);
+  const n = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000);
+  return THEMES[n % THEMES.length];
+};
+const CHALLENGE_PRIZE = 5_000;
+export function challengeState(viewerId) {
+  const tag = challengeTheme();
+  const items = listBuzz({ filter: 'all', limit: 60, viewer: { id: viewerId }, tag })
+    .filter((it) => it.kind === 'post' && (it.createdAt || '').slice(0, 10) === today())
+    .map((it) => ({ ...it, score: it.likes || 0 }))
+    .sort((a, b) => b.score - a.score).slice(0, 30);
+  const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const win = getSetting(`challenge_winner_${y}`, '');
+  return { tag, prize: CHALLENGE_PRIZE, endsAt: Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1), items,
+    yesterday: win ? JSON.parse(win) : null };
+}
+export function settleChallenge() {
+  const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const key = `challenge_winner_${y}`;
+  if (getSetting(key, null) !== null) return;
+  const tag = challengeTheme(y);
+  const rows = db.prepare("SELECT id, actor_id, detail FROM buzz_feed WHERE kind = 'post' AND actor_id > 0 AND date(created_at) = ? AND detail LIKE ?").all(y, `%#${tag}%`);
+  let best = null;
+  for (const r of rows) {
+    if (!new RegExp(`#${tag}(?![\\p{L}\\p{N}_])`, 'iu').test(r.detail || '')) continue;
+    const n = db.prepare('SELECT COUNT(*) c FROM buzz_reactions WHERE buzz_id = ? AND user_id != ?').get(r.id, r.actor_id).c;
+    if (n >= 1 && (!best || n > best.n)) best = { ...r, n };
+  }
+  if (!best) { setSetting(key, JSON.stringify(null)); return; }
+  const u = db.prepare('SELECT username, display_name FROM users WHERE id = ?').get(best.actor_id);
+  addCredit(best.actor_id, CHALLENGE_PRIZE, 'photo challenge winner');
+  pushAlert(best.actor_id, 'system', { message: `📸 You won yesterday's #${tag} challenge! +${CHALLENGE_PRIZE.toLocaleString()} migCredit.` });
+  setSetting(key, JSON.stringify({ tag, winner: u?.display_name || u?.username, winnerId: best.actor_id, reactions: best.n }));
+}
+
+// ─────────────────────────── Confession room ───────────────────────────
+db.exec(`
+CREATE TABLE IF NOT EXISTS confessions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  author_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,   -- kept for moderation only, never sent to clients
+  text       TEXT NOT NULL,
+  hearts     INTEGER DEFAULT 0,
+  status     TEXT DEFAULT 'ok',                                   -- ok | removed
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS confession_hearts (
+  confession_id INTEGER NOT NULL REFERENCES confessions(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (confession_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS confession_reports (
+  confession_id INTEGER NOT NULL REFERENCES confessions(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (confession_id, user_id)
+);
+`);
+export function listConfessions(viewerId) {
+  const rows = db.prepare("SELECT * FROM confessions WHERE status = 'ok' ORDER BY id DESC LIMIT 60").all();
+  const mine = new Set(db.prepare('SELECT confession_id FROM confession_hearts WHERE user_id = ?').all(viewerId).map((r) => r.confession_id));
+  return rows.map((r) => ({ id: r.id, text: r.text, hearts: r.hearts, createdAt: r.created_at, hearted: mine.has(r.id), mine: r.author_id === viewerId }));
+}
+export function postConfession(userId, text) {
+  text = String(text || '').trim().replace(/\s+/g, ' ');
+  if (text.length < 10) return { error: 'Write at least 10 characters.' };
+  if (text.length > 400) return { error: 'Keep it under 400 characters.' };
+  if (detectAbuse(text)) return { error: 'Please keep confessions respectful — no abusive words.' };
+  if (/https?:\/\/|www\./i.test(text)) return { error: 'Links are not allowed in confessions.' };
+  const n = db.prepare("SELECT COUNT(*) c FROM confessions WHERE author_id = ? AND created_at > datetime('now','-1 day')").get(userId).c;
+  if (n >= 3) return { error: 'You can post 3 confessions a day.' };
+  const info = db.prepare('INSERT INTO confessions (author_id, text) VALUES (?, ?)').run(userId, text);
+  return { ok: true, id: info.lastInsertRowid };
+}
+export function heartConfession(userId, id) {
+  const c = db.prepare("SELECT id FROM confessions WHERE id = ? AND status = 'ok'").get(id);
+  if (!c) return { error: 'Not found' };
+  const del = db.prepare('DELETE FROM confession_hearts WHERE confession_id = ? AND user_id = ?').run(id, userId);
+  if (!del.changes) db.prepare('INSERT INTO confession_hearts (confession_id, user_id) VALUES (?, ?)').run(id, userId);
+  const hearts = db.prepare('SELECT COUNT(*) c FROM confession_hearts WHERE confession_id = ?').get(id).c;
+  db.prepare('UPDATE confessions SET hearts = ? WHERE id = ?').run(hearts, id);
+  return { ok: true, hearts, hearted: !del.changes };
+}
+export function reportConfession(userId, id) {
+  db.prepare('INSERT OR IGNORE INTO confession_reports (confession_id, user_id) VALUES (?, ?)').run(id, userId);
+  const n = db.prepare('SELECT COUNT(*) c FROM confession_reports WHERE confession_id = ?').get(id).c;
+  if (n >= 3) db.prepare("UPDATE confessions SET status = 'removed' WHERE id = ?").run(id); // three reports hide it until a moderator looks
+  return { ok: true };
+}
+
 export function hourlyEngageJobs() {
+  try { settleChallenge(); } catch (e) { console.error('[challenge]', e.message); }
   try { runDrawIfDue(); } catch (e) { console.error('[draw]', e.message); }
   try { birthdaySweep(); } catch (e) { console.error('[birthday]', e.message); }
 }

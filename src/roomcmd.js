@@ -23,6 +23,7 @@ const HELP =
   `*Help others:* /report @user <reason> — tells the admins\n` +
   `*Games:* /lowcard · /dice · /teenpatti · /gamearena · /cricket · !stop (or use the 🎮 button!)\n` +
   `*Gifts:* /gift @user <gift> · /g all <gift> · /gift list\n` +
+  `*Fun:* /rashifal <rashi> · /ask <kura> · /joke · /fact · /suggest · /tod · /poll Q | a | b · /vote n · /quiz · /wordchain\n` +
   `*Emotes:* /me /hug /wave /slap /flames /roll /8ball /sing /findmymatch /getmyluck …`;
 
 const ROLE_LABEL = { super_admin: 'Super Admin', platform_admin: 'Platform Admin', admin: 'Admin', staff: 'Staff', moderator: 'Moderator', user: 'Member' };
