@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.50 (build 50) — 2026-12-18
+
+Teen Patti table redesign (seats, turn banner, result banner, invite), new sidebar with level/XP/coins/status, leave-room confirm dialog, simple number cards, inline Live score, DM alignment, emoticons in notifications, Friends|Chats order
+
 ## v1.0.0-beta.49 (build 49) — 2026-12-18
 
 Candy Rush slot in the Game Lounge (7x7 cluster tumble, multiplier spots, free spins)

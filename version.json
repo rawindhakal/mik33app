@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.49",
-  "buildNumber": 49,
+  "version": "1.0.0-beta.50",
+  "buildNumber": 50,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-18T10:40:45.617Z",
-  "notes": "Candy Rush slot in the Game Lounge (7x7 cluster tumble, multiplier spots, free spins)",
-  "apkFilename": "mig33-v1.0.0-beta.49.apk",
-  "apkSize": 72719756,
-  "apkSha256": "ebf1f24864e0c81267ce4090a505cd60b283598134f3fd191b0e5c300a5a47a6"
+  "releasedAt": "2026-12-18T14:45:47.803Z",
+  "notes": "Teen Patti table redesign (seats, turn banner, result banner, invite), new sidebar with level/XP/coins/status, leave-room confirm dialog, simple number cards, inline Live score, DM alignment, emoticons in notifications, Friends|Chats order",
+  "apkFilename": "mig33-v1.0.0-beta.50.apk",
+  "apkSize": 72834652,
+  "apkSha256": "571ac433e9ac0e6f6bd9b9e4ded12b20fde479d9a38f0132fe85f14fbe33002e"
 }
