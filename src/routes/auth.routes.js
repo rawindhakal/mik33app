@@ -164,10 +164,30 @@ function createUser(d, passwordHash, emailVerified, req) {
 }
 
 // ---- Session issuing (access JWT + optional remember-me token) ---------------
+// Same phone signing in twice within moments (a double tap, a slow reply while the app was minimised,
+// a retried request) is NOT "another device": reuse that session so the first token keeps working.
+const SAME_DEVICE_WINDOW_S = 180;
+function recentSameDeviceSession(user, req) {
+  try {
+    const ip = extractClientIp(req);
+    const ua = String(req.headers['user-agent'] || '');
+    const row = db.prepare(
+      `SELECT session_id, ip, user_agent FROM user_login_history
+       WHERE user_id = ? AND is_active = 1 AND created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 1`
+    ).get(user.id, `-${SAME_DEVICE_WINDOW_S} seconds`);
+    if (!row || row.session_id !== user.active_session_id) return null;
+    if (row.ip !== ip || String(row.user_agent || '') !== ua) return null;
+    return row.session_id;
+  } catch { return null; }
+}
+
 function issueSession(user, req, { remember = false, isSignup = false, client = {} } = {}) {
-  const sessionId = crypto.randomBytes(16).toString('hex');
-  const dev = recordLoginTelemetry({ userId: user.id, sessionId, req, clientMeta: client, isSignup });
-  if (!isSignup) {
+  const reuse = !isSignup ? recentSameDeviceSession(user, req) : null;
+  const sessionId = reuse || crypto.randomBytes(16).toString('hex');
+  const dev = reuse
+    ? { deviceLabel: '', deviceType: '' }
+    : recordLoginTelemetry({ userId: user.id, sessionId, req, clientMeta: client, isSignup });
+  if (!isSignup && !reuse) {
     kickUserOtherSessions(user.id, sessionId, {
       reason: `Signed out: your account was logged in from another device (${dev.deviceLabel || dev.deviceType}).`,
       device: dev.deviceLabel || dev.deviceType,
