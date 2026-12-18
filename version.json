@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.46",
-  "buildNumber": 46,
+  "version": "1.0.0-beta.47",
+  "buildNumber": 47,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-18T07:03:04.514Z",
-  "notes": "Invite & earn (codes, auto-friend, credit), redesigned profile, favourites in Chats/Rooms, DND/Away/offline presence, no duplicate notifications, long posts with See more",
-  "apkFilename": "mig33-v1.0.0-beta.46.apk",
-  "apkSize": 72243800,
-  "apkSha256": "7b8f4bb4b621bab744fc70b9af760b14a0517263ed98956c926ae2b047f300ef"
+  "releasedAt": "2026-12-18T09:32:33.029Z",
+  "notes": "Official rooms only (managed by mig33), game BOT labels, gift receiver bonus, DM chat menu, tap-to-close keyboard/emoji, appoint moderators outside the room, mods in room info, invite and earn, new profile page",
+  "apkFilename": "mig33-v1.0.0-beta.47.apk",
+  "apkSize": 72244092,
+  "apkSha256": "f037a7710b44d90a4ac25c180933ac3d19004495e5048b6384373d5d5068856f"
 }

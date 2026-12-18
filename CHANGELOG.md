@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.47 (build 47) — 2026-12-18
+
+Official rooms only (managed by mig33), game BOT labels, gift receiver bonus, DM chat menu, tap-to-close keyboard/emoji, appoint moderators outside the room, mods in room info, invite and earn, new profile page
+
 ## v1.0.0-beta.46 (build 46) — 2026-12-18
 
 Invite & earn (codes, auto-friend, credit), redesigned profile, favourites in Chats/Rooms, DND/Away/offline presence, no duplicate notifications, long posts with See more
