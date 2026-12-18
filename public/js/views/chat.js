@@ -967,6 +967,8 @@ function messageNode(m) {
   const isActivity = isGameActivityFlood(m);
   const isBetTable = m.gameTag === 'bet_table';
   const isGaBot = !!(m.isBot && m.gameTag);
+  // Any bot message (game bots, helpers): no role badge icon next to the name.
+  const isBotMsg = !!(m.isBot || m.authorRole === 'bot' || /\bBOT$/.test(m.displayName || ''));
   const filteredCls = isActivity && gameChatFilter === 'results' ? 'filtered-out' : '';
   const gaHiddenCls = isGaBot && !gaChatMsgsEnabled() ? 'ga-hidden' : '';
   const replyHtml = m.replyTo?.username
@@ -979,7 +981,7 @@ function messageNode(m) {
     <div class="msg ${m.userId === State.me.id ? 'mine' : ''} ${m.isBot ? 'is-bot' : ''} ${isBetTable ? 'is-bet-table' : ''} ${filteredCls} ${gaHiddenCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" data-ga-bot-msg="${isGaBot ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
       ${replyHtml}
       <div class="msg-line">
-        ${isBetTable || isGaBot ? '' : badgeHtml}
+        ${isBetTable || isBotMsg ? '' : badgeHtml}
         <span class="msg-nm"><span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon uname ${isBetTable ? 'u-bot' : cls}">:</span></span>
         <span class="${textCls}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
         <time class="msg-time" datetime="${esc(m.createdAt || '')}">${esc(clockTime(m.createdAt))}</time>
