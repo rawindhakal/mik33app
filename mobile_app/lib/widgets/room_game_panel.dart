@@ -1421,9 +1421,16 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                // Up to 8 players: normal seats. 9-20: small cards, all visible. More than 20: the grid scrolls.
+                Builder(builder: (context) {
+                  final compact = players.length > 8;
+                  final scrolls = players.length > 20;
+                  final cw = compact ? 30.0 : 48.0;
+                  final ch = compact ? 43.0 : 70.0;
+                  final seatW = compact ? 58.0 : 96.0;
+                  final grid = Wrap(
+                  spacing: compact ? 5 : 8,
+                  runSpacing: compact ? 5 : 8,
                   alignment: WrapAlignment.center,
                   children: players.map((p) {
                     final isAlive = p['alive'] != false;
@@ -1439,11 +1446,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                     return Opacity(
                       opacity: isAlive ? 1.0 : 0.45,
                       child: Container(
-                        width: 96,
-                        padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+                        width: seatW,
+                        padding: compact ? const EdgeInsets.fromLTRB(2, 4, 2, 3) : const EdgeInsets.fromLTRB(6, 8, 6, 6),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(compact ? 9 : 12),
                           border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
                         ),
                         child: Column(
@@ -1455,30 +1462,30 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                                 suit: suit,
                                 isRed: isRed,
                                 lowest: isLowest,
-                                width: 48,
-                                height: 70,
+                                width: cw,
+                                height: ch,
                                 delay: const Duration(milliseconds: 60),
                                 duration: const Duration(milliseconds: 850),
                                 initialRevealed: _lcInitialCards.contains('${g['round'] ?? 0}:${p['id']}:$rank$suit'),
                               )
                             else if (showBack)
-                              const PlayingCardWidget(faceDown: true, width: 48, height: 70)
+                              PlayingCardWidget(faceDown: true, width: cw, height: ch)
                             else
-                              PlayingCardWidget(emptySlot: true, slotLabel: isAlive ? '✓' : '💀', width: 48, height: 70),
-                            const SizedBox(height: 6),
+                              PlayingCardWidget(emptySlot: true, slotLabel: isAlive ? '✓' : '💀', width: cw, height: ch),
+                            SizedBox(height: compact ? 3 : 6),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Container(
+                                if (!compact) Container(
                                   width: 18,
                                   height: 18,
                                   decoration: const BoxDecoration(color: Color(0xFF2B8A8E), shape: BoxShape.circle),
                                   alignment: Alignment.center,
                                   child: Text(uname.isNotEmpty ? uname[0].toUpperCase() : '?', style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900)),
                                 ),
-                                const SizedBox(width: 4),
+                                if (!compact) const SizedBox(width: 4),
                                 Flexible(
-                                  child: Text(uname, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                                  child: Text(uname, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: compact ? 9 : 11, fontWeight: FontWeight.w700)),
                                 ),
                               ],
                             ),
@@ -1487,7 +1494,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                       ),
                     );
                   }).toList(),
-                ),
+                );
+                  return scrolls
+                      ? ConstrainedBox(constraints: const BoxConstraints(maxHeight: 250), child: SingleChildScrollView(child: grid))
+                      : grid;
+                }),
                 const SizedBox(height: 8),
                 _feltPill('Lowest card is out'),
               ],

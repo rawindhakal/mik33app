@@ -1213,3 +1213,11 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .msg-nm { display: inline-flex; align-items: baseline; white-space: nowrap; flex-shrink: 0; margin-right: 4px; }
 .mx-messages .msg-line .msg-nm .msg-colon, .msg-nm .msg-colon { margin: 0; padding: 0; }
 .msg-nm .msg-author { margin-right: 0 !important; }
+
+/* LowCard with many players: up to 8 normal seats, 9-20 small cards (no scrolling), more than 20 scrolls. */
+#app .mx-lc-seats.compact { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 5px; }
+#app .mx-lc-seats.compact .mx-lc-seat { padding: 4px 2px 3px; gap: 3px; border-radius: 9px; }
+#app .mx-lc-seats.compact .gk-card.gk-lc, #app .mx-lc-seats.compact .gk-flip.gk-lc { width: 30px; height: 43px; border-radius: 3px; }
+#app .mx-lc-seats.compact .mx-lc-av { display: none; }
+#app .mx-lc-seats.compact .mx-lc-name { font-size: 9px; max-width: 58px; }
+#app .mx-lc-seats.scroll { max-height: 250px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }

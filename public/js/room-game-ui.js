@@ -992,7 +992,7 @@ export function createGamePanelController(view, sendRawCmd) {
               <span class="mx-felt-pill">Entry ${g.bet} · Pot 🪙 ${g.pot}</span>
             </div>
 
-            <div class="mx-lc-seats">
+            <div class="mx-lc-seats ${g.players.length > 8 ? 'compact' : ''} ${g.players.length > 20 ? 'scroll' : ''}">
               ${g.players.map((p) => {
                 const cObj = p.cardObj || parseCardText(p.card);
                 const showBack = g.state === 'drawing' && p.alive && !cObj;
