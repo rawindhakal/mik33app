@@ -11,13 +11,13 @@ export const config = {
   port: Number(process.env.PORT) || 3100,
   jwtSecret,
   tokenTtl: '7d',
-  dbFile: process.env.DB_FILE || 'mik33.db',
+  dbFile: process.env.DB_FILE || 'mig33.db',
   redisUrl: process.env.REDIS_URL || '',
 
   // Default platform administrator, created on first boot if absent.
   defaultAdmin: {
     username: process.env.ADMIN_USER || 'admin',
-    email: process.env.ADMIN_EMAIL || 'admin@mik33.local',
+    email: process.env.ADMIN_EMAIL || 'admin@mig33.local',
     password: process.env.ADMIN_PASS || 'admin1234',
   },
 };

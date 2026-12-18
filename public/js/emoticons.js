@@ -303,7 +303,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
       const m = /^:([a-z]{2})_([a-z]+):$/.exec(b.dataset.ins);
       if (m) {
-        const rk = `mik33_recent_${m[1]}`;
+        const rk = `mig33_recent_${m[1]}`;
         const r = JSON.parse(localStorage.getItem(rk) || '[]').filter((x) => x !== m[2]);
         localStorage.setItem(rk, JSON.stringify([m[2], ...r].slice(0, 8)));
       }
@@ -313,7 +313,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
 
   function paintClassic(host, pid) {
     const pack = CLASSIC_PACKS.find(([id]) => id === pid) || CLASSIC_PACKS[0];
-    const rk = `mik33_recent_${pid}`;
+    const rk = `mig33_recent_${pid}`;
     const recent = JSON.parse(localStorage.getItem(rk) || '[]').slice(0, 8);
     const cell = (k) => `<button type="button" class="cl-cell" data-ins=":${pid}_${k}:" title=":${pid}_${k}:">
           <img src="${classicUrl(`${pid}_${k}`)}" alt="${k}" loading="lazy"/><small>${k}</small></button>`;

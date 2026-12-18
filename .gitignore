@@ -1,7 +1,7 @@
 node_modules/
-mik33.db
-mik33.db-shm
-mik33.db-wal
+mig33.db
+mig33.db-shm
+mig33.db-wal
 *.log
 .env
 .env.*

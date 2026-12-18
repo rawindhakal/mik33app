@@ -38,7 +38,7 @@ class _LoungeScreenState extends State<LoungeScreen> {
           if (!_seeded) {
             // First load only plants the session, then the page boots signed in.
             _seeded = true;
-            await _web.runJavaScript("sessionStorage.setItem('mik33_token', ${jsonEncode(token)}); location.replace('/?embed=lounge');");
+            await _web.runJavaScript("sessionStorage.setItem('mig33_token', ${jsonEncode(token)}); location.replace('/?embed=lounge');");
           } else if (mounted) {
             setState(() => _ready = true);
           }

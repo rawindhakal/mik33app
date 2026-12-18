@@ -13,7 +13,7 @@ source scripts/sync.sh
 require_synced
 
 REMOTE_HOST="${MIG33_REMOTE_HOST:-root@147.93.19.1}"
-REMOTE_DIR="${MIG33_REMOTE_DIR:-/var/www/mik33}"
+REMOTE_DIR="${MIG33_REMOTE_DIR:-/var/www/mig33}"
 PUBLIC_URL="${MIG33_PUBLIC_URL:-https://mig33app.com}"
 
 BUMP_MODE="beta"
@@ -188,7 +188,7 @@ write_revision
 rsync -az --delete \
   --exclude 'node_modules' \
   --exclude '.git' \
-  --exclude 'mik33.db*' \
+  --exclude 'mig33.db*' \
   --exclude '.env*' \
   --exclude 'mobile_app' \
   --exclude '*.apk' \
@@ -197,7 +197,7 @@ rsync -az --delete \
   "${ROOT_DIR}/" "${REMOTE_HOST}:${REMOTE_DIR}/"
 
 ssh $SSH_OPTS "$REMOTE_HOST" \
-  "cp -f ${REMOTE_APK} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mik33 --update-env && sleep 2 && pm2 logs mik33 --err --lines 5 --nostream"
+  "cp -f ${REMOTE_APK} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mig33 --update-env && sleep 2 && pm2 logs mig33 --err --lines 5 --nostream"
 
 # 6. Verify live version & download endpoint
 echo "🔎 Verifying live release at ${PUBLIC_URL}..."

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Migrate mig33 SQLite database (mik33.db) into PostgreSQL 16.
+ * Migrate mig33 SQLite database (mig33.db) into PostgreSQL 16.
  *
  * Prerequisites:
  *   1. npm install pg
@@ -10,7 +10,7 @@
 import Database from 'better-sqlite3';
 
 const DATABASE_URL = process.env.DATABASE_URL;
-const DB_FILE = process.env.DB_FILE || 'mik33.db';
+const DB_FILE = process.env.DB_FILE || 'mig33.db';
 
 if (!DATABASE_URL) {
   console.error('Set DATABASE_URL (e.g. postgres://mig33:pass@127.0.0.1:5432/mig33)');

@@ -34,7 +34,7 @@ export function seed() {
   if (!bot) {
     db.prepare(
       `INSERT INTO users (username, email, password_hash, display_name, role, level, is_bot, avatar)
-       VALUES ('mikbot', 'bot@mik33.local', '!', 'BOT', 'user', 1, 1, ?)`
+       VALUES ('mikbot', 'bot@mig33.local', '!', 'BOT', 'user', 1, 1, ?)`
     ).run(JSON.stringify({ type: 'emoji', value: '🤖', bg: '#111827' }));
     console.log('[seed] created BOT');
   }
@@ -45,7 +45,7 @@ export function seed() {
   if (!help) {
     const info = db.prepare(
       `INSERT INTO users (username, email, password_hash, display_name, role, level, is_bot, avatar)
-       VALUES ('mikguide', 'guide@mik33.local', '!', 'Mik Guide', 'user', 1, 1, ?)`
+       VALUES ('mikguide', 'guide@mig33.local', '!', 'Mik Guide', 'user', 1, 1, ?)`
     ).run(JSON.stringify({ type: 'emoji', value: '🧭', bg: '#0ea5e9' }));
     help = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
     console.log('[seed] created Help Bot (Mik Guide)');

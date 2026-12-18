@@ -16,7 +16,7 @@ export function el(html) {
 export function $(sel, root = document) { return root.querySelector(sel); }
 export function $$(sel, root = document) { return [...root.querySelectorAll(sel)]; }
 
-// Classic mik33 cute robot mascot SVG (head/full variants, matching reference screenshots).
+// Classic mig33 cute robot mascot SVG (head/full variants, matching reference screenshots).
 export function mikbotSvg(cls = 'mig-mascot-svg') {
   return `<svg viewBox="0 0 84 90" class="${cls}" aria-hidden="true">
     <defs>

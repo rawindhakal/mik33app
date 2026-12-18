@@ -1,4 +1,4 @@
-# mig33 (`mik33`) — Development Log & Handoff Guide
+# mig33 (`mig33`) — Development Log & Handoff Guide
 
 > **Rule for all AI agents / collaborators:** Append a new timestamped entry under **Chronological Development Log** at the bottom of this file on every user request, feature change, bug fix, or release so any agent resuming work has accurate, up-to-date context.
 
@@ -7,18 +7,18 @@
 ## 1. Current Stage & Production Info
 - **Current Version:** `v1.0.0-beta.39` (build `#39`, channel `beta` — per `version.json`)
 - **Production URL:** `https://mik33.s3vya.tech`
-- **Production Server:** `root@147.93.19.1:/var/www/mik33` (PM2 process: `mik33`)
+- **Production Server:** `root@147.93.19.1:/var/www/mig33` (PM2 process: `mig33`)
 - **APK Download Endpoint:** `https://mik33.s3vya.tech/api/releases/download/latest` (`mig33-v1.0.0-beta.39.apk`)
 - **Local Dev URL:** `http://localhost:3000` (Super Admin Panel at `/admin`)
 
 ### Tech Stack
-- **Backend:** Node.js + Express + `better-sqlite3` (`data/mik33.db`) + Socket.IO (`server.js`, `src/`)
+- **Backend:** Node.js + Express + `better-sqlite3` (`data/mig33.db`) + Socket.IO (`server.js`, `src/`)
 - **Web SPA & Admin Panel:** Vanilla ES Modules + CSS (`public/index.html`, `public/admin.html`, `public/js/`, `public/css/style.css`)
 - **Mobile App:** Flutter Android app (`mobile_app/`, Gradle `assembleRelease`)
 
 ### Critical Deployment & Dependency Rules
-- Always deploy full releases via `./scripts/release.sh "<release notes>"` (it lints JS, builds the Flutter APK, bumps `version.json` / `package.json` / `mobile_app/pubspec.yaml` / `mobile_app/lib/core/version.dart`, commits & tags Git, rsyncs safely to `root@147.93.19.1:/var/www/mik33`, restarts PM2, and registers the APK release).
-- **Never** overwrite production `mik33.db*`, `.env*`, `public/uploads/`, or `public/downloads/`.
+- Always deploy full releases via `./scripts/release.sh "<release notes>"` (it lints JS, builds the Flutter APK, bumps `version.json` / `package.json` / `mobile_app/pubspec.yaml` / `mobile_app/lib/core/version.dart`, commits & tags Git, rsyncs safely to `root@147.93.19.1:/var/www/mig33`, restarts PM2, and registers the APK release).
+- **Never** overwrite production `mig33.db*`, `.env*`, `public/uploads/`, or `public/downloads/`.
 - **Do NOT** upgrade `flutter_local_notifications` above `^20.1.0` in `mobile_app/pubspec.yaml` (newer major versions fail against Android `compileSdk 36`).
 
 ---
@@ -157,7 +157,7 @@
 - Not deployed.
 
 ### 2026-12-10 — Released v1.0.0-beta.16
-- Sticker packs live at 5–9 lakh migCredit. Pre-release server backup: `/root/mik33-pre-beta16-20261210-151110.db` and `.tgz`.
+- Sticker packs live at 5–9 lakh migCredit. Pre-release server backup: `/root/mig33-pre-beta16-20261210-151110.db` and `.tgz`.
 - Checked live: pages and sticker files return 200, APK checksum matches, 200 stickers on the server.
 
 ### 2026-12-10 — Cards, game sounds, profiles, friend requests (after beta.16)
@@ -167,7 +167,7 @@
 - Friend requests: fixed web popup crash after sending, no Accept on a profile, block leaving the friendship, no live refresh; Android pop-up messages were all being dropped.
 
 ### 2026-12-10 — Released v1.0.0-beta.17
-- Pre-release server backup: `/root/mik33-pre-beta17-20261210-153340.db` and `.tgz`.
+- Pre-release server backup: `/root/mig33-pre-beta17-20261210-153340.db` and `.tgz`.
 - Checked live: pages, new profile script and sounds load, APK checksum matches, 12 card pictures (J, Q, K) on the server, pm2 online.
 
 ### 2026-12-10 — Chat reading position, inline emojis, keyboard (after beta.17)
@@ -178,7 +178,7 @@
 - Not released yet. Not tried on a physical phone.
 
 ### 2026-12-10 — Released v1.0.0-beta.18
-- Pre-release server backup: `/root/mik33-pre-beta18-20261210-154651.db` and `.tgz`.
+- Pre-release server backup: `/root/mig33-pre-beta18-20261210-154651.db` and `.tgz`.
 - Checked live: pages, emoji scripts and pictures load, 200 emojis on the server, APK checksum matches, pm2 online.
 - GitHub release creation hit a 503; created afterwards with `publish_release` from `scripts/sync.sh`.
 
@@ -195,7 +195,7 @@
 - Not released yet. Sounds not listened to; not tried on a physical phone.
 
 ### 2026-12-10 — Released v1.0.0-beta.19
-- Pre-release server backup: `/root/mik33-pre-beta19-20261210-163528.db` and `.tgz`.
+- Pre-release server backup: `/root/mig33-pre-beta19-20261210-163528.db` and `.tgz`.
 - Checked live: pages, celebration script, new sounds and card pictures load, APK and GitHub asset checksums match, pm2 online.
 
 ### 2026-12-10 — Role badges and colours (after beta.19)
@@ -209,14 +209,14 @@
 - "Currently in room" names no longer have "@". Not released yet.
 
 ### 2026-12-10 — Released v1.0.0-beta.20
-- Pre-release server backup: `/root/mik33-pre-beta20-20261210-165622.db` and `.tgz`.
+- Pre-release server backup: `/root/mig33-pre-beta20-20261210-165622.db` and `.tgz`.
 - Checked live: pages and role-styles load, Badges & Colours is in the admin panel, APK and GitHub asset checksums match, pm2 online.
 
 ### 2026-12-11 — Clean role names
 - Removed the dark edge/shadow behind role name colours (web and Android) so every name looks flat like members. Not released yet.
 
 ### 2026-12-11 — Released v1.0.0-beta.21
-- Pre-release server backup: `/root/mik33-pre-beta21-20261211-045354.db` and `.tgz`.
+- Pre-release server backup: `/root/mig33-pre-beta21-20261211-045354.db` and `.tgz`.
 - Checked live: pages load, shadow rule gone from the stylesheet, APK and GitHub asset checksums match, pm2 online.
 
 ### 2026-12-11 — Profile opens from the name only (Android)
@@ -260,8 +260,8 @@
 - Tested: two-user socket script (sender gets receipt, other member does not, balance matches), web in the browser pane, Android emulator (`/g all rose`). analyze clean, tests pass.
 
 ## Release 1.0.0-beta.22 (live)
-- Released 2026-12-11. Server backup before release: `/root/mik33-pre-beta22-20261211-123728.db` and `.tgz` on the server.
-- Verified: site and new JS/CSS served, APK sha256 21e8566f… identical on the server and on GitHub release v1.0.0-beta.22, pm2 `mik33` online with no errors.
+- Released 2026-12-11. Server backup before release: `/root/mig33-pre-beta22-20261211-123728.db` and `.tgz` on the server.
+- Verified: site and new JS/CSS served, APK sha256 21e8566f… identical on the server and on GitHub release v1.0.0-beta.22, pm2 `mig33` online with no errors.
 - Contents: side bar everywhere, Notifications Read all / Clear (web), Gift Shower receipt and card, name-only profile tap, minimize/idle fix, orange room announcements, no chat flash on room open, Android background notifications.
 
 ## Buzz as a social feed, posts on profiles, timestamps, centred chat tabs (unreleased, after beta.22)
@@ -271,14 +271,14 @@
 - **Chat tabs**: the active open-chat tab scrolls to the centre of the strip (web + Android).
 
 ## Release v1.0.0-beta.23 (build #23) — LIVE
-Released the Buzz social feed, posts on profiles, chat timestamps and centred chat tabs. Server backed up first (`/root/mik33-pre-beta23-20261211-132635.db` and `.tgz`). Verified: site 200, new JS served, APK sha256 90a8d4421ee6ae01e02b9572788d1fba8a1affef6421a4e90547a8f49a1aa589 identical on server and GitHub release, pm2 `mik33` online.
+Released the Buzz social feed, posts on profiles, chat timestamps and centred chat tabs. Server backed up first (`/root/mig33-pre-beta23-20261211-132635.db` and `.tgz`). Verified: site 200, new JS served, APK sha256 90a8d4421ee6ae01e02b9572788d1fba8a1affef6421a4e90547a8f49a1aa589 identical on server and GitHub release, pm2 `mig33` online.
 
 ## Game Arena big card reveal (unreleased, after beta.23)
 - While Red and Blue cards are revealed, the game area takes over the screen: chat is hidden (web) / shrunk (Android), history, categories and chips are hidden, and each hand shows three large flipping cards with its hand name and a gold winner highlight. Normal layout returns when betting reopens. Web `rb-revealing` CSS in ui.css; Android `_buildRoyaleReveal` in room_game_panel.dart.
 - **Game Arena bids**: instead of one chat line per bid ("X has N coins on the table"), the bot now posts one combined "🎲 New bids: …" line every 5 seconds (up to 6 players, then "+N more"), flushed before the reveal. The live bids strip in the game panel still updates instantly. `flushBetTable` in `src/games-suite.js`.
 
 ## Release v1.0.0-beta.24 (build #24) — LIVE
-Game Arena full-area card reveal and 5-second combined bid line. Server backed up first (`/root/mik33-pre-beta24-20261211-134528.db` and `.tgz`). Verified: site 200, new CSS served, APK sha256 291a64c88e52fde0ba0d8f0970edb77d4c4de0ad31772b83d4bf9e2a42fa835f identical on server and GitHub release, pm2 `mik33` online.
+Game Arena full-area card reveal and 5-second combined bid line. Server backed up first (`/root/mig33-pre-beta24-20261211-134528.db` and `.tgz`). Verified: site 200, new CSS served, APK sha256 291a64c88e52fde0ba0d8f0970edb77d4c4de0ad31772b83d4bf9e2a42fa835f identical on server and GitHub release, pm2 `mig33` online.
 
 ## New gift catalog with colours by price (unreleased, after beta.24)
 - Catalog replaced one time (flag `gift_catalog_v2`; older gifts are switched off, not deleted, so history stays): 5 = Fly, Germs, Neko · 20 = Happy Weekend, Happy Friday, Bro, Sis, Hug, Cuddles, Poop, Fuck You, Laugh · 60 = Big Hug, Big Kiss, Love, I Love You, Be With Me, Miss You, Best Merchant, Best User, Rich · 200 = Nepal, India, Maldives, Indonesia, Bangladesh, Mozambique · 500 = King, Boss, Queen, Bhai, Best Admin, Best Mentor · 10,000 = Super Bike, Car, Super King · 100,000 = Mig33, Sagarmatha.
@@ -295,8 +295,8 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 
 ## Release v1.0.0-beta.25 (build #25) — LIVE
 - Includes the tiered gift catalog (38 gifts), whole-tile price colours, 40% smaller card reveal window, pinned official Buzz posts on Home.
-- Verified: site 200, APK sha256 f42674f1… identical on server and GitHub, pm2 mik33 online, 38 active gifts on live DB.
-- Backup before release: /root/mik33-pre-beta25-20261211-143103.db/.tgz
+- Verified: site 200, APK sha256 f42674f1… identical on server and GitHub, pm2 mig33 online, 38 active gifts on live DB.
+- Backup before release: /root/mig33-pre-beta25-20261211-143103.db/.tgz
 
 ## Gift shower matches single-gift style (unreleased)
 - Gift shower cards now use the same tier-coloured rectangle (coloured left edge, tinted gradient, soft glow) as single gifts, with calmer type (normal weight text, small tier-coloured "GIFT SHOWER" chip, gift name in tier colour) instead of heavy orange bold. Tap still opens the sender. Web + Android.
@@ -317,7 +317,7 @@ Game Arena full-area card reveal and 5-second combined bid line. Server backed u
 
 ## Release v1.0.0-beta.26 (build #26) — LIVE
 - Gift colours editable in Admin, shared gift/shower card design, single-gift credit receipt, Android gift card fixes.
-- Verified: site 200, APK sha256 6ac6b510… identical on server and GitHub, pm2 mik33 online, download 200. Backup: /root/mik33-pre-beta26-20261211-151611.db/.tgz
+- Verified: site 200, APK sha256 6ac6b510… identical on server and GitHub, pm2 mig33 online, download 200. Backup: /root/mig33-pre-beta26-20261211-151611.db/.tgz
 
 ## Registration & login overhaul — email OTP, remember-me, locked country (web + Android) — not yet released
 - **Sign-up wizard** (web `auth-ui.js`, Android `auth_screen.dart`): animated 3-step flow — account (live username check, password strength meter), about you (date of birth, country auto-detected from IP/timezone/phone locale, phone with dial code, gender), email OTP (6 boxes, paste/autofill, resend timer) — then a welcome animation.

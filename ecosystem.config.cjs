@@ -17,20 +17,20 @@ function loadEnvFile(filePath) {
   return out;
 }
 
-const prodEnv = loadEnvFile('/var/www/mik33/.env.production');
+const prodEnv = loadEnvFile('/var/www/mig33/.env.production');
 
 module.exports = {
   apps: [{
-    name: 'mik33',
+    name: 'mig33',
     script: 'server.js',
-    cwd: '/var/www/mik33',
+    cwd: '/var/www/mig33',
     node_args: '--max-old-space-size=640',
     kill_timeout: 6000,
     listen_timeout: 8000,
     env: {
       NODE_ENV: 'production',
       PORT: '3210',
-      DB_FILE: '/var/www/mik33/mik33.db',
+      DB_FILE: '/var/www/mig33/mig33.db',
       ...prodEnv,
     },
     max_memory_restart: '750M',

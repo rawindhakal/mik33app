@@ -3,11 +3,24 @@ hydrateIcons();
 // Standalone mig33 Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
 // Supports Dark / Light / Auto themes, real-time analytics charts, and 14 full social media modules.
 
-const TOKEN_KEY = 'mik33_admin_token';
+// One-time rename mik33_* -> mig33_* (keeps people signed in across the rename; old installed apps still write the old keys).
+(function migrateLegacyKeys() {
+  try {
+    for (const st of [localStorage, sessionStorage]) {
+      for (const k of Object.keys(st)) {
+        if (!k.startsWith('mik33_')) continue;
+        const nk = 'mig33_' + k.slice(6);
+        if (st.getItem(nk) == null) st.setItem(nk, st.getItem(k));
+        st.removeItem(k);
+      }
+    }
+  } catch {}
+})();
+const TOKEN_KEY = 'mig33_admin_token';
 const THEME_KEY = 'mig33_admin_theme';
 
 const api = {
-  get token() { return localStorage.getItem(TOKEN_KEY) || localStorage.getItem('mik33_token'); },
+  get token() { return localStorage.getItem(TOKEN_KEY) || localStorage.getItem('mig33_token'); },
   set token(v) { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); },
   async req(method, path, body) {
     const h = { 'Content-Type': 'application/json' };
@@ -155,7 +168,7 @@ function wireLogin() {
         throw new Error('The admin panel is only for Platform Admin and Super Admin accounts.');
       }
       api.token = token;
-      localStorage.setItem('mik33_token', token);
+      localStorage.setItem('mig33_token', token);
       ME = user;
       showShell();
     } catch (err) {

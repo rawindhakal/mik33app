@@ -25,11 +25,11 @@
 
 > **Client-side blind spots on `migxapp.com`:** Server language/runtime behind `api.migxapp.com`, database engine (Postgres/MySQL/Redis), object storage provider behind `cdn.migxapp.com`, Zod schemas, and private admin internals are server-side and cannot be observed from browser bundles.
 
-### B. `mig33` (`mik33` v1.0.0-beta.39) Stack Comparison
+### B. `mig33` (`mig33` v1.0.0-beta.39) Stack Comparison
 
-| Layer | `mig33` (`mik33`) Current Stack |
+| Layer | `mig33` (`mig33`) Current Stack |
 | :--- | :--- |
-| **Backend & DB** | Node.js + Express (`server.js`) + **SQLite** via `better-sqlite3` (`data/mik33.db`, `src/db.js`) + REST APIs (`/api/*`) + `jsonwebtoken` + `bcrypt` + `nodemailer` |
+| **Backend & DB** | Node.js + Express (`server.js`) + **SQLite** via `better-sqlite3` (`data/mig33.db`, `src/db.js`) + REST APIs (`/api/*`) + `jsonwebtoken` + `bcrypt` + `nodemailer` |
 | **Realtime Engine** | **Socket.IO** (`src/socket.js`, `src/realtime.js`) with 160-event ring buffer (`syncSeq`, `room:rejoin`, `room:sync`), single-session device lock, DM-only typing, 5,000-bot 24/7 engine (`src/bot.js`, `src/chatbots.js`) |
 | **Web Client & Admin** | Zero-build Vanilla ES Modules SPA (`public/index.html`, `public/js/*`, `public/css/style.css` — 5,079 lines) + dedicated Super Admin Console (`public/admin.html`, `public/js/admin-app.js`, `public/css/admin.css`) + Service Worker (`public/sw.js`) |
 | **Mobile App** | Native **Flutter Android APK** (`mobile_app/`, auto-versioned build `#39`, `flutter_local_notifications ^20.1.0`, local push notifications, `socket_io_client`, distributed at `/api/releases/download/latest`) |

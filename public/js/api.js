@@ -1,6 +1,19 @@
 // Thin REST client. Stores the JWT in localStorage and attaches it to requests.
-const TOKEN_KEY = 'mik33_token';
-const REFRESH_KEY = 'mik33_refresh';
+// One-time rename mik33_* -> mig33_* (keeps people signed in across the rename; old installed apps still write the old keys).
+(function migrateLegacyKeys() {
+  try {
+    for (const st of [localStorage, sessionStorage]) {
+      for (const k of Object.keys(st)) {
+        if (!k.startsWith('mik33_')) continue;
+        const nk = 'mig33_' + k.slice(6);
+        if (st.getItem(nk) == null) st.setItem(nk, st.getItem(k));
+        st.removeItem(k);
+      }
+    }
+  } catch {}
+})();
+const TOKEN_KEY = 'mig33_token';
+const REFRESH_KEY = 'mig33_refresh';
 
 // Remember-me keeps the session in localStorage plus a rotating refresh token (auto-login);
 // otherwise the session lives in sessionStorage and ends when the tab/browser closes.

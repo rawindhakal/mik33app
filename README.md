@@ -1,4 +1,4 @@
-# ⚡ Mik33 — PWA Chat Platform
+# ⚡ Mig33 — PWA Chat Platform
 
 **Live:** https://mig33app.com
 
@@ -123,25 +123,25 @@ src/
 public/                # PWA: index.html, manifest, sw.js, css, js (+ js/views)
 ```
 
-> SQLite stores everything in `mik33.db` (created on first run).
+> SQLite stores everything in `mig33.db` (created on first run).
 
 ## Production deployment
 
 Deployed to `mig33app.com` (browser visits to the old `mik33.s3vya.tech` redirect here; its API, sockets and uploads stay up for installed apps) on an Ubuntu 24.04 host, served by **pm2**
-(app `mik33`, port **3210**) behind **nginx** with a Let's Encrypt certificate
+(app `mig33`, port **3210**) behind **nginx** with a Let's Encrypt certificate
 and websocket upgrade headers for Socket.IO.
 
 ```bash
 # from the project root — push code, then restart on the server
-rsync -az --delete --exclude node_modules --exclude .git --exclude 'mik33.db*' \
-  ./ root@<server>:/var/www/mik33/
-ssh root@<server> 'cd /var/www/mik33 && npm install --omit=dev && pm2 restart mik33'
+rsync -az --delete --exclude node_modules --exclude .git --exclude 'mig33.db*' \
+  ./ root@<server>:/var/www/mig33/
+ssh root@<server> 'cd /var/www/mig33 && npm install --omit=dev && pm2 restart mig33'
 ```
 
 Notes:
 - `better-sqlite3` has no prebuilt binary for Node 24, so the server needs
   `build-essential` (`apt install build-essential`) to compile it.
-- Production env lives in `/var/www/mik33/.env.production` (PORT, JWT_SECRET, DB_FILE)
+- Production env lives in `/var/www/mig33/.env.production` (PORT, JWT_SECRET, DB_FILE)
   and `ecosystem.config.cjs`.
 - nginx vhost proxies `/` to `127.0.0.1:3210` with a `$connection_upgrade` map so
   websockets upgrade correctly.
