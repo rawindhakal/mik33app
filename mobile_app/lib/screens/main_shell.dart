@@ -432,7 +432,11 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: pal.card,
       indicatorColor: acc.soft,
       selectedIndex: selected < 0 ? 0 : selected,
-      onDestinationSelected: (i) => app.selectBottomTab(items[i].$1),
+      onDestinationSelected: (i) {
+        final t = items[i].$1;
+        // Chats opens on Friends; keep the Friends|Chats choice when already inside that section.
+        app.selectBottomTab(t == 3 && tab != 3 ? 1 : t);
+      },
       destinations: [
         for (final e in items)
           NavigationDestination(

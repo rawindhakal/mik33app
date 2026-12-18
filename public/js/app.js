@@ -235,7 +235,11 @@ async function onAuthed(user) {
 
 // --- Top Curved Shell Nav & Floating 4-Tab Pill Bar -------------------------
 function wireShellNav() {
-  $$('[data-primary]').forEach((b) => (b.onclick = () => openTab(b.dataset.primary)));
+  $$('[data-primary]').forEach((b) => (b.onclick = () => {
+    const t = b.dataset.primary;
+    // Chats opens on Friends; keep the Friends|Chats choice if already inside that section.
+    openTab(t === 'chats' ? (Tabs.active === 'chats' ? 'chats' : 'home') : t);
+  }));
   const bell = $('#shell-bell-btn');
   if (bell) bell.onclick = () => openTab('notifications');
   const back = $('#shell-back-btn');
