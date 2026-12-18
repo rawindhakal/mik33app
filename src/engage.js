@@ -289,23 +289,46 @@ export function applyReferral(newUserId, rawCode) {
   if (!code) return false;
   const ref = db.prepare('SELECT id FROM users WHERE referral_code = ? AND is_banned = 0').get(code);
   if (!ref || ref.id === newUserId) return false;
+  // nobody can be referred by someone they referred themselves
+  if (db.prepare('SELECT 1 FROM referrals WHERE referrer_id = ? AND referred_id = ?').get(newUserId, ref.id)) return false;
   const ok = db.prepare('INSERT OR IGNORE INTO referrals (referrer_id, referred_id, reward) VALUES (?, ?, ?)').run(ref.id, newUserId, REFERRAL_BONUS);
   if (!ok.changes) return false;
   addCredit(newUserId, REFERRAL_BONUS, 'referral welcome');
   addCredit(ref.id, REFERRAL_BONUS, 'referral reward');
+  // auto-friends
+  const has = db.prepare('SELECT id, status FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)').get(ref.id, newUserId, newUserId, ref.id);
+  if (!has) db.prepare("INSERT INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')").run(ref.id, newUserId);
+  else if (has.status !== 'accepted') db.prepare("UPDATE friendships SET status = 'accepted' WHERE id = ?").run(has.id);
   const nu = db.prepare('SELECT username FROM users WHERE id = ?').get(newUserId);
-  pushAlert(ref.id, 'system', { message: `🤝 @${nu?.username} joined with your invite — you both got +${REFERRAL_BONUS.toLocaleString()} migCredit!` });
+  const ru = db.prepare('SELECT username FROM users WHERE id = ?').get(ref.id);
+  const amt = REFERRAL_BONUS.toLocaleString();
+  pushAlert(ref.id, 'system', { message: `🤝 @${nu?.username} joined with your invite — you are now friends and you both got +${amt} migCredit!` });
+  pushAlert(newUserId, 'system', { message: `🎁 Invite code accepted! You and @${ru?.username} are now friends and you both got +${amt} migCredit.` });
   const n = db.prepare('SELECT COUNT(*) c FROM referrals WHERE referrer_id = ?').get(ref.id).c;
   if (n >= 1) grantAchievement(ref.id, 'referral_1');
   if (n >= 5) grantAchievement(ref.id, 'referral_5');
   addPassXp(ref.id, 40);
   return true;
 }
+/** An existing user types a friend's invite code (coupon) after signing up. One code per account. */
+export function redeemReferral(userId, rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const fail = (m) => { const e = new Error(m); e.status = 400; throw e; };
+  if (!code) fail('Enter an invite code');
+  if (db.prepare('SELECT 1 FROM referrals WHERE referred_id = ?').get(userId)) fail('You have already used an invite code');
+  const ref = db.prepare('SELECT id, username FROM users WHERE referral_code = ? AND is_banned = 0').get(code);
+  if (!ref) fail('That invite code does not exist');
+  if (ref.id === userId) fail('You cannot use your own invite code');
+  if (db.prepare('SELECT 1 FROM referrals WHERE referrer_id = ? AND referred_id = ?').get(userId, ref.id)) fail('That person joined with your code, so you cannot use theirs');
+  if (!applyReferral(userId, code)) fail('Could not apply that code');
+  return { ok: true, from: ref.username, bonus: REFERRAL_BONUS };
+}
 export function referralState(userId) {
   const code = referralCodeFor(userId);
   const rows = db.prepare(`SELECT u.username, u.display_name, r.reward, r.created_at FROM referrals r
                            JOIN users u ON u.id = r.referred_id WHERE r.referrer_id = ? ORDER BY r.created_at DESC LIMIT 50`).all(userId);
-  return { code, bonus: REFERRAL_BONUS, count: rows.length, earned: rows.reduce((s, r) => s + r.reward, 0),
+  const me = db.prepare('SELECT 1 FROM referrals WHERE referred_id = ?').get(userId);
+  return { code, redeemed: !!me, bonus: REFERRAL_BONUS, count: rows.length, earned: rows.reduce((s, r) => s + r.reward, 0),
     invited: rows.map((r) => ({ username: r.username, name: r.display_name || r.username, at: r.created_at })) };
 }
 

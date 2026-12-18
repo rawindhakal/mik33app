@@ -5,7 +5,7 @@ import { writeLimiter } from '../security.js';
 import { publicUser } from '../auth.js';
 import { grantAchievement } from '../leveling.js';
 import {
-  passState, passBuyPremium, passClaim, achievementWall, drawState, drawBuy, referralState,
+  passState, passBuyPremium, passClaim, achievementWall, drawState, drawBuy, referralState, redeemReferral,
   friendStreaks, seriesState, mintCollectible, myCollectibles, marketListings, listCollectible, buyCollectible, challengeState, listConfessions, postConfession, heartConfession, reportConfession, askQuestion, createClan, joinClan, leaveClan, clanOf, clanCard, addPassXp, weekKeyPublic,
 } from '../engage.js';
 
@@ -56,6 +56,10 @@ engageRouter.post('/draw/buy', authRequired, writeLimiter, (req, res) => {
 
 // ── Referral
 engageRouter.get('/referral', authRequired, (req, res) => res.json(referralState(req.user.id)));
+engageRouter.post('/referral/redeem', authRequired, writeLimiter, (req, res) => {
+  try { res.json(redeemReferral(req.user.id, req.body?.code)); }
+  catch (e) { res.status(e.status || 500).json({ error: e.status ? e.message : 'Could not apply that code' }); }
+});
 
 // ── Friend streaks
 engageRouter.get('/streaks', authRequired, (req, res) => res.json({ streaks: friendStreaks(req.user.id) }));

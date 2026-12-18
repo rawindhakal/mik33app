@@ -1,8 +1,8 @@
 // Game Lounge: games, season pass, lucky draw, clans, achievements, referrals and streaks in one place.
 import { api } from '../api.js';
-import { State, openTab } from '../app.js';
+import { State, openTab, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, esc, modal, avatarHtml } from '../ui.js';
+import { $, $$, esc, modal, avatarHtml, toast } from '../ui.js';
 import * as G from '../lounge-games.js';
 import { viewUser } from './usermodal.js';
 import { postCardHtml, bindPostCards } from '../buzz-card.js';
@@ -121,8 +121,12 @@ async function paintRefer(body) {
     body.innerHTML = `<div class="v2-card lg-hero"><small>Your invite code</small><div class="lg-jack">${esc(r.code)}</div>
       <p>You and your friend each get <b>${fmt(r.bonus)}</b> 💳 when they sign up with your code.</p>
       <div class="lg-ctl"><button class="btn-primary" data-copy>Copy invite link</button>${navigator.share ? '<button class="btn-ghost" data-share>Share</button>' : ''}</div><div class="lg-msg" data-msg></div></div>
+      ${r.redeemed ? '' : `<div class="v2-card"><b>🎟 Have a friend's invite code?</b><p class="muted" style="margin:4px 0 8px">Enter it to become friends and get <b>${fmt(r.bonus)}</b> 💳 — you both win.</p><div class="pf-moodedit"><input data-rc maxlength="16" placeholder="Invite code" style="text-transform:uppercase"/><button class="btn-primary btn-sm" data-redeem>Apply</button></div></div>`}
       <div class="v2-card"><b>${r.count} friend${r.count === 1 ? '' : 's'} joined · ${fmt(r.earned)} 💳 earned</b>${r.invited.map((i) => `<div class="lg-row"><span>👤</span><span>@${esc(i.username)}</span></div>`).join('')}</div>`;
     $('[data-copy]', body).onclick = async () => { try { await navigator.clipboard.writeText(`Join me on mig33! ${link}`); $('[data-msg]', body).textContent = 'Copied!'; } catch { $('[data-msg]', body).textContent = link; } };
+    $('[data-redeem]', body)?.addEventListener('click', async () => {
+      try { const x = await api.post('/engage/referral/redeem', { code: $('[data-rc]', body).value }); toast(`🎁 You and @${x.from} are now friends · +${fmt(x.bonus)} 💳`, 'ok'); await refreshMe(); paintRefer(body); } catch (e) { toast(e.message, 'err'); }
+    });
     $('[data-share]', body)?.addEventListener('click', () => navigator.share({ title: 'mig33', text: 'Join me on mig33!', url: link }).catch(() => {}));
   } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
 }

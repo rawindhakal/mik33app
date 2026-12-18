@@ -60,7 +60,7 @@ const menuSections = (u) => [
     ['help', 'help', 'Help & support'],
     ['about', 'scroll', 'About & legal'],
     ['apk', 'phone', 'Get the Android app', State.release?.version ? `v${esc(State.release.version)}` : ''],
-    ['invite', 'link', 'Copy invite link'],
+    ['invite', 'link', 'Invite & earn', 'Copy your link'],
     ...(STAFF.includes(u.role) ? [['admin', 'shield', 'Admin panel']] : []),
   ]],
 ];
@@ -70,8 +70,10 @@ const menuActions = {
   admin: () => { location.href = '/admin'; },
   logout: () => logout(),
   invite: async () => {
-    try { await navigator.clipboard.writeText(location.origin); toast('Invite link copied', 'ok'); }
-    catch { toast(location.origin, 'ok'); }
+    let link = location.origin;
+    try { const r = await api.get('/engage/referral'); link = `${location.origin}/?ref=${r.code}`; } catch {}
+    try { await navigator.clipboard.writeText(`Join me on mig33! ${link}`); toast('Invite link copied — you both earn credit when they join', 'ok'); }
+    catch { toast(link, 'ok'); }
   },
 };
 

@@ -42,10 +42,7 @@ List<(String, List<_MenuItem>)> _menuSections(BuildContext context, AppState app
       _MenuItem('settings', 'Settings', 'Appearance, privacy, MPIN, password', () => _push(context, SettingsV2Screen(app: app))),
       _MenuItem('help', 'Help & support', '', () => _push(context, HelpSupportScreen(app: app))),
       _MenuItem('scroll', 'About & legal', '', () => _push(context, AboutV2Screen(app: app))),
-      _MenuItem('link', 'Copy invite link', '', () async {
-        await Clipboard.setData(ClipboardData(text: app.api.baseUrl));
-        app.showToast('Invite link copied');
-      }),
+      _MenuItem('link', 'Invite & earn', 'Friends get you credit', () => _push(context, InviteScreen(app: app))),
     ]),
   ];
 }
@@ -793,6 +790,143 @@ class _SideMenuState extends State<_SideMenu> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Invite friends with your code, redeem a friend's code, and see who joined.
+class InviteScreen extends StatefulWidget {
+  final AppState app;
+  const InviteScreen({super.key, required this.app});
+  @override
+  State<InviteScreen> createState() => _InviteScreenState();
+}
+
+class _InviteScreenState extends State<InviteScreen> {
+  Map<String, dynamic>? _d;
+  final _code = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await widget.app.api.get('/engage/referral');
+      if (mounted) setState(() => _d = Map<String, dynamic>.from(r as Map));
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _redeem() async {
+    setState(() => _busy = true);
+    try {
+      final r = await widget.app.api.post('/engage/referral/redeem', {'code': _code.text.trim()});
+      widget.app.showToast('You and @${r['from']} are now friends · +${r['bonus']} credit');
+      _code.clear();
+      await widget.app.refreshMe();
+      await _load();
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    final acc = MigAccent.of(widget.app.accentKey);
+    final d = _d;
+    final code = (d?['code'] ?? '').toString();
+    final link = '${widget.app.api.baseUrl}/?ref=$code';
+    final invited = ((d?['invited'] as List?) ?? const []).whereType<Map>().toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Invite & earn')),
+      body: d == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: LinearGradient(colors: [acc.primary, Color.lerp(acc.primary, Colors.black, 0.4)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text('Your invite code', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Text(code, style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 4)),
+                      const SizedBox(height: 8),
+                      Text('You and your friend each get ${d['bonus']} migCredit, and you become friends automatically.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87),
+                              onPressed: () async {
+                                await Clipboard.setData(ClipboardData(text: 'Join me on mig33! Use my code $code or this link: $link'));
+                                widget.app.showToast('Invite copied');
+                              },
+                              icon: const Icon(Icons.copy_rounded, size: 18),
+                              label: const Text('Copy invite', style: TextStyle(fontWeight: FontWeight.w800)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (d['redeemed'] != true) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: pal.border)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("🎟 Have a friend's invite code?", style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+                        const SizedBox(height: 4),
+                        Text('Enter it to become friends and get ${d['bonus']} migCredit.', style: TextStyle(color: pal.muted, fontSize: 12.5)),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(child: TextField(controller: _code, maxLength: 16, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(hintText: 'Invite code', counterText: ''))),
+                            const SizedBox(width: 8),
+                            FilledButton(onPressed: _busy ? null : _redeem, child: const Text('Apply')),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: pal.border)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${d['count']} friend${d['count'] == 1 ? '' : 's'} joined · ${d['earned']} 💳 earned', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
+                      for (final i in invited)
+                        Padding(padding: const EdgeInsets.only(top: 8), child: Text('👤 @${i['username']}', style: TextStyle(color: pal.ink))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
