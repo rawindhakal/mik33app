@@ -86,6 +86,11 @@ const SUIT_FILE = { '♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C' };
 function gkFaceCard(card, sizeCls = 'gk-lc', { lowest = false } = {}) {
   const c = typeof card === 'string' ? parseCardText(card) : card;
   if (!c || !SUIT_FILE[c.suit]) return gkCardBack(sizeCls);
+  // 2–10: a plain, easy-to-read card (rank written twice + one big suit). J, Q, K and Ace keep the picture art.
+  if (/^(10|[2-9])$/.test(String(c.rank))) {
+    const sc = { '♠': 's', '♥': 'h', '♦': 'd', '♣': 'c' }[c.suit];
+    return `<span class="gk-card face num n-${sc} ${sizeCls} ${lowest ? 'lowest' : ''}" aria-label="${esc(c.rank)}${c.suit}"><b class="nc-tl">${esc(c.rank)}</b><b class="nc-c">${esc(c.rank)}</b><i class="nc-s">${c.suit}</i><b class="nc-br">${esc(c.rank)}</b></span>`;
+  }
   return `<span class="gk-card face picture ${sizeCls} ${lowest ? 'lowest' : ''}"><img src="/cards/${esc(c.rank)}${SUIT_FILE[c.suit]}.png" alt="${esc(c.rank)}${c.suit}"/></span>`;
 }
 
