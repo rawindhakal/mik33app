@@ -1193,3 +1193,14 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .rb-live-st { font-size: 13.5px; }
 .rb-live-empty { padding: 16px; font-size: 12.5px; opacity: .65; }
 .mx-g-ic.on { background: #2563eb !important; color: #fff !important; }
+
+/* Notifications header: text buttons are rounded squares, and the tab pill sits below the title row
+   instead of floating over the Read all / Clear buttons. */
+#app .v2-sh-act.nt-txt { border-radius: 12px; min-width: 0; height: 36px; padding: 0 12px; }
+#app .v2-sub-header.has-pill { padding-bottom: 12px; margin-bottom: 0; }
+#app .v2-sub-header.has-pill .v2-float-tabs {
+  position: static; transform: none; left: auto; bottom: auto;
+  width: 100%; max-width: none; margin-top: 10px; box-sizing: border-box;
+  scrollbar-width: none;
+}
+#app .v2-sub-header.has-pill .v2-float-tabs::-webkit-scrollbar { display: none; }
