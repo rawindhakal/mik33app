@@ -1239,7 +1239,7 @@ export function createGamePanelController(view, sendRawCmd) {
                   <div class="crk-seat-top">
                     <span class="mx-lc-av">${esc((p.name || 'P').slice(0, 1).toUpperCase())}</span>
                     <b class="crk-name">${esc(p.name)}</b>
-                    ${p.out ? '<span class="crk-badge out">OUT</span>' : batting && !p.batted ? '<span class="crk-badge bat">BAT</span>' : ''}
+                    ${p.out ? `<span class="crk-badge out">${esc((p.lastShot || 'OUT').replace(/^SO: /, '').replace(/[!☝️\uFE0F\s]+$/gu, '') || 'OUT')}</span>` : batting && !p.batted ? '<span class="crk-badge bat">BAT</span>' : ''}
                   </div>
                   <div class="crk-score">${p.runs || 0} runs · ${p.balls || 0}/${maxBalls} balls${p.lastShot ? ` · ${esc(p.lastShot)}` : ''}</div>
                 </div>`).join('')}

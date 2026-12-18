@@ -68,6 +68,8 @@ function pushCricket(roomId) {
   emitRoomGame(roomId, getCricketPayload(roomId));
 }
 
+// How a batter can get out — shown instead of a bare "OUT".
+const DISMISSALS = ['BOWLED', 'LBW', 'STUMPED', 'RUN OUT', 'CAUGHT OUT'];
 const shotSound = (shot) => (shot.out ? 'out' : shot.runs >= 4 ? 'six' : 'bat');
 
 function rollDelivery(isHuman) {
@@ -85,7 +87,10 @@ function rollDelivery(isHuman) {
     fourCut = 0.42;
   }
   const r = Math.random();
-  if (r < outCut) return { runs: 0, out: true, label: 'OUT! ☝️' };
+  if (r < outCut) {
+    const how = DISMISSALS[Math.floor(Math.random() * DISMISSALS.length)];
+    return { runs: 0, out: true, label: `${how}! ☝️` };
+  }
   if (r < sixCut) return { runs: 6, out: false, label: '6️⃣ SIX!' };
   if (r < fourCut) return { runs: 4, out: false, label: '4️⃣ FOUR!' };
   if (r < fourCut + 0.12) return { runs: 3, out: false, label: '3 runs' };
