@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.45",
-  "buildNumber": 45,
+  "version": "1.0.0-beta.46",
+  "buildNumber": 46,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-18T06:07:08.554Z",
-  "notes": "Chatroom menu (room info, favourites, moderation, chat appearance), All emoji tab with Pop & Night packs, 30-min kick cooldown and per-user silence, login theme picker, push notifications, new app id com.mig33app.app",
-  "apkFilename": "mig33-v1.0.0-beta.45.apk",
-  "apkSize": 72227416,
-  "apkSha256": "dbed4a84f7c4ddcdf283854ac443265975a3d2f572d460a98b6aadcdd863f674"
+  "releasedAt": "2026-12-18T07:03:04.514Z",
+  "notes": "Invite & earn (codes, auto-friend, credit), redesigned profile, favourites in Chats/Rooms, DND/Away/offline presence, no duplicate notifications, long posts with See more",
+  "apkFilename": "mig33-v1.0.0-beta.46.apk",
+  "apkSize": 72243800,
+  "apkSha256": "7b8f4bb4b621bab744fc70b9af760b14a0517263ed98956c926ae2b047f300ef"
 }

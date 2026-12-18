@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.46 (build 46) — 2026-12-18
+
+Invite & earn (codes, auto-friend, credit), redesigned profile, favourites in Chats/Rooms, DND/Away/offline presence, no duplicate notifications, long posts with See more
+
 ## v1.0.0-beta.45 (build 45) — 2026-12-18
 
 Chatroom menu (room info, favourites, moderation, chat appearance), All emoji tab with Pop & Night packs, 30-min kick cooldown and per-user silence, login theme picker, push notifications, new app id com.mig33app.app
