@@ -32,6 +32,8 @@ export const PAY = [
   [0.3, 0.6, 1.2, 2.6, 5.5, 14, 32, 90],
 ];
 const PAY_SCALE = process.env.CR_SCALE ? Number(process.env.CR_SCALE) : 5.94;
+export const BUY_SPINS = 10;
+export const BUY_PRICE_X = process.env.CR_BUY ? Number(process.env.CR_BUY) : 160;
 const TRIGGER_SPINS = { 3: 8, 4: 10, 5: 12, 6: 15, 7: 20 };
 const RETRIGGER_SPINS = { 3: 3, 4: 5, 5: 8, 6: 10, 7: 15 };
 
@@ -138,16 +140,17 @@ const freshSpots = () => Array.from({ length: SIZE }, () => Array(SIZE).fill(0))
 /**
  * Plays one full bet. Returns the total win in bets and, when `withSteps`, the sequence to animate.
  */
-export function playRound(rng = makeRng(), withSteps = true) {
+export function playRound(rng = makeRng(), withSteps = true, buy = false) {
   const spots = freshSpots();
-  const base = playOne(rng, spots, withSteps);
-  const spins = [{ type: 'base', first: base.first, scatters: base.scatters, steps: base.steps, win: base.win, spots: base.spotsAfter }];
+  // Buying the bonus skips the base spin and goes straight to 10 free spins.
+  const base = buy ? { first: null, scatters: 3, steps: [], win: 0, spotsAfter: copyGrid(spots) } : playOne(rng, spots, withSteps);
+  const spins = buy ? [] : [{ type: 'base', first: base.first, scatters: base.scatters, steps: base.steps, win: base.win, spots: base.spotsAfter }];
   let total = base.win;
   let freeSpins = 0;
   let awarded = 0;
   let capped = false;
   if (base.scatters >= 3) {
-    freeSpins = TRIGGER_SPINS[Math.min(7, base.scatters)];
+    freeSpins = buy ? BUY_SPINS : TRIGGER_SPINS[Math.min(7, base.scatters)];
     awarded = freeSpins;
     let played = 0;
     while (freeSpins > 0 && played < MAX_FREE_SPINS) {

@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { authRequired } from '../middleware.js';
 import { addCredit, getCredit } from '../leveling.js';
 import { recordGameStat } from '../games-suite.js';
-import { playRound, WIN_CAP_X } from '../candyrush.js';
+import { playRound, WIN_CAP_X, BUY_PRICE_X, BUY_SPINS } from '../candyrush.js';
 
 export const funzoneRouter = Router();
 
@@ -251,17 +251,19 @@ const candyLast = new Map();
 funzoneRouter.post('/candyrush', authRequired, (req, res) => {
   const bet = Math.floor(Number(req.body?.bet) || 0);
   if (bet < CANDY_MIN || bet > CANDY_MAX) return res.status(400).json({ error: `Bet must be between ${CANDY_MIN} and ${CANDY_MAX} migCredit` });
-  if (getCredit(req.user.id) < bet) return res.status(400).json({ error: 'Not enough migCredit' });
+  const buy = req.body?.buy === true;
+  const cost = buy ? bet * BUY_PRICE_X : bet;
+  if (getCredit(req.user.id) < cost) return res.status(400).json({ error: 'Not enough migCredit' });
   const now = Date.now();
   if (now - (candyLast.get(req.user.id) || 0) < 500) return res.status(429).json({ error: 'Slow down a little' });
   candyLast.set(req.user.id, now);
   if (candyLast.size > 5000) for (const [k, t] of candyLast) if (now - t > 60000) candyLast.delete(k);
-  const round = playRound();
+  const round = playRound(undefined, true, buy);
   const payout = Math.floor(bet * round.totalX);
-  addCredit(req.user.id, payout - bet, `funzone:candyrush ${(round.totalX).toFixed(2)}x${round.triggered ? ' free spins' : ''}`);
-  recordGameStat(req.user.id, 'candyrush', payout >= bet, payout);
+  addCredit(req.user.id, payout - cost, `funzone:candyrush ${buy ? `bonus buy ${BUY_SPINS} spins ` : ''}${(round.totalX).toFixed(2)}x${round.triggered ? ' free spins' : ''}`);
+  recordGameStat(req.user.id, 'candyrush', payout >= cost, payout);
   res.json({
-    bet, payout, mult: Number(round.totalX.toFixed(2)), win: payout > 0, triggered: round.triggered,
+    bet, cost, buy, payout, mult: Number(round.totalX.toFixed(2)), win: payout > 0, triggered: round.triggered,
     freeSpinsAwarded: round.freeSpinsAwarded, capped: round.capped, capX: WIN_CAP_X, spins: round.spins,
     mikCredit: getCredit(req.user.id),
   });
