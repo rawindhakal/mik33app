@@ -18,7 +18,7 @@ const isOwner = (room, user) => room.owner_id === user.id || isAdmin(user);
 const HELP =
   `📜 *mig33 Room Commands*\n` +
   `*Info:* /users · /mods · /rules · /roominfo · /rank · /balance · /top · /rich · /whois @user · /seen @user · /time\n` +
-  `*Mod:* /kick @user · /mute @user [min] · /unmute @user · /lock · /unlock · /announcement <msg|off>\n` +
+  `*Mod:* /kick @user · /ban @user · /unban @user · /mute @user [min] · /unmute @user · /lock · /unlock · /silence [min] · /unsilence · /minlevel <n> · /announcement <msg|off>\n` +
   `*Admin:* /promote @user · /demote @user · /topic <text>\n` +
   `*Help others:* /report @user <reason> — tells the admins\n` +
   `*Games:* /lowcard · /dice · /teenpatti · /gamearena · /cricket · !stop (or use the 🎮 button!)\n` +
@@ -60,6 +60,46 @@ export function handleRoomCommand({ roomId, user, text }) {
       const locked = cmd === '/lock' ? 1 : 0;
       db.prepare('UPDATE rooms SET is_locked = ? WHERE id = ?').run(locked, roomId);
       botSay(roomId, locked ? `🔒 Room locked by @${user.username}.` : `🔓 Room unlocked by @${user.username}.`);
+      return true;
+    }
+
+    case '/silence':
+    case '/unsilence': {
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't silence this room.`); return true; }
+      if (cmd === '/unsilence') {
+        db.prepare("UPDATE rooms SET silenced_until = '' WHERE id = ?").run(roomId);
+        botSay(roomId, `🔔 Room unsilenced by @${user.username}.`);
+        return true;
+      }
+      const minutes = Math.max(1, Math.min(240, Number(parts[1]) || 5));
+      db.prepare('UPDATE rooms SET silenced_until = ? WHERE id = ?').run(new Date(Date.now() + minutes * 60000).toISOString(), roomId);
+      botSay(roomId, `🔕 Room silenced for ${minutes} min by @${user.username}. Only moderators can chat.`);
+      return true;
+    }
+
+    case '/ban':
+    case '/unban': {
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't moderate this room.`); return true; }
+      const t = findUser(parts[1]);
+      if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
+      if (cmd === '/unban') {
+        db.prepare('DELETE FROM room_bans WHERE room_id = ? AND user_id = ?').run(roomId, t.id);
+        botSay(roomId, `✅ @${t.username} was unbanned by @${user.username}.`);
+        return true;
+      }
+      if (t.id === room.owner_id || isAdmin(t)) { botWhisper(roomId, user.id, `⚠️ You can't ban the room admin or staff.`); return true; }
+      db.prepare('INSERT OR REPLACE INTO room_bans (room_id, user_id, by_id) VALUES (?, ?, ?)').run(roomId, t.id, user.id);
+      db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').run(roomId, t.id);
+      io?.to(`user:${t.id}`).emit('room:kicked', { roomId });
+      botSay(roomId, `🚫 @${t.username} was banned from this room by @${user.username}.`);
+      return true;
+    }
+
+    case '/minlevel': {
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't change this room.`); return true; }
+      const lvl = Math.max(0, Math.min(100, Math.floor(Number(parts[1]) || 0)));
+      db.prepare('UPDATE rooms SET min_level = ? WHERE id = ?').run(lvl, roomId);
+      botSay(roomId, lvl ? `🎖️ Minimum level to join is now ${lvl}.` : `🎖️ Anyone can join now.`);
       return true;
     }
 

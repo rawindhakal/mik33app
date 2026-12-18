@@ -415,6 +415,21 @@ ensureColumn('users', 'last_seen', "last_seen TEXT DEFAULT ''");
 ensureColumn('rooms', 'is_locked', 'is_locked INTEGER DEFAULT 0');
 ensureColumn('rooms', 'announcement', "announcement TEXT DEFAULT ''");
 ensureColumn('rooms', 'category', "category TEXT DEFAULT 'general'");
+ensureColumn('rooms', 'silenced_until', "silenced_until TEXT DEFAULT ''");
+ensureColumn('rooms', 'min_level', 'min_level INTEGER DEFAULT 0');
+db.exec(`
+CREATE TABLE IF NOT EXISTS room_bans (
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  by_id INTEGER, created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (room_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS room_favs (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, room_id)
+);`);
 ensureColumn('messages', 'reply_to_id', 'reply_to_id INTEGER');
 ensureColumn('messages', 'reply_to_user', "reply_to_user TEXT DEFAULT ''");
 ensureColumn('messages', 'reply_to_text', "reply_to_text TEXT DEFAULT ''");

@@ -5,6 +5,8 @@ import '../widgets/emote_sheet.dart';
 import '../widgets/emojis.dart';
 import '../widgets/room_fx.dart';
 import '../widgets/chat_extras.dart';
+import '../widgets/room_menu.dart';
+import '../widgets/auto_translate.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -919,6 +921,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final bg = chatBackgrounds[widget.app.chatBg];
+    if (bg == null || widget.app.chatBg == 'classic') return _buildChat(context);
+    final base = Theme.of(context);
+    final want = bg.$3 ? Brightness.dark : Brightness.light;
+    if (base.brightness == want) return _buildChat(context);
+    return Theme(
+      data: base.copyWith(
+        brightness: want,
+        colorScheme: ColorScheme.fromSeed(seedColor: base.colorScheme.primary, brightness: want),
+      ),
+      child: Builder(builder: _buildChat),
+    );
+  }
+
+  Widget _buildChat(BuildContext context) {
     final pal = MigPalette.of(context);
     if (!_focusHooked) {
       _focusHooked = true;
@@ -934,7 +951,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (kbNow > 150 && kbNow > _kbHeight) _kbHeight = kbNow;
     // The game folds away while the keyboard or the emoji panel is up, and comes back after.
     final gameCollapsed = _gameCollapsed || keyboardOpen || _emoteOpen;
-    final hasOpenGame = s.gameState != null && !gameCollapsed;
+    final hasOpenGame = s.gameState != null && !gameCollapsed && widget.app.gameDisplay != 'text';
     final filterResultsOnly = !room.isDm && widget.app.gameChatFilter == 'results';
     final hideGaBot = !room.isDm && !widget.app.gaChatMsgs;
     final visibleMessages = s.messages.where((m) {
@@ -967,7 +984,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
 
     final screen = Container(
-      decoration: chatBackground(widget.app.chatTheme, pal.isDark ? const Color(0xFF131824) : const Color(0xFFF5F8FC), pal.isDark),
+      decoration: chatBackgrounds.containsKey(widget.app.chatBg) && widget.app.chatBg != 'classic'
+          ? BoxDecoration(color: chatBackgrounds[widget.app.chatBg]!.$2)
+          : chatBackground(widget.app.chatTheme, pal.isDark ? const Color(0xFF131824) : const Color(0xFFF5F8FC), pal.isDark),
       child: Column(
         children: [
           // Top MigX Capsule Header (identical to Web .mx-room-capsule)
@@ -1067,6 +1086,32 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       onTap: () => _confirmDeleteRoom(room),
                     ),
                   ],
+                  const SizedBox(width: 3),
+                  Tooltip(
+                    message: 'Room menu',
+                    child: InkWell(
+                      onTap: () => showRoomMenu(
+                        context,
+                        widget.app,
+                        s,
+                        send: _send,
+                        onParticipants: _showParticipantsSheet,
+                        onExit: () => widget.app.closeRoom(room.id),
+                        canModerate: _canModerateRoom(),
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: pal.isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFEEF4F9),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(Icons.more_vert_rounded, size: 18, color: pal.isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 3),
                   _circleHeaderBtn(
                     icon: 'close',
@@ -1573,8 +1618,31 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Widget _bubble(MigPalette pal, {required bool isSelf, required bool isBot, required Widget child}) {
-    // MigX flat rows: no bubble, a faint tint for your own lines, an accent rail for bots.
     final acc = MigAccent.of(widget.app.accentKey).primary;
+    if (widget.app.chatStyle == 'bubbles' && !isBot) {
+      // Messenger-style: your lines on the right in the accent colour, others on the left.
+      return Align(
+        alignment: isSelf ? Alignment.centerRight : Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.84),
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: isSelf ? acc.withValues(alpha: pal.isDark ? 0.28 : 0.16) : pal.raised,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(18),
+                topRight: const Radius.circular(18),
+                bottomLeft: Radius.circular(isSelf ? 18 : 4),
+                bottomRight: Radius.circular(isSelf ? 4 : 18),
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      );
+    }
+    // MigX flat rows: no bubble, a faint tint for your own lines, an accent rail for bots.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -1596,6 +1664,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildMessageRow(MigMessage m, MigPalette pal) {
+    final row = _buildMessageRowBase(m, pal);
+    final mine = m.userId == widget.app.me?.id;
+    if (!widget.app.autoTranslate || mine || m.isSystem || m.isAction || m.isDeleted || (m.author?.isBot ?? false) || m.content.length < 4) return row;
+    if (!needsTranslation(m.content, widget.app.translateLang)) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [row, TranslatedLine(key: ValueKey('tr${m.id}${widget.app.translateLang}'), app: widget.app, text: m.content)],
+    );
+  }
+
+  Widget _buildMessageRowBase(MigMessage m, MigPalette pal) {
     if (m.isSystem) {
       if (m.gameTag == 'private_gift') {
         final body = m.content.replaceFirst(RegExp(r'^🎁\s*'), '');

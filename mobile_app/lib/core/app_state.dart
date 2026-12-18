@@ -157,6 +157,70 @@ class AppState extends ChangeNotifier {
   String gameChatFilter = 'all'; // 'all' | 'results'
   bool gaSounds = true;
   bool gaChatMsgs = true;
+
+  // ---- Chat appearance (kept on this phone) ----
+  String chatStyle = 'normal'; // normal | bubbles
+  String chatBg = 'classic'; // see chatBackgrounds in room_menu.dart
+  String gameDisplay = 'full'; // full | text
+  bool autoTranslate = false;
+  String translateTo = 'auto'; // auto | en | ne | hi
+  Set<int> favRoomIds = {};
+
+  /// The language messages are translated into ("auto" follows the country of the account).
+  String get translateLang {
+    if (translateTo != 'auto') return translateTo;
+    final c = (me?.country ?? '').toUpperCase();
+    return (c == 'NP' || c == 'NEPAL') ? 'ne' : (c == 'IN' || c == 'INDIA') ? 'hi' : 'en';
+  }
+
+  /// Game feedback in one word: sound (sounds + vibration), vibrate, off.
+  String get gameFeedback => gaSounds ? 'sound' : (Fx.vibration ? 'vibrate' : 'off');
+
+  Future<void> setGameFeedback(String v) async {
+    gaSounds = Fx.gameSounds = v == 'sound';
+    Fx.vibration = v != 'off';
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('mig33_ga_sounds', gaSounds);
+    await prefs.setBool('mig33_vibrate', Fx.vibration);
+  }
+
+  Future<void> setChatPref(String key, Object v) async {
+    switch (key) {
+      case 'style': chatStyle = v as String;
+      case 'bg': chatBg = v as String;
+      case 'game': gameDisplay = v as String;
+      case 'auto': autoTranslate = v as bool;
+      case 'to': translateTo = v as String;
+    }
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    if (v is bool) {
+      await prefs.setBool('mig33_chat_$key', v);
+    } else {
+      await prefs.setString('mig33_chat_$key', v as String);
+    }
+  }
+
+  Future<void> loadFavRooms() async {
+    try {
+      final r = await api.get('/rooms/favs');
+      favRoomIds = {for (final i in (r['ids'] as List? ?? const [])) (i as num).toInt()};
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> toggleFavRoom(int id) async {
+    final on = !favRoomIds.contains(id);
+    on ? favRoomIds.add(id) : favRoomIds.remove(id);
+    notifyListeners();
+    try {
+      await api.post('/rooms/$id/fav', {'on': on});
+    } catch (_) {
+      on ? favRoomIds.remove(id) : favRoomIds.add(id);
+      notifyListeners();
+    }
+  }
   /// Keep the connection alive while minimized so notifications still arrive.
   bool backgroundConnection = true;
 
@@ -270,6 +334,11 @@ class AppState extends ChangeNotifier {
     Fx.notifySound = prefs.getBool('mig33_notify_sound') ?? true;
     Fx.vibration = prefs.getBool('mig33_vibrate') ?? true;
     gaChatMsgs = prefs.getBool('mig33_ga_chat') ?? true;
+    chatStyle = prefs.getString('mig33_chat_style') == 'bubbles' ? 'bubbles' : 'normal';
+    chatBg = prefs.getString('mig33_chat_bg') ?? 'classic';
+    gameDisplay = prefs.getString('mig33_chat_game') == 'text' ? 'text' : 'full';
+    autoTranslate = prefs.getBool('mig33_chat_auto') ?? false;
+    translateTo = prefs.getString('mig33_chat_to') ?? 'auto';
     backgroundConnection = prefs.getBool('mig33_bg_conn') ?? true;
     themeMode = savedTheme == 'light'
         ? ThemeMode.light
@@ -761,6 +830,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _afterAuth() async {
+    unawaited(loadFavRooms());
     unawaited(loadRoleStyles());
     _connectSocket();
     NotificationService.instance.requestPermission().then((_) => _syncBackgroundService());

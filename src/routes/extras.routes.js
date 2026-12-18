@@ -81,7 +81,7 @@ extrasRouter.post('/translate', authRequired, writeLimiter, async (req, res) => 
   if (trCache.has(key)) return res.json({ text: trCache.get(key), cached: true });
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${to === 'en' ? 'autodetect' : 'en'}|${to}`, { signal: ctl.signal });
+    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=autodetect|${to}`, { signal: ctl.signal });
     clearTimeout(t);
     const j = await r.json();
     let out = String(j?.responseData?.translatedText || '').trim();

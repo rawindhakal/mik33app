@@ -169,6 +169,9 @@ class MigRoom {
   final bool isPrivate;
   final bool isSystem;
   final bool isLocked;
+  final int minLevel;
+  final String silencedUntil;
+  final String announcement;
   final int capacity;
   final int live;
   final bool isDm;
@@ -186,6 +189,9 @@ class MigRoom {
     this.isPrivate = false,
     this.isSystem = false,
     this.isLocked = false,
+    this.minLevel = 0,
+    this.silencedUntil = '',
+    this.announcement = '',
     this.capacity = 25,
     this.live = 0,
     this.isDm = false,
@@ -206,6 +212,9 @@ class MigRoom {
       isPrivate: j['is_private'] == 1 || j['isPrivate'] == true,
       isSystem: j['is_system'] == 1 || j['isSystem'] == true,
       isLocked: j['is_locked'] == 1 || j['isLocked'] == true,
+      minLevel: _toInt(j['min_level']),
+      silencedUntil: (j['silenced_until'] ?? '').toString(),
+      announcement: (j['announcement'] ?? '').toString(),
       capacity: _toInt(j['capacity'], 25),
       live: _toInt(j['live']),
       isDm: j['isDm'] == true || slug.startsWith('dm-'),
@@ -233,6 +242,9 @@ class MigRoom {
         isPrivate: isPrivate,
         isSystem: isSystem,
         isLocked: isLocked,
+        minLevel: minLevel,
+        silencedUntil: silencedUntil,
+        announcement: announcement,
         capacity: capacity ?? this.capacity,
         live: live ?? this.live,
         isDm: isDm ?? this.isDm,
