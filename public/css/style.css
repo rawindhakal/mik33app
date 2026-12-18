@@ -3610,7 +3610,8 @@ html[data-theme="dark"] {
   border-color: transparent;
   box-shadow: 0 3px 10px rgba(0, 166, 232, 0.28);
 }
-.spn-room-pill.blink { animation: pulseDot 1s infinite; }
+.spn-room-pill.blink { animation: pillFlash 1.1s ease-in-out infinite; }
+@keyframes pillFlash { 0%, 100% { background-color: rgba(255, 255, 255, .2); } 50% { background-color: rgba(251, 191, 36, .75); } }
 .spn-rp-main {
   border: 0;
   background: transparent;

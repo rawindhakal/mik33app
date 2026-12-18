@@ -1204,3 +1204,7 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
   scrollbar-width: none;
 }
 #app .v2-sub-header.has-pill .v2-float-tabs::-webkit-scrollbar { display: none; }
+
+/* A room pill with new activity only flashes its colour (no scale/pop). */
+#app .spn-room-pill.blink { animation: pillFlash 1.1s ease-in-out infinite; transform: none; }
+#app .spn-room-pill.active.blink { animation: none; }

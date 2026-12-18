@@ -377,7 +377,7 @@ class _MainShellState extends State<MainShell> {
         decoration: BoxDecoration(color: pal.raised, borderRadius: BorderRadius.circular(14)),
         child: Row(
           children: [
-            for (final s in const [(3, 'Chats'), (1, 'Friends')])
+            for (final s in const [(1, 'Friends'), (3, 'Chats')])
               Expanded(
                 child: GestureDetector(
                   onTap: () => app.selectBottomTab(s.$1),

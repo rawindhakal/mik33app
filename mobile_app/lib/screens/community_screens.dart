@@ -71,6 +71,32 @@ Widget headerActionBtn(IconData icon, VoidCallback onTap, {double padLeft = 6}) 
   );
 }
 
+/// Text button for a header (Read all, Clear): a rounded square, same as the web.
+Widget headerTextBtn(String label, VoidCallback onTap, {bool danger = false, double padLeft = 6}) {
+  return Padding(
+    padding: EdgeInsets.only(left: padLeft),
+    child: Builder(
+      builder: (context) {
+        final pal = MigPalette.of(context);
+        return Material(
+          color: pal.raised,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              child: Text(label, style: TextStyle(color: danger ? const Color(0xFFE5484D) : pal.ink, fontSize: 12.5, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 // ============================================================================
 // 1. NOTIFICATIONS & NOTIFICATION SETTINGS (Screenshots 11, 12, 13)
 // ============================================================================
@@ -239,12 +265,12 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                 title: 'Notifications',
                 actions: [
                   if (widget.app.unreadAlerts > 0)
-                    headerActionBtn(Icons.done_all_rounded, () async {
+                    headerTextBtn('Read all', () async {
                       await widget.app.markAlertsRead();
                       widget.app.showToast('All notifications marked read');
                     }),
                   if (widget.app.alerts.any((a) => a.isRead))
-                    headerActionBtn(Icons.cleaning_services_rounded, () async {
+                    headerTextBtn('Clear', danger: true, () async {
                       await widget.app.clearAlerts(all: false);
                       widget.app.showToast('Cleared read notifications');
                     }),
