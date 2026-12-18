@@ -8,7 +8,7 @@ import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
-import { setGame, clearGame, gameActive, emitRoomGame } from './games.js';
+import { setGame, clearGame, gameActive, emitRoomGame, isAutoRun, markAutoIdle } from './games.js';
 import { rollHumanFavor } from './game-rates.js';
 
 export function isBigGameRoom(roomId) {
@@ -66,7 +66,12 @@ export function handleLowcardCommand({ roomId, user, text }) {
 // Exposed for the shared game controller (!j / !d / !stop).
 export const lowcardJoin = (roomId, user) => joinGame(roomId, user);
 export const lowcardDraw = (roomId, user) => drawCard(roomId, user);
-export const lowcardStop = (roomId, user) => stopGame(roomId, user);
+export const lowcardStop = (roomId, user, force = false) => stopGame(roomId, user, force);
+/** The room's game bot opens the next round by itself (no starter, no entry fee). */
+export function lowcardAutoStart(roomId, bet, quiet) {
+  const botUser = db.prepare('SELECT id, username FROM users WHERE is_bot = 1 ORDER BY id LIMIT 1').get() || { id: 0, username: 'BOT' };
+  startGame(roomId, botUser, bet, { continuous: true, quiet });
+}
 
 export function getLowcardPayload(roomId) {
   const g = games.get(roomId);
@@ -96,7 +101,7 @@ export function getLowcardPayload(roomId) {
 function pushLowcard(roomId) { emitRoomGame(roomId, getLowcardPayload(roomId)); }
 
 // --- Game lifecycle ---------------------------------------------------------
-function startGame(roomId, user, betArg, { continuous = false } = {}) {
+function startGame(roomId, user, betArg, { continuous = false, quiet = false } = {}) {
   const isBig = isBigGameRoom(roomId);
   if (gameActive(roomId)) {
     if (!continuous) botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`);
@@ -128,7 +133,7 @@ function startGame(roomId, user, betArg, { continuous = false } = {}) {
   setGame(roomId, 'lowcard');
   if (!continuous && user?.id) addPlayer(game, user); // human/manual starter auto-joins
 
-  botSay(roomId,
+  if (!quiet) botSay(roomId,
     isBig
       ? `🃏 *Big Game LowCard* OPEN! Entry: *${bet.toLocaleString()} migCredit* (min ${minBig.toLocaleString()}).\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s!`
       : `🃏 *LowCard* started by ${name(user)}! Entry: ${bet.toLocaleString()} migCredit.\n` +
@@ -173,8 +178,9 @@ function beginRounds(roomId) {
   clearTimeout(game.timer);
   if (game.players.size < 2) {
     for (const p of game.players.values()) addCredit(p.id, game.bet, 'lowcard refund');
-    botSay(roomId, `😴 Not enough players joined. Entries refunded.`);
-    const keepRunning = game.continuous || isBigGameRoom(roomId);
+    if (isAutoRun(roomId) && !isBigGameRoom(roomId)) markAutoIdle(roomId);
+    else botSay(roomId, `😴 Not enough players joined. Entries refunded.`);
+    const keepRunning = isBigGameRoom(roomId);
     games.delete(roomId);
     clearGame(roomId);
     if (keepRunning) {
@@ -306,7 +312,7 @@ function finish(roomId) {
   botSay(roomId,
     `🏆 *${winner.name}* wins LowCard and takes *${take.toLocaleString()} migCredit*!\n` +
     `Pot ${game.pot.toLocaleString()} · ${pct}% platform commission ${commission.toLocaleString()}. GG!`);
-  const keepRunning = game.continuous || isBigGameRoom(roomId);
+  const keepRunning = isBigGameRoom(roomId);
   games.delete(roomId);
   clearGame(roomId);
   if (keepRunning) {
@@ -314,7 +320,7 @@ function finish(roomId) {
   }
 }
 
-function stopGame(roomId, user) {
+function stopGame(roomId, user, force = false) {
   const game = games.get(roomId);
   if (!game) return;
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
@@ -323,7 +329,7 @@ function stopGame(roomId, user) {
     botWhisper(roomId, user.id, `🃏 Big Game runs continuously 24/7 (min 20K coins) and cannot be stopped.`);
     return;
   }
-  if (game.starterId !== user.id && !isMod) {
+  if (!force && game.starterId !== user.id && !isMod) {
     botWhisper(roomId, user.id, `⚠️ Only the starter or a room moderator can stop the game.`);
     return;
   }

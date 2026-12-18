@@ -27,14 +27,3 @@ export function roomBotInfo(roomId) {
   return info;
 }
 export const botLabel = (roomId) => roomBotInfo(roomId).label;
-
-/** Game rooms always list their game's BOT as a participant, so they never look empty. */
-export function gameBotParticipant(roomId) {
-  const info = roomBotInfo(roomId);
-  if (!info.game) return null;
-  const bot = db.prepare('SELECT id FROM users WHERE is_bot = 1 ORDER BY id LIMIT 1').get();
-  return {
-    id: bot?.id || 0, username: info.label, displayName: info.label, avatar: {}, activeFrame: '', level: 1,
-    role: 'user', status: 'online', isMerchant: false, isBot: true, roomRole: 'member',
-  };
-}

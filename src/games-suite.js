@@ -42,6 +42,9 @@ const drawCard = () => {
 };
 
 const suiteGames = new Map();        // roomId -> game
+let isAutoRunFn = null, markIdleFn = null;
+/** games.js hands over its keep-alive hooks (avoids an import cycle). */
+export function bindAutoHooks(isAuto, markIdle) { isAutoRunFn = isAuto; markIdleFn = markIdle; }
 const royaleHistory = new Map();     // roomId -> [{ side, handCode }]
 
 export function emitRoomGame(roomId, payload) {
@@ -727,19 +730,19 @@ function buildTpPayload(g) {
   };
 }
 
-function startTeenPatti(roomId, user, betArg, onClear) {
+function startTeenPatti(roomId, user, betArg, onClear, { auto = false, quiet = false } = {}) {
   const def = Number(getSetting('lowcard_default_bet', 20));
   const boot = Number.isFinite(betArg) && betArg > 0 ? Math.floor(betArg) : def;
-  if (getCredit(user.id) < boot) { botWhisper(roomId, user.id, `❌ You need ${boot} 💳 to start Teen Patti.`); return false; }
+  if (!auto && getCredit(user.id) < boot) { botWhisper(roomId, user.id, `❌ You need ${boot} 💳 to start Teen Patti.`); return false; }
 
   const g = {
     type: 'teenpatti', label: 'Teen Patti', icon: '👑', roomId,
     state: 'joining', boot, stake: boot, pot: 0, endsAt: Date.now() + 25000,
-    starterId: user.id, players: [], turn: 0, timer: null, onClear,
+    starterId: auto ? 0 : user.id, players: [], turn: 0, timer: null, onClear,
   };
   suiteGames.set(roomId, g);
-  joinTeenPatti(g, user);
-  botSay(roomId, `👑 *Teen Patti* started by ${user.username}! Boot: ${boot} 💳. Click *Join* in the game panel (25s)!`);
+  if (!auto) joinTeenPatti(g, user);
+  if (!quiet) botSay(roomId, `👑 *Teen Patti* ${auto ? 'is open' : 'started by ' + user.username}! Boot: ${boot} 💳. Click *Join* in the game panel (25s)!`);
   emitRoomGame(roomId, buildTpPayload(g));
   g.timer = setTimeout(() => dealTeenPatti(g), 25000);
   return true;
@@ -761,7 +764,7 @@ function dealTeenPatti(g) {
   clearTimeout(g.timer);
   if (g.players.length < 2) {
     for (const p of g.players) addCredit(p.id, g.boot, 'teenpatti refund');
-    botSay(g.roomId, `😴 Not enough players for Teen Patti. Boot refunded.`);
+    if (isAutoRunFn?.(g.roomId)) markIdleFn?.(g.roomId); else botSay(g.roomId, `😴 Not enough players for Teen Patti. Boot refunded.`);
     return clearSuite(g.roomId, g.onClear);
   }
   g.state = 'playing';
@@ -1066,11 +1069,11 @@ export function ensureBaccaratRunning(onStart) {
 
 export function isBaccaratTable(roomId) { return suiteGames.get(roomId)?.type === 'baccarat'; }
 
-export function startSuiteGame({ roomId, user, cmd, args, onClear }) {
+export function startSuiteGame({ roomId, user, cmd, args, onClear, auto = false, quiet = false }) {
   const bet = Number(args[0]);
   if (cmd === '/baccarat') return startBaccarat(roomId, user, onClear);
   if (cmd === '/royalebattle' || cmd === '/gamearena') return startRoyaleBattle(roomId, user, onClear);
-  if (cmd === '/teenpatti') return startTeenPatti(roomId, user, bet, onClear);
+  if (cmd === '/teenpatti') return startTeenPatti(roomId, user, bet, onClear, { auto, quiet });
   if (cmd === '/flappy' || cmd === '/flappyrun') return startFlappyRun(roomId, user, args[0], onClear);
   return false;
 }

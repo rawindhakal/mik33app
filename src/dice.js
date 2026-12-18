@@ -6,7 +6,7 @@ import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
 import { botSay, botWhisper } from './bot.js';
-import { setGame, clearGame, gameActive, emitRoomGame, emitRoomFx } from './games.js';
+import { setGame, clearGame, gameActive, emitRoomGame, emitRoomFx, isAutoRun, markAutoIdle } from './games.js';
 import { rollHumanFavor } from './game-rates.js';
 
 const JOIN_MS = Number(process.env.DICE_JOIN_MS) || 25000;
@@ -38,11 +38,13 @@ export function getDicePayload(roomId) {
 }
 function pushDice(roomId) { emitRoomGame(roomId, getDicePayload(roomId)); }
 
-export function diceStop(roomId, user) {
+export function diceAutoStart(roomId, bet, quiet) { startGame(roomId, { id: 0, username: 'Dice BOT' }, bet, { auto: true, quiet }); }
+
+export function diceStop(roomId, user, force = false) {
   const game = games.get(roomId);
   if (!game) return;
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
-  if (game.starterId !== user.id && !isStaff(user) && room?.owner_id !== user.id) {
+  if (!force && game.starterId !== user.id && !isStaff(user) && room?.owner_id !== user.id) {
     botWhisper(roomId, user.id, `⚠️ Only the starter or a room moderator can stop the game.`);
     return;
   }
@@ -53,17 +55,17 @@ export function diceStop(roomId, user) {
   clearGame(roomId);
 }
 
-function startGame(roomId, user, betArg) {
-  if (gameActive(roomId)) { botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`); return; }
+function startGame(roomId, user, betArg, { auto = false, quiet = false } = {}) {
+  if (gameActive(roomId)) { if (!auto) botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`); return; }
   const def = Number(getSetting('lowcard_default_bet', 10));
   let bet = Number.isFinite(betArg) && betArg > 0 ? Math.floor(betArg) : def;
-  if (getCredit(user.id) < bet) { botWhisper(roomId, user.id, `❌ You need ${bet} 💳 to start Dice.`); return; }
+  if (!auto && getCredit(user.id) < bet) { botWhisper(roomId, user.id, `❌ You need ${bet} 💳 to start Dice.`); return; }
 
-  const game = { roomId, state: 'joining', bet, pot: 0, players: new Map(), timer: null, starterId: user.id, endsAt: Date.now() + JOIN_MS };
+  const game = { roomId, state: 'joining', bet, pot: 0, players: new Map(), timer: null, starterId: auto ? 0 : user.id, endsAt: Date.now() + JOIN_MS };
   games.set(roomId, game);
   setGame(roomId, 'dice');
-  addPlayer(game, user);
-  botSay(roomId, `🎲 *Dice* started by ${user.username}! Entry: ${bet} 💳.\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s — highest roll wins the pot!`);
+  if (!auto) addPlayer(game, user);
+  if (!quiet) botSay(roomId, `🎲 *Dice* ${auto ? 'is open' : 'started by ' + user.username}! Entry: ${bet} 💳.\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s — highest roll wins the pot!`);
   pushDice(roomId);
   game.timer = setTimeout(() => roll(roomId), JOIN_MS);
 }
@@ -91,7 +93,7 @@ function roll(roomId) {
   clearTimeout(game.timer);
   if (game.players.size < 2) {
     for (const p of game.players.values()) addCredit(p.id, game.bet, 'dice refund');
-    botSay(roomId, `😴 Not enough players for dice. Entries refunded.`);
+    if (isAutoRun(roomId)) markAutoIdle(roomId); else botSay(roomId, `😴 Not enough players for dice. Entries refunded.`);
     games.delete(roomId);
     clearGame(roomId);
     return;
