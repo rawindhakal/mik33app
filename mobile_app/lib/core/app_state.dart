@@ -34,6 +34,9 @@ class OpenChatSession {
   int lastSyncSeq = 0;
   int lastMsgId = 0;
 
+  /// Last time a message arrived or the chat was opened; Chats lists the most recent first.
+  DateTime lastActivity = DateTime.now();
+
   OpenChatSession(this.room) : liveCount = room.live;
 }
 
@@ -1627,6 +1630,7 @@ class AppState extends ChangeNotifier {
           }
           if (!sess.messages.any((m) => m.id == msg.id)) {
             sess.messages.add(msg);
+            sess.lastActivity = DateTime.now();
             _trimMessages(sess);
             final notViewing = activeChatRoomId != msg.roomId || !isAppForeground;
             if (activeChatRoomId != msg.roomId) sess.unread++;

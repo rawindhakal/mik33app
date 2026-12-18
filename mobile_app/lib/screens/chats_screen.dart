@@ -25,11 +25,18 @@ class _ChatsScreenState extends State<ChatsScreen> {
     final openList = widget.app.openChats.values
         .where((s) => term.isEmpty || s.room.name.toLowerCase().contains(term))
         .toList();
-    final openRooms = openList.where((s) => !s.room.isDm).toList();
-    final openDms = openList.where((s) => s.room.isDm).toList();
+    int recent(OpenChatSession a, OpenChatSession b) => b.lastActivity.compareTo(a.lastActivity);
+    final openRooms = openList.where((s) => !s.room.isDm).toList()..sort(recent);
+    final openDms = openList.where((s) => s.room.isDm).toList()..sort(recent);
+    // Friends you chatted with most recently come first.
+    final lastDm = <int, DateTime>{
+      for (final s in widget.app.openChats.values)
+        if (s.room.isDm && s.room.peerId != null) s.room.peerId!: s.lastActivity,
+    };
     final friends = widget.app.friends
         .where((f) => term.isEmpty || f.username.toLowerCase().contains(term))
-        .toList();
+        .toList()
+      ..sort((a, b) => (lastDm[b.id] ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(lastDm[a.id] ?? DateTime.fromMillisecondsSinceEpoch(0)));
 
     final favRooms = widget.app.rooms
         .where((r) => widget.app.favRoomIds.contains(r.id) && !r.isDm && (term.isEmpty || r.name.toLowerCase().contains(term)))

@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../screens/camera_screen.dart';
 import 'mig_icons.dart';
+import 'photo_editor.dart';
 
 String photoUrl(AppState app, String url) => url.startsWith('/') ? '${app.api.baseUrl}$url' : url;
 
@@ -15,8 +17,8 @@ String _mimeOf(List<int> b) {
   return 'image/jpeg';
 }
 
-/// Camera / Gallery sheet, then upload. Returns the server path, or null if cancelled or failed.
-Future<String?> pickAndUploadPhoto(BuildContext context, AppState app) async {
+/// Camera / Gallery sheet, then the crop/edit screen. Returns the edited JPEG bytes (nothing is uploaded yet), or null.
+Future<Uint8List?> pickLocalPhoto(BuildContext context, AppState app) async {
   final pal = MigPalette.of(context);
   final source = await showModalBottomSheet<ImageSource>(
     context: context,
@@ -42,21 +44,35 @@ Future<String?> pickAndUploadPhoto(BuildContext context, AppState app) async {
     ),
   );
   if (source == null || !context.mounted) return null;
-  if (source == ImageSource.camera) return snapAndUploadPhoto(context, app);
   try {
-    final file = await ImagePicker().pickImage(source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 80);
-    if (file == null) return null;
-    return await _upload(app, await file.readAsBytes());
+    Uint8List? bytes;
+    if (source == ImageSource.camera) {
+      final shot = await CameraScreen.open(context);
+      bytes = shot == null ? null : Uint8List.fromList(shot);
+    } else {
+      final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 90);
+      bytes = file == null ? null : await file.readAsBytes();
+    }
+    if (bytes == null || !context.mounted) return null;
+    return await PhotoEditor.open(context, bytes);
   } catch (e) {
     app.showToast(e.toString(), isError: true);
     return null;
   }
 }
 
+/// Pick, edit and upload in one go (no progress UI). Returns the server path, or null.
+Future<String?> pickAndUploadPhoto(BuildContext context, AppState app) async {
+  final bytes = await pickLocalPhoto(context, app);
+  return bytes == null ? null : _upload(app, bytes);
+}
+
 /// Straight to the in-app camera, for stories.
 Future<String?> snapAndUploadPhoto(BuildContext context, AppState app) async {
-  final bytes = await CameraScreen.open(context);
-  return bytes == null ? null : _upload(app, bytes);
+  final shot = await CameraScreen.open(context);
+  if (shot == null || !context.mounted) return null;
+  final edited = await PhotoEditor.open(context, Uint8List.fromList(shot));
+  return edited == null ? null : _upload(app, edited);
 }
 
 Future<String?> _upload(AppState app, List<int> bytes) async {
@@ -71,6 +87,96 @@ Future<String?> _upload(AppState app, List<int> bytes) async {
   } catch (e) {
     app.showToast(e.toString(), isError: true);
     return null;
+  }
+}
+
+/// A photo going up: shown from the device straight away, with a round progress ring.
+class PhotoUpload extends ChangeNotifier {
+  final Uint8List bytes;
+  int pct = 0;
+  bool failed = false;
+  String? url;
+  String caption = '';
+  PhotoUpload(this.bytes);
+
+  Future<void> start(AppState app) async {
+    failed = false;
+    pct = 0;
+    notifyListeners();
+    try {
+      if (bytes.length > 2 * 1024 * 1024) throw 'That photo is too large (max 2 MB)';
+      final res = await app.api.postWithProgress(
+        '/uploads/image',
+        {'data': 'data:${_mimeOf(bytes)};base64,${base64Encode(bytes)}'},
+        (p) {
+          pct = p;
+          notifyListeners();
+        },
+      );
+      url = res['url']?.toString();
+      if (url == null || url!.isEmpty) throw 'Upload failed';
+    } catch (e) {
+      failed = true;
+      app.showToast(e.toString(), isError: true);
+    }
+    notifyListeners();
+  }
+}
+
+/// The local photo with a round progress ring on top until it is uploaded (tap to retry when it fails).
+class UploadThumb extends StatelessWidget {
+  final PhotoUpload upload;
+  final VoidCallback onRetry;
+  final double? width;
+  final double? height;
+  final BorderRadius radius;
+  const UploadThumb({super.key, required this.upload, required this.onRetry, this.width, this.height, this.radius = const BorderRadius.all(Radius.circular(14))});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: upload,
+      builder: (_, _) {
+        final done = upload.url != null;
+        return ClipRRect(
+          borderRadius: radius,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                Image.memory(upload.bytes, fit: BoxFit.cover, width: width, height: height, gaplessPlayback: true),
+                if (!done)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: upload.failed ? onRetry : null,
+                      child: ColoredBox(
+                        color: Colors.black45,
+                        child: Center(
+                          child: upload.failed
+                              ? const Column(mainAxisSize: MainAxisSize.min, children: [
+                                  Icon(Icons.refresh_rounded, color: Colors.white, size: 28),
+                                  Text('Tap to retry', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                                ])
+                              : SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Stack(alignment: Alignment.center, children: [
+                                    CircularProgressIndicator(value: upload.pct / 100, strokeWidth: 4, color: Colors.white, backgroundColor: Colors.white30),
+                                    Text('${upload.pct}%', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                  ]),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

@@ -3,7 +3,6 @@ import { api } from './api.js';
 import { State } from './app.js';
 import { el, esc, avatarHtml, timeAgo } from './ui.js';
 import { snapPhoto, isPhotoUrl } from './photo.js';
-import { pickVideo } from './video.js';
 import { icon } from './icons.js';
 
 let groups = [];
@@ -85,7 +84,6 @@ async function radar() {
 
 function compose() {
   let photo = '';
-  let video = '';
   let sticker = null;
   let spot = null;
   const sheet = el(`<div class="nx-sheet-bg"><div class="nx-sheet" role="dialog" aria-label="Add a story">
@@ -93,7 +91,6 @@ function compose() {
     <div class="nx-draft hidden"><img alt="Story photo"/></div>
     <textarea maxlength="200" rows="3" placeholder="Say something…"></textarea>
     <button data-act="photo"><span>${icon('camera')}</span>Open camera</button>
-    <button data-act="video"><span>🎬</span><em data-vid>Add a short video (15 s)</em></button>
     <button data-act="sticker"><span>🏷️</span><em data-stk>Add a sticker (poll · question · slider)</em></button>
     <div class="nx-stk hidden"></div>
     <button data-act="where"><span>${icon('pin')}</span><em data-where>Add my location</em></button>
@@ -117,10 +114,6 @@ function compose() {
         text.textContent = spot ? 'Location added (about 1 km) · tap to remove' : 'Could not get your location';
       }
       sheet.querySelector('.nx-place').classList.toggle('hidden', !spot);
-    }
-    if (act === 'video') {
-      const u = await pickVideo();
-      if (u) { video = u; sheet.querySelector('[data-vid]').textContent = 'Video added ✓ · tap to replace'; const d = sheet.querySelector('.nx-draft'); d.classList.remove('hidden'); d.innerHTML = `<video src="${u}" muted playsinline autoplay loop></video>`; }
     }
     if (act === 'sticker') {
       const box = sheet.querySelector('.nx-stk');
@@ -148,7 +141,7 @@ function compose() {
         const box = sheet.querySelector('.nx-stk');
         const kind = box?.querySelector('[data-st]')?.value;
         if (kind) sticker = { t: kind, q: box.querySelector('[data-q]').value, a: box.querySelector('[data-a]').value, b: box.querySelector('[data-b]').value, e: box.querySelector('[data-e]').value };
-        await api.post('/stories', { imageUrl: photo, videoUrl: video, sticker, text: sheet.querySelector('textarea').value.trim(), ...(spot ? { ...spot, place: sheet.querySelector('.nx-place').value.trim() } : {}) });
+        await api.post('/stories', { imageUrl: photo, sticker, text: sheet.querySelector('textarea').value.trim(), ...(spot ? { ...spot, place: sheet.querySelector('.nx-place').value.trim() } : {}) });
         sheet.remove();
         renderStoryRail(host);
       } catch (err) {

@@ -17,6 +17,23 @@ export const Tabs = {
   renderers: {},
   onClose: null,
 
+  // Last time each chat (room tab or friend DM) saw a message or was opened, kept on the device
+  // so Chats can list the most recent conversation first.
+  _recent: null,
+  recentMap() {
+    if (!this._recent) { try { this._recent = JSON.parse(localStorage.getItem('mig33_chat_recent') || '{}'); } catch { this._recent = {}; } }
+    return this._recent;
+  },
+  touch(key, at = Date.now()) {
+    if (!key) return;
+    const m = this.recentMap();
+    m[key] = at;
+    const keys = Object.keys(m);
+    if (keys.length > 300) keys.sort((a, b) => m[a] - m[b]).slice(0, keys.length - 300).forEach((k) => delete m[k]);
+    try { localStorage.setItem('mig33_chat_recent', JSON.stringify(m)); } catch { /* full */ }
+  },
+  lastTouch(key) { return this.recentMap()[key] || 0; },
+
   init() {
     this.bar = $('#tabbar');
     this.area = $('#tabarea');
@@ -49,6 +66,7 @@ export const Tabs = {
 
   open(tab) {
     if (this.has(tab.id)) return this.activate(tab.id);
+    if (tab.type === 'room') this.touch(tab.id);
     tab.mounted = false;
     const content = document.createElement('div');
     content.className = 'tabpane';

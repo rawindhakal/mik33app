@@ -708,7 +708,7 @@ class _SocialStripState extends State<SocialStrip> {
 
 // ---------------------------------------------------------------- composer
 
-/// Post box: up to 4 photos and a 4-way audience.
+/// Post box: up to 10 photos (shown from the device while they upload) and a 4-way audience.
 class BuzzComposer extends StatefulWidget {
   final AppState app;
   const BuzzComposer({super.key, required this.app});
@@ -719,7 +719,7 @@ class BuzzComposer extends StatefulWidget {
 
 class _BuzzComposerState extends State<BuzzComposer> {
   final _ctrl = TextEditingController();
-  final List<String> _photos = [];
+  final List<PhotoUpload> _photos = [];
   String _audience = 'public';
   bool _posting = false;
 
@@ -731,13 +731,21 @@ class _BuzzComposerState extends State<BuzzComposer> {
 
   Future<void> _post() async {
     final text = _ctrl.text.trim();
+    if (_photos.any((p) => p.failed)) {
+      widget.app.showToast('A photo failed to upload: tap it to retry or remove it', isError: true);
+      return;
+    }
+    if (_photos.any((p) => p.url == null)) {
+      widget.app.showToast('Wait for the photo to finish uploading…', isError: true);
+      return;
+    }
     if (_photos.isEmpty && text.length < 2) {
       widget.app.showToast('Write something or add a photo', isError: true);
       return;
     }
     setState(() => _posting = true);
     try {
-      await widget.app.api.post('/buzz', {'text': text, 'images': _photos, 'audience': _audience});
+      await widget.app.api.post('/buzz', {'text': text, 'images': [for (final p in _photos) p.url], 'audience': _audience});
       _ctrl.clear();
       _photos.clear();
       widget.app.showToast('Posted!');
@@ -759,7 +767,7 @@ class _BuzzComposerState extends State<BuzzComposer> {
             Expanded(
               child: TextField(
                 controller: _ctrl,
-                maxLength: 3000,
+                maxLength: 20000,
                 minLines: 1,
                 maxLines: 8,
                 keyboardType: TextInputType.multiline,
@@ -781,7 +789,13 @@ class _BuzzComposerState extends State<BuzzComposer> {
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (var i = 0; i < _photos.length; i++)
                 Stack(children: [
-                  SizedBox(width: 74, height: 74, child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(photoUrl(widget.app, _photos[i]), fit: BoxFit.cover))),
+                  UploadThumb(
+                    upload: _photos[i],
+                    width: 74,
+                    height: 74,
+                    radius: BorderRadius.circular(12),
+                    onRetry: () => _photos[i].start(widget.app),
+                  ),
                   Positioned(
                     right: 2,
                     top: 2,
@@ -797,15 +811,18 @@ class _BuzzComposerState extends State<BuzzComposer> {
           children: [
             TextButton.icon(
               onPressed: () async {
-                if (_photos.length >= 4) {
-                  widget.app.showToast('You can add up to 4 photos', isError: true);
+                if (_photos.length >= 10) {
+                  widget.app.showToast('You can add up to 10 photos', isError: true);
                   return;
                 }
-                final url = await pickAndUploadPhoto(context, widget.app);
-                if (url != null && mounted) setState(() => _photos.add(url));
+                final bytes = await pickLocalPhoto(context, widget.app);
+                if (bytes == null || !mounted) return;
+                final up = PhotoUpload(bytes);
+                setState(() => _photos.add(up));
+                up.start(widget.app);
               },
               icon: const Icon(Icons.photo_camera_rounded, size: 18),
-              label: Text(_photos.isEmpty ? 'Photo' : 'Photo (${_photos.length}/4)'),
+              label: Text(_photos.isEmpty ? 'Photo' : 'Photo (${_photos.length}/10)'),
             ),
             const Spacer(),
             DropdownButtonHideUnderline(

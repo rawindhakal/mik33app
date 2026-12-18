@@ -201,7 +201,7 @@ export function postBuzz({
       const r = db.prepare('SELECT name, slug FROM rooms WHERE id = ?').get(roomId);
       if (r && !r.slug?.startsWith('dm-')) rName = r.name;
     }
-    const pics = (Array.isArray(images) && images.length ? images : imageUrl ? [imageUrl] : []).slice(0, 4);
+    const pics = (Array.isArray(images) && images.length ? images : imageUrl ? [imageUrl] : []).slice(0, MAX_PHOTOS);
 
     const info = db
       .prepare(
@@ -248,13 +248,14 @@ export function postBuzz({
 
 /** Posts from the app. Validates photos, audience and text; returns { item } or { error }. */
 // Feed posts can be long; the feed folds anything past a few lines behind "See more".
-const POST_MAX = 3000;
+const POST_MAX = 20000;
+const MAX_PHOTOS = 10;
 
 export function createPost(user, body = {}) {
   const text = String(body.text || '').trim().slice(0, POST_MAX);
   const rawImages = Array.isArray(body.images) ? body.images : body.imageUrl ? [body.imageUrl] : [];
-  const images = rawImages.map((u) => ownPhotoUrl(u, user.id)).filter(Boolean).slice(0, 4);
-  const videoUrl = ownVideoUrl(body.videoUrl, user.id);
+  const images = rawImages.map((u) => ownPhotoUrl(u, user.id)).filter(Boolean).slice(0, MAX_PHOTOS);
+  const videoUrl = ''; // video sharing is switched off
   if (!images.length && !videoUrl && text.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
   const audience = AUDIENCES.includes(body.audience) ? body.audience : 'public';
   const item = postBuzz({

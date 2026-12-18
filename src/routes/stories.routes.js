@@ -144,9 +144,9 @@ storiesRouter.get('/', authRequired, (req, res) => {
 storiesRouter.post('/', authRequired, writeLimiter, (req, res) => {
   const text = String(req.body?.text || '').trim().slice(0, 200);
   const imageUrl = ownPhotoUrl(req.body?.imageUrl, req.user.id);
-  const videoUrl = ownVideoUrl(req.body?.videoUrl, req.user.id);
+  const videoUrl = ''; // video stories are switched off
   const sticker = cleanSticker(req.body?.sticker);
-  if (!imageUrl && !videoUrl && !text) return res.status(400).json({ error: 'Add a photo, a video or write something.' });
+  if (!imageUrl && !videoUrl && !text) return res.status(400).json({ error: 'Add a photo or write something.' });
   const active = db.prepare(`SELECT COUNT(*) c FROM stories s WHERE s.user_id = ? AND ${LIVE}`).get(req.user.id).c;
   if (active >= MAX_ACTIVE) return res.status(429).json({ error: `You can have up to ${MAX_ACTIVE} stories at once.` });
   const [lat, lng] = coarse(req.body?.lat, req.body?.lng);

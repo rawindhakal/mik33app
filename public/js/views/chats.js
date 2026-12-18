@@ -44,9 +44,11 @@ function paint() {
   if (!host) return;
   const term = query.trim().toLowerCase();
   const openRooms = Tabs.openRooms().filter((t) => !term || (t.title || '').toLowerCase().includes(term));
-  const chatrooms = openRooms.filter((t) => !t.room?.isDm && !t.room?.slug?.startsWith('dm-'));
-  const openDms = openRooms.filter((t) => t.room?.isDm || t.room?.slug?.startsWith('dm-'));
-  const friendsFiltered = dmFriends.filter((f) => !term || (f.username || '').toLowerCase().includes(term));
+  const byRecent = (a, b) => Tabs.lastTouch(b.id) - Tabs.lastTouch(a.id);
+  const chatrooms = openRooms.filter((t) => !t.room?.isDm && !t.room?.slug?.startsWith('dm-')).sort(byRecent);
+  const openDms = openRooms.filter((t) => t.room?.isDm || t.room?.slug?.startsWith('dm-')).sort(byRecent);
+  const friendsFiltered = dmFriends.filter((f) => !term || (f.username || '').toLowerCase().includes(term))
+    .sort((a, b) => Tabs.lastTouch('dm:' + b.id) - Tabs.lastTouch('dm:' + a.id));
 
   const favFiltered = favRooms.filter((r) => !term || (r.name || '').toLowerCase().includes(term));
   host.innerHTML = `

@@ -165,7 +165,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Edit post'),
-              content: TextField(controller: ctrl, maxLength: 3000, maxLines: 8, minLines: 4),
+              content: TextField(controller: ctrl, maxLength: 20000, maxLines: 8, minLines: 4),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
                 FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
@@ -201,39 +201,12 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
     final imgs = p.allImages;
     if (imgs.isEmpty) return const SizedBox.shrink();
     final app = widget.app;
-    Widget one(String u, double height) => SizedBox(
-          height: height,
-          width: double.infinity,
-          child: Image.network(photoUrl(app, u), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black12)),
-        );
     Widget body;
     if (imgs.length == 1) {
       body = MigPhoto(app: app, url: imgs[0], maxHeight: h, width: double.infinity);
     } else {
-      final rows = imgs.length == 2 ? 1 : 2;
-      final per = (imgs.length / rows).ceil();
-      body = ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(children: [
-          for (var r = 0; r < rows; r++) ...[
-            if (r > 0) const SizedBox(height: 3),
-            Row(children: [
-              for (var i = r * per; i < (r + 1) * per && i < imgs.length; i++) ...[
-                if (i > r * per) const SizedBox(width: 3),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-                      fullscreenDialog: true,
-                      builder: (_) => Scaffold(backgroundColor: Colors.black, appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white), body: Center(child: InteractiveViewer(child: Image.network(photoUrl(app, imgs[i]))))),
-                    )),
-                    child: one(imgs[i], rows == 1 ? 220 : 130),
-                  ),
-                ),
-              ],
-            ]),
-          ],
-        ]),
-      );
+      // Instagram-style carousel: swipe sideways, counter and dots.
+      body = _PhotoCarousel(app: app, urls: imgs);
     }
     return GestureDetector(
       onDoubleTap: () {
@@ -518,6 +491,97 @@ class _BuzzProfilePostsState extends State<BuzzProfilePosts> {
                   onChanged: _load,
                 )),
         ],
+      ),
+    );
+  }
+}
+
+/// Swipeable photo carousel with a 1/N counter and page dots; tap a photo to open it full screen.
+class _PhotoCarousel extends StatefulWidget {
+  final AppState app;
+  final List<String> urls;
+  const _PhotoCarousel({required this.app, required this.urls});
+
+  @override
+  State<_PhotoCarousel> createState() => _PhotoCarouselState();
+}
+
+class _PhotoCarouselState extends State<_PhotoCarousel> {
+  int _i = 0;
+
+  void _open(int start) {
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: PageView(
+          controller: PageController(initialPage: start),
+          children: [
+            for (final u in widget.urls) Center(child: InteractiveViewer(maxScale: 5, child: Image.network(photoUrl(widget.app, u)))),
+          ],
+        ),
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.urls.length;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: const Color(0xFF0B0F17),
+                child: PageView.builder(
+                  itemCount: n,
+                  onPageChanged: (v) => setState(() => _i = v),
+                  itemBuilder: (_, k) => GestureDetector(
+                    onTap: () => _open(k),
+                    child: Image.network(
+                      photoUrl(widget.app, widget.urls[k]),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Center(child: Text('Photo unavailable', style: TextStyle(color: Colors.white54))),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(99)),
+                child: Text('${_i + 1}/$n', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 8,
+              child: IgnorePointer(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var k = 0; k < n; k++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                        width: k == _i ? 16 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: k == _i ? Colors.white : Colors.white54, borderRadius: BorderRadius.circular(99)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -723,16 +723,52 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return tooltip != null ? Tooltip(message: tooltip, child: btn) : btn;
   }
 
+  // Photos going up right now: shown from the device with a round progress ring until they are sent.
+  final List<PhotoUpload> _uploads = [];
+
   Future<void> _sendPhoto() async {
     final roomId = widget.session.room.id;
-    final url = await pickAndUploadPhoto(context, widget.app);
-    if (url == null || !mounted || widget.session.room.id != roomId) return;
+    final bytes = await pickLocalPhoto(context, widget.app);
+    if (bytes == null || !mounted || widget.session.room.id != roomId) return;
     final caption = _inputCtrl.text.trim();
     // The server rejects commands as captions, so leave those in the box.
     final useCaption = !caption.startsWith('/') && !caption.startsWith('!');
-    widget.app.sendMessage(roomId, useCaption ? caption : '', imageUrl: url, onDone: (err) {
-      if (err == null && useCaption && mounted) _inputCtrl.clear();
-    });
+    if (useCaption) _inputCtrl.clear();
+    final up = PhotoUpload(bytes)..caption = useCaption ? caption : '';
+    setState(() => _uploads.add(up));
+    _scrollToBottom(force: true);
+    _runUpload(up, roomId);
+  }
+
+  Future<void> _runUpload(PhotoUpload up, int roomId) async {
+    await up.start(widget.app);
+    if (!mounted || !_uploads.contains(up)) return;
+    final url = up.url;
+    if (url == null) return;
+    widget.app.sendMessage(roomId, up.caption, imageUrl: url);
+    setState(() => _uploads.remove(up));
+  }
+
+  Widget _uploadRow(PhotoUpload up, int roomId, MigPalette pal) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Stack(
+          children: [
+            UploadThumb(upload: up, width: 200, onRetry: () => _runUpload(up, roomId)),
+            Positioned(
+              right: 4,
+              top: 4,
+              child: InkWell(
+                onTap: () => setState(() => _uploads.remove(up)),
+                child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 13, color: Colors.white)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _composerCircleBtn({
@@ -1151,12 +1187,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   controller: _scrollCtrl,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  itemCount: visibleMessages.length + (showWelcome ? 1 : 0),
+                  itemCount: visibleMessages.length + (showWelcome ? 1 : 0) + _uploads.length,
                   itemBuilder: (_, i) {
                     if (showWelcome && i == 0) {
                       return _buildWelcomeBanner(s, pal);
                     }
-                    final msg = visibleMessages[showWelcome ? i - 1 : i];
+                    final mi = showWelcome ? i - 1 : i;
+                    if (mi >= visibleMessages.length) return _uploadRow(_uploads[mi - visibleMessages.length], room.id, pal);
+                    final msg = visibleMessages[mi];
                     return _buildMessageRow(msg, pal);
                   },
                 ));

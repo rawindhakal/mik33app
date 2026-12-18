@@ -183,6 +183,7 @@ extrasRouter.get('/recommended-rooms', authRequired, (req, res) => {
 
 // ── Short video upload (raw body: video/mp4 or video/webm)
 extrasRouter.post('/video', authRequired, writeLimiter, (req, res) => {
+  return bad(res, 'Video sharing is turned off.');
   const n = db.prepare("SELECT COUNT(*) c FROM buzz_feed WHERE actor_id = ? AND video_url != '' AND created_at > datetime('now','-1 day')").get(req.user.id).c;
   if (n >= 10) return bad(res, 'You can post 10 videos a day.');
   const r = saveVideo(req.user.id, req.body);

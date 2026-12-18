@@ -33,7 +33,13 @@ function summaryHtml(t) {
 function photosHtml(it) {
   const imgs = (it.images?.length ? it.images : it.imageUrl ? [it.imageUrl] : []).filter(isPhotoUrl);
   if (!imgs.length) return '';
-  return `<div class="bz-photos n${imgs.length}" data-dbl="${it.id}">${imgs.map((u) => `<img class="nx-bz-photo" data-photo src="${esc(u)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>`).join('')}<span class="bz-heart" aria-hidden="true">❤️</span></div>`;
+  const img = (u) => `<img class="nx-bz-photo" data-photo src="${esc(u)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>`;
+  const heart = '<span class="bz-heart" aria-hidden="true">❤️</span>';
+  if (imgs.length === 1) return `<div class="bz-photos n1" data-dbl="${it.id}">${img(imgs[0])}${heart}</div>`;
+  // Instagram-style carousel: swipe sideways, counter + dots.
+  return `<div class="bz-car" data-dbl="${it.id}"><div class="bz-car-track" data-car>${imgs.map((u) => `<div class="bz-slide">${img(u)}</div>`).join('')}</div>
+    <span class="bz-count" data-carcount>1/${imgs.length}</span>
+    <div class="bz-dots">${imgs.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>${heart}</div>`;
 }
 
 function embeddedHtml(o) {
@@ -138,7 +144,7 @@ function openMore(host, items, it, onChanged) {
     act('del', async (c) => { if (!confirm('Delete this post?')) return; await api.del(`/buzz/${it.id}`); toast('Post deleted', 'ok'); c(); onChanged(it.id); });
     act('edit', async (c) => {
       c();
-      modal('Edit post', `<div class="field"><textarea id="ed-t" maxlength="3000" rows="8" style="width:100%">${esc(it.detail || '')}</textarea></div>
+      modal('Edit post', `<div class="field"><textarea id="ed-t" maxlength="20000" rows="8" style="width:100%">${esc(it.detail || '')}</textarea></div>
         <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="ed-go" style="flex:1">Save</button></div>`, (b2, c2) => {
         $('#ed-go', b2).onclick = async () => {
           try { await api.patch(`/buzz/${it.id}`, { text: $('#ed-t', b2).value }); toast('Post updated', 'ok'); c2(); onChanged(); }
@@ -184,6 +190,17 @@ export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {})
       const t = findData(items, id);
       react(host, items, id, t?.myReaction || '❤️');
     };
+  });
+
+  // Carousel: keep the counter and dots in step with the swipe.
+  $$('[data-car]', host).forEach((t) => {
+    const wrap = t.parentElement;
+    const dots = wrap.querySelectorAll('.bz-dots i');
+    t.addEventListener('scroll', () => {
+      const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+      dots.forEach((d, k) => d.classList.toggle('on', k === i));
+      wrap.querySelector('[data-carcount]').textContent = `${i + 1}/${dots.length}`;
+    }, { passive: true });
   });
 
   // Double-tap a photo to like it.

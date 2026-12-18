@@ -9,7 +9,7 @@ import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
 import { celebrate } from '../celebrate.js';
 import { icon } from '../icons.js';
 import { createGamePanelController } from '../room-game-ui.js';
-import { pickPhoto, isPhotoUrl } from '../photo.js';
+import { pickPhotoLocal, uploadPhoto, progressRing, isPhotoUrl } from '../photo.js';
 import { dmBanner } from '../banner.js';
 import { openRoomMenu, applyChatPrefs, autoTranslateNode } from '../room-menu.js';
 import { loadChatTheme, openChatTools, translateInto, playEntryFx, playGiftFx } from '../chat-extras.js';
@@ -470,14 +470,38 @@ export function mountRoomView(root, room) {
   const giftBtn = $('[data-gift-btn]', root);
   if (giftBtn) giftBtn.onclick = () => openGiftModal(view);
   $('[data-photo-btn]', root).onclick = async () => {
-    const imageUrl = await pickPhoto();
-    if (!imageUrl) return;
+    const local = await pickPhotoLocal();
+    if (!local) return;
     const caption = input.value.trim();
     const replyTo = view.replyTo ? { ...view.replyTo } : null;
     input.value = '';
     clearReply(view);
     view.pinnedToBottom = true;
-    sendRaw(room.id, caption, replyTo, imageUrl);
+    // Show the photo straight away from the device, with a round progress ring while it uploads.
+    const node = el(`<div class="msg mine up-msg"><div class="msg-line"><span class="msg-author uname">${esc(State.me.username)}</span><span class="msg-colon uname">:</span><span class="msg-text">${esc(caption)}</span></div><img class="msg-photo" src="${esc(local)}" alt="Uploading photo"/><button type="button" class="up-cancel" aria-label="Cancel upload">✕</button></div>`);
+    view.messagesEl.appendChild(node);
+    view.messagesEl.scrollTop = view.messagesEl.scrollHeight;
+    const img = node.querySelector('.msg-photo');
+    const wrap = el('<div class="up-box"></div>');
+    img.replaceWith(wrap);
+    wrap.appendChild(img);
+    const ring = progressRing(wrap);
+    let cancelled = false;
+    node.querySelector('.up-cancel').onclick = () => { cancelled = true; node.remove(); };
+    const go = async () => {
+      ring.reset();
+      try {
+        const url = await uploadPhoto(local, (p) => ring.set(p));
+        if (cancelled) return;
+        node.remove();
+        sendRaw(room.id, caption, replyTo, url);
+      } catch (e) {
+        if (cancelled) return;
+        toast(e.message || 'Upload failed', 'err');
+        ring.fail(go);
+      }
+    };
+    go();
   };
   if (!dm) {
     // Tell the server the person is still here (at most once a minute).
@@ -1148,7 +1172,12 @@ function appendMessage(view, m, isReplay = false) {
   const isMine = m.userId === State.me.id;
   const mNode = messageNode(m);
   box.appendChild(mNode);
-  if (!isReplay) autoTranslateNode(mNode, m);
+  if (!isReplay) {
+    autoTranslateNode(mNode, m);
+    const at = Date.parse(m.createdAt) || Date.now();
+    Tabs.touch('room:' + view.room.id, at);
+    if (view.room?.isDm && view.room.peerId) Tabs.touch('dm:' + view.room.peerId, at);
+  }
   // Keep the DOM light for multi-hour sessions: drop the oldest lines once we are well past the cap.
   if (view.pinnedToBottom && box.children.length > 450) {
     for (let i = 0; i < 50 && box.firstElementChild; i++) { const f = box.firstElementChild; if (f.classList.contains('mx-room-welcome')) { if (!f.nextElementSibling) break; f.nextElementSibling.remove(); } else f.remove(); }

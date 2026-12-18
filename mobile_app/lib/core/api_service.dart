@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -187,6 +188,41 @@ class ApiService {
       throw ApiException(errMsg, res.statusCode, errCode, (data['retryAfter'] as num?)?.toInt() ?? 0);
     }
     return data;
+  }
+
+  /// POST that reports upload progress (0-100) as the body goes out, for photo uploads.
+  Future<Map<String, dynamic>> postWithProgress(String path, Map<String, dynamic> body, void Function(int pct) onProgress) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final req = await client.postUrl(Uri.parse('$_baseUrl/api$path'));
+      req.headers.set('Content-Type', 'application/json');
+      req.headers.set('Accept', 'application/json');
+      if (_token != null && _token!.isNotEmpty) req.headers.set('Authorization', 'Bearer $_token');
+      final bytes = utf8.encode(jsonEncode(body));
+      req.contentLength = bytes.length;
+      const chunk = 16 * 1024;
+      for (var i = 0; i < bytes.length; i += chunk) {
+        final end = i + chunk > bytes.length ? bytes.length : i + chunk;
+        req.add(bytes.sublist(i, end));
+        await req.flush();
+        onProgress((end * 99 ~/ bytes.length).clamp(0, 99));
+      }
+      final res = await req.close().timeout(const Duration(seconds: 60));
+      final text = await res.transform(utf8.decoder).join();
+      Map<String, dynamic> data = {};
+      try {
+        data = text.isNotEmpty ? jsonDecode(text) as Map<String, dynamic> : {};
+      } catch (_) {}
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw ApiException((data['error'] ?? 'Upload failed (${res.statusCode})').toString(), res.statusCode, data['code']?.toString());
+      }
+      onProgress(100);
+      return data;
+    } on SocketException {
+      throw ApiException('Network error while uploading');
+    } finally {
+      client.close(force: true);
+    }
   }
 
   Future<Map<String, dynamic>> get(String path) => _request('GET', path);
