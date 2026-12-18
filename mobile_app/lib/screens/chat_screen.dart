@@ -1,4 +1,5 @@
 import '../widgets/leave_room_dialog.dart';
+import '../widgets/room_game_launcher.dart';
 import '../widgets/buzz_social.dart';
 import '../widgets/stickers.dart';
 import '../widgets/photo_tools.dart';
@@ -1469,6 +1470,25 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               ],
             ),
           ),
+
+          // Idle game room: pick a bid and start from here; the others join with the same bid.
+          if (s.gameState == null && !room.isDm && roomLauncherKind(room.slug, room.name) != null)
+            Container(
+              decoration: BoxDecoration(
+                color: pal.card,
+                border: Border(top: BorderSide(color: pal.border)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+              ),
+              child: RoomGameLauncher(
+                accent: MigAccent.of(widget.app.accentKey).gradient,
+                gameName: roomLauncherKind(room.slug, room.name)!.name,
+                icon: roomLauncherKind(room.slug, room.name)!.icon,
+                onCommand: (cmd) {
+                  widget.app.gameCommandSent(room.id, cmd);
+                  _send(cmd);
+                },
+              ),
+            ),
 
           // Live MigX Bidding / Game Interface on BOTTOM (<= 48% height, matching Web .room-gamepanel)
           if (hasOpenGame)

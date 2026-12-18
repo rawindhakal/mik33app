@@ -371,6 +371,7 @@ export function mountRoomView(root, room) {
     if (view.gameBarEl) view.resizeObserver.observe(view.gameBarEl);
   }
   if (room.initialGame) view.gamePanel.setGame(room.initialGame);
+  else view.gamePanel.setGame(null); // idle game rooms show the bid + Start launcher
   $$('[data-gfilter]', root).forEach((b) => {
     b.onclick = () => setGameChatFilter(b.dataset.gfilter);
   });

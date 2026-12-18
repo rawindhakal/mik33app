@@ -1221,3 +1221,10 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 #app .mx-lc-seats.compact .mx-lc-av { display: none; }
 #app .mx-lc-seats.compact .mx-lc-name { font-size: 9px; max-width: 58px; }
 #app .mx-lc-seats.scroll { max-height: 250px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+
+/* Idle game room: bid chips + Start button */
+#app .mx-launch .mx-launch-body { display: flex; flex-direction: column; gap: 10px; padding: 10px 6px 8px; align-items: stretch; }
+#app .mx-launch .mx-launch-lbl { font-size: 12px; color: var(--ui-soft, #64748b); font-weight: 700; text-align: center; }
+#app .mx-launch .mx-launch-bids { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+#app .mx-launch .mx-launch-bids .rb-chip { min-width: 52px; height: 36px; border-radius: 18px; border: 1px solid var(--ui-line, #d8e0ea); background: var(--ui-card, #fff); color: var(--ui-ink, #0f172a); font-weight: 800; cursor: pointer; }
+#app .mx-launch .mx-launch-bids .rb-chip.active { background: var(--accent-grad); color: #fff; border-color: transparent; }

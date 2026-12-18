@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme.dart';
+
+/// Which game an idle room is for ("LowCard", "Cricket", "Teen Patti"), or null.
+/// Game Arena, Baccarat, Big Game and ordinary rooms have no bid-and-start launcher.
+({String name, String icon})? roomLauncherKind(String slug, String name) {
+  final hay = '$slug $name'.toLowerCase();
+  if (RegExp(r'big-game|big game').hasMatch(hay)) return null;
+  if (hay.contains('lowcard')) return (name: 'LowCard', icon: '🃏');
+  if (hay.contains('cricket')) return (name: 'Cricket', icon: '🏏');
+  if (RegExp(r'teenpatti|teen-patti|teen patti').hasMatch(hay)) return (name: 'Teen Patti', icon: '👑');
+  return null;
+}
+
+/// Bid chips and a Start button shown in a game room while no game is running.
+/// Everyone else joins the game that opens with that bid.
+class RoomGameLauncher extends StatefulWidget {
+  final String gameName;
+  final String icon;
+  final void Function(String command) onCommand;
+  final Gradient accent;
+  const RoomGameLauncher({super.key, required this.gameName, required this.icon, required this.onCommand, required this.accent});
+
+  @override
+  State<RoomGameLauncher> createState() => _RoomGameLauncherState();
+}
+
+class _RoomGameLauncherState extends State<RoomGameLauncher> {
+  static const _bids = [10, 50, 100, 500, 1000];
+  int _bid = 50;
+
+  String _label(int v) => v >= 1000 ? '${v ~/ 1000}k' : '$v';
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text('${widget.icon} ${widget.gameName}', style: TextStyle(color: pal.ink, fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(999)),
+                child: const Text('Ready', style: TextStyle(color: Color(0xFFDC2626), fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Center(child: Text('Choose a bid — everyone joins with the same bid', style: TextStyle(color: pal.muted, fontSize: 12.5, fontWeight: FontWeight.w700))),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final v in _bids)
+                GestureDetector(
+                  onTap: () => setState(() => _bid = v),
+                  child: Container(
+                    width: 58,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: v == _bid ? widget.accent : null,
+                      color: v == _bid ? null : pal.raised,
+                      borderRadius: BorderRadius.circular(19),
+                      border: v == _bid ? null : Border.all(color: pal.border),
+                    ),
+                    child: Text(_label(v), style: TextStyle(color: v == _bid ? Colors.white : pal.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => widget.onCommand('!start $_bid'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFF45B69),
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            ),
+            child: Text('Start ${widget.gameName} · bid $_bid', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+          ),
+        ],
+      ),
+    );
+  }
+}

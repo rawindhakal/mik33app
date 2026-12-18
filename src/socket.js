@@ -11,6 +11,7 @@ import { memberRole } from './routes/rooms.routes.js';
 import { stickerError } from './routes/store.routes.js';
 import { friendIdsOf } from './routes/friends.routes.js';
 import { handleLowcardCommand, ensureBigGameRunning } from './lowcard.js';
+import { roomStartGame } from './botlabel.js';
 import { handleEmote } from './emotes.js';
 import { handleGift } from './gifts.js';
 import { handleDiceCommand } from './dice.js';
@@ -664,6 +665,20 @@ export function registerSocketHandlers(io) {
       // what they typed. The game bot still announces the results to everyone.
       if (!isDm && u && GAME_CMDS.includes(cmd0)) {
         botWhisper(roomId, userId, `⌨️ You: ${content.slice(0, 80)}`);
+        // "!start <bid>" opens the game this room is for (LowCard / Cricket / Teen Patti) with that bid.
+        if (cmd0 === '!start') {
+          const kind = roomStartGame(roomId);
+          const bid = Number(content.trim().split(/\s+/)[1]);
+          if (!kind) {
+            botWhisper(roomId, userId, `ℹ️ This room has no game to start. Use /lowcard, /dice, /cricket or /teenpatti <bid>.`);
+            return ack?.({ ok: true });
+          }
+          if (!Number.isFinite(bid) || bid <= 0) {
+            botWhisper(roomId, userId, `ℹ️ Type !start <bid> — for example !start 50 — to open a game with that bid.`);
+            return ack?.({ ok: true });
+          }
+          content = `/${kind} ${Math.floor(bid)}`;
+        }
         handleLowcardCommand({ roomId, user: u, text: content }) ||
           handleDiceCommand({ roomId, user: u, text: content }) ||
           handleCricketCommand({ roomId, user: u, text: content }) ||

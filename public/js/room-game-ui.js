@@ -270,6 +270,43 @@ export function createGamePanelController(view, sendRawCmd) {
     if (uiState.game?.type === 'teenpatti') render();
   }
 
+  // Idle game room (LowCard / Cricket / Teen Patti): pick a bid and start the game right from the table.
+  const LAUNCH_BIDS = [10, 50, 100, 500, 1000];
+  function launchKind() {
+    const hay = `${view.room?.slug || ''} ${view.room?.name || ''}`.toLowerCase();
+    if (/big-game|big game/.test(hay)) return null;
+    if (/lowcard/.test(hay)) return { name: 'LowCard', icon: '🃏' };
+    if (/cricket/.test(hay)) return { name: 'Cricket', icon: '🏏' };
+    if (/teenpatti|teen-patti|teen patti/.test(hay)) return { name: 'Teen Patti', icon: '👑' };
+    return null;
+  }
+  function renderLauncher() {
+    const kind = launchKind();
+    const host = view.gameBarEl;
+    if (!kind || !host || view.room?.isDm) return;
+    if (!uiState.launchBid) uiState.launchBid = 50;
+    host.classList.remove('hidden');
+    $('.mx-stage', view.root)?.classList.add('has-game');
+    host.innerHTML = `
+      <div class="mx-game-shell mx-launch">
+        <div class="mx-game-capsule">
+          <span class="mx-g-title">${kind.icon} ${esc(kind.name)}</span>
+          <span class="mx-g-pill open">Ready</span>
+          <span class="spacer"></span>
+        </div>
+        <div class="mx-launch-body">
+          <div class="mx-launch-lbl">Choose a bid — everyone joins with the same bid</div>
+          <div class="mx-launch-bids">
+            ${LAUNCH_BIDS.map((v) => `<button type="button" class="rb-chip ${v === uiState.launchBid ? 'active' : ''}" data-lbid="${v}">${v >= 1000 ? '1k' : v}</button>`).join('')}
+          </div>
+          <button type="button" class="rb-place-btn ready" data-launch>Start ${esc(kind.name)} · bid ${uiState.launchBid}</button>
+        </div>
+      </div>`;
+    $$('[data-lbid]', host).forEach((b) => (b.onclick = () => { uiState.launchBid = Number(b.dataset.lbid); renderLauncher(); }));
+    const go = $('[data-launch]', host);
+    if (go) go.onclick = () => sendCmd(`!start ${uiState.launchBid}`);
+  }
+
   function setGame(game) {
     const stage = $('.mx-stage', view.root);
     // The All / Results switch only matters while a game is running in this room.
@@ -294,6 +331,7 @@ export function createGamePanelController(view, sendRawCmd) {
       if (view.miniGameEl) view.miniGameEl.innerHTML = '';
       view.gameSubheadEl?.classList.add('hidden');
       stage?.classList.remove('has-game');
+      renderLauncher();
       return;
     }
     const prevType = uiState.game?.type;
