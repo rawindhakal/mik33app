@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { authRequired } from '../middleware.js';
 import { addCredit, getCredit } from '../leveling.js';
 import { recordGameStat } from '../games-suite.js';
+import { playRound, WIN_CAP_X } from '../candyrush.js';
 
 export const funzoneRouter = Router();
 
@@ -242,3 +243,26 @@ function resolveSoloBj(userId, s, res) {
   recordGameStat(userId, 'fz_blackjack', outcome === 'win' || outcome === 'blackjack', payout);
   res.json({ player: s.player, dealer: s.dealer, pv, dv, done: true, outcome, payout, mikCredit: getCredit(userId) });
 }
+
+// 8. Candy Rush: 7x7 cluster-pays tumble slot with multiplier spots and free spins (1x bet per spin, no bonus buy).
+const CANDY_MIN = 10;
+const CANDY_MAX = 5000;
+const candyLast = new Map();
+funzoneRouter.post('/candyrush', authRequired, (req, res) => {
+  const bet = Math.floor(Number(req.body?.bet) || 0);
+  if (bet < CANDY_MIN || bet > CANDY_MAX) return res.status(400).json({ error: `Bet must be between ${CANDY_MIN} and ${CANDY_MAX} migCredit` });
+  if (getCredit(req.user.id) < bet) return res.status(400).json({ error: 'Not enough migCredit' });
+  const now = Date.now();
+  if (now - (candyLast.get(req.user.id) || 0) < 500) return res.status(429).json({ error: 'Slow down a little' });
+  candyLast.set(req.user.id, now);
+  if (candyLast.size > 5000) for (const [k, t] of candyLast) if (now - t > 60000) candyLast.delete(k);
+  const round = playRound();
+  const payout = Math.floor(bet * round.totalX);
+  addCredit(req.user.id, payout - bet, `funzone:candyrush ${(round.totalX).toFixed(2)}x${round.triggered ? ' free spins' : ''}`);
+  recordGameStat(req.user.id, 'candyrush', payout >= bet, payout);
+  res.json({
+    bet, payout, mult: Number(round.totalX.toFixed(2)), win: payout > 0, triggered: round.triggered,
+    freeSpinsAwarded: round.freeSpinsAwarded, capped: round.capped, capX: WIN_CAP_X, spins: round.spins,
+    mikCredit: getCredit(req.user.id),
+  });
+});

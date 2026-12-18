@@ -4,11 +4,13 @@ import { State, openTab, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, modal, avatarHtml, toast } from '../ui.js';
 import * as G from '../lounge-games.js';
+import { mountCandyRush } from '../candyrush.js';
 import { viewUser } from './usermodal.js';
 import { postCardHtml, bindPostCards } from '../buzz-card.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString();
 const GAMES = [
+  ['candyrush', '🍭', 'Candy Rush', '7×7 tumble · multipliers · free spins', 'new', '#ec4899', '#7c3aed'],
   ['crash', '🚀', 'Live Crash', 'Shared rocket — cash out in time', 'hot', '#7c3aed', '#2563eb'],
   ['mines', '💎', 'Mines', 'Gems vs bombs', '', '#059669', '#0891b2'],
   ['duels', '⚔️', 'Duels', 'Tic-Tac-Toe · Connect 4 · Ludo · more', 'pvp', '#e11d48', '#f97316'],
@@ -22,8 +24,8 @@ const GAMES = [
   ['blackjack', '🃏', 'Blackjack', 'Beat the dealer', '', '#15803d', '#064e3b'],
 ];
 const CATS = [['all', '✨ All'], ['live', '🔴 Live & PvP'], ['brain', '🧠 Brain'], ['luck', '🎲 Luck']];
-const CAT = { crash: 'live', duels: 'live', wordle: 'brain', trivia: 'brain', reaction: 'brain', mines: 'luck', coin: 'luck', plinko: 'luck', limbo: 'luck', keno: 'luck', blackjack: 'luck' };
-const MOUNT = { crash: G.mountCrash, mines: G.mountMines, wordle: G.mountWordle, trivia: G.mountTrivia, reaction: G.mountReaction, coin: G.mountCoin, plinko: G.mountPlinko, limbo: G.mountLimbo, keno: G.mountKeno, blackjack: G.mountBlackjack };
+const CAT = { crash: 'live', duels: 'live', wordle: 'brain', trivia: 'brain', reaction: 'brain', mines: 'luck', coin: 'luck', plinko: 'luck', limbo: 'luck', keno: 'luck', blackjack: 'luck', candyrush: 'luck' };
+const MOUNT = { candyrush: mountCandyRush, crash: G.mountCrash, mines: G.mountMines, wordle: G.mountWordle, trivia: G.mountTrivia, reaction: G.mountReaction, coin: G.mountCoin, plinko: G.mountPlinko, limbo: G.mountLimbo, keno: G.mountKeno, blackjack: G.mountBlackjack };
 
 let host = null, page = 'home', cleanup = null, summary = null;
 
