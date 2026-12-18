@@ -157,6 +157,7 @@ function cityRoom(city, flag = '📍') {
   return r;
 }
 extrasRouter.get('/city-room', authRequired, (req, res) => {
+  if (getSetting('city_rooms_open', '0') !== '1') return res.json({ city: '', room: null, disabled: true });
   const u = db.prepare("SELECT geo_city, country FROM users WHERE id = ?").get(req.user.id) || {};
   const typed = String(req.query.city || '').trim().slice(0, 40);
   const city = typed || (u.geo_city && u.geo_city !== 'Localhost' ? u.geo_city : '');

@@ -34,6 +34,7 @@ import {
   joinRoomPresence, leaveRoomPresence, roomParticipants, roomCount,
   nextSyncSeq, latestRoomSeq, recordRoomEvent, getRoomEventsSince,
 } from './realtime.js';
+import { gameBotParticipant } from './botlabel.js';
 import {
   roomBotCount, sampleRoomBotParticipants,
   onUserEnteredRoom, onRealUserMessage,
@@ -129,7 +130,8 @@ function participantList(roomId) {
         })
     : [];
   const bots = isDmOrPriv ? [] : sampleRoomBotParticipants(roomId, 35);
-  return [...humans, ...bots];
+  const gb = isDmOrPriv ? null : gameBotParticipant(roomId);
+  return [...humans, ...(gb ? [gb] : []), ...bots];
 }
 
 // A chatroom is left automatically after this long without any action from the person in it.

@@ -146,9 +146,9 @@ communityRouter.get('/rooms/discover', authRequired, (req, res) => {
     const liveBots = isPriv ? 0 : roomBotCount(r.id);
     const live = liveHumans + liveBots;
     const activeGame = activeGameByRoom.get(Number(r.id)) || null;
-    const country = detectCountry(r);
+    const country = null; // country rooms are gone: only official rooms remain
     const gameTag = detectGameTag(r, activeGame);
-    const isOfficial = !!(r.is_system || country);
+    const isOfficial = !!r.is_system;
 
     // Check if any online friend is inside this room
     for (const fid of realIds) {

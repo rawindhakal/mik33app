@@ -88,13 +88,8 @@ export function seed() {
       category: 'games',
     })),
     { name: 'Teen Patti Lounge', slug: 'teenpatti-lounge', icon: '👑', desc: '3-Card Teen Patti showdown with live pots!', system: 1, capacity: 120, category: 'games' },
-    { name: 'Nepal', slug: 'nepal', icon: '🇳🇵', desc: 'Welcome to Nepal — Namaste sabailai!', system: 1, capacity: 100, category: 'country' },
-    { name: 'India', slug: 'india', icon: '🇮🇳', desc: 'Welcome to India — Chat, play & make friends!', system: 1, capacity: 100, category: 'country' },
-    { name: 'Indonesia', slug: 'indonesia', icon: '🇮🇩', desc: 'Welcome to Indonesia — Halo semuanya!', system: 1, capacity: 100, category: 'country' },
-    { name: 'Maldives', slug: 'maldives', icon: '🇲🇻', desc: 'Welcome to Maldives — Island community room!', system: 1, capacity: 100, category: 'country' },
-    { name: 'Bangladesh', slug: 'bangladesh', icon: '🇧🇩', desc: 'Welcome to Bangladesh — Hang out & play!', system: 1, capacity: 80, category: 'country' },
-    { name: 'Off Topic', slug: 'off-topic', icon: '🎲', desc: 'Anything goes.', system: 0, capacity: 50, category: 'general' },
-    { name: 'Marketplace Chat', slug: 'market-chat', icon: '🛒', desc: 'Talk shop with merchants.', system: 0, capacity: 50, category: 'general' },
+    { name: 'Off Topic', slug: 'off-topic', icon: '🎲', desc: 'Anything goes.', system: 1, capacity: 50, category: 'general' },
+    { name: 'Marketplace Chat', slug: 'market-chat', icon: '🛒', desc: 'Talk shop with merchants.', system: 1, capacity: 50, category: 'general' },
   ];
   for (const r of starters) {
     const exists = db.prepare('SELECT id FROM rooms WHERE slug = ?').get(r.slug);
@@ -105,6 +100,24 @@ export function seed() {
       ).run(r.name, r.slug, r.desc, r.icon, admin.id, r.system, r.capacity || 25, r.category || 'general');
     }
   }
+
+  // Official rooms only: every official room is run by mig33, and country / city / user-made rooms are gone.
+  db.prepare("UPDATE rooms SET is_system = 1 WHERE slug IN ('off-topic', 'market-chat')").run();
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'official_only_v1'").get()) {
+    const doomed = db.prepare(
+      `SELECT id FROM rooms WHERE slug NOT LIKE 'dm-%'
+         AND (is_system = 0 OR slug LIKE 'city-%' OR category = 'country'
+              OR slug IN ('nepal', 'india', 'indonesia', 'maldives', 'bangladesh', 'mozambique') OR slug LIKE 'nepal-%')`
+    ).all();
+    for (const r of doomed) db.prepare('DELETE FROM rooms WHERE id = ?').run(r.id);
+    db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('official_only_v1', '1')").run();
+    console.log(`[seed] official-rooms cleanup removed ${doomed.length} rooms`);
+  }
+  const mig = db.prepare("SELECT id FROM users WHERE username = 'mig33'").get() || admin;
+  db.prepare('UPDATE rooms SET owner_id = ? WHERE is_system = 1').run(mig.id);
+  db.prepare("INSERT OR IGNORE INTO room_members (room_id, user_id, role) SELECT id, ?, 'admin' FROM rooms WHERE is_system = 1").run(mig.id);
+  db.prepare("UPDATE room_members SET role = 'admin' WHERE user_id = ? AND room_id IN (SELECT id FROM rooms WHERE is_system = 1)").run(mig.id);
+  db.prepare("UPDATE room_members SET role = 'member' WHERE role = 'admin' AND user_id != ? AND room_id IN (SELECT id FROM rooms WHERE is_system = 1)").run(mig.id);
 
   // Make sure the admin is a member of every room.
   const rooms = db.prepare('SELECT id FROM rooms').all();

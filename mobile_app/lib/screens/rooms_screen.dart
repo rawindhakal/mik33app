@@ -95,50 +95,6 @@ class _RoomsScreenState extends State<RoomsScreen> {
     widget.app.openRoom(MigRoom.fromJson(r));
   }
 
-  void _showCreateRoomDialog() {
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final iconCtrl = TextEditingController(text: '💬');
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Create a Chatroom'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Room name')),
-            const SizedBox(height: 8),
-            TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Description')),
-            const SizedBox(height: 8),
-            TextField(controller: iconCtrl, decoration: const InputDecoration(labelText: 'Icon emoji')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                final res = await widget.app.api.post('/rooms', {
-                  'name': nameCtrl.text.trim(),
-                  'description': descCtrl.text.trim(),
-                  'icon': iconCtrl.text.trim().isEmpty ? '💬' : iconCtrl.text.trim(),
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (res['room'] is Map) {
-                  widget.app.openRoom(MigRoom.fromJson(Map<String, dynamic>.from(res['room'])));
-                }
-                _load();
-              } catch (e) {
-                widget.app.showToast(e.toString(), isError: true);
-              }
-            },
-            child: const Text('Create'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _roomTile(Map<String, dynamic> r, MigAccent acc, MigPalette pal) {
     final gCode = (r['gameTag'] is Map) ? (r['gameTag']['code']?.toString() ?? '') : '';
     final flag = (r['countryFlag'] ?? '').toString();
@@ -316,7 +272,6 @@ class _RoomsScreenState extends State<RoomsScreen> {
       ('foryou', 'For you', Icons.auto_awesome_rounded),
       ('games', 'Games', Icons.sports_esports_outlined),
       ('official', 'Official', Icons.verified_user_outlined),
-      ('countries', 'Countries', Icons.public_rounded),
       ('popular', 'Popular', Icons.local_fire_department_outlined),
       ('fav', 'Favourites', Icons.star_rounded),
       ('mine', 'Mine', Icons.person_outline_rounded),
@@ -655,19 +610,6 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 _cardList(_rooms.where((r) => _isFav(r)).toList(), pal, acc, showGame: true, empty: 'Tap ☆ on any chatroom to pin it here.'),
               ],
             ],
-          ),
-        ),
-
-        // Floating + Create pill FAB
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
-            onPressed: _showCreateRoomDialog,
-            backgroundColor: acc.primary,
-            foregroundColor: Colors.white,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Create', style: TextStyle(fontWeight: FontWeight.w900)),
           ),
         ),
       ],

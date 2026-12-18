@@ -6,6 +6,7 @@
 // - Sends real virtual gifts to users & room members
 // - Full Admin Testing Lab: enter/remove bots from rooms, send text, flood/stress test, force game play & gift rain
 
+import { gameBotParticipant } from './botlabel.js';
 import { db, getSetting, setSetting } from './db.js';
 import { io, roomPresence, roomCount, nextSyncSeq, recordRoomEvent } from './realtime.js';
 import { getRoomGameState, gameActive, handleGameControl } from './games.js';
@@ -723,7 +724,7 @@ function emitRoomRosterUpdate(roomId) {
     : [];
   const bots = sampleRoomBotParticipants(rid, 35);
   const totalCount = roomCount(rid) + roomBotCount(rid);
-  io.to(`room:${rid}`).emit('room:participants', { roomId: rid, participants: [...humans, ...bots], count: totalCount });
+  io.to(`room:${rid}`).emit('room:participants', { roomId: rid, participants: [...humans, ...(gameBotParticipant(rid) ? [gameBotParticipant(rid)] : []), ...bots], count: totalCount });
   io.emit('room:count', { roomId: rid, live: totalCount });
 }
 

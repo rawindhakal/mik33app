@@ -1,3 +1,4 @@
+import { botLabel } from '../botlabel.js';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -27,7 +28,7 @@ export function hydrateMessage(id) {
     roomId: m.room_id,
     userId: m.user_id,
     username: (m.username || 'deleted').toLowerCase(),
-    displayName: m.display_name || (m.username || 'Deleted user').toLowerCase(),
+    displayName: m.is_bot ? botLabel(m.room_id) : (m.display_name || (m.username || 'Deleted user').toLowerCase()),
     avatar,
     level: m.level || 1,
     authorRole: m.author_role || 'user',
@@ -119,7 +120,7 @@ messagesRouter.get('/:roomId', authRequired, (req, res) => {
       roomId: m.room_id,
       userId: m.user_id,
       username: m.username || 'deleted',
-      displayName: m.display_name || m.username || 'Deleted user',
+      displayName: m.is_bot ? botLabel(m.room_id) : (m.display_name || m.username || 'Deleted user'),
       avatar,
       level: m.level || 1,
       authorRole: m.author_role || 'user',

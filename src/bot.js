@@ -3,6 +3,7 @@
 import { db } from './db.js';
 import { io, recordRoomEvent, nextSyncSeq } from './realtime.js';
 import { hydrateMessage } from './routes/messages.routes.js';
+import { botLabel } from './botlabel.js';
 
 let cachedId = null;
 export function getBotId() {
@@ -17,7 +18,8 @@ export function botSay(roomId, text, opts = {}) {
   const info = db.prepare('INSERT INTO messages (room_id, user_id, content) VALUES (?, ?, ?)').run(roomId, uid, text);
   const msg = hydrateMessage(info.lastInsertRowid);
   if (msg) {
-    if (opts.botName) msg.displayName = opts.botName;
+    msg.displayName = botLabel(roomId);
+    if (opts.botName) msg.displayName = String(opts.botName).replace(/\bbot$/i, 'BOT');
     if (opts.gameTag) msg.gameTag = opts.gameTag;
     msg.syncSeq = nextSyncSeq();
     recordRoomEvent(roomId, { kind: 'message', message: msg, syncSeq: msg.syncSeq });
