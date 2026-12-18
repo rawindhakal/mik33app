@@ -51,7 +51,7 @@ export function handleLowcardCommand({ roomId, user, text }) {
   const parts = raw.split(/\s+/);
   const cmd = parts[0].toLowerCase();
 
-  if (cmd === '/lowcard' || cmd === '!start' || cmd === '/start') {
+  if (cmd === '/lowcard' || cmd === '!start') {
     if ((parts[1] || '').toLowerCase() === 'help') { showHelp(roomId, user); return true; }
     startGame(roomId, user, Number(parts[1]));
     return true;

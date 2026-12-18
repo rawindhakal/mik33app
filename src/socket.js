@@ -616,7 +616,7 @@ export function registerSocketHandlers(io) {
       const cmd0 = content.trim().split(/\s+/)[0].toLowerCase();
       const GAME_CMDS = [
         '/lowcard', '/dice', '/teenpatti', '/royalebattle', '/gamearena', '/cricket', '/games',
-        '!start', '/start', '!j', '!join', '!d', '!draw', '!stop', '!end', '!dice', '!dj',
+        '!start', '!j', '!join', '!d', '!draw', '!stop', '!end', '!dice', '!dj',
         '!cricket', '!bat', '!hit', '!b',
         '!see', '!bet', '!bt', '!raise', '!pack', '!fold', '!show', '!games',
         '/flappy', '/flappyrun', '!fbet', '!fjoin', '/baccarat',
