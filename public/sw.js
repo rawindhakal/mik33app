@@ -1,5 +1,5 @@
 // mig33 service worker — app-shell caching for offline launch.
-const CACHE = 'mig33-v110';
+const CACHE = 'mig33-v112';
 const SHELL = [
   '/',
   '/index.html',
@@ -106,4 +106,28 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request))
   );
+});
+
+
+// ── Push (Firebase Cloud Messaging data messages): show a notification even when the app is closed.
+self.addEventListener('push', (e) => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch { p = {}; }
+  const d = p.data || p.notification || {};
+  const title = d.title || p.notification?.title || 'mig33';
+  const body = d.body || p.notification?.body || 'You have a new notification';
+  e.waitUntil(self.registration.showNotification(title, {
+    body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: d.tag || undefined, renotify: !!d.tag,
+    data: { roomId: d.roomId || '', dm: d.dm || '', type: d.type || '' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const d = e.notification.data || {};
+  const url = d.roomId ? `/#/room/${d.roomId}` : '/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ('focus' in c) { c.navigate?.(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

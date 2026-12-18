@@ -181,6 +181,8 @@ adminRouter.get('/users', authRequired, requirePerm('panel.view'), (req, res) =>
   const params = [q, q, q, q, q, q];
   if (role) { sql += ' AND role = ?'; params.push(role); }
   if (banned === '1') sql += ' AND is_banned = 1';
+  if (req.query.verified === '1') sql += ' AND email_verified = 1';
+  if (req.query.verified === '0') sql += ' AND COALESCE(email_verified,0) = 0';
   sql += ' ORDER BY id DESC LIMIT 200';
   const rows = db.prepare(sql).all(...params);
   res.json({
@@ -439,6 +441,26 @@ adminRouter.patch('/users/:id', authRequired, requirePerm('users.manage'), (req,
 });
 
 // Ban / unban (staff).
+// Mark an email verified (or not) by hand — e.g. for staff accounts or when mail delivery failed.
+adminRouter.post('/users/:id/verify-email', authRequired, requirePerm('users.manage'), (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (!outranks(req.user, target) && target.id !== req.user.id) return res.status(403).json({ error: 'You can only manage people ranked below you' });
+  const on = req.body?.verified === false ? 0 : 1;
+  db.prepare('UPDATE users SET email_verified = ? WHERE id = ?').run(on, target.id);
+  logAudit(req.user, on ? 'user:verify-email' : 'user:unverify-email', `@${target.username}`, target.email || '');
+  res.json({ ok: true, emailVerified: !!on });
+});
+
+// Room moderation trail (kicks, bans, silences) for Trust & Safety review.
+adminRouter.get('/mod-actions', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const rows = db.prepare(`SELECT a.id, a.action, a.reason, a.detail, a.created_at, a.snapshot,
+      r.name AS room, au.username AS actor, tu.username AS target
+    FROM mod_actions a LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN users au ON au.id = a.actor_id LEFT JOIN users tu ON tu.id = a.target_id
+    ORDER BY a.id DESC LIMIT 200`).all();
+  res.json({ actions: rows });
+});
+
 adminRouter.post('/users/:id/ban', authRequired, requirePerm('users.ban'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User not found' });

@@ -608,6 +608,7 @@ async function users() {
         <option value="platform_admin">Platform Admin</option>
         <option value="super_admin">Super Admin</option>
       </select>
+      <select id="u-ver" style="width:160px"><option value="">Email: all</option><option value="1">✓ Verified</option><option value="0">✗ Not verified</option></select>
       <label class="flex" style="font-size:13px;font-weight:700"><input type="checkbox" id="u-ban" style="width:auto"/> Banned only</label>
       <span style="flex:1"></span>
       ${has('users.manage') ? '<button class="btn-grad btn-sm" id="u-add-btn">＋ Add User</button>' : ''}
@@ -618,6 +619,7 @@ async function users() {
   $('#u-q').oninput = () => { clearTimeout(t); t = setTimeout(go, 220); };
   $('#u-role').onchange = go;
   $('#u-ban').onchange = go;
+  $('#u-ver').onchange = go;
   if ($('#u-add-btn')) $('#u-add-btn').onclick = openAddUserModal;
   go();
 }
@@ -678,7 +680,8 @@ async function loadUsers() {
   const q = $('#u-q')?.value || '';
   const role = $('#u-role')?.value || '';
   const banned = $('#u-ban')?.checked ? '1' : '';
-  const { users: list } = await api.get(`/admin/users?q=${encodeURIComponent(q)}&role=${encodeURIComponent(role)}&banned=${banned}`);
+  const ver = $('#u-ver')?.value || '';
+  const { users: list } = await api.get(`/admin/users?q=${encodeURIComponent(q)}&role=${encodeURIComponent(role)}&banned=${banned}&verified=${ver}`);
   $('#u-table').innerHTML = `<table>
     <thead><tr><th>Member</th><th>Demographics</th><th>Location &amp; IP</th><th>Device &amp; Session</th><th>Level &amp; Coins</th><th>Role / Status</th><th>Actions</th></tr></thead>
     <tbody>${list.map((u) => {
@@ -686,7 +689,7 @@ async function loadUsers() {
       const loc = [t.geoCity && t.geoCity !== 'Localhost' ? t.geoCity : '', t.geoCountry && t.geoCountry !== 'Local / Private' ? t.geoCountry : (u.country || '')].filter(Boolean).join(', ') || '—';
       const demo = [u.gender ? u.gender : '', u.age != null ? `${u.age}y (${u.ageBracket})` : ''].filter(Boolean).join(' · ') || '—';
       return `<tr>
-      <td><b>@${esc(u.username)}</b> ${u.online ? '<span class="pill ok">online</span>' : ''}<div class="muted" style="font-size:11px">${esc(u.email)}</div></td>
+      <td><b>@${esc(u.username)}</b> ${u.online ? '<span class="pill ok">online</span>' : ''}<div class="muted" style="font-size:11px">${esc(u.email)} ${u.emailVerified ? '<span class="pill ok" title="Email verified">✓ verified</span>' : `<span class="pill bad" title="Email not verified">✗ unverified</span>${has('users.manage') ? ` <button class="btn-ghost btn-sm" style="padding:0 6px;font-size:10px" data-vfy="${u.id}">Mark verified</button>` : ''}`}</div></td>
       <td style="font-size:12px"><div>${esc(demo)}</div><div class="muted" style="font-size:11px">Logins: ${t.loginCount || 0}</div></td>
       <td style="font-size:12px"><div>📍 ${esc(loc)}</div><div class="muted" style="font-size:11px">${esc(t.lastIp || '—')}${t.geoTimezone ? ` · ${esc(t.geoTimezone)}` : ''}</div></td>
       <td style="font-size:12px">
@@ -701,6 +704,9 @@ async function loadUsers() {
       </td>
     </tr>`;
     }).join('') || '<tr><td colspan="7" class="muted">No users found.</td></tr>'}</tbody></table>`;
+  $$('[data-vfy]', $('#u-table')).forEach((b) => (b.onclick = async () => {
+    try { await api.post(`/admin/users/${b.dataset.vfy}/verify-email`, { verified: true }); toast('Email marked verified'); loadUsers(); } catch (e) { toast(e.message, 'err'); }
+  }));
   $$('[data-m]', $('#u-table')).forEach((b) => (b.onclick = () => manageUser(JSON.parse(b.dataset.m))));
   $$('[data-dossier]', $('#u-table')).forEach((b) => (b.onclick = () => openUserDossier(Number(b.dataset.dossier))));
 }
@@ -1711,7 +1717,7 @@ async function broadcast() {
 async function audit() {
   const host = $('#adm-content');
   host.innerHTML = '<div class="muted">Loading audit trail…</div>';
-  const [{ logs }, act] = await Promise.all([api.get('/admin/audit'), api.get('/admin/activity')]);
+  const [{ logs }, act, { actions: modActs }] = await Promise.all([api.get('/admin/audit'), api.get('/admin/activity'), api.get('/admin/mod-actions').catch(() => ({ actions: [] }))]);
   host.innerHTML = `
     <div class="card">
       <h3>Admin Audit Trail (${logs.length})</h3>
@@ -1724,6 +1730,15 @@ async function audit() {
           <td class="muted">${esc(l.detail)}</td>
           <td class="muted" style="white-space:nowrap">${esc((l.created_at || '').slice(0, 16))}</td>
         </tr>`).join('') || '<tr><td colspan="5" class="muted">No admin actions logged yet.</td></tr>'}</tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>Room moderation trail (${modActs.length})</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Mod</th><th>Action</th><th>Target</th><th>Room</th><th>Reason</th><th>When</th></tr></thead>
+        <tbody>${modActs.map((a) => `<tr>
+          <td><b>@${esc(a.actor || '—')}</b></td><td><code>${esc(a.action)}</code></td><td>${a.target ? '@' + esc(a.target) : '—'}</td>
+          <td>${esc(a.room || '')}</td><td class="muted">${esc([a.reason, a.detail].filter(Boolean).join(' · '))}</td>
+          <td class="muted" style="white-space:nowrap">${esc((a.created_at || '').slice(0, 16))}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No kicks, bans or silences yet.</td></tr>'}</tbody></table></div>
     </div>
     <div class="two-col">
       <div class="card">

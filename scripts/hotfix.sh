@@ -35,7 +35,7 @@ rsync -az --delete -e "ssh -o ControlPath=/tmp/mig33-%r@%h" \
 
 echo "🔁 Reloading PM2 and checking health..."
 ssh -o ControlPath=/tmp/mig33-%r@%h "$REMOTE_HOST" \
-  "cd ${REMOTE_DIR} && pm2 restart mig33 --update-env && sleep 4 && curl -fsS http://127.0.0.1:3210/api/health && echo && pm2 logs mig33 --err --lines 5 --nostream"
+  "cd ${REMOTE_DIR} && npm install --omit=dev --no-audit --no-fund --silent && pm2 restart mig33 --update-env && sleep 4 && curl -fsS http://127.0.0.1:3210/api/health && echo && pm2 logs mig33 --err --lines 5 --nostream"
 
 echo "✅ Hotfix deployed. Rollback if needed:"
 echo "   ssh ${REMOTE_HOST} 'tar xzf /root/mig33-code-${STAMP}.tgz -C ${REMOTE_DIR} && pm2 restart mig33'"

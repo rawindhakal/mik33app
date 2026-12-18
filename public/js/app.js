@@ -2,7 +2,8 @@ import { hydrateIcons } from './icons.js';
 import { api, auth, collectClientMeta, refreshSession } from './api.js';
 import { mountAuth } from './auth-ui.js';
 import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
-import { initTheme } from './theme.js';
+import { initPush } from './push.js';
+import { initTheme, themeSwitcherHtml, bindThemeSwitcher } from './theme.js';
 import { gateEmail } from './verify-gate.js';
 import { Tabs } from './tabs.js';
 import { renderHub } from './views/hub.js';
@@ -70,6 +71,8 @@ export { openRoomTab };
 // --- Boot -------------------------------------------------------------------
 async function boot() {
   initTheme();
+  const at = document.getElementById('auth-theme');
+  if (at) { at.innerHTML = themeSwitcherHtml(true); bindThemeSwitcher(at); }
   loadReleaseInfo();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   wireAuth();
@@ -162,6 +165,7 @@ function mountSwipeNav() {
 // --- After login ------------------------------------------------------------
 async function onAuthed(user) {
   State.me = user;
+  initPush();
   if (!user.emailVerified && !user.isBot) {
     // Compulsory email verification: block the app until the code is confirmed.
     let must = false;
@@ -484,8 +488,9 @@ function connectSocket() {
   socket.on('room:created', () => emit('rooms-changed'));
   socket.on('room:deleted', ({ roomId }) => { emit('rooms-changed'); Tabs.close('room:' + roomId); });
   socket.on('room:count', (d) => emit('room:count', d));
-  socket.on('room:kicked', ({ roomId }) => { Tabs.close('room:' + roomId); emit('rooms-changed'); });
-  socket.on('room:muted', () => {});
+  socket.on('room:kicked', ({ roomId }) => { Tabs.close('room:' + roomId); emit('rooms-changed'); toast('👢 You were removed from the room (you can rejoin after the cooldown)', 'err'); });
+  socket.on('room:muted', (d) => toast(`🔇 You have been silenced${d?.minutes ? ` for ${d.minutes} min` : ''}${d?.by ? ` by @${d.by}` : ''}. You can read but not send messages.`, 'err'));
+  socket.on('room:unmuted', () => toast('🔊 You can chat again', 'ok'));
   socket.on('buzz:new', (item) => emit('buzz:new', item));
   socket.on('buzz:like', (d) => emit('buzz:like', d));
   socket.on('buzz:delete', (d) => emit('buzz:delete', d));

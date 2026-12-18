@@ -1,6 +1,7 @@
 import 'emoji_store.dart';
 import 'theme.dart';
 import 'fx.dart';
+import 'push_service.dart';
 import '../widgets/stickers.dart';
 import '../widgets/room_fx.dart';
 import 'dart:async';
@@ -809,6 +810,7 @@ class AppState extends ChangeNotifier {
   Future<void> logout({bool notifyServer = true, bool keepNotice = false}) async {
     if (notifyServer && api.token != null && api.token!.isNotEmpty) {
       try {
+        await PushService.instance.unregister(api);
         await api.post('/auth/logout');
       } catch (_) {}
     }
@@ -831,6 +833,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _afterAuth() async {
     unawaited(loadFavRooms());
+    unawaited(PushService.instance.register(api));
     unawaited(loadRoleStyles());
     _connectSocket();
     NotificationService.instance.requestPermission().then((_) => _syncBackgroundService());
@@ -1770,10 +1773,14 @@ class AppState extends ChangeNotifier {
       if (data is Map && data['roomId'] is num) {
         closeRoom((data['roomId'] as num).toInt());
       }
-      showToast('You were removed from the room', isError: true);
+      showToast('You were removed from the room — you can rejoin after the cooldown', isError: true);
     });
 
-    socket.on('room:muted', (_) => showToast('You have been muted in this room', isError: true));
+    socket.on('room:muted', (d) {
+      final m = d is Map && d['minutes'] != null ? ' for ${d['minutes']} min' : '';
+      showToast('You have been silenced$m. You can read but not send messages.', isError: true);
+    });
+    socket.on('room:unmuted', (_) => showToast('You can chat again'));
 
     socket.on('banned', (data) {
       final reason = (data is Map ? data['reason'] : '') ?? '';

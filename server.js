@@ -37,6 +37,7 @@ import { brainRouter } from './src/routes/brain.routes.js';
 import { funzoneRouter } from './src/routes/funzone.routes.js';
 import { hourlyEngageJobs } from './src/engage.js';
 import { communityRouter } from './src/routes/community.routes.js';
+import { pushRouter } from './src/routes/push.routes.js';
 import { releasesRouter, adminReleasesRouter, syncVersionJsonToDb, getCurrentReleasePayload } from './src/routes/releases.routes.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -108,6 +109,7 @@ app.use('/api/extras', extrasRouter);
 app.use('/api/brain', brainRouter);
 app.use('/api/funzone', funzoneRouter);
 app.use('/api/stories', storiesRouter);
+app.use('/api/push', pushRouter);
 
 // --- Separated Standalone Super Admin Panel (/admin) ------------------------
 app.get(['/admin', '/admin/*'], (_req, res) => {

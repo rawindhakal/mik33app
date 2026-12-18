@@ -1,3 +1,4 @@
+import { actOnError, modRateError, kickUser, silenceUser, unsilenceUser, joinBlock } from '../modtools.js';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -196,9 +197,8 @@ roomsRouter.post('/:id/fav', authRequired, (req, res) => {
 roomsRouter.post('/:id/join', authRequired, (req, res) => {
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
   if (!room) return res.status(404).json({ error: 'Room not found' });
-  if (room.is_private && !memberRole(room.id, req.user.id) && req.user.role === 'user') {
-    return res.status(403).json({ error: 'This room is invite-only' });
-  }
+  const blocked = joinBlock(room, req.user);
+  if (blocked) return res.status(403).json({ error: blocked });
   db.prepare(
     'INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)'
   ).run(room.id, req.user.id);
@@ -284,57 +284,33 @@ roomsRouter.post('/:id/role', authRequired, (req, res) => {
   res.json({ ok: true });
 });
 
-roomsRouter.post('/:id/mute', authRequired, (req, res) => {
+function modTarget(req, res) {
   const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
-  if (!room) return res.status(404).json({ error: 'Room not found' });
-  if (!canModerateRoom(room, req.user)) {
-    return res.status(403).json({ error: 'You cannot moderate this room' });
-  }
-  const { userId, minutes } = req.body || {};
-  const target = db.prepare('SELECT id, role FROM users WHERE id = ?').get(Number(userId));
-  if (target && isStaff(target) && !isAdmin(req.user)) {
-    return res.status(403).json({ error: 'Cannot mute platform staff' });
-  }
-  const mins = Math.max(1, Math.min(1440, Number(minutes) || 10));
-  const until = new Date(Date.now() + mins * 60000).toISOString();
-  db.prepare(
-    'UPDATE room_members SET is_muted = 1, muted_until = ? WHERE room_id = ? AND user_id = ?'
-  ).run(until, room.id, userId);
-  io?.to(`user:${userId}`).emit('room:muted', { roomId: room.id, until });
-  res.json({ ok: true, until });
+  if (!room) { res.status(404).json({ error: 'Room not found' }); return null; }
+  if (!canModerateRoom(room, req.user)) { res.status(403).json({ error: 'You cannot moderate this room' }); return null; }
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(req.body?.userId));
+  const err = actOnError(room, req.user, target) || modRateError(room, req.user);
+  if (err) { res.status(403).json({ error: err }); return null; }
+  return { room, target };
+}
+
+roomsRouter.post('/:id/mute', authRequired, (req, res) => {
+  const x = modTarget(req, res); if (!x) return;
+  const mins = Math.max(1, Math.min(1440, Number(req.body?.minutes) || 10));
+  silenceUser(x.room, req.user, x.target, mins, String(req.body?.reason || ''));
+  res.json({ ok: true, until: new Date(Date.now() + mins * 60000).toISOString() });
 });
 
 roomsRouter.post('/:id/unmute', authRequired, (req, res) => {
-  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
-  if (!room) return res.status(404).json({ error: 'Room not found' });
-  if (!canModerateRoom(room, req.user)) {
-    return res.status(403).json({ error: 'You cannot moderate this room' });
-  }
-  db.prepare(
-    'UPDATE room_members SET is_muted = 0, muted_until = NULL WHERE room_id = ? AND user_id = ?'
-  ).run(room.id, req.body.userId);
+  const x = modTarget(req, res); if (!x) return;
+  unsilenceUser(x.room, req.user, x.target);
   res.json({ ok: true });
 });
 
 roomsRouter.post('/:id/kick', authRequired, (req, res) => {
-  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(req.params.id);
-  if (!room) return res.status(404).json({ error: 'Room not found' });
-  if (!canModerateRoom(room, req.user)) {
-    return res.status(403).json({ error: 'You cannot moderate this room' });
-  }
-  if (Number(req.body.userId) === room.owner_id) {
-    return res.status(400).json({ error: 'Cannot kick the room owner' });
-  }
-  const target = db.prepare('SELECT id, role FROM users WHERE id = ?').get(Number(req.body.userId));
-  if (target && isStaff(target) && !isAdmin(req.user)) {
-    return res.status(403).json({ error: 'Cannot kick platform staff' });
-  }
-  db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').run(
-    room.id,
-    req.body.userId
-  );
-  io?.to(`user:${req.body.userId}`).emit('room:kicked', { roomId: room.id });
-  res.json({ ok: true });
+  const x = modTarget(req, res); if (!x) return;
+  kickUser(x.room, req.user, x.target, String(req.body?.reason || ''));
+  res.json({ ok: true, rejoinInMinutes: 30 });
 });
 
 roomsRouter.delete('/:id', authRequired, (req, res) => {

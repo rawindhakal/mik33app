@@ -37,6 +37,17 @@ class NotificationService {
     showBadge: true,
   );
 
+  // Channel used by server push (FCM) notifications that arrive while the app is closed.
+  static const _pushChannel = AndroidNotificationChannel(
+    'mig33_push',
+    'Push notifications',
+    description: 'Messages, gifts and alerts delivered while mig33 is closed',
+    importance: Importance.high,
+    playSound: true,
+    enableVibration: true,
+    showBadge: true,
+  );
+
   static const _announcementsChannel = AndroidNotificationChannel(
     'mig33_announcements',
     'Announcements & System',
@@ -78,6 +89,7 @@ class NotificationService {
         await android.createNotificationChannel(_messagesChannel);
         await android.createNotificationChannel(_socialChannel);
         await android.createNotificationChannel(_announcementsChannel);
+        await android.createNotificationChannel(_pushChannel);
       }
       _initialized = true;
     } catch (e) {

@@ -864,6 +864,31 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
     );
   }
 
+  /// Light / Night / Auto — chosen before signing in and remembered on this phone.
+  Widget _themePicker() {
+    final cur = widget.app.themeMode;
+    Widget chip(String label, String icon, ThemeMode m) {
+      final on = cur == m;
+      return GestureDetector(
+        onTap: () => widget.app.setThemeMode(m),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+          child: Text('$icon $label', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: on ? MigColors.brandDark : Colors.white)),
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        chip('Light', '☀️', ThemeMode.light),
+        chip('Night', '🌙', ThemeMode.dark),
+        chip('Auto', '🔄', ThemeMode.system),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final showTabs = _v == _V.login || _v == _V.reg1 || _v == _V.reg2;
@@ -882,6 +907,8 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Column(
                   children: [
+                    Align(alignment: Alignment.centerRight, child: _themePicker()),
+                    const SizedBox(height: 4),
                     const MigBotWidget(size: 74),
                     const SizedBox(height: 8),
                     const MigLogoMark(scale: 1.15),

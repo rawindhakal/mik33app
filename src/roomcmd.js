@@ -8,6 +8,7 @@ import { isAdmin } from './perms.js';
 import { memberRole, canModerateRoom } from './routes/rooms.routes.js';
 import { getCredit, levelProgress } from './leveling.js';
 import { pushAlert } from './alerts.js';
+import { actOnError, modRateError, kickUser, banUser, silenceUser, unsilenceUser, fmtRemaining, logMod } from './modtools.js';
 
 function findUser(token) {
   const clean = String(token || '').replace(/^@/, '');
@@ -18,7 +19,7 @@ const isOwner = (room, user) => room.owner_id === user.id || isAdmin(user);
 const HELP =
   `📜 *mig33 Room Commands*\n` +
   `*Info:* /users · /mods · /rules · /roominfo · /rank · /balance · /top · /rich · /whois @user · /seen @user · /time\n` +
-  `*Mod:* /kick @user · /ban @user · /unban @user · /mute @user [min] · /unmute @user · /lock · /unlock · /silence [min] · /unsilence · /minlevel <n> · /announcement <msg|off>\n` +
+  `*Mod:* /kick @user [reason] (30 min cooldown) · /ban @user [reason] · /unban @user · /silence @user [min] [reason] · /unsilence @user · /mute · /unmute · /lock · /unlock · /silence [min] (whole room) · /unsilence · /minlevel <n> · /announcement <msg|off>\n` +
   `*Admin:* /promote @user · /demote @user · /topic <text>\n` +
   `*Help others:* /report @user <reason> — tells the admins\n` +
   `*Games:* /lowcard · /dice · /teenpatti · /gamearena · /cricket · !stop (or use the 🎮 button!)\n` +
@@ -65,15 +66,35 @@ export function handleRoomCommand({ roomId, user, text }) {
 
     case '/silence':
     case '/unsilence': {
-      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't silence this room.`); return true; }
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't silence in this room.`); return true; }
+      const first = parts[1] || '';
+      const targetMode = first && !/^\d+$/.test(first); // /silence @user [min] [reason]
+      if (targetMode) {
+        const t = findUser(first);
+        const err = actOnError(room, user, t);
+        if (err) { botWhisper(roomId, user.id, `⚠️ ${err}`); return true; }
+        if (cmd === '/unsilence') {
+          unsilenceUser(room, user, t);
+          botSay(roomId, `🔊 @${t.username} can chat again.`);
+          return true;
+        }
+        const minutes = Math.max(1, Math.min(1440, Number(parts[2]) || 10));
+        const reason = parts.slice(Number(parts[2]) ? 3 : 2).join(' ').trim();
+        silenceUser(room, user, t, minutes, reason);
+        botWhisper(roomId, user.id, `🔇 Silenced @${t.username} for ${minutes} min.`);
+        botSay(roomId, `🔇 @${t.username} was silenced for ${minutes} min by @${user.username}.`);
+        return true;
+      }
       if (cmd === '/unsilence') {
         db.prepare("UPDATE rooms SET silenced_until = '' WHERE id = ?").run(roomId);
+        logMod(room, user, null, 'room-unsilence');
         botSay(roomId, `🔔 Room unsilenced by @${user.username}.`);
         return true;
       }
-      const minutes = Math.max(1, Math.min(240, Number(parts[1]) || 5));
+      const minutes = Math.max(1, Math.min(240, Number(first) || 5));
       db.prepare('UPDATE rooms SET silenced_until = ? WHERE id = ?').run(new Date(Date.now() + minutes * 60000).toISOString(), roomId);
-      botSay(roomId, `🔕 Room silenced for ${minutes} min by @${user.username}. Only moderators can chat.`);
+      logMod(room, user, null, 'room-silence', '', `${minutes} min`);
+      botSay(roomId, `🔕 Room silenced for ${minutes} min by @${user.username}. Only moderators can chat — time remaining ${fmtRemaining(minutes * 60000)}.`);
       return true;
     }
 
@@ -87,11 +108,10 @@ export function handleRoomCommand({ roomId, user, text }) {
         botSay(roomId, `✅ @${t.username} was unbanned by @${user.username}.`);
         return true;
       }
-      if (t.id === room.owner_id || isAdmin(t)) { botWhisper(roomId, user.id, `⚠️ You can't ban the room admin or staff.`); return true; }
-      db.prepare('INSERT OR REPLACE INTO room_bans (room_id, user_id, by_id) VALUES (?, ?, ?)').run(roomId, t.id, user.id);
-      db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').run(roomId, t.id);
-      io?.to(`user:${t.id}`).emit('room:kicked', { roomId });
-      botSay(roomId, `🚫 @${t.username} was banned from this room by @${user.username}.`);
+      { const err = actOnError(room, user, t) || modRateError(room, user); if (err) { botWhisper(roomId, user.id, `⚠️ ${err}`); return true; } }
+      const reason = parts.slice(2).join(' ').trim();
+      banUser(room, user, t, reason);
+      botSay(roomId, `🚫 @${t.username} was banned from this room by @${user.username}${reason ? ` — ${reason}` : ''}.`);
       return true;
     }
 
@@ -147,33 +167,31 @@ export function handleRoomCommand({ roomId, user, text }) {
       if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't moderate this room.`); return true; }
       const t = findUser(parts[1]);
       if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
-      if (t.id === room.owner_id) { botWhisper(roomId, user.id, `⚠️ You can't kick the room admin.`); return true; }
-      db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').run(roomId, t.id);
-      io?.to(`user:${t.id}`).emit('room:kicked', { roomId });
-      botSay(roomId, `👢 @${t.username} was kicked by @${user.username}.`);
+      { const err = actOnError(room, user, t) || modRateError(room, user); if (err) { botWhisper(roomId, user.id, `⚠️ ${err}`); return true; } }
+      const reason = parts.slice(2).join(' ').trim();
+      kickUser(room, user, t, reason);
+      botSay(roomId, `👢 @${t.username} was kicked by @${user.username}${reason ? ` — ${reason}` : ''}. They can rejoin in 30 min.`);
       return true;
     }
 
     case '/mute': {
       if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't moderate this room.`); return true; }
       const t = findUser(parts[1]);
-      if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
+      const err = actOnError(room, user, t);
+      if (err) { botWhisper(roomId, user.id, `⚠️ ${err}`); return true; }
       const minutes = Math.max(1, Math.min(1440, Number(parts[2]) || 10));
-      const until = new Date(Date.now() + minutes * 60000).toISOString();
-      db.prepare('UPDATE room_members SET is_muted = 1, muted_until = ? WHERE room_id = ? AND user_id = ?').run(until, roomId, t.id);
-      io?.to(`user:${t.id}`).emit('room:muted', { roomId, until });
-      botWhisper(roomId, t.id, `🔇 You were muted for ${minutes} min by @${user.username}.`);
-      botWhisper(roomId, user.id, `🔇 Muted @${t.username} for ${minutes} min.`);
+      silenceUser(room, user, t, minutes, parts.slice(Number(parts[2]) ? 3 : 2).join(' ').trim());
+      botWhisper(roomId, user.id, `🔇 Silenced @${t.username} for ${minutes} min.`);
       return true;
     }
 
     case '/unmute': {
       if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't moderate this room.`); return true; }
       const t = findUser(parts[1]);
-      if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
-      db.prepare('UPDATE room_members SET is_muted = 0, muted_until = NULL WHERE room_id = ? AND user_id = ?').run(roomId, t.id);
-      botWhisper(roomId, t.id, `🔊 You were unmuted by @${user.username}.`);
-      botWhisper(roomId, user.id, `🔊 Unmuted @${t.username}.`);
+      const err = actOnError(room, user, t);
+      if (err) { botWhisper(roomId, user.id, `⚠️ ${err}`); return true; }
+      unsilenceUser(room, user, t);
+      botWhisper(roomId, user.id, `🔊 Unsilenced @${t.username}.`);
       return true;
     }
 

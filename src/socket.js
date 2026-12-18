@@ -5,6 +5,7 @@ import { allowSocketEvent, clearSocketBuckets } from './security.js';
 import { awardXp, addCoins, grantAchievement } from './leveling.js';
 import { hydrateMessage } from './routes/messages.routes.js';
 import { can, entersSilently } from './perms.js';
+import { joinBlock, userSilence, silenceMessage, warnSilenced, roomSilenceLeft, canSpeakInSilencedRoom, fmtRemaining } from './modtools.js';
 import { ownPhotoUrl } from './uploads.js';
 import { memberRole } from './routes/rooms.routes.js';
 import { stickerError } from './routes/store.routes.js';
@@ -352,6 +353,11 @@ export function registerSocketHandlers(io) {
         if (!room) continue;
         const isDm = !!room.slug?.startsWith('dm-');
         const isPriv = !!(room.is_private || isDm);
+        if (!isDm && joinBlock(room, getUserById(userId))) {
+          leaveRoomPresence(rid, userId);
+          socket.emit('room:kicked', { roomId: rid });
+          continue;
+        }
         if (!isDm && isIdle(userId, rid)) {
           markCleared(rid, userId);
           socket.emit('room:idle', { roomId: rid, name: room.name, minutes: ROOM_IDLE_MINUTES });
@@ -428,25 +434,10 @@ export function registerSocketHandlers(io) {
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
       if (!room) return ack?.({ error: 'Room not found' });
 
-      // Private or locked rooms require membership/staff; Admins & Super Admins can enter any room even if full.
+      // One rule-set (invite-only, locked, banned, kick cooldown, minimum level) — see modtools.joinBlock.
       const user = getUserById(userId);
-      const rRole = memberRole(roomId, userId);
-      const enterAny = can(user, 'chat.enter_any');
-      if (room.is_private && !rRole && !enterAny) {
-        return ack?.({ error: 'This room is invite-only' });
-      }
-      if (room.is_locked && !enterAny && room.owner_id !== userId && !['admin', 'mod'].includes(rRole)) {
-        return ack?.({ error: '🔒 This room is currently locked by the room admin' });
-      }
-
-      if (!enterAny && room.owner_id !== userId && !['admin', 'mod'].includes(rRole)) {
-        if (db.prepare('SELECT 1 FROM room_bans WHERE room_id = ? AND user_id = ?').get(roomId, userId)) {
-          return ack?.({ error: '🚫 You are banned from this room' });
-        }
-        if ((room.min_level || 0) > (user.level || 0)) {
-          return ack?.({ error: `🎖️ You need level ${room.min_level} to join this room` });
-        }
-      }
+      const blocked = joinBlock(room, user);
+      if (blocked) return ack?.({ error: blocked });
 
       // Capacity check (only counts users not already inside; Admins & Super Admins bypass full-room capacity).
       const already = roomParticipants(roomId).includes(userId);
@@ -587,17 +578,16 @@ export function registerSocketHandlers(io) {
       if (!roomParticipants(roomId).includes(userId)) return ack?.({ error: 'Join the room first' });
 
       const membership = db.prepare('SELECT * FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, userId);
-      if (membership?.is_muted) {
-        const stillMuted = !membership.muted_until || membership.muted_until > new Date().toISOString();
-        if (stillMuted) return ack?.({ error: 'You are muted in this room' });
-        db.prepare('UPDATE room_members SET is_muted = 0, muted_until = NULL WHERE id = ?').run(membership.id);
+      const sil = userSilence(roomId, userId);
+      if (sil) {
+        const text = silenceMessage(sil.remaining);
+        warnSilenced(roomId, userId, text);
+        return ack?.({ error: `🔇 You have been silenced — ${sil.remaining === Infinity ? 'until a moderator lifts it' : fmtRemaining(sil.remaining) + ' remaining'}`, silenced: true });
       }
 
-      if (room.silenced_until && room.silenced_until > new Date().toISOString()) {
-        const me1 = getUserById(userId);
-        if (room.owner_id !== userId && !['admin', 'mod'].includes(membership?.role) && !can(me1, 'chat.moderate')) {
-          return ack?.({ error: '🔕 The room is silenced for a while' });
-        }
+      const roomLeft = roomSilenceLeft(room);
+      if (roomLeft && !canSpeakInSilencedRoom(room, getUserById(userId))) {
+        return ack?.({ error: `🔕 The room is silenced — ${fmtRemaining(roomLeft)} remaining. Only moderators can chat.` });
       }
 
       const isDm = !!room.slug?.startsWith('dm-');

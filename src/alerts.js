@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { io } from './realtime.js';
+import { pushForAlert } from './push.js';
 
 const ALERT_PREF_KEY = {
   gift: 'gifts_received',
@@ -41,6 +42,7 @@ export function pushAlert(userId, type, payload = {}) {
     createdAt: new Date().toISOString(),
   };
   io?.to(`user:${userId}`).emit('mikAlert', alert);
+  pushForAlert(userId, type, payload);
   return alert;
 }
 

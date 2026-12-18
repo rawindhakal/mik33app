@@ -40,7 +40,7 @@ export function securityHeaders(req, res, next) {
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' https: data:",
-      "connect-src 'self' ws: wss:",
+      "connect-src 'self' ws: wss: https://fcm.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://www.googleapis.com",
       "font-src 'self' data:",
       "object-src 'none'",
       "base-uri 'self'",

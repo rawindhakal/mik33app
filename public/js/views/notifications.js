@@ -300,6 +300,7 @@ async function paintSettings() {
         </div>
       </div>
       <div class="v2-page v2-sub-body">
+        <div class="v2-card v2-list-card" id="ns-device"></div>
         <div class="v2-card v2-list-card">
           ${sw('push_enabled', '🔔', '#e0f2fe', 'Push Notifications', 'Receive push notifications for new messages and coins')}
         </div>
@@ -352,6 +353,8 @@ async function paintSettings() {
     </div>
   `;
 
+  paintDevicePush($('#ns-device', container));
+
   $('#ns-back', container).onclick = () => {
     if (Tabs.active === 'notif_settings') Tabs.goBack();
     else { subView = 'list'; paintList(); }
@@ -372,4 +375,25 @@ function bindEvents() {
   document.addEventListener('mik:alerts-updated', () => {
     if (container?.isConnected && subView === 'list') paintList();
   });
+}
+
+// "This device" row: lets the browser receive push even when mig33 is closed.
+async function paintDevicePush(host) {
+  if (!host) return;
+  const { pushAvailable, pushOn, enablePush, disablePush } = await import('../push.js');
+  if (!(await pushAvailable())) {
+    host.innerHTML = `<div class="v2-row"><span class="v2-set-ic" style="background:#f1f5f9">📵</span><span class="v2-set-tx"><b>Alerts on this device</b><small>Push notifications are not available in this browser</small></span></div>`;
+    return;
+  }
+  const draw = () => {
+    const on = pushOn();
+    host.innerHTML = `<button class="v2-row" id="ns-dev-btn" style="width:100%;text-align:left;background:none;border:0">
+      <span class="v2-set-ic" style="background:#e0f2fe">📲</span>
+      <span class="v2-set-tx"><b>Alerts on this device</b><small>${on ? 'On — you get alerts even when mig33 is closed. Tap to turn off.' : 'Get alerts even when mig33 is closed. Tap to turn on.'}</small></span></button>`;
+    $('#ns-dev-btn', host).onclick = async () => {
+      try { if (on) await disablePush(); else await enablePush(); } catch (e) { toast(e.message, 'err'); }
+      draw();
+    };
+  };
+  draw();
 }

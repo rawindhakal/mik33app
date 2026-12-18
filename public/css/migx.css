@@ -276,3 +276,8 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .room-view[data-cstyle="bubbles"] .msg.mine:not(.is-bot) .msg-line { background: rgba(24,155,208,.2); border-radius: 18px 18px 4px 18px; }
 .room-view[data-cstyle="bubbles"] .msg-colon { display: none; }
 .room-view[data-cstyle="bubbles"] .msg-author { margin-right: 6px; }
+
+/* Light / Night / Auto picker on the login card (remembered in localStorage) */
+.auth-card { position: relative; }
+.auth-theme { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.auth-theme .theme-seg { transform: scale(.92); transform-origin: right center; }
