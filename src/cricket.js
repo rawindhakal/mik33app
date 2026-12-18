@@ -187,6 +187,17 @@ function beginInnings(roomId) {
   nextBall(roomId);
 }
 
+// After every ball: everyone's running total, best first.
+function postScoreboard(roomId, ball) {
+  const game = games.get(roomId);
+  if (!game) return;
+  const list = [...game.players.values()].sort((a, b) => b.runs - a.runs);
+  const shown = list.slice(0, 20);
+  const rows = shown.map((p) => `${p.name} *${p.runs}*${p.out ? ' (OUT)' : ''}`).join(' · ');
+  const more = list.length > shown.length ? ` · +${list.length - shown.length} more` : '';
+  botSay(roomId, `📊 *After ball ${ball}/${MAX_BALLS}:* ${rows}${more}`, { botName: 'Cricket Bot', gameTag: 'activity' });
+}
+
 function nextBall(roomId) {
   const game = games.get(roomId);
   if (!game) return;
@@ -194,6 +205,7 @@ function nextBall(roomId) {
   if (game.ball >= MAX_BALLS || activeBatters.length === 0) {
     return resolveMatch(roomId);
   }
+  if (game.ball >= 1) postScoreboard(roomId, game.ball);
   game.ball++;
   game.endsAt = Date.now() + BALL_MS;
   for (const p of game.players.values()) p.batted = p.out;
