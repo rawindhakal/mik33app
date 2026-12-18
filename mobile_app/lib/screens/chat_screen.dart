@@ -252,6 +252,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   // The picker sits where the keyboard was, at the same height, and stays open so several can be picked.
   static double _kbHeight = 0;
   bool _emoteOpen = false;
+  Offset? _tapStart;
   Future<dynamic>? _emoteCatalog;
 
   void _showEmotePicker() {
@@ -1135,7 +1136,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     _listHeight = box.maxHeight;
                     if (_pinnedToBottom) _scrollToBottom(jump: true, force: true);
                   }
-                  return ListView.builder(
+                  return Listener(
+                  // A tap on the message area closes the keyboard and the emoji panel.
+                  onPointerDown: (e) => _tapStart = e.position,
+                  onPointerUp: (e) {
+                    final st = _tapStart;
+                    _tapStart = null;
+                    if (st != null && (e.position - st).distance < 10 && (_emoteOpen || _inputFocus.hasFocus)) {
+                      _inputFocus.unfocus();
+                      if (_emoteOpen) setState(() => _emoteOpen = false);
+                    }
+                  },
+                  child: ListView.builder(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   controller: _scrollCtrl,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   itemCount: visibleMessages.length + (showWelcome ? 1 : 0),
@@ -1146,7 +1159,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     final msg = visibleMessages[showWelcome ? i - 1 : i];
                     return _buildMessageRow(msg, pal);
                   },
-                );
+                ));
                 }),
                 if (_showScrollDown)
                   Positioned(
