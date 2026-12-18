@@ -1,3 +1,4 @@
+import '../widgets/emojis.dart';
 import '../widgets/level_mascot.dart';
 import 'package:flutter/material.dart';
 import '../core/fx.dart';
@@ -414,7 +415,12 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(msg, style: TextStyle(fontWeight: a.isRead ? FontWeight.w600 : FontWeight.w800, fontSize: 13.5, color: pal.ink, height: 1.3)),
+                                            Text.rich(
+                                              TextSpan(
+                                                style: TextStyle(fontWeight: a.isRead ? FontWeight.w600 : FontWeight.w800, fontSize: 13.5, color: pal.ink, height: 1.3),
+                                                children: withEmojis([TextSpan(text: msg)], size: 18),
+                                              ),
+                                            ),
                                             const SizedBox(height: 3),
                                             Row(
                                               children: [

@@ -19,7 +19,6 @@ class _Mx {
   static const feltTop = Color(0xFF1C4C36);
   static const feltBot = Color(0xFF113122);
   static const feltBorder = Color(0xFF2B6047);
-  static const rail = Color(0xFF3C2615);
 }
 
 /// Exact MigX `.gk-card` widget:
@@ -1567,112 +1566,560 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   }
 
   // --- 4. EXACT MIGX TEEN PATTI OVAL FELT TABLE (22x30.8px cards) -----------
+  // --- TEEN PATTI: felt table with seats, turn banner, "You" row, action buttons, result banner ----
+  ({String rank, String suit, bool isRed})? _tpCardOf(dynamic c) {
+    if (c is Map) {
+      final r = c['rank']?.toString();
+      final st = c['suit']?.toString();
+      if (r == null || st == null) return null;
+      return (rank: r, suit: st, isRed: c['isRed'] == true || st == '♥' || st == '♦');
+    }
+    return PlayingCardWidget.parseCardString(c?.toString());
+  }
+
+  /// Name of a 3-card hand, same names as the server (Tirel, Double Run, Run, Color, Jutt, High Card).
+  String _tpHandName(List<({String rank, String suit, bool isRed})> cards) {
+    if (cards.length != 3) return '';
+    const order = {'2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14};
+    final v = cards.map((c) => order[c.rank] ?? 0).toList()..sort();
+    final sameSuit = cards.every((c) => c.suit == cards.first.suit);
+    final trail = v[0] == v[1] && v[1] == v[2];
+    final seq = (v[1] == v[0] + 1 && v[2] == v[1] + 1) || (v[0] == 2 && v[1] == 3 && v[2] == 14);
+    if (trail) return 'Tirel';
+    if (seq && sameSuit) return 'Double Run';
+    if (seq) return 'Run';
+    if (sameSuit) return 'Color';
+    if (v[0] == v[1] || v[1] == v[2]) return 'Jutt';
+    return 'High Card';
+  }
+
+  Widget _tpTag(String text, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+        child: Text(text, style: TextStyle(color: fg, fontSize: 10.5, fontWeight: FontWeight.w800, height: 1.25)),
+      );
+
+  Widget _tpCoin(String text, {Color color = Colors.white}) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 13, height: 13, alignment: Alignment.center, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFF5A524)), child: const Text('\$', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Colors.white, height: 1))),
+          const SizedBox(width: 3),
+          Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800)),
+        ],
+      );
+
+  /// Avatar with a green ring (and the seconds left) while it is that player's turn.
+  Widget _tpAvatar(Map<String, dynamic> p, double size, bool turn, int secs) {
+    final av = p['avatar'] is Map ? Map<String, dynamic>.from(p['avatar'] as Map) : <String, dynamic>{};
+    final nm = (p['name'] ?? '').toString();
+    return SizedBox(
+      width: size + 8,
+      height: size + 8,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: size + 8,
+            height: size + 8,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: turn ? const Color(0xFF22C55E) : Colors.white24, width: turn ? 3 : 2)),
+          ),
+          MigAvatar(avatar: av, name: nm, size: size),
+          if (turn)
+            Positioned(
+              top: -2,
+              left: -2,
+              child: Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: secs <= 5 ? const Color(0xFFEF4444) : const Color(0xFF0F2E1E), shape: BoxShape.circle, border: Border.all(color: const Color(0xFF22C55E), width: 1.6)),
+                child: Text('$secs', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900, height: 1)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTeenPatti(int secs, bool compact) {
     final pal = MigPalette.of(context);
     final g = widget.game;
     final state = (g['state'] ?? '').toString();
     final pot = (g['pot'] is num) ? (g['pot'] as num).toInt() : 0;
-    final stake = g['stake'] ?? g['currentStake'] ?? 10;
-    final boot = g['boot'] ?? stake;
-    final handCards = (widget.teenPattiHand?['cards'] as List?) ?? [];
+    final boot = (g['boot'] is num) ? (g['boot'] as num).toInt() : 0;
+    final stake = (g['stake'] is num) ? (g['stake'] as num).toInt() : boot;
+    final callAmt = (g['callAmt'] is num) ? (g['callAmt'] as num).toInt() : stake;
+    final raiseAmt = (g['raiseAmt'] is num) ? (g['raiseAmt'] as num).toInt() : stake * 2;
+    final players = (g['players'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const <Map<String, dynamic>>[];
+    final activeCount = (g['activeCount'] is num) ? (g['activeCount'] as num).toInt() : players.length;
+    final turnId = g['turnUserId'];
+    final turnName = (g['turnName'] ?? '').toString();
+    final result = g['result'] is Map ? Map<String, dynamic>.from(g['result'] as Map) : null;
+    final selfId = widget.selfUserId;
+    final me = players.where((p) => p['id'] == selfId).firstOrNull;
+    final others = players.where((p) => p['id'] != selfId).toList();
+    final joining = state == 'joining';
+    final playing = state == 'playing';
+    final finished = state == 'finished' && result != null;
+    final myTurn = playing && turnId != null && turnId == selfId;
     final seen = widget.teenPattiHand?['seen'] == true;
+    final handCards = ((widget.teenPattiHand?['cards'] as List?) ?? const []).map(_tpCardOf).whereType<({String rank, String suit, bool isRed})>().toList();
+    final myPacked = me?['packed'] == true;
+    final handsById = <dynamic, Map<String, dynamic>>{
+      if (result != null) for (final h in (result['hands'] as List? ?? const []).whereType<Map>()) h['id']: Map<String, dynamic>.from(h),
+    };
+    List<({String rank, String suit, bool isRed})> cardsOf(Map<String, dynamic>? h) =>
+        ((h?['cards'] as List?) ?? const []).map(_tpCardOf).whereType<({String rank, String suit, bool isRed})>().toList();
+
+    Widget fan(List<({String rank, String suit, bool isRed})> cards, {double w = 26, double h = 37}) {
+      if (cards.isEmpty) {
+        return SizedBox(
+          width: w * 2.1,
+          height: h,
+          child: Stack(children: [
+            for (var i = 0; i < 3; i++) Positioned(left: i * (w * 0.55), child: PlayingCardWidget(faceDown: true, width: w, height: h)),
+          ]),
+        );
+      }
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final c in cards) Padding(padding: const EdgeInsets.symmetric(horizontal: 1.5), child: PlayingCardWidget(rank: c.rank, suit: c.suit, isRed: c.isRed, width: w, height: h)),
+      ]);
+    }
+
+    Widget seat(Map<String, dynamic> p) {
+      final isTurn = playing && turnId == p['id'];
+      final packed = p['packed'] == true;
+      final h = handsById[p['id']];
+      final shown = finished && h != null ? cardsOf(h) : const <({String rank, String suit, bool isRed})>[];
+      final put = (p['put'] is num) ? (p['put'] as num).toInt() : 0;
+      return Opacity(
+        opacity: packed ? 0.45 : 1,
+        child: Container(
+          width: 118,
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: isTurn ? 0.20 : 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: isTurn ? const Color(0xFF86EFAC) : Colors.white24),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _tpAvatar(p, 30, isTurn, secs),
+                  const SizedBox(width: 6),
+                  fan(shown, w: 24, h: 34),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text((p['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+              const SizedBox(height: 2),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (finished && h != null)
+                    _tpTag((h['handName'] ?? '').toString(), const Color(0xFF111827), Colors.white)
+                  else if (packed)
+                    _tpTag('packed', const Color(0xFF475569), Colors.white)
+                  else if (playing)
+                    _tpTag(p['seen'] == true ? 'seen' : 'blind', p['seen'] == true ? const Color(0xFFD97706) : const Color(0xFFF59E0B), Colors.white),
+                  if (put > 0) ...[const SizedBox(width: 5), _tpCoin(_fmtK(put))],
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Result banner texts
+    String bannerText = '';
+    bool iWon = false;
+    if (finished) {
+      iWon = result['winnerId'] == selfId;
+      final take = (result['take'] is num) ? (result['take'] as num).toInt() : 0;
+      final myPut = (me?['put'] is num) ? (me!['put'] as num).toInt() : 0;
+      bannerText = iWon ? 'You took the ${_fmtK(take)} pot · +${_fmtK((take - myPut).clamp(0, 1 << 40))}' : '${result['winnerName']} took the ${_fmtK(take)} pot';
+    }
+
+    final secsFor = secs;
+    final myHand = finished ? cardsOf(handsById[selfId]) : (seen ? handCards : const <({String rank, String suit, bool isRed})>[]);
+    final myHandName = _tpHandName(finished && myHand.isEmpty ? const [] : (myHand.isNotEmpty ? myHand : (finished ? handCards : const [])));
+
+    Widget actionBtn(String top, String? sub, Color bg, VoidCallback? onTap, {IconData? icon}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Material(
+              color: onTap == null ? pal.raised : bg,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: onTap,
+                child: Container(
+                  height: 50,
+                  alignment: Alignment.center,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(top, textAlign: TextAlign.center, style: TextStyle(color: onTap == null ? pal.muted : Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5, height: 1.1)),
+                      if (sub != null)
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (icon != null) ...[Icon(icon, size: 11, color: onTap == null ? pal.muted : Colors.white70), const SizedBox(width: 3)],
+                          Text(sub, style: TextStyle(color: onTap == null ? pal.muted : Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w700, fontSize: 11.5, height: 1.1)),
+                        ]),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    String status;
+    if (joining) {
+      status = me == null ? 'Tap Join to take a seat' : 'You are in — waiting for players';
+    } else if (finished) {
+      status = 'Hand over — next hand starts soon';
+    } else if (myPacked) {
+      status = 'You packed — watching this hand';
+    } else if (myTurn) {
+      status = 'Your turn — pick an action';
+    } else {
+      status = seen ? 'Seen — waiting for $turnName' : 'Playing blind — waiting for $turnName';
+    }
 
     return Container(
       color: pal.bg,
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _gameHeader(pal: pal, secs: secs, totalSecs: 25, title: 'Teen Patti', pill: 'Boot $boot', meta: 'pot ${_fmtK(pot)}'),
-          const SizedBox(height: 8),
+          _gameHeader(
+            pal: pal,
+            secs: secs,
+            totalSecs: joining ? 25 : 20,
+            title: 'Teen Patti',
+            pill: 'Boot $boot',
+            meta: '${players.length}/${players.length} in · pot ${_fmtK(pot)}',
+            showStop: false,
+            onMenuTap: () => _showTpMenu(pal),
+          ),
+          const SizedBox(height: 4),
+          // Felt table
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
             decoration: BoxDecoration(
-              gradient: const RadialGradient(colors: [Color(0xFF1F573D), Color(0xFF103223)], radius: 0.9),
-              borderRadius: BorderRadius.circular(56),
-              border: Border.all(color: _Mx.rail, width: 4),
+              gradient: const LinearGradient(colors: [Color(0xFF2E8B57), Color(0xFF14532D)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.42),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0x73FACC15)),
-                      ),
-                      child: Text('Pot $pot', style: const TextStyle(color: Color(0xFFFEF08A), fontWeight: FontWeight.w900, fontSize: 12)),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('Stake $stake', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (handCards.isNotEmpty)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(handCards.length, (idx) {
-                      final c = handCards[idx];
-                      if (!seen) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 2),
-                          child: PlayingCardWidget(faceDown: true, width: 34, height: 49),
-                        );
-                      }
-                      final rank = c is Map ? c['rank']?.toString() : PlayingCardWidget.parseCardString(c.toString())?.rank;
-                      final suit = c is Map ? c['suit']?.toString() : PlayingCardWidget.parseCardString(c.toString())?.suit;
-                      final isRed = c is Map ? c['isRed'] == true : (PlayingCardWidget.parseCardString(c.toString())?.isRed ?? false);
-                      if (rank == null || suit == null) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 2),
-                          child: PlayingCardWidget(faceDown: true, width: 34, height: 49),
-                        );
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: FlipPlayingCard(
-                          key: ValueKey('tp_${idx}_$rank$suit'),
-                          rank: rank,
-                          suit: suit,
-                          isRed: isRed,
-                          width: 34,
-                          height: 49,
-                          delay: Duration(milliseconds: idx * 320),
-                          duration: const Duration(milliseconds: 900),
-                          initialRevealed: _tpWasSeen,
-                        ),
-                      );
-                    }),
+                if (others.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(joining ? 'Waiting for opponents…' : 'No opponents', style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w700)),
                   )
                 else
-                  const _MigXCardFan(cardW: 22, cardH: 30.8),
+                  Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [for (final p in others) seat(p)]),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0x66FACC15))),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('💰', style: TextStyle(fontSize: 18)),
+                      const SizedBox(width: 6),
+                      Text(pot.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ','), style: const TextStyle(color: Color(0xFFFEF08A), fontWeight: FontWeight.w900, fontSize: 20)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(finished ? 'Hand over' : (joining ? 'boot $boot each' : 'stake $stake'), style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            children: state == 'joining'
-                ? [
-                    ((g['players'] as List?)?.whereType<Map>().any((p) => p['id'] == widget.selfUserId) ?? false)
-                        ? _tpPillBtn('Already joined ✓', _Mx.coral, null)
-                        : _tpPillBtn('Join ($boot)', _Mx.coral, () => widget.onCommand('!j'))
-                  ]
-                : [
-                    _tpPillBtn('See', const Color(0xFF0EA5E9), () => widget.onCommand('!see')),
-                    _tpPillBtn('Bet', _Mx.coral, () => widget.onCommand('!bet')),
-                    _tpPillBtn('Raise', const Color(0xFFF59E0B), () => widget.onCommand('!raise')),
-                    _tpPillBtn('Show', const Color(0xFF22C55E), () => widget.onCommand('!show')),
-                    _tpPillBtn('Pack', const Color(0xFF334155), () => widget.onCommand('!pack')),
-                  ],
+          const SizedBox(height: 6),
+          // Turn / result banner
+          if (finished)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(color: iWon ? const Color(0xFFFEF3C7) : pal.raised, borderRadius: BorderRadius.circular(14), border: iWon ? Border.all(color: const Color(0xFFFCD34D)) : null),
+              child: Row(
+                children: [
+                  if (iWon) const Padding(padding: EdgeInsets.only(right: 8), child: Text('🏆', style: TextStyle(fontSize: 22))),
+                  Expanded(child: Text(bannerText, style: TextStyle(color: iWon ? const Color(0xFF92400E) : pal.ink, fontWeight: FontWeight.w900, fontSize: 14))),
+                  const Text('🎉', style: TextStyle(fontSize: 20)),
+                ],
+              ),
+            )
+          else if (playing)
+            Container(
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: myTurn ? const Color(0xFFDCFCE7) : const Color(0xFFE6EEFB),
+                borderRadius: BorderRadius.circular(14),
+                border: myTurn ? Border.all(color: const Color(0xFF86EFAC)) : null,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.play_arrow_rounded, size: 20, color: myTurn ? const Color(0xFF15803D) : const Color(0xFF1D4ED8)),
+                  const SizedBox(width: 4),
+                  Text(myTurn ? 'Your turn!' : "$turnName's turn", style: TextStyle(color: myTurn ? const Color(0xFF15803D) : const Color(0xFF1D4ED8), fontWeight: FontWeight.w900, fontSize: 15)),
+                ],
+              ),
+            ),
+          if (me != null) ...[
+            const SizedBox(height: 6),
+            // "You" row
+            Container(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              decoration: BoxDecoration(
+                color: iWon ? const Color(0xFFFEF3C7) : (myTurn ? const Color(0xFFE6F6EA) : pal.card),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: iWon ? const Color(0xFFFCD34D) : (myTurn ? const Color(0xFF86EFAC) : pal.border), width: myTurn || iWon ? 1.6 : 1),
+              ),
+              child: Row(
+                children: [
+                  Stack(clipBehavior: Clip.none, children: [
+                    _tpAvatar(me, 40, myTurn, secsFor),
+                    if (iWon) const Positioned(top: -10, right: -6, child: Text('🏆', style: TextStyle(fontSize: 18))),
+                  ]),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Text('You', style: TextStyle(color: pal.ink, fontSize: 17, fontWeight: FontWeight.w900)),
+                          const SizedBox(width: 6),
+                          if (myPacked) _tpTag('packed', const Color(0xFF475569), Colors.white) else if (playing || finished) _tpTag(seen || finished ? 'seen' : 'blind', const Color(0xFFF59E0B), Colors.white),
+                        ]),
+                        const SizedBox(height: 3),
+                        Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _tpCoin('in ${(me['put'] is num) ? (me['put'] as num).toInt() : 0}', color: pal.ink),
+                            if ((seen || finished) && myHandName.isNotEmpty) _tpTag(myHandName, const Color(0xFFB45309), Colors.white),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (myHand.isNotEmpty)
+                    Row(children: [
+                      for (var i = 0; i < myHand.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 3),
+                          child: FlipPlayingCard(
+                            key: ValueKey('tp_${i}_${myHand[i].rank}${myHand[i].suit}'),
+                            rank: myHand[i].rank,
+                            suit: myHand[i].suit,
+                            isRed: myHand[i].isRed,
+                            width: 36,
+                            height: 52,
+                            delay: Duration(milliseconds: i * 260),
+                            duration: const Duration(milliseconds: 800),
+                            initialRevealed: _tpWasSeen || finished,
+                          ),
+                        ),
+                    ])
+                  else if (playing || joining)
+                    Row(children: [for (var i = 0; i < 3; i++) Padding(padding: const EdgeInsets.only(left: 3), child: PlayingCardWidget(faceDown: true, width: 36, height: 52))]),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          // Actions
+          if (joining)
+            Row(children: [
+              if (me != null)
+                actionBtn('Joined ✓', 'waiting for the table', pal.raised, null)
+              else
+                actionBtn('Join table', 'boot $boot', _Mx.coral, () => widget.onCommand('!j'), icon: Icons.paid_rounded),
+            ])
+          else if (playing && me != null && !myPacked)
+            Row(children: [
+              if (!seen)
+                actionBtn('See\nyour cards', null, const Color(0xFFD97706), () => widget.onCommand('!see'))
+              else
+                actionBtn('Show', '$callAmt', const Color(0xFF1D6FE0), (myTurn && activeCount == 2) ? () => widget.onCommand('!show') : null, icon: Icons.paid_rounded),
+              actionBtn('Call', '$callAmt', const Color(0xFF1D6FE0), myTurn ? () => widget.onCommand('!bet') : null, icon: Icons.paid_rounded),
+              actionBtn('Raise', _fmtK(raiseAmt), const Color(0xFF1D6FE0), myTurn ? () => widget.onCommand('!raise') : null, icon: Icons.paid_rounded),
+              actionBtn('Pack', 'fold', const Color(0xFFDC2626), myTurn ? () => widget.onCommand('!pack') : null),
+            ]),
+          const SizedBox(height: 4),
+          Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (myTurn || (seen && playing)) const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF16A34A)) else if (finished) Icon(Icons.refresh_rounded, size: 16, color: pal.muted),
+                const SizedBox(width: 5),
+                Flexible(child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: myTurn ? const Color(0xFF15803D) : pal.muted, fontSize: 12.5, fontWeight: FontWeight.w700))),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// ⋯ menu of the Teen Patti table: invite room members, other open rooms, sounds.
+  void _showTpMenu(MigPalette pal) {
+    final app = widget.app;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: pal.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.person_add_alt_1_rounded),
+                title: Text('Invite room members', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showTpInvite(pal);
+                },
+              ),
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text('How to play', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showDialog(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Teen Patti'),
+                      content: const Text(
+                        '• Everyone puts in the boot; 3 cards each.\n'
+                        '• Play blind, or See your cards.\n'
+                        '• On your turn: Call (match the stake), Raise (double it) or Pack (fold).\n'
+                        '• Show — when 2 players are left, pay the stake and compare hands.\n'
+                        '• Best hand: Tirel (trio) > Double Run (pure sequence) > Run (sequence) > Color > Jutt (pair) > High Card.',
+                      ),
+                      actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Got it'))],
+                    ),
+                  );
+                },
+              ),
+              if (app != null)
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Game sounds', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
+                  value: app.gaSounds,
+                  onChanged: (v) async {
+                    await app.setGaPref('sounds', v);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Invite to Teen Patti": room members who are not at the table yet.
+  Future<void> _showTpInvite(MigPalette pal) async {
+    final app = widget.app;
+    if (app == null) return;
+    final roomId = app.activeChatRoomId;
+    final sess = roomId == null ? null : app.openChats[roomId];
+    if (sess == null) return;
+    final atTable = ((widget.game['players'] as List?) ?? const []).whereType<Map>().map((e) => e['id']).toSet();
+    final members = sess.participants.where((m) => m.id != widget.selfUserId && !atTable.contains(m.id) && !m.isBot).toList();
+    final invited = <int>{};
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: pal.bg,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                Container(width: 44, height: 5, decoration: BoxDecoration(color: pal.border, borderRadius: BorderRadius.circular(99))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 10, 10),
+                  child: Row(
+                    children: [
+                      Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0x22F45B69), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.person_add_alt_1_rounded, color: _Mx.coral)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Invite to Teen Patti', style: TextStyle(color: pal.ink, fontSize: 19, fontWeight: FontWeight.w900)),
+                            Text('Room members not at the table yet', style: TextStyle(color: pal.muted, fontSize: 13.5)),
+                          ],
+                        ),
+                      ),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: pal.muted)),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: members.isEmpty
+                      ? Padding(padding: const EdgeInsets.all(28), child: Text('Everyone in the room is already at the table.', style: TextStyle(color: pal.muted)))
+                      : Container(
+                          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20)),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: members.length,
+                            separatorBuilder: (_, _) => Divider(height: 1, indent: 76, color: pal.border),
+                            itemBuilder: (_, i) {
+                              final m = members[i];
+                              final done = invited.contains(m.id);
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                child: Row(
+                                  children: [
+                                    MigAvatar(avatar: m.avatar, name: m.username, size: 44),
+                                    const SizedBox(width: 14),
+                                    Expanded(child: Text(m.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 17, fontWeight: FontWeight.w800))),
+                                    FilledButton(
+                                      onPressed: done
+                                          ? null
+                                          : () {
+                                              widget.onCommand('@${m.username} join the Teen Patti table!');
+                                              setS(() => invited.add(m.id));
+                                            },
+                                      style: FilledButton.styleFrom(backgroundColor: _Mx.coral, foregroundColor: Colors.white, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12)),
+                                      child: Text(done ? 'Invited' : 'Invite', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

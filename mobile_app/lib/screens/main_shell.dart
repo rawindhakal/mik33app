@@ -1,3 +1,4 @@
+import '../widgets/leave_room_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -504,7 +505,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           GestureDetector(
-            onTap: () => app.closeRoom(sess.room.id),
+            onTap: () => confirmLeaveRoom(context, app, sess.room.id),
             child: Padding(
               padding: const EdgeInsets.only(left: 2, right: 8, top: 4, bottom: 4),
               child: Icon(Icons.close_rounded, size: 14, color: isCur ? acc.primary : pal.muted),

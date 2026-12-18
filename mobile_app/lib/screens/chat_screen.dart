@@ -1,3 +1,4 @@
+import '../widgets/leave_room_dialog.dart';
 import '../widgets/buzz_social.dart';
 import '../widgets/stickers.dart';
 import '../widgets/photo_tools.dart';
@@ -1126,7 +1127,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         s,
                         send: _send,
                         onParticipants: _showParticipantsSheet,
-                        onExit: () => widget.app.closeRoom(room.id),
+                        onExit: () => confirmLeaveRoom(context, widget.app, room.id),
                         canModerate: _canModerateRoom(),
                         onGift: _showGiftPicker,
                       ),
@@ -1148,7 +1149,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     icon: 'close',
                     pal: pal,
                     tooltip: 'Leave room',
-                    onTap: () => widget.app.closeRoom(room.id),
+                    onTap: () => confirmLeaveRoom(context, widget.app, room.id),
                   ),
                 ],
               ),

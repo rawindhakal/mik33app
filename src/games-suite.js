@@ -731,7 +731,10 @@ function buildTpPayload(g) {
     turnUserId: turnPlayer?.id || null,
     turnName: turnPlayer?.name || '',
     activeCount: active.length,
-    players: g.players.map((p) => ({ id: p.id, name: p.name, packed: p.packed, seen: p.seen })),
+    callAmt: g.stake,
+    raiseAmt: Math.min(RB_MAX_BET, g.stake * 2),
+    players: g.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || {}, packed: p.packed, seen: p.seen, put: p.put || 0 })),
+    result: g.result || null,
   };
 }
 
@@ -760,7 +763,9 @@ function joinTeenPatti(g, user) {
   if (getCredit(user.id) < g.boot) { botWhisper(g.roomId, user.id, `❌ You need ${g.boot} 💳 to join Teen Patti.`); return; }
   addCredit(user.id, -g.boot, 'teenpatti boot');
   g.pot += g.boot;
-  g.players.push({ id: user.id, name: user.username, cards: [], packed: false, seen: false });
+  let avatar = {};
+  try { avatar = typeof user.avatar === 'string' ? JSON.parse(user.avatar || '{}') : (user.avatar || {}); } catch {}
+  g.players.push({ id: user.id, name: user.username, avatar, put: g.boot, cards: [], packed: false, seen: false });
   if (g.players.length > 1) botSay(g.roomId, `✅ ${user.username} joined Teen Patti! Pot: ${g.pot} 💳.`);
   emitRoomGame(g.roomId, buildTpPayload(g));
 }
@@ -823,6 +828,7 @@ function actionTeenPatti(g, user, cmd) {
     addCredit(p.id, -payAmt, 'teenpatti bet');
     g.stake = payAmt;
     g.pot += payAmt;
+    p.put = (p.put || 0) + payAmt;
     botSay(g.roomId, `💰 ${p.name} ${cmd === '!raise' ? 'raised' : 'bet'} *${payAmt} 💳* (pot: ${g.pot} 💳)`);
     g.turn++;
     if (g.pot >= g.boot * 25) return finishTeenPatti(g);
@@ -833,6 +839,7 @@ function actionTeenPatti(g, user, cmd) {
     if (getCredit(p.id) < g.stake) { botWhisper(g.roomId, p.id, `❌ You need ${g.stake} 💳 to show.`); return; }
     addCredit(p.id, -g.stake, 'teenpatti show');
     g.pot += g.stake;
+    p.put = (p.put || 0) + g.stake;
     return finishTeenPatti(g);
   }
 }
@@ -865,7 +872,16 @@ function finishTeenPatti(g) {
   }
   const hands = evaluated.map((x) => `${x.p.name}: ${x.p.cards.map((c) => c.label).join(' ')} (${x.ev.name})`).join('\n');
   botSay(g.roomId, `👑 *Teen Patti Showdown*\n${hands}\n🏆 *${winner.name}* wins *${take} 💳*!${fee ? ` (house: ${fee})` : ''}`);
-  clearSuite(g.roomId, g.onClear);
+  // Keep the table up for a few seconds with the result before it closes.
+  clearTimeout(g.timer);
+  g.state = 'finished';
+  g.endsAt = Date.now() + 7000;
+  g.result = {
+    winnerId: winner.id, winnerName: winner.name, take, fee,
+    hands: evaluated.map((x) => ({ id: x.p.id, name: x.p.name, handName: x.ev.name, cards: x.p.cards.map((c) => ({ rank: c.rank, suit: c.suit, label: c.label, isRed: c.isRed })) })),
+  };
+  emitRoomGame(g.roomId, buildTpPayload(g));
+  g.timer = setTimeout(() => clearSuite(g.roomId, g.onClear), 7000);
 }
 
 

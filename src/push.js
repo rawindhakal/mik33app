@@ -108,7 +108,7 @@ export async function sendPush(userId, { title, body, data = {} }, { force = fal
 export function pushForAlert(userId, type, payload = {}) {
   try {
     if (!pushConfigured()) return;
-    const body = String(payload.message || payload.snippet || '').replace(/^[^\p{L}\p{N}@"]+/u, '').slice(0, 140) || 'Open mig33 to see what is new';
+    const body = String(payload.message || payload.snippet || '').replace(/:[a-z]{2,10}_[a-z]+:/g, '🙂').replace(/^[^\p{L}\p{N}@"]+/u, '').slice(0, 140) || 'Open mig33 to see what is new';
     const data = { type, tag: `${type}:${payload.roomId || payload.fromId || ''}` };
     if (payload.roomId) data.roomId = payload.roomId;
     if (payload.isDm) data.dm = '1';

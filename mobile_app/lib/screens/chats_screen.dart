@@ -1,3 +1,4 @@
+import '../widgets/leave_room_dialog.dart';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
@@ -171,7 +172,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                           style: TextStyle(fontSize: 12, color: pal.muted),
                         ),
                         trailing: TextButton(
-                          onPressed: () => widget.app.closeRoom(openRooms[i].room.id),
+                          onPressed: () => confirmLeaveRoom(context, widget.app, openRooms[i].room.id),
                           style: TextButton.styleFrom(
                             backgroundColor: pal.raised,
                             foregroundColor: pal.ink,
@@ -210,7 +211,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                     subtitle: Text('Direct message', style: TextStyle(fontSize: 12, color: pal.muted)),
                     trailing: IconButton(
                       icon: Icon(Icons.close_rounded, color: pal.muted, size: 18),
-                      onPressed: () => widget.app.closeRoom(openDms[i].room.id),
+                      onPressed: () => confirmLeaveRoom(context, widget.app, openDms[i].room.id),
                     ),
                   ),
                 ],

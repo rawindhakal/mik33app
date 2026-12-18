@@ -599,8 +599,6 @@ class _SideMenu extends StatefulWidget {
 }
 
 class _SideMenuState extends State<_SideMenu> {
-  String _q = '';
-
   void _pick(FutureOr<void> Function() action) {
     Navigator.of(context).pop();
     Future.microtask(action);
@@ -614,56 +612,178 @@ class _SideMenuState extends State<_SideMenu> {
     final pal = MigPalette.of(context);
     final acc = MigAccent.of(app.accentKey);
     final width = (MediaQuery.of(context).size.width * 0.86).clamp(0.0, 340.0);
-    final q = _q.trim().toLowerCase();
 
-    final children = <Widget>[];
-    for (final sec in widget.sections) {
-      final items = sec.$2.where((i) => q.isEmpty || '${i.label} ${i.hint}'.toLowerCase().contains(q)).toList();
-      if (items.isEmpty) continue;
-      children.add(Padding(
-        padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
-        child: Text(sec.$1.toUpperCase(), style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-      ));
-      for (final item in items) {
-        children.add(Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => _pick(item.onTap),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    String commas(num v) => v.toInt().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    String compact(int v) {
+      if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(v % 1000000 == 0 ? 0 : 1)}M';
+      if (v >= 10000) return '${(v / 1000).toStringAsFixed(v % 1000 == 0 ? 0 : 1)}K';
+      return commas(v);
+    }
+
+    final status = u.status == 'busy' ? 'dnd' : u.status;
+    final toGo = (u.neededForNext - u.intoLevel).clamp(0, 999999999);
+    const moods = [('online', 'Online', Color(0xFF22C55E)), ('dnd', 'Busy', Color(0xFFEF4444)), ('away', 'Away', Color(0xFFF59E0B)), ('offline', 'Offline', Color(0xFF94A3B8))];
+    final spin = app.rewardsSummary?['spin'] is Map ? app.rewardsSummary!['spin'] as Map : const {};
+    final spinDone = spin['claimed'] == true;
+
+    Widget sectionCard(List<Widget> rows) => Container(
+          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: pal.border)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              rows[i],
+              if (i < rows.length - 1) Divider(height: 1, indent: 66, color: pal.border),
+            ],
+          ]),
+        );
+
+    Widget menuRow(_MenuItem item, {Color? tint, Widget? trailing}) => InkWell(
+          onTap: () => _pick(item.onTap),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: tint ?? acc.primary, borderRadius: BorderRadius.circular(13)),
+                  child: MigIcon(item.icon, size: 20, color: Colors.white),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.label, style: TextStyle(color: pal.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+                      if (item.hint.isNotEmpty) Text(item.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                ?trailing,
+                Icon(Icons.chevron_right_rounded, color: pal.muted),
+              ],
+            ),
+          ),
+        );
+
+    const tints = [Color(0xFF3B82F6), Color(0xFFF59E0B), Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFF14B8A6), Color(0xFFEF4444), Color(0xFF06B6D4), Color(0xFF84CC16)];
+    var ti = 0;
+    final children = <Widget>[
+      // Coin balance
+      Container(
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: pal.border)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            InkWell(
+              onTap: () => _pick(() => app.selectBottomTab(4)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFFCD34D), Color(0xFFF59E0B)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+                      child: Center(child: Container(width: 26, height: 26, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 2.5)))),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Coin balance', style: TextStyle(color: pal.muted, fontSize: 14, fontWeight: FontWeight.w600)),
+                          Text(compact(u.mikCredit), style: TextStyle(color: pal.ink, fontSize: 28, fontWeight: FontWeight.w900, height: 1.1)),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: pal.muted),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(12)),
-                    child: MigIcon(item.icon, size: 19, color: acc.primary),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.label, style: TextStyle(color: pal.ink, fontSize: 14.5, fontWeight: FontWeight.w700)),
-                        if (item.hint.isNotEmpty) Text(item.hint, style: TextStyle(color: pal.muted, fontSize: 12)),
-                      ],
+                    child: FilledButton.icon(
+                      onPressed: () => _pick(() => app.selectBottomTab(4)),
+                      icon: const Icon(Icons.add_rounded, size: 22),
+                      label: const Text('Buy coins', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      style: FilledButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: pal.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _pick(() => _storeScreen(context, app)),
+                      icon: const MigIcon('store', size: 20),
+                      label: const Text('Store', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      style: FilledButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.primary, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                    ),
+                  ),
                 ],
               ),
             ),
-          ),
-        ));
-      }
-    }
-    if (children.isEmpty) {
+            Divider(height: 1, color: pal.border),
+            InkWell(
+              onTap: () => _pick(() => showSpinPopup(context, app)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                child: Row(
+                  children: [
+                    Container(width: 46, height: 46, alignment: Alignment.center, decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(14)), child: Icon(Icons.casino_rounded, color: acc.primary, size: 24)),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Daily lucky draw', style: TextStyle(color: pal.ink, fontSize: 17, fontWeight: FontWeight.w800)),
+                          Text(spinDone ? 'Claimed today · come back tomorrow' : 'Your free spin is ready', style: TextStyle(color: pal.muted, fontSize: 13.5)),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: pal.muted),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+    for (final sec in widget.sections) {
+      if (sec.$2.isEmpty) continue;
       children.add(Padding(
-        padding: const EdgeInsets.all(28),
-        child: Center(child: Text('Nothing matches that.', style: TextStyle(color: pal.muted))),
+        padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
+        child: Text(sec.$1.toUpperCase(), style: TextStyle(color: pal.muted, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
       ));
+      children.add(sectionCard([
+        for (final item in sec.$2)
+          menuRow(item, tint: tints[ti++ % tints.length], trailing: item.label == 'Notifications' && app.unreadAlerts > 0
+              ? Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(99)), child: Text('${app.unreadAlerts}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)))
+              : null),
+      ]));
+    }
+
+    Future<void> editStatusMsg() async {
+      final c = TextEditingController(text: u.statusMessage);
+      final v = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Status message'),
+          content: TextField(controller: c, autofocus: true, maxLength: 80, decoration: const InputDecoration(hintText: 'What are you up to?')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
+          ],
+        ),
+      );
+      if (v != null) {
+        try { await app.updateStatus(status, v); } catch (e) { app.showToast(e.toString(), isError: true); }
+      }
     }
 
     return Align(
@@ -673,7 +793,7 @@ class _SideMenuState extends State<_SideMenu> {
           if ((d.primaryVelocity ?? 0) < -300) Navigator.of(context).pop();
         },
         child: Material(
-          color: pal.card,
+          color: pal.bg,
           elevation: 16,
           borderRadius: const BorderRadius.horizontal(right: Radius.circular(26)),
           clipBehavior: Clip.antiAlias,
@@ -684,94 +804,110 @@ class _SideMenuState extends State<_SideMenu> {
               children: [
                 Container(
                   width: double.infinity,
-                  padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 12, 16),
-                  decoration: BoxDecoration(gradient: coverGradient(u.username)),
+                  padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 14, 14),
+                  decoration: BoxDecoration(gradient: LinearGradient(colors: [acc.light, acc.primary, acc.dark], begin: Alignment.topLeft, end: Alignment.bottomRight)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: 0.28),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () => Navigator.of(context).pop(),
-                            child: const SizedBox(width: 34, height: 34, child: Icon(Icons.close_rounded, color: Colors.white, size: 19)),
-                          ),
-                        ),
-                      ),
                       InkWell(
                         borderRadius: BorderRadius.circular(14),
                         onTap: () => _pick(widget.onEditProfile),
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 6),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), shape: BoxShape.circle),
+                              child: MigAvatar(avatar: u.avatar, name: u.username, size: 62, activeFrame: u.activeFrame, presenceStatus: status, isOnline: true),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(u.displayName.isNotEmpty ? u.displayName : u.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 2),
+                                  Row(children: [
+                                    RoleBadgeWidget(role: u.role),
+                                    const SizedBox(width: 6),
+                                    Flexible(child: Text('@${u.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 15))),
+                                  ]),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: editStatusMsg,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(18)),
                           child: Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(18)),
-                                child: MigAvatar(avatar: u.avatar, name: u.username, size: 58, activeFrame: u.activeFrame),
-                              ),
-                              const SizedBox(width: 12),
+                              const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 20),
+                              const SizedBox(width: 10),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(u.displayName.isNotEmpty ? u.displayName : u.username,
-                                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-                                    Text('@${u.username}', style: const TextStyle(color: Colors.white, fontSize: 12.5)),
-                                  ],
-                                ),
+                                child: Text(u.statusMessage.isNotEmpty ? u.statusMessage : 'Set a status message',
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: u.statusMessage.isNotEmpty ? 1 : 0.8), fontSize: 16, fontStyle: u.statusMessage.isNotEmpty ? FontStyle.normal : FontStyle.italic)),
                               ),
+                              const Icon(Icons.edit_rounded, color: Colors.white, size: 19),
                             ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          for (final t in <(String, VoidCallback?)>[
-                            ('Level ${u.level} · ${(u.neededForNext - u.intoLevel).clamp(0, 999999999).toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} XP to go', null),
-                            ('${u.mikCredit.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')} credits ›', () => _pick(() => app.selectBottomTab(4))),
-                          ])
-                            GestureDetector(
-                              onTap: t.$2,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.28), borderRadius: BorderRadius.circular(99)),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  if (t.$1.startsWith('Level ')) ...[Transform.translate(offset: const Offset(-4, 0), child: LevelMascot(level: u.level, size: 46)), const SizedBox(width: 2)],
-                                  Text(t.$1, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-                                ]),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(99)),
+                        child: Row(
+                          children: [
+                            for (final m in moods)
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () async { try { await app.updateStatus(m.$1, u.statusMessage); } catch (e) { app.showToast(e.toString(), isError: true); } },
+                                  child: Container(
+                                    height: 36,
+                                    decoration: BoxDecoration(color: status == m.$1 ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+                                    alignment: Alignment.center,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                        Container(width: 9, height: 9, decoration: BoxDecoration(color: m.$3, shape: BoxShape.circle)),
+                                        const SizedBox(width: 5),
+                                        Text(m.$2, style: TextStyle(color: status == m.$1 ? const Color(0xFF111827) : Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                                      ]),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          LevelMascot(level: u.level, size: 40),
+                          const SizedBox(width: 6),
+                          Text('Level ${u.level}', style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                          const Spacer(),
+                          Text('${commas(toGo)} XP to Lv ${u.level + 1}', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                         ],
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(value: (u.levelPercent / 100).clamp(0.03, 1.0), minHeight: 8, backgroundColor: Colors.white.withValues(alpha: 0.3), color: Colors.white),
                       ),
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
-                  child: TextField(
-                    onChanged: (v) => setState(() => _q = v),
-                    decoration: InputDecoration(
-                      hintText: 'Search menu',
-                      prefixIcon: Icon(Icons.search_rounded, color: pal.muted, size: 20),
-                      isDense: true,
-                      filled: true,
-                      fillColor: pal.raised,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
-                    ),
-                  ),
-                ),
-                Expanded(child: ListView(key: const ValueKey('side-menu-list'), padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), children: children)),
+                Expanded(child: ListView(key: const ValueKey('side-menu-list'), padding: const EdgeInsets.fromLTRB(12, 14, 12, 10), children: children)),
                 Container(
                   padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).padding.bottom + 14),
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: pal.border))),
+                  decoration: BoxDecoration(color: pal.card, border: Border(top: BorderSide(color: pal.border))),
                   child: SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
