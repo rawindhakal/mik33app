@@ -1543,7 +1543,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(rank, style: TextStyle(color: cardFg, fontSize: 9.5, fontWeight: FontWeight.w900, height: 1.0)),
-            Text(suit, style: TextStyle(color: cardFg, fontSize: 9, height: 1.05)),
+            // Android draws the suits with its colour emoji font, so the glyph is tinted to the suit colour.
+            ColorFiltered(
+              colorFilter: ColorFilter.mode(cardFg, BlendMode.srcIn),
+              child: Text(suit, style: const TextStyle(fontSize: 9, height: 1.05)),
+            ),
           ],
         ),
       ),
@@ -1570,6 +1574,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   List<InlineSpan> _buildBotSpans(String text, bool isDark) {
     final botColor = isDark ? _mxBotBlue : const Color(0xFF1D74D8);
+    text = text.replaceAll('\u{1F0A0}', '🃏'); // the card-back glyph has no font on Android
     final plain = TextStyle(color: botColor);
     final bold = TextStyle(color: botColor, fontWeight: FontWeight.w800);
     final spans = <InlineSpan>[];
