@@ -759,14 +759,16 @@ class _BuzzComposerState extends State<BuzzComposer> {
             Expanded(
               child: TextField(
                 controller: _ctrl,
-                maxLength: 220,
+                maxLength: 3000,
+                minLines: 1,
+                maxLines: 8,
+                keyboardType: TextInputType.multiline,
                 decoration: const InputDecoration(
                   counterText: '',
                   hintText: "What's on your mind?",
                   isDense: true,
                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
-                onSubmitted: (_) => _post(),
               ),
             ),
             const SizedBox(width: 8),

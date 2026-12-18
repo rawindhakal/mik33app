@@ -165,7 +165,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Edit post'),
-              content: TextField(controller: ctrl, maxLength: 220, maxLines: 4),
+              content: TextField(controller: ctrl, maxLength: 3000, maxLines: 8, minLines: 4),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
                 FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
@@ -296,7 +296,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
     final mine = _it.actorId != null && _it.actorId == app.me?.id;
     final t = _t;
     final text = _it.text;
-    final long = text.length > 160;
+    final long = text.length > 220 || '\n'.allMatches(text).length >= 5;
     final mineTarget = t.actorId != null && t.actorId == app.me?.id;
     final total = t.reactions.values.fold<int>(0, (a, b) => a + b);
     final top3 = (t.reactions.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(3).map((e) => e.key).join();
@@ -384,6 +384,14 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
                 style: TextStyle(fontSize: 15.5, height: 1.45, color: pal.ink),
               ),
             ),
+            if (long)
+              GestureDetector(
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 2),
+                  child: Text(_expanded ? 'See less' : 'See more', style: const TextStyle(color: Color(0xFFF26A2E), fontWeight: FontWeight.w800, fontSize: 13.5)),
+                ),
+              ),
           ],
           if (!_it.isRepost && _it.videoUrl.isNotEmpty) ...[
             const SizedBox(height: 10),

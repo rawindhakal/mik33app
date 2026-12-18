@@ -35,7 +35,7 @@ export async function renderHub(root) {
       <div class="v2-card v2-composer-card">
         <div class="v2-comp-row">
           ${avatarHtml(u.avatar, u.username, 'sm', u.activeFrame)}
-          <input id="hm-post-in" class="v2-comp-input" maxlength="160" placeholder="What's on your mind, @${esc(u.username)}?"/>
+          <textarea id="hm-post-in" class="v2-comp-input v2-comp-area" rows="1" maxlength="3000" placeholder="What's on your mind, @${esc(u.username)}?"></textarea>
           <button class="v2-comp-post-btn" id="hm-post-btn" title="Post to mig33 feed">Post</button>
         </div>
         <div class="bz-draft hidden" id="hm-draft"></div>
@@ -68,7 +68,7 @@ export async function renderHub(root) {
     btn.disabled = true;
     try {
       await api.post('/buzz', { text, images: draftPhotos, videoUrl: draftVideo, audience: $('#hm-audience', root).value });
-      inp.value = '';
+      inp.value = ''; inp.style.height = '';
       draftPhotos = [];
       draftVideo = '';
       paintDraft();
@@ -93,7 +93,10 @@ export async function renderHub(root) {
   };
   $('#hm-video', root).onclick = async () => { const u = await pickVideo(); if (u) { draftVideo = u; paintDraft(); } };
   $('#hm-post-btn', root).onclick = submitPost;
-  $('#hm-post-in', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitPost(); } });
+  const area = $('#hm-post-in', root);
+  const grow = () => { area.style.height = 'auto'; area.style.height = Math.min(area.scrollHeight, 220) + 'px'; };
+  area.addEventListener('input', grow);
+  area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitPost(); } });
 
   $$('[data-hf]', root).forEach((b) => (b.onclick = () => {
     feedFilter = b.dataset.hf;

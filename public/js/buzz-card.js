@@ -45,6 +45,8 @@ function embeddedHtml(o) {
   </div>`;
 }
 
+const isLongText = (t) => t.length > 220 || t.split('\n').length > 5;
+
 export function postCardHtml(it, { showAuthor = true } = {}) {
   const mine = it.actorId === State.me?.id;
   const isRepost = !!it.repostOf;
@@ -68,7 +70,7 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
         </div>
         ${mine ? `<button type="button" class="bz-more" data-more="${it.id}" title="More" aria-label="More options">⋯</button>` : ''}
       </div>
-      ${text ? `<div class="bz-text ${text.length > 160 ? 'long' : ''}" data-text>${linkify(text)}</div>` : ''}
+      ${text ? `<div class="bz-text ${isLongText(text) ? 'long' : ''}" data-text>${linkify(text)}</div>${isLongText(text) ? '<button type="button" class="bz-seemore" data-seemore>See more</button>' : ''}` : ''}
       ${isRepost ? embeddedHtml(it.original || { missing: true }) : (it.videoUrl ? `<video class="bz-video" src="${esc(it.videoUrl)}" controls playsinline preload="metadata" muted loop></video>` : '') + photosHtml(it)}
       <div class="bz-summary" data-rsum="${t.id}">${summaryHtml(t)}</div>
       <div class="v2-post-foot bz-foot">
@@ -136,7 +138,7 @@ function openMore(host, items, it, onChanged) {
     act('del', async (c) => { if (!confirm('Delete this post?')) return; await api.del(`/buzz/${it.id}`); toast('Post deleted', 'ok'); c(); onChanged(it.id); });
     act('edit', async (c) => {
       c();
-      modal('Edit post', `<div class="field"><textarea id="ed-t" maxlength="220" rows="4" style="width:100%">${esc(it.detail || '')}</textarea></div>
+      modal('Edit post', `<div class="field"><textarea id="ed-t" maxlength="3000" rows="8" style="width:100%">${esc(it.detail || '')}</textarea></div>
         <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="ed-go" style="flex:1">Save</button></div>`, (b2, c2) => {
         $('#ed-go', b2).onclick = async () => {
           try { await api.patch(`/buzz/${it.id}`, { text: $('#ed-t', b2).value }); toast('Post updated', 'ok'); c2(); onChanged(); }
@@ -199,7 +201,10 @@ export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {})
       last = now;
     });
   });
-  $$('[data-text].long', host).forEach((t) => (t.onclick = (e) => { if (e.target.closest('a')) return; t.classList.toggle('open'); }));
+  $$('[data-seemore]', host).forEach((b) => (b.onclick = () => {
+    const t = b.previousElementSibling; if (!t) return;
+    t.classList.toggle('open'); b.textContent = t.classList.contains('open') ? 'See less' : 'See more';
+  }));
 
   $$('[data-repost]', host).forEach((b) => (b.onclick = async () => {
     const id = Number(b.dataset.repost);

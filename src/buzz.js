@@ -220,7 +220,7 @@ export function postBuzz({
         target?.username || '',
         String(icon || '⚡').startsWith('/uploads/') ? String(icon).slice(0, 255) : String(icon || '⚡').slice(0, 8),
         String(headline).slice(0, 220),
-        String(detail || '').slice(0, 280),
+        String(detail || '').slice(0, kind === 'post' ? POST_MAX : 280),
         Math.max(0, Math.floor(Number(amount) || 0)),
         String(rName).slice(0, 60),
         pics[0] || '',
@@ -247,8 +247,11 @@ export function postBuzz({
 }
 
 /** Posts from the app. Validates photos, audience and text; returns { item } or { error }. */
+// Feed posts can be long; the feed folds anything past a few lines behind "See more".
+const POST_MAX = 3000;
+
 export function createPost(user, body = {}) {
-  const text = String(body.text || '').trim().slice(0, 220);
+  const text = String(body.text || '').trim().slice(0, POST_MAX);
   const rawImages = Array.isArray(body.images) ? body.images : body.imageUrl ? [body.imageUrl] : [];
   const images = rawImages.map((u) => ownPhotoUrl(u, user.id)).filter(Boolean).slice(0, 4);
   const videoUrl = ownVideoUrl(body.videoUrl, user.id);
@@ -342,7 +345,7 @@ export function editPost(buzzId, user, body = {}) {
   if (body.text !== undefined) {
     const age = Date.now() - new Date(`${row.created_at}Z`).getTime();
     if (age > EDIT_WINDOW_MS) return { error: 'Posts can only be edited within 15 minutes.', status: 400 };
-    const text = String(body.text || '').trim().slice(0, 220);
+    const text = String(body.text || '').trim().slice(0, POST_MAX);
     if (!text && !row.image_url && !row.repost_of) return { error: 'A post needs some text or a photo.', status: 400 };
     sets.push('detail = ?', "edited_at = datetime('now')");
     vals.push(text);
@@ -517,7 +520,7 @@ export function repost(buzzId, user, body = {}) {
   if (db.prepare('SELECT 1 FROM buzz_feed WHERE actor_id = ? AND repost_of = ?').get(user.id, orig.id)) {
     return { error: 'You already reposted this.', status: 409 };
   }
-  const text = String(body.text || '').trim().slice(0, 220);
+  const text = String(body.text || '').trim().slice(0, POST_MAX);
   const item = postBuzz({
     kind: 'post',
     actor: user,
