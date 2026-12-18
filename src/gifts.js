@@ -247,7 +247,10 @@ function recordGift(sender, recipient, gift, code, message, roomId = null) {
   ).run(sender.id, recipient.id, code, gift.name, gift.icon, gift.price, message || '');
   db.prepare('UPDATE users SET gifts_received = gifts_received + 1, gifts_worth = gifts_worth + ? WHERE id = ?')
     .run(gift.price, recipient.id);
-  if (gift.reward) addCredit(recipient.id, gift.reward, `gift bonus (${gift.name})`);
+  // Receiver bonus: the gift's own reward if the admin set one, otherwise a % of its price (setting gift_receiver_percent, default 10, 0 = off).
+  const pct = Math.max(0, Math.min(100, Number(getSetting('gift_receiver_percent', '10')) || 0));
+  const bonus = gift.reward || (pct ? Math.max(1, Math.floor((gift.price * pct) / 100)) : 0);
+  if (bonus > 0) addCredit(recipient.id, bonus, `gift bonus: ${gift.name} from @${sender.username}`);
   awardXp(sender.id, Math.max(2, Math.min(50, Math.floor(gift.price / 5))), `sent gift ${gift.name}`);
   awardXp(recipient.id, Math.max(2, Math.min(30, Math.floor(gift.price / 10))), `received gift ${gift.name}`);
   const roomName = roomId ? (db.prepare('SELECT name FROM rooms WHERE id = ?').get(roomId)?.name || '') : '';
@@ -259,7 +262,7 @@ function recordGift(sender, recipient, gift, code, message, roomId = null) {
     giftIcon: gift.icon,
     roomId: roomId || undefined,
     roomName,
-    message: `🎁 @${sender.username} sent you ${giftTextPrefix(gift.icon)}${gift.name}${message ? `: "${message}"` : ''}`,
+    message: `🎁 @${sender.username} sent you ${giftTextPrefix(gift.icon)}${gift.name}${message ? `: "${message}"` : ''}${bonus > 0 ? ` · +${bonus.toLocaleString('en-US')} migCredit bonus` : ''}`,
   });
   io?.to(`user:${recipient.id}`).emit('gift:received', {
     from: sender.username, icon: gift.icon, name: gift.name, price: gift.price, message,
