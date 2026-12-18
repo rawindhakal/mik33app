@@ -979,7 +979,7 @@ function messageNode(m) {
     <div class="msg ${m.userId === State.me.id ? 'mine' : ''} ${m.isBot ? 'is-bot' : ''} ${isBetTable ? 'is-bet-table' : ''} ${filteredCls} ${gaHiddenCls}" data-id="${m.id}" data-uid="${m.userId}" data-game-activity="${isActivity ? '1' : '0'}" data-ga-bot-msg="${isGaBot ? '1' : '0'}" title="${canLongPress ? 'Long-press for Reply / React / Delete · ' : ''}@${esc(m.username)} · ${esc(clockTime(m.createdAt))}">
       ${replyHtml}
       <div class="msg-line">
-        ${isBetTable ? '' : badgeHtml}
+        ${isBetTable || isGaBot ? '' : badgeHtml}
         <span class="msg-nm"><span class="msg-author ${authorCls}" ${clickAttr}>${m.isBot ? esc(m.displayName || 'BOT') : esc(m.username)}</span><span class="msg-colon uname ${isBetTable ? 'u-bot' : cls}">:</span></span>
         <span class="${textCls}">${m.isDeleted ? 'message deleted' : formatContent(m)}</span>
         <time class="msg-time" datetime="${esc(m.createdAt || '')}">${esc(clockTime(m.createdAt))}</time>
