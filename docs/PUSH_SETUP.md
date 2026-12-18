@@ -8,7 +8,7 @@ these from its environment (`/var/www/mig33/.env.production`):
 | `FIREBASE_SERVICE_ACCOUNT_FILE` | Path to the service-account JSON (Firebase console → Project settings → Service accounts → Generate new private key). Keep it outside the web root, `chmod 600`. |
 | `FIREBASE_WEB_CONFIG` | Web app config as one-line JSON: `{"apiKey":"…","authDomain":"…","projectId":"…","messagingSenderId":"…","appId":"…"}` |
 | `FIREBASE_VAPID_KEY` | Project settings → Cloud Messaging → Web Push certificates → Key pair. |
-| `FIREBASE_ANDROID_CONFIG` | `{"apiKey":"…","appId":"1:…:android:…","projectId":"…","messagingSenderId":"…"}` for the Android app `tech.s3vya.mig33`. |
+| `FIREBASE_ANDROID_CONFIG` | `{"apiKey":"…","appId":"1:…:android:…","projectId":"…","messagingSenderId":"…"}` for the Android app `app.mig33app.com`. |
 
 Then `pm2 restart mig33 --update-env`. `GET /api/push/config` shows `enabled: true` once the web part is configured.
 

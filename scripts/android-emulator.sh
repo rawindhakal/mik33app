@@ -5,7 +5,7 @@
 set -euo pipefail
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 ADB="$SDK/platform-tools/adb"
-PKG="tech.s3vya.mig33"
+PKG="app.mig33app.com"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 if ! "$ADB" devices | grep -q "emulator-.*device$"; then
