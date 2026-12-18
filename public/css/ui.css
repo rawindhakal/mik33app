@@ -1208,3 +1208,8 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 /* A room pill with new activity only flashes its colour (no scale/pop). */
 #app .spn-room-pill.blink { animation: pillFlash 1.1s ease-in-out infinite; transform: none; }
 #app .spn-room-pill.active.blink { animation: none; }
+
+/* Name and its colon always stay together on one baseline. */
+.msg-nm { display: inline-flex; align-items: baseline; white-space: nowrap; flex-shrink: 0; margin-right: 4px; }
+.mx-messages .msg-line .msg-nm .msg-colon, .msg-nm .msg-colon { margin: 0; padding: 0; }
+.msg-nm .msg-author { margin-right: 0 !important; }

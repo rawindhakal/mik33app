@@ -1922,10 +1922,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (a != null && !isBot && widget.session.room.isDm) ...[
-              MigAvatar(avatar: a.avatar, name: a.username, size: 26),
-              const SizedBox(width: 6),
-            ],
             Flexible(
               fit: FlexFit.tight,
               child: _bubble(pal, isSelf: isSelf, isBot: isBot, child: Column(
@@ -1968,18 +1964,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => showUserProfileSheet(context, widget.app, a.id),
-                          child: Text(displayAuthor, style: TextStyle(color: nameColor, fontWeight: FontWeight.w800, fontSize: 13, height: 1.4)),
+                          // Name and colon live in one widget so the colon can never drift off the name.
+                          child: Text.rich(TextSpan(children: [
+                            TextSpan(text: displayAuthor, style: TextStyle(color: nameColor, fontWeight: FontWeight.w800)),
+                            TextSpan(text: ':', style: TextStyle(color: colonColor, fontWeight: FontWeight.w800)),
+                          ]), style: const TextStyle(fontSize: 13, height: 1.4)),
                         ),
                       )
                     else
                       TextSpan(
-                        text: displayAuthor,
+                        text: '$displayAuthor:',
                         style: TextStyle(color: nameColor, fontWeight: FontWeight.w800),
                       ),
-                    TextSpan(
-                      text: ': ',
-                      style: TextStyle(color: colonColor, fontWeight: FontWeight.w800),
-                    ),
+                    const TextSpan(text: ' '),
                   ],
                   if (m.isDeleted)
                     TextSpan(
