@@ -202,8 +202,16 @@ export function handleRoomCommand({ roomId, user, text }) {
       if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
       if (t.id === room.owner_id) { botWhisper(roomId, user.id, `⚠️ The creator is the permanent room admin.`); return true; }
       const role = cmd === '/promote' ? 'mod' : 'member';
-      const r = db.prepare('UPDATE room_members SET role = ? WHERE room_id = ? AND user_id = ?').run(role, roomId, t.id);
-      if (!r.changes) { botWhisper(roomId, user.id, `⚠️ @${t.username} isn't in this room.`); return true; }
+      if (t.is_bot) { botWhisper(roomId, user.id, `⚠️ Bots can't be moderators.`); return true; }
+      let r = db.prepare('UPDATE room_members SET role = ? WHERE room_id = ? AND user_id = ?').run(role, roomId, t.id);
+      if (!r.changes) {
+        if (role !== 'mod') { botWhisper(roomId, user.id, `⚠️ @${t.username} isn't a moderator here.`); return true; }
+        // Appointing someone who isn't in the room right now: they become a member-moderator and are notified.
+        if (db.prepare('SELECT 1 FROM room_bans WHERE room_id = ? AND user_id = ?').get(roomId, t.id)) { botWhisper(roomId, user.id, `⚠️ @${t.username} is banned from this room — unban them first.`); return true; }
+        db.prepare("INSERT OR IGNORE INTO room_members (room_id, user_id, role) VALUES (?, ?, 'mod')").run(roomId, t.id);
+        db.prepare("UPDATE room_members SET role = 'mod' WHERE room_id = ? AND user_id = ?").run(roomId, t.id);
+        try { pushAlert(t.id, 'system', { message: `🛡 @${user.username} made you a moderator of ${room.name}.` }); } catch { /* alert is best effort */ }
+      }
       io?.to(`room:${roomId}`).emit('room:member-updated', { roomId, userId: t.id, role });
       botSay(roomId, role === 'mod' ? `🛡 @${t.username} is now a room moderator.` : `↩ @${t.username} is no longer a moderator.`);
       return true;

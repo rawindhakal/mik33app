@@ -200,6 +200,7 @@ async function roomInfo(view, info) {
   sheet(`<div class="rm-pad"><h3>${esc(room.icon || '💬')} ${esc(i.name || room.name)}</h3>
     ${i.description ? `<p class="muted">${esc(i.description)}</p>` : ''}
     <p>Admin: <b>@${esc(i.owner || '—')}</b></p>
+    <p>Moderators: ${(i.mods || []).length ? (i.mods || []).map((m) => `<b>@${esc(m.username)}</b>`).join(', ') : '<b>None yet</b>'}</p>
     <p>In the room: <b>${view.participants?.length || 0}/${i.capacity || room.capacity}</b></p>
     <p>Minimum level: <b>${i.minLevel ? `Level ${i.minLevel}` : 'Anyone can join'}</b></p>
     <p>Status: <b>${i.isLocked ? '🔒 Locked' : '🔓 Open'}</b></p>
@@ -217,6 +218,10 @@ async function moderation(view, send) {
       ${row(silenced ? '🔔' : '🔕', silenced ? 'Unsilence room' : 'Silence room', silenced ? 'Everyone can chat again' : 'Nobody can chat for a while', 'data-m="silence"')}
       ${row('📢', 'Set announcement', '', 'data-m="ann"')}
     </div>
+    ${i.isOwner ? `<div class="rm-card">
+      ${row('🛡️', 'Appoint a moderator', 'Anyone — they do not need to be in the room', 'data-m="addmod"')}
+      ${(i.mods || []).length ? row('↩️', 'Remove a moderator', (i.mods || []).map((b) => '@' + esc(b.username)).join(', '), 'data-m="rmmod"') : ''}
+    </div>` : ''}
     <div class="rm-card">
       ${row('👢', 'Kick someone', '', 'data-m="kick"')}
       ${row('🚫', 'Ban someone', '', 'data-m="ban"', '', 'danger')}
@@ -236,6 +241,15 @@ async function moderation(view, send) {
       } else if (a === 'ann') {
         const t = await ask('Announcement', { initial: i.announcement || '', hint: 'Leave empty to clear' });
         if (t !== null) send(`/announcement ${t || 'off'}`);
+      } else if (a === 'addmod') {
+        const u = await ask('Username to make moderator', { hint: 'e.g. john123' });
+        if (u) send(`/promote @${u.replace(/^@/, '')}`);
+      } else if (a === 'rmmod') {
+        const u = await new Promise((res) => modal('Remove which moderator?', `<div class="rm-people">${(i.mods || []).map((x) => `<button class="rm-row" data-u="${esc(x.username)}"><span class="rm-tx"><b>@${esc(x.username)}</b></span></button>`).join('')}</div><div class="lg-ctl" style="margin-top:10px"><button class="btn-ghost" data-close>Cancel</button></div>`, (m2) => {
+          $$('[data-u]', m2).forEach((x) => (x.onclick = () => { m2.remove(); res(x.dataset.u); }));
+          $$('[data-close]', m2).forEach((x) => (x.onclick = () => { m2.remove(); res(null); }));
+        }));
+        if (u) send(`/demote @${u}`);
       } else if (a === 'kick') { const u = await pickUser(view, 'Kick who?'); if (u) send(`/kick @${u}`); }
       else if (a === 'ban') { const u = await pickUser(view, 'Ban who?'); if (u) send(`/ban @${u}`); }
       else if (a === 'unban') {

@@ -297,6 +297,7 @@ Future<void> _showRoomInfo(BuildContext context, AppState app, OpenChatSession s
             const SizedBox(height: 14),
             for (final t in [
               line('Admin', '@${info['owner'] ?? '—'}'),
+              line('Moderators', (info['mods'] as List? ?? const []).isEmpty ? 'None yet' : [for (final m in (info['mods'] as List)) if (m is Map) '@${m['username']}'].join(', ')),
               line('In the room', '${s.liveCount}/${info['capacity'] ?? s.room.capacity}'),
               line('Minimum level', (info['minLevel'] ?? 0) == 0 ? 'Anyone can join' : 'Level ${info['minLevel']}'),
               line('Status', info['isLocked'] == true ? '🔒 Locked' : '🔓 Open'),
@@ -328,6 +329,8 @@ Future<void> showModerationSheet(
   final silenced = '${info['silencedUntil'] ?? ''}'.isNotEmpty;
   final minLevel = (info['minLevel'] as num?)?.toInt() ?? 0;
   final banned = [for (final b in (info['banned'] as List? ?? const [])) if (b is Map) '${b['username']}'];
+  final mods = [for (final b in (info['mods'] as List? ?? const [])) if (b is Map) '${b['username']}'];
+  final isOwner = info['isOwner'] == true;
 
   Future<String?> ask(String title, {String hint = '', TextInputType? type, String initial = ''}) {
     final c = TextEditingController(text: initial);
@@ -450,6 +453,37 @@ Future<void> showModerationSheet(
                   },
                 ),
             ]),
+            if (isOwner)
+              _Card([
+                _Row(
+                  icon: Icons.admin_panel_settings_outlined,
+                  title: 'Appoint a moderator',
+                  sub: 'Anyone — they do not need to be in the room',
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final u = await ask('Username to make moderator', hint: 'e.g. john123');
+                    if (u != null && u.isNotEmpty) send('/promote @${u.replaceFirst('@', '')}');
+                  },
+                ),
+                if (mods.isNotEmpty)
+                  _Row(
+                    icon: Icons.undo_rounded,
+                    title: 'Remove a moderator',
+                    sub: mods.map((b) => '@$b').join(', '),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      final u = await showDialog<String>(
+                        context: context,
+                        builder: (c2) => SimpleDialog(
+                          backgroundColor: pal.card,
+                          title: Text('Remove which moderator?', style: TextStyle(color: pal.ink, fontSize: 17, fontWeight: FontWeight.w800)),
+                          children: [for (final b in mods) SimpleDialogOption(onPressed: () => Navigator.pop(c2, b), child: Text('@$b'))],
+                        ),
+                      );
+                      if (u != null) send('/demote @$u');
+                    },
+                  ),
+              ]),
             _Card([
               _Row(
                 icon: Icons.edit_outlined,

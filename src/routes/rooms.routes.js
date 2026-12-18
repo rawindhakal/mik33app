@@ -175,6 +175,8 @@ roomsRouter.get('/:id/info', authRequired, (req, res) => {
     owner: owner?.username || '', createdAt: r.created_at,
     fav: !!db.prepare('SELECT 1 FROM starred_rooms WHERE user_id = ? AND room_id = ?').get(req.user.id, r.id),
     canModerate: canModerateRoom(r, req.user),
+    isOwner: r.owner_id === req.user.id,
+    mods: db.prepare("SELECT u.id, u.username FROM room_members m JOIN users u ON u.id = m.user_id WHERE m.room_id = ? AND m.role = 'mod' ORDER BY u.username COLLATE NOCASE").all(r.id),
     banned: canModerateRoom(r, req.user)
       ? db.prepare('SELECT u.id, u.username FROM room_bans b JOIN users u ON u.id = b.user_id WHERE b.room_id = ?').all(r.id)
       : [],
