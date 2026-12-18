@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.48",
-  "buildNumber": 48,
+  "version": "1.0.0-beta.49",
+  "buildNumber": 49,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-18T10:19:50.462Z",
-  "notes": "Photo editor (crop, rotate, tick), local photo preview with round upload progress, Instagram-style photo carousel, 20k-character posts, recent-first Chats list, video sharing removed",
-  "apkFilename": "mig33-v1.0.0-beta.48.apk",
+  "releasedAt": "2026-12-18T10:40:45.617Z",
+  "notes": "Candy Rush slot in the Game Lounge (7x7 cluster tumble, multiplier spots, free spins)",
+  "apkFilename": "mig33-v1.0.0-beta.49.apk",
   "apkSize": 72719756,
-  "apkSha256": "df950d2657d510d91f235e0deef48d06eca9d3c7dfd4b9a27dcd06b1322f8c21"
+  "apkSha256": "ebf1f24864e0c81267ce4090a505cd60b283598134f3fd191b0e5c300a5a47a6"
 }

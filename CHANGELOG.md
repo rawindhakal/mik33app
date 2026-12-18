@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.49 (build 49) — 2026-12-18
+
+Candy Rush slot in the Game Lounge (7x7 cluster tumble, multiplier spots, free spins)
+
 ## v1.0.0-beta.48 (build 48) — 2026-12-18
 
 Photo editor (crop, rotate, tick), local photo preview with round upload progress, Instagram-style photo carousel, 20k-character posts, recent-first Chats list, video sharing removed
