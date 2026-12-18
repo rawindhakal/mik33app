@@ -1518,65 +1518,70 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  List<InlineSpan> _buildBotSpans(String text, bool isDark) {
-    final botColor = isDark ? _mxBotBlue : const Color(0xFF1D74D8);
-    final spans = <InlineSpan>[];
-    final tokenRe = RegExp(r'\*([^*\n]+)\*|(10|[2-9JQKA])([♠♥♦♣])');
-    int last = 0;
-    for (final m in tokenRe.allMatches(text)) {
+  /// A small white card (rank over suit) for tokens like K♠ or 10♥, same look as the web chat.
+  WidgetSpan _miniCard(String rank, String suit) {
+    final cardFg = switch (suit) {
+      '♥' => const Color(0xFFDC2626), // red
+      '♠' => const Color(0xFF0F172A), // black
+      '♦' => const Color(0xFF2563EB), // blue
+      '♣' => const Color(0xFF16A34A), // green
+      _ => const Color(0xFF0F172A),
+    };
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Container(
+        width: 17,
+        height: 23,
+        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(color: const Color(0x280F172A)),
+          boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 2, offset: Offset(0, 1))],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(rank, style: TextStyle(color: cardFg, fontSize: 9.5, fontWeight: FontWeight.w900, height: 1.0)),
+            Text(suit, style: TextStyle(color: cardFg, fontSize: 9, height: 1.05)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Plain text with any cards inside it drawn as mini cards.
+  List<InlineSpan> _textWithCards(String text, TextStyle style) {
+    final out = <InlineSpan>[];
+    final cardRe = RegExp(r'(10|[2-9JQKA])([♠♥♦♣])');
+    var last = 0;
+    for (final m in cardRe.allMatches(text)) {
       if (m.start > last) {
-        spans.addAll(buildGiftInlineSpans(
-          text.substring(last, m.start),
-          TextStyle(color: botColor),
-          iconSize: 20,
-          baseUrl: widget.app.api.baseUrl,
-        ));
+        out.addAll(buildGiftInlineSpans(text.substring(last, m.start), style, iconSize: 20, baseUrl: widget.app.api.baseUrl));
       }
-      final boldTxt = m.group(1);
-      if (boldTxt != null) {
-        spans.add(TextSpan(text: boldTxt, style: TextStyle(color: botColor, fontWeight: FontWeight.w800)));
-      } else {
-        final rank = m.group(2)!;
-        final suit = m.group(3)!;
-        final cardFg = switch (suit) {
-          '♥' => const Color(0xFFDC2626), // Pana -> Red
-          '♠' => const Color(0xFF0F172A), // Bhotey -> Black
-          '♣' => const Color(0xFFD49B00), // Chidi -> Yellow
-          '♦' => const Color(0xFF16A34A), // Itta -> Green
-          _ => const Color(0xFF0F172A),
-        };
-        spans.add(WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Container(
-            width: 17,
-            height: 23,
-            margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(3),
-              border: Border.all(color: const Color(0x280F172A)),
-              boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 2, offset: Offset(0, 1))],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(rank, style: TextStyle(color: cardFg, fontSize: 9.5, fontWeight: FontWeight.w900, height: 1.0)),
-                Text(suit, style: TextStyle(color: cardFg, fontSize: 8.5, height: 1.05)),
-              ],
-            ),
-          ),
-        ));
-      }
+      out.add(_miniCard(m.group(1)!, m.group(2)!));
       last = m.end;
     }
     if (last < text.length) {
-      spans.addAll(buildGiftInlineSpans(
-        text.substring(last),
-        TextStyle(color: botColor),
-        iconSize: 20,
-        baseUrl: widget.app.api.baseUrl,
-      ));
+      out.addAll(buildGiftInlineSpans(text.substring(last), style, iconSize: 20, baseUrl: widget.app.api.baseUrl));
     }
+    return out;
+  }
+
+  List<InlineSpan> _buildBotSpans(String text, bool isDark) {
+    final botColor = isDark ? _mxBotBlue : const Color(0xFF1D74D8);
+    final plain = TextStyle(color: botColor);
+    final bold = TextStyle(color: botColor, fontWeight: FontWeight.w800);
+    final spans = <InlineSpan>[];
+    // *bold* parts can hold cards too ("drew *K♠*"), so cards are drawn inside both.
+    final boldRe = RegExp(r'\*([^*\n]+)\*');
+    var last = 0;
+    for (final m in boldRe.allMatches(text)) {
+      if (m.start > last) spans.addAll(_textWithCards(text.substring(last, m.start), plain));
+      spans.addAll(_textWithCards(m.group(1)!, bold));
+      last = m.end;
+    }
+    if (last < text.length) spans.addAll(_textWithCards(text.substring(last), plain));
     return spans;
   }
 
