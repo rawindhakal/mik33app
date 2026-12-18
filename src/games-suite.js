@@ -302,10 +302,11 @@ function buildRoyalePayload(g) {
   for (const b of g.bets) {
     let u = byUser.get(b.userId);
     if (!u) {
-      u = { userId: b.userId, name: String(b.name || '').toLowerCase(), total: 0, byOpt: new Map() };
+      u = { userId: b.userId, name: String(b.name || '').toLowerCase(), avatar: b.avatar || {}, total: 0, nBets: 0, byOpt: new Map() };
       byUser.set(b.userId, u);
     }
     u.total += b.amt;
+    u.nBets++;
     u.byOpt.set(b.opt, (u.byOpt.get(b.opt) || 0) + b.amt);
   }
   const fmtAmt = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}m` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n));
@@ -314,7 +315,10 @@ function buildRoyalePayload(g) {
     .map((u) => ({
       userId: u.userId,
       name: u.name,
+      avatar: u.avatar,
       total: u.total,
+      nBets: u.nBets,
+      sides: [...u.byOpt.keys()].map((o) => RB_OPT_LABEL[o] || o).join(', '),
       breakdown: [...u.byOpt.entries()].map(([o, sum]) => ({
         opt: o,
         label: RB_OPT_LABEL[o] || o,
@@ -351,6 +355,7 @@ function buildRoyalePayload(g) {
     revealDurationMs: RB_REVEAL_MS,
     phaseDurationMs: g.state === 'betting' ? RB_BET_MS : RB_REVEAL_MS,
     pool: totalPool,
+    betCount: g.bets.length,
     bettorsSummary,
     handStats,
     history: hist,

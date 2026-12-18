@@ -6,6 +6,7 @@ import '../core/fx.dart';
 import '../core/theme.dart';
 import 'baccarat_panel.dart';
 import 'flappy_game.dart';
+import 'mig_widgets.dart';
 
 /// Exact MigX palette constants measured from migxapp.com (adaptive via MigPalette)
 class _Mx {
@@ -383,6 +384,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
   // Kept outside the State: the panel is unmounted while the keyboard is open (e.g. when typing a
   // custom bet), which used to throw the chosen chip and option away.
   static int _rbChip = 500;
+  bool _rbLive = false; // inline Live score open
   static String? _rbSelected;
   bool get _isCustomChip => !_chips.any((c) => c.$1 == _rbChip);
   String? _lastTapOpt;
@@ -582,6 +584,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     bool pillGold = false,
     bool showStop = true,
     bool showCollapse = true,
+    bool menuActive = false,
     VoidCallback? onMenuTap,
   }) {
     return Container(
@@ -626,7 +629,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
           ] else
             const Spacer(),
           if (onMenuTap != null) ...[
-            _circleIc(Icons.more_horiz_rounded, pal, onMenuTap),
+            _circleIc(Icons.more_horiz_rounded, pal, onMenuTap, active: menuActive),
             const SizedBox(width: 3),
           ],
           if (showCollapse) _circleIc(Icons.keyboard_arrow_down_rounded, pal, widget.onToggleCollapse),
@@ -639,15 +642,15 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
     );
   }
 
-  Widget _circleIc(IconData icon, MigPalette pal, VoidCallback? onTap) {
+  Widget _circleIc(IconData icon, MigPalette pal, VoidCallback? onTap, {bool active = false}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: Container(
         width: 28,
         height: 28,
-        decoration: BoxDecoration(color: pal.raised, shape: BoxShape.circle),
-        child: Icon(icon, size: 16, color: pal.muted),
+        decoration: BoxDecoration(color: active ? const Color(0xFF2563EB) : pal.raised, shape: BoxShape.circle),
+        child: Icon(icon, size: 16, color: active ? Colors.white : pal.muted),
       ),
     );
   }
@@ -672,6 +675,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
 
     // While the cards are being shown, the whole game area becomes the card stage.
     if (rev != null && !isBetting) {
+      _rbLive = false;
       return _buildRoyaleReveal(pal, g, rev, secs, pool, revealComplete, noWinners);
     }
 
@@ -695,9 +699,11 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             pillGold: revealComplete,
             meta: pool > 0 ? 'pool ${_fmtK(pool)}' : '',
             showStop: false,
+            menuActive: _rbLive,
             onMenuTap: () => _showGameArenaMenu(pal, g),
           ),
           const SizedBox(height: 4),
+          if (_rbLive) ..._liveScoreBlock(pal, g, pool) else ...[
 
           // Compact Last rounds bead road
           Container(
@@ -839,9 +845,109 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
               ),
             ),
           ),
+          ],
         ],
       ),
     );
+  }
+
+  /// Inline "Live score": who has bet what this round (opens from the ⋯ menu, closes with Close).
+  List<Widget> _liveScoreBlock(MigPalette pal, Map<String, dynamic> g, int pool) {
+    final list = ((g['bettorsSummary']) as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const [];
+    final nBets = (g['betCount'] is num) ? (g['betCount'] as num).toInt() : list.fold<int>(0, (a, x) => a + ((x['nBets'] is num) ? (x['nBets'] as num).toInt() : 1));
+    String n(num v) => v.toInt().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+    return [
+      Row(
+        children: [
+          Icon(Icons.leaderboard_outlined, size: 18, color: pal.ink),
+          const SizedBox(width: 6),
+          Text('Live score', style: TextStyle(color: pal.ink, fontSize: 16, fontWeight: FontWeight.w900)),
+          const Spacer(),
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _rbLive = false),
+            icon: const Icon(Icons.close_rounded, size: 15),
+            label: const Text('Close', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              foregroundColor: pal.ink,
+              side: BorderSide(color: pal.border),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      Center(
+        child: Text('Pool ${n(pool)} · ${list.length} bettor${list.length == 1 ? '' : 's'} · $nBets bet${nBets == 1 ? '' : 's'}',
+            style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+      ),
+      const SizedBox(height: 6),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          color: pal.card,
+          constraints: const BoxConstraints(maxHeight: 250),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                color: pal.isDark ? const Color(0x332563EB) : const Color(0xFFE3ECFB),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Text('Bettor', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+                    const Spacer(),
+                    Text('Stake', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+                  ],
+                ),
+              ),
+              if (list.isEmpty)
+                Padding(padding: const EdgeInsets.all(16), child: Text('No bets placed yet this round.', style: TextStyle(color: pal.muted, fontSize: 12.5)))
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => Divider(height: 1, color: pal.border),
+                    itemBuilder: (_, i) {
+                      final x = list[i];
+                      final nm = (x['name'] ?? '').toString();
+                      final av = x['avatar'] is Map ? Map<String, dynamic>.from(x['avatar'] as Map) : <String, dynamic>{};
+                      final sides = (x['sides'] ?? x['parts'] ?? '').toString();
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        child: Row(
+                          children: [
+                            MigAvatar(avatar: av, name: nm, size: 26),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: RichText(
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                text: TextSpan(
+                                  style: TextStyle(color: pal.ink, fontSize: 13.5),
+                                  children: [
+                                    TextSpan(text: nm, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                    if (sides.isNotEmpty) TextSpan(text: '  on $sides', style: TextStyle(color: pal.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Text(n((x['total'] is num) ? x['total'] as num : 0), style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Center(child: Text('Bets 100–20k · double-tap a tile to bet in one go', style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w600))),
+    ];
   }
 
   /// Full-space reveal: Red and Blue hands stacked, each with three big flipping cards.
@@ -1615,7 +1721,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                     title: Text('Live score', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _showLiveScoreDialog(pal, g);
+                      setState(() => _rbLive = true);
                     },
                   ),
                   ListTile(
@@ -1702,46 +1808,6 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  void _showLiveScoreDialog(MigPalette pal, Map<String, dynamic> g) {
-    final t = g['tallies'] is Map ? Map<String, dynamic>.from(g['tallies'] as Map) : const <String, dynamic>{};
-    final hs = g['handStats'] is Map ? Map<String, dynamic>.from(g['handStats'] as Map) : const <String, dynamic>{};
-    showDialog(
-      context: context,
-      builder: (dCtx) => AlertDialog(
-        title: const Text('Live Score — Game Arena'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Red: ${t['red'] ?? 0}', style: const TextStyle(color: _Mx.red, fontWeight: FontWeight.w900)),
-                Text('Blue: ${t['blue'] ?? 0}', style: const TextStyle(color: _Mx.blue, fontWeight: FontWeight.w900)),
-              ],
-            ),
-            const Divider(),
-            for (final e in [
-              ('Tirel', hs['tirel'] ?? 0),
-              ('Double Run', hs['doublerun'] ?? 0),
-              ('Run', hs['run'] ?? 0),
-              ('Color', hs['color'] ?? 0),
-              ('Jutt', hs['jutt'] ?? 0),
-              ('High Card', hs['highcard'] ?? 0),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [Text(e.$1), Text('${e.$2}', style: const TextStyle(fontWeight: FontWeight.w800))],
-                ),
-              ),
-          ],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Close'))],
       ),
     );
   }

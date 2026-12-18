@@ -154,6 +154,7 @@ export function createGamePanelController(view, sendRawCmd) {
     collapsed: false,
     rbChip: 500,
     rbSelected: null,
+    rbLive: false,
     lastTapOpt: null,
     lastTapAt: 0,
     tpHand: null,
@@ -508,19 +509,8 @@ export function createGamePanelController(view, sendRawCmd) {
       closeMenu();
       const curG = uiState.game || g;
       if (act === 'live_score') {
-        const t = curG.tallies || { red: 0, blue: 0 };
-        const hs = curG.handStats || {};
-        modal('Live Score — Game Arena', `
-          <div class="row-between card" style="padding:10px 14px;margin-bottom:10px">
-            <span><b style="color:#dc2626">Red: ${t.red || 0}</b></span>
-            <span><b style="color:#2563eb">Blue: ${t.blue || 0}</b></span>
-          </div>
-          <div class="muted" style="font-size:12px;margin-bottom:6px">Winning hands history</div>
-          <div class="v2-card v2-list-card">
-            ${[['Tirel', hs.tirel || 0], ['Double Run', hs.doublerun || 0], ['Run', hs.run || 0], ['Color', hs.color || 0], ['Jutt', hs.jutt || 0], ['High Card', hs.highcard || 0]].map(([n, c]) => `
-              <div class="v2-fr-row"><div class="v2-fr-mid"><b>${n}</b></div><b>${c}</b></div>`).join('')}
-          </div>
-          <button class="btn-primary" data-close style="width:100%;margin-top:12px">Close</button>`);
+        uiState.rbLive = true;
+        render();
       } else if (act === 'all_bets') {
         const list = curG.allBettors || curG.bettorsSummary || [];
         modal("Everyone's Bets", list.length ? `
@@ -598,6 +588,24 @@ export function createGamePanelController(view, sendRawCmd) {
 
     const noWinners = !!(revealComplete && (rev?.noWinners || !rev?.winners?.length));
 
+    if (!isBetting) uiState.rbLive = false;
+    const liveList = g.bettorsSummary || [];
+    const liveBets = g.betCount ?? liveList.reduce((a, x) => a + (x.nBets || 1), 0);
+    const liveHtml = `
+      <div class="rb-live">
+        <div class="rb-live-head"><span class="rb-live-ttl">📊 Live score</span><button type="button" class="rb-live-close" data-rb-live-close>✕ Close</button></div>
+        <div class="rb-live-sum">Pool ${Number(totalPool || 0).toLocaleString()} · ${liveList.length} bettor${liveList.length === 1 ? '' : 's'} · ${liveBets} bet${liveBets === 1 ? '' : 's'}</div>
+        <div class="rb-live-tbl">
+          <div class="rb-live-th"><span>Bettor</span><span>Stake</span></div>
+          ${liveList.length ? liveList.map((x) => `
+            <div class="rb-live-tr">
+              ${avatarHtml(x.avatar, x.name, 'xs')}
+              <span class="rb-live-nm"><b>${esc(x.name)}</b>${x.sides ? ` <small>on ${esc(x.sides)}</small>` : ''}</span>
+              <b class="rb-live-st">${Number(x.total || 0).toLocaleString()}</b>
+            </div>`).join('') : '<div class="rb-live-empty">No bets placed yet this round.</div>'}
+        </div>
+      </div>`;
+
     host.innerHTML = `
       <div class="mx-game-shell ${rev && !isBetting ? 'rb-revealing' : ''}">
         <div class="mx-game-capsule">
@@ -611,7 +619,7 @@ export function createGamePanelController(view, sendRawCmd) {
         </div>
 
         <div class="rb-board">
-          <div class="rb-history-box">
+          ${uiState.rbLive && isBetting ? liveHtml : `<div class="rb-history-box">
             <div class="rb-hist-head">
               <span class="rb-hist-title">Last rounds</span>
               <span class="rb-hist-tallies"><span class="rb-c-red">Red ${t.red}</span> · <span class="rb-c-blue">Blue ${t.blue}</span>${streakTxt}</span>
@@ -680,12 +688,15 @@ export function createGamePanelController(view, sendRawCmd) {
                   : 'Revealing cards…'}
           </button>
 
-          <div class="rb-footer-line">Bet on a side or a hand type</div>
+          <div class="rb-footer-line">Bet on a side or a hand type</div>`}
         </div>
       </div>`;
 
     $('[data-collapse]', host).onclick = () => { uiState.collapsed = true; render(); };
+    const liveCloseBtn = $('[data-rb-live-close]', host);
+    if (liveCloseBtn) liveCloseBtn.onclick = () => { uiState.rbLive = false; render(); };
     const dotMenuBtn = $('[data-rb-menu]', host);
+    if (dotMenuBtn && uiState.rbLive) dotMenuBtn.classList.add('on');
     if (dotMenuBtn) dotMenuBtn.onclick = (e) => { e.stopPropagation(); openRbMenu(dotMenuBtn, g); };
 
     $$('[data-chip]', host).forEach((b) => (b.onclick = () => {
