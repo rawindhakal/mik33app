@@ -256,3 +256,48 @@ class _ClassicPickerState extends State<ClassicPicker> {
     );
   }
 }
+
+/// "All": every emoji picture in one long list that scrolls up and down. Classic comes first.
+class AllEmojiPicker extends StatelessWidget {
+  final ValueChanged<String> onPick;
+  const AllEmojiPicker({super.key, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    final sections = <(String, List<String>)>[
+      for (final (id, name, keys) in EmojiStore.I.packs) (name, [for (final k in keys) '${id}_$k']),
+      for (final (id, name) in emojiPacks) ('mig33 · $name', [for (final m in emojiMoods) '${id}_$m']),
+    ];
+    return CustomScrollView(
+      slivers: [
+        for (final (title, ids) in sections) ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                title.toUpperCase(),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: pal.muted),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7, childAspectRatio: 1),
+              delegate: SliverChildBuilderDelegate(
+                (_, i) => InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => onPick(':${ids[i]}:'),
+                  child: Center(child: EmojiImg(ids[i], size: 30)),
+                ),
+                childCount: ids.length,
+              ),
+            ),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      ],
+    );
+  }
+}

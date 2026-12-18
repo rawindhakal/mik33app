@@ -203,3 +203,10 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .room-view.emote-open .room-gamepanel { display: none; }
 .sm-stats span:first-child { padding-left: 6px; }
 .sm-stats span .lm { margin: -10px 0 -10px -2px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
+
+/* "All" emoji tab: one long list, section titles, scrolls up and down */
+.all-h { position: sticky; top: 0; z-index: 1; margin: 6px 0 4px; padding: 6px 8px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ui-soft, #64748b); background: var(--ui-card, #fff); backdrop-filter: blur(6px); }
+.emote-pop .cl-cell.all img { width: 28px; height: 28px; }
+.emote-pop.dock .cl-cell.all img { width: 28px; height: 28px; }
+.emote-pop.dock .cl-cell.all { padding: 4px 0; }
+.emote-pop .emote-grid.is-stickers { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

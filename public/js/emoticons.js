@@ -232,14 +232,14 @@ export function renderEmoticonsHtml(escapedHtml) {
   return out;
 }
 
-let lastTab = 'cp:cl';
+let lastTab = 'all';
 let lastEmojiPack = EMOJI_PACKS[0][0];
 
 // Popover emoticon & emoji picker anchored above the chat composer.
 export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null, onBackspace = null) {
   if (document.querySelector('.emote-pop')) { document.querySelector('.emote-pop').remove(); anchor.closest?.('.room-view')?.classList.remove('emote-open'); return; }
   const ownedSet = new Set(ownedPacks);
-  let activeTab = (lastTab === 'stickers' && !onSticker) || lastTab === 'unicode' || lastTab === 'classic' || lastTab === 'extra' ? 'cp:cl' : lastTab;
+  let activeTab = (lastTab === 'stickers' && !onSticker) || lastTab === 'unicode' || lastTab === 'classic' || lastTab === 'extra' ? 'all' : lastTab;
   let stickerPacks = null;
   let stickerPack = null;
 
@@ -253,6 +253,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
   if (wrap) { wrap.after(pop); document.activeElement?.blur?.(); } else { document.body.appendChild(pop); pop.classList.add('float'); }
 
   const tabs = [
+    { id: 'all', icon: '✨', label: 'All' },
     ...CLASSIC_PACKS.map(([id, name, keys]) => ({ id: `cp:${id}`, icon: `<img class="mx-emoji" src="${classicUrl(`${id}_${keys[Math.min(8, keys.length - 1)]}`)}" alt=""/>`, label: name })),
     { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mig33' },
     ...Object.entries(EMOTE_PACKS_DATA).filter(([, p]) => packItems(p).length).map(([id, p]) => ({
@@ -273,8 +274,10 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       render();
     }));
 
-    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini' || activeTab.startsWith('cp:'));
-    if (activeTab === 'stickers') {
+    gHost.classList.toggle('is-stickers', activeTab === 'stickers' || activeTab === 'mini' || activeTab === 'all' || activeTab.startsWith('cp:'));
+    if (activeTab === 'all') {
+      paintAll(gHost);
+    } else if (activeTab === 'stickers') {
       paintStickers(gHost);
     } else if (activeTab.startsWith('cp:')) {
       paintClassic(gHost, activeTab.slice(3));
@@ -305,6 +308,15 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       onPick(b.dataset.ins);
     }));
   };
+
+  // Every picture emoji in one list that scrolls up and down: Classic first, then the other packs.
+  function paintAll(host) {
+    const cell = (tok, url, k) => `<button type="button" class="cl-cell all" data-ins="${tok}" title="${tok}"><img src="${url}" alt="${k}" loading="lazy"/></button>`;
+    host.innerHTML = [
+      ...CLASSIC_PACKS.map(([pid, name, keys]) => `<div class="all-h">${esc(name)}</div><div class="cl-grid">${keys.map((k) => cell(`:${pid}_${k}:`, classicUrl(`${pid}_${k}`), k)).join('')}</div>`),
+      ...EMOJI_PACKS.map(([id, name]) => `<div class="all-h">mig33 · ${esc(name)}</div><div class="cl-grid">${EMOJI_MOODS.map((m) => cell(`:${id}_${m}:`, emojiUrl(`${id}_${m}`), m)).join('')}</div>`),
+    ].join('');
+  }
 
   function paintClassic(host, pid) {
     const pack = CLASSIC_PACKS.find(([id]) => id === pid) || CLASSIC_PACKS[0];

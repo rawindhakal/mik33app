@@ -59,6 +59,7 @@ class EmoteSheet extends StatelessWidget {
       builder: (context, _) {
         final packs = EmojiStore.I.packs;
         final tabs = <(String, Widget)>[
+          ('All', AllEmojiPicker(onPick: onPick)),
           for (final p in packs)
             (p.$2, ClassicPicker(onPick: onPick, packId: p.$1)),
           ('mig33', EmojiPicker(onPick: onPick)),
