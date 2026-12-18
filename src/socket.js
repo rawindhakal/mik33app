@@ -138,10 +138,11 @@ const ROOM_IDLE_MINUTES = Number(process.env.ROOM_IDLE_MINUTES) || 30;
 // Per-user reconnect grace timers. Minimizing the app or backgrounding a tab drops the
 // connection, but the person is still in the room as far as everyone else can tell: they
 // only leave once the same idle time as above has passed, and then see the idle notice.
-const ROOM_RECONNECT_GRACE_MS = ROOM_IDLE_MINUTES * 60000;
+const ROOM_RECONNECT_GRACE_MS = 90000; // a dropped page/tab that never says goodbye: gone after 90 s
 // Closing the app (or the page) takes you out of your rooms and offline after a short grace,
 // enough to ride out a dropped signal or a page refresh.
 const APP_CLOSED_GRACE_MS = 25000;
+const awayNoticeAt = new Map(); // `${from}>${to}` -> last time we showed the Away notice
 const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
 const lastActive = new Map(); // `${userId}:${roomId}` -> time of their last action there
 const touchRoom = (userId, roomId) => lastActive.set(`${userId}:${roomId}`, Date.now());
@@ -598,6 +599,17 @@ export function registerSocketHandlers(io) {
         const me0 = getUserById(userId);
         if (peer && !peer.is_bot && !areFriends(userId, peerId) && !can(me0, 'dm.anyone')) {
           return ack?.({ error: `Add @${peer.username} as a friend to send messages.`, code: 'not_friends' });
+        }
+        if (peer && !peer.is_bot && peer.status === 'dnd' && !can(me0, 'dm.anyone')) {
+          return ack?.({ error: `🔕 @${peer.username} is in Do Not Disturb mode and can't receive private messages right now.`, code: 'dnd' });
+        }
+        if (peer && !peer.is_bot && peer.status === 'away') {
+          const k = `${userId}>${peerId}`;
+          if (Date.now() - (awayNoticeAt.get(k) || 0) > 30 * 60000) {
+            awayNoticeAt.set(k, Date.now());
+            const note = String(peer.status_message || '').trim();
+            setTimeout(() => botWhisper(roomId, userId, `😴 @${peer.username} is away right now${note ? ` — “${note}”` : ''}. Your message has been delivered and they'll reply when they're back.`), 400);
+          }
         }
         clearDmTyping(io, roomId, userId);
       }

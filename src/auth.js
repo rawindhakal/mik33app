@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { config } from './config.js';
 import { db } from './db.js';
+import { isOnline } from './realtime.js';
 
 export function hashPassword(plain) {
   return bcrypt.hashSync(plain, 12);
@@ -69,7 +70,8 @@ export function publicUser(u, { includePrivate = false } = {}) {
     role: u.role,
     level: u.level,
     xp: u.xp,
-    status: u.status || 'online',
+    // Someone with no live connection is Offline to everyone else, whatever status they last picked.
+    status: includePrivate || u.is_bot || u.id < 0 || isOnline(u.id) ? (u.status === 'busy' ? 'dnd' : (u.status || 'online')) : 'offline',
     statusMessage: u.status_message || '',
     gender: u.gender || '',
     dob: includePrivate ? (u.dob || '') : '',

@@ -12,7 +12,7 @@ import { chips, coverStyle, profileSections } from '../profile-sections.js';
 import { loadProfilePosts } from '../buzz-card.js';
 
 const GENDER_OPTS = { '': '— select —', male: 'Male', female: 'Female', other: 'Other', prefer_not: 'Prefer not to say' };
-const STATUS_MODES = [['online', 'Online', '#22c55e'], ['away', 'Away', '#f59e0b'], ['dnd', 'Busy', '#ef4444'], ['offline', 'Invisible', '#94a3b8']];
+const STATUS_MODES = [['online', 'Online', '#22c55e'], ['away', 'Away', '#f59e0b'], ['dnd', 'DND', '#ef4444'], ['offline', 'Invisible', '#94a3b8']];
 const STAFF = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator'];
 
 // Resize & compress any picked gallery/camera image cleanly to a crisp 320x320 JPEG data URL.
@@ -144,40 +144,72 @@ export function openSideMenu() {
   }, { passive: true });
 }
 
+const TILE_COLORS = {
+  home: '#3b82f6', peoples: '#06b6d4', leaderboard: '#f59e0b', tournament: '#ef4444', announcements: '#ec4899', notifications: '#8b5cf6',
+  avatar_maker: '#d946ef', rewards: '#f97316', market: '#10b981', settings: '#64748b', help: '#0ea5e9', about: '#6366f1',
+  apk: '#22c55e', invite: '#14b8a6', admin: '#dc2626',
+};
+const STATUS_HINT = {
+  online: 'You show as online and can receive everything.',
+  away: 'People who message you see a polite “I’m away” note.',
+  dnd: 'Do Not Disturb: nobody can send you private messages.',
+  offline: 'You appear offline but can still use the app.',
+};
+const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(n % 1e3 ? 1 : 0)}K` : String(n));
+
 export function renderProfile(root) {
   const u = State.me;
   const p = u.progress || { level: u.level, percent: 0, intoLevel: 0, neededForNext: 100 };
   const status = u.status === 'busy' ? 'dnd' : (u.status || 'online');
+  const modeColor = Object.fromEntries(STATUS_MODES.map(([k, , c]) => [k, c]));
+  let n = 0;
+  const tiles = menuSections(u).map(([title, items]) => `
+    <h4 class="pf2-h">${title}</h4>
+    <div class="pf2-grid">${items.map(([go, ic, label, hint]) => `
+      <button type="button" class="pf2-tile" data-go="${go}" style="--tc:${TILE_COLORS[go] || '#64748b'};--i:${n++}">
+        <span class="pf2-ti">${icon(ic, 22)}${go === 'notifications' && State.unread ? `<em>${State.unread > 99 ? '99+' : State.unread}</em>` : ''}</span>
+        <b>${label}</b>${hint && go !== 'notifications' ? `<small>${hint}</small>` : ''}
+      </button>`).join('')}</div>`).join('');
 
   root.innerHTML = `
-    <div class="v2-page ui-page">
-      <section class="ui-me pf-me">
-        <div class="pf-cover" style="${coverStyle(u.username)}"></div>
-        <button type="button" class="pf-menu-btn" data-menu aria-label="Open menu">${icon('menu', 20)}<span>Menu</span></button>
-        <div class="ui-me-top">
-          <button type="button" class="ui-me-ava" data-go="edit_profile" aria-label="Edit profile">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}</button>
-          <div class="ui-me-id">
-            <h2>${esc(u.displayName || u.username)}</h2>
-            <div>@${esc(u.username)} ${roleBadge(u, { full: true })}</div>
-            <p>${esc(u.statusMessage || u.bio || 'Add a status in Edit profile')}</p>
-          </div>
-        </div>
-        <div class="ui-xp">${mascotHtml(p.level, 44)}<span>Level ${p.level}</span><i><em style="width:${Math.max(3, p.percent || 0)}%"></em></i><span>${Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0)).toLocaleString()} XP to go</span></div>
+    <div class="v2-page ui-page pf2">
+      <section class="pf2-hero">
+        <div class="pf2-cover" style="${coverStyle(u.username)}"><i></i><i></i><i></i></div>
+        <div class="pf2-ava"><button type="button" data-go="edit_profile" aria-label="Edit profile">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}</button><span class="pf2-dot" data-dot style="background:${modeColor[status]}"></span></div>
+        <h2>${esc(u.displayName || u.username)}</h2>
+        <div class="pf2-handle">@${esc(u.username)} ${roleBadge(u, { full: true })}</div>
+        <p class="pf2-sub">${esc(u.statusMessage || u.bio || 'Add a status below')}</p>
         <div class="pf-chips">${chips(u)}</div>
-        ${u.bio && u.statusMessage ? `<p class="pf-bio">${esc(u.bio)}</p>` : ''}
-        <button type="button" class="pf-wallet" data-go="wallet"><span>migCredit balance</span><b>${(u.mikCredit ?? 0).toLocaleString('en-US')}</b><i>Wallet ›</i></button>
-        <button type="button" class="ui-primary" data-go="edit_profile">${icon('edit', 18)} Edit profile</button>
+        <div class="pf2-actions">
+          <button type="button" class="pf2-edit" data-go="edit_profile">${icon('edit', 17)} Edit profile</button>
+          <button type="button" class="pf2-share" data-go="invite" aria-label="Copy invite link">${icon('link', 17)}</button>
+        </div>
       </section>
 
-      <div class="ui-seg">${STATUS_MODES.map(([k, l, c]) => `<button type="button" data-mood="${k}" class="${status === k ? 'on' : ''}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
-      <div class="pf-moodedit"><input data-mood-in maxlength="60" placeholder="🎧 Your mood or what you are listening to" value="${esc(State.me.mood || '')}"/><button class="btn-primary btn-sm" data-mood-save>Set</button></div>
+      <section class="pf2-stats">
+        <div class="pf2-stat"><span class="pf2-mas">${mascotHtml(p.level, 40)}</span><b>Lv ${p.level}</b><small>${Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0)).toLocaleString('en-US')} XP to go</small></div>
+        <button type="button" class="pf2-stat pf2-coin" data-go="wallet"><span class="pf2-big">${icon('wallet', 22)}</span><b>${compact(u.mikCredit ?? 0)}</b><small>migCredit</small></button>
+        <div class="pf2-stat"><span class="pf2-big">🔥</span><b>${u.loginStreak || 0}</b><small>day streak</small></div>
+        <div class="pf2-stat"><span class="pf2-big">🎁</span><b>${compact(u.giftsReceived || 0)}</b><small>gifts</small></div>
+      </section>
+      <div class="pf2-xp"><i><em style="width:${Math.max(3, p.percent || 0)}%"></em></i></div>
+
+      <section class="pf2-card">
+        <h4 class="pf2-h" style="margin-top:0">Your status</h4>
+        <div class="ui-seg">${STATUS_MODES.map(([k, l, c]) => `<button type="button" data-mood="${k}" class="${status === k ? 'on' : ''}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
+        <p class="pf2-hint" data-hint>${STATUS_HINT[status]}</p>
+        <div class="pf-moodedit"><input data-msg-in maxlength="100" placeholder="💬 Status message (shown when you are away)" value="${esc(u.statusMessage || '')}"/><button class="btn-primary btn-sm" data-msg-save>Save</button></div>
+        <div class="pf-moodedit"><input data-mood-in maxlength="60" placeholder="🎧 Your mood or what you are listening to" value="${esc(State.me.mood || '')}"/><button class="btn-primary btn-sm" data-mood-save>Set</button></div>
+      </section>
+
       <div class="pf-body" data-sections></div>
 
+      ${tiles}
+      <button type="button" class="pf2-logout" data-go="logout">${icon('logout', 18)} Log out</button>
     </div>`;
 
   const wire = (scope) => $$('[data-go]', scope).forEach((b) => (b.onclick = () => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))()));
   wire(root);
-  $('[data-menu]', root).onclick = () => openSideMenu();
   api.get(`/users/${u.id}`).then((data) => {
     const host = $('[data-sections]', root);
     if (!host) return;
@@ -187,6 +219,9 @@ export function renderProfile(root) {
     loadProfileExtras(host, u.id);
     loadProfilePosts(host, u.id, true);
   }).catch(() => {});
+  $('[data-msg-save]', root)?.addEventListener('click', async () => {
+    try { await api.patch('/users/me/status', { statusMessage: $('[data-msg-in]', root).value }); await refreshMe(); toast('Status message saved', 'ok'); } catch (e) { toast(e.message, 'err'); }
+  });
   $('[data-mood-save]', root)?.addEventListener('click', async () => {
     try { const r = await api.put('/engage/mood', { mood: $('[data-mood-in]', root).value }); State.me.mood = r.mood; } catch (e) { toast(e.message, 'err'); }
   });
@@ -195,6 +230,9 @@ export function renderProfile(root) {
       await api.patch('/users/me/status', { status: b.dataset.mood, statusMessage: State.me.statusMessage || '' });
       await refreshMe();
       $$('[data-mood]', root).forEach((x) => x.classList.toggle('on', x === b));
+      const k = b.dataset.mood;
+      $('[data-hint]', root).textContent = STATUS_HINT[k] || '';
+      $('[data-dot]', root).style.background = modeColor[k] || '#94a3b8';
     } catch (e) { toast(e.message, 'err'); }
   }));
 }

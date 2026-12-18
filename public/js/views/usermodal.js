@@ -8,7 +8,7 @@ import { loadProfilePosts } from '../buzz-card.js';
 import { loadProfileExtras, profileExtrasSection } from '../profile-extras.js';
 import { openChallenge } from '../lounge-games.js';
 
-const STATUS = { online: 'Online', busy: 'Busy', away: 'Away', dnd: 'Busy', offline: 'Offline' };
+const STATUS = { online: 'Online', busy: 'Do Not Disturb', away: 'Away', dnd: 'Do Not Disturb', offline: 'Offline' };
 
 // Open a popup showing any user's profile, with friend, message, credit and block actions.
 export async function viewUser(userId) {

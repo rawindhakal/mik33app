@@ -1016,3 +1016,42 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 
 .bz-seemore { background: none; border: 0; padding: 2px 2px 6px; color: var(--ui-accent, #f26a2e); font-weight: 800; font-size: 13.5px; cursor: pointer; }
 .v2-comp-area { resize: none; min-height: 38px; max-height: 220px; line-height: 1.4; padding-top: 9px; font: inherit; }
+
+/* ───────── Profile page (pf2): hero, stats, status, tiles ───────── */
+.pf2 { display: flex; flex-direction: column; gap: 12px; padding-bottom: 28px; }
+.pf2-hero { position: relative; text-align: center; background: var(--ui-card); border: 1px solid var(--ui-line); border-radius: 26px; box-shadow: var(--ui-shadow); padding: 0 18px 18px; overflow: hidden; }
+.pf2-cover { height: 118px; margin: 0 -18px; position: relative; overflow: hidden; }
+.pf2-cover i { position: absolute; border-radius: 50%; background: rgba(255,255,255,.22); animation: pf2float 9s ease-in-out infinite; }
+.pf2-cover i:nth-child(1) { width: 90px; height: 90px; right: -18px; top: -30px; }
+.pf2-cover i:nth-child(2) { width: 54px; height: 54px; left: 14%; top: 52px; animation-delay: -3s; }
+.pf2-cover i:nth-child(3) { width: 30px; height: 30px; left: 62%; top: 20px; animation-delay: -6s; }
+@keyframes pf2float { 50% { transform: translateY(8px) scale(1.06); } }
+.pf2-ava { position: relative; width: 96px; margin: -52px auto 8px; }
+.pf2-ava button { background: none; border: 0; padding: 0; cursor: pointer; display: block; }
+.pf2-ava .ava, .pf2-ava img { box-shadow: 0 0 0 4px var(--ui-card), 0 10px 26px rgba(0,0,0,.28); }
+.pf2-dot { position: absolute; right: 4px; bottom: 6px; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--ui-card); transition: background .25s; }
+.pf2-hero h2 { margin: 4px 0 2px; font-size: 23px; letter-spacing: -.5px; }
+.pf2-handle { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; color: var(--ui-soft); }
+.pf2-sub { margin: 8px auto 0; max-width: 34ch; font-size: 14px; color: var(--ui-ink); opacity: .85; }
+.pf2-hero .pf-chips { justify-content: center; }
+.pf2-actions { display: flex; gap: 8px; margin-top: 4px; }
+.pf2-edit { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border: 0; border-radius: 14px; background: var(--accent-grad); color: #fff; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 8px 18px rgba(242,106,46,.28); }
+.pf2-share { width: 44px; height: 44px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-fill); color: var(--ui-ink); cursor: pointer; display: grid; place-items: center; }
+.pf2-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pf2-stat { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 4px; border: 1px solid var(--ui-line); border-radius: 18px; background: var(--ui-card); box-shadow: var(--ui-shadow); font: inherit; color: var(--ui-ink); }
+.pf2-stat b { font-size: 16px; letter-spacing: -.3px; } .pf2-stat small { font-size: 10.5px; color: var(--ui-soft); font-weight: 700; }
+.pf2-big { font-size: 22px; line-height: 40px; height: 40px; display: grid; place-items: center; } .pf2-mas { height: 40px; display: grid; place-items: center; }
+.pf2-coin { cursor: pointer; } .pf2-coin .pf2-big { color: #f59e0b; }
+.pf2-xp { margin: -4px 6px 0; } .pf2-xp i { display: block; height: 8px; border-radius: 99px; background: var(--ui-fill); overflow: hidden; } .pf2-xp em { display: block; height: 100%; border-radius: 99px; background: var(--accent-grad); transition: width .6s; }
+.pf2-card { background: var(--ui-card); border: 1px solid var(--ui-line); border-radius: 22px; box-shadow: var(--ui-shadow); padding: 14px; }
+.pf2-hint { margin: 8px 2px 4px; font-size: 12.5px; color: var(--ui-soft); }
+.pf2-h { margin: 14px 4px 2px; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--ui-soft); font-weight: 800; }
+.pf2-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pf2-tile { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 14px 6px 12px; border: 1px solid var(--ui-line); border-radius: 20px; background: var(--ui-card); box-shadow: var(--ui-shadow); font: inherit; color: var(--ui-ink); cursor: pointer; animation: pf2in .4s both; animation-delay: calc(var(--i) * 25ms); transition: transform .15s; }
+.pf2-tile:active { transform: scale(.95); }
+@keyframes pf2in { from { opacity: 0; transform: translateY(10px); } }
+.pf2-ti { position: relative; width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 62%, #000)); box-shadow: 0 6px 14px color-mix(in srgb, var(--tc) 40%, transparent); }
+.pf2-ti em { position: absolute; top: -5px; right: -7px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #ef4444; color: #fff; font: 800 11px/19px inherit; font-style: normal; text-align: center; border: 2px solid var(--ui-card); }
+.pf2-tile b { font-size: 12.5px; line-height: 1.2; } .pf2-tile small { font-size: 10.5px; color: var(--ui-soft); line-height: 1.2; }
+.pf2-logout { margin-top: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 15px; border: 1px solid var(--ui-line); background: none; color: #e5484d; font: inherit; font-weight: 800; cursor: pointer; }
+.pf-menu-btn { display: none !important; }

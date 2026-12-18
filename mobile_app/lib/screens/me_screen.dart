@@ -23,8 +23,8 @@ void _storeScreen(BuildContext context, AppState app, {bool maker = false}) {
 }
 
 /// Opens the slide-in side bar. Works from any screen (Me, chat, tabs).
-void openSideMenu(BuildContext context, AppState app) {
-  final menu = <(String, List<_MenuItem>)>[
+List<(String, List<_MenuItem>)> _menuSections(BuildContext context, AppState app) {
+  return <(String, List<_MenuItem>)>[
     ('Social', [
       _MenuItem('friends', 'Friends', '', () => app.selectBottomTab(1)),
       _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
@@ -48,6 +48,10 @@ void openSideMenu(BuildContext context, AppState app) {
       }),
     ]),
   ];
+}
+
+void openSideMenu(BuildContext context, AppState app) {
+  final menu = _menuSections(context, app);
 
   showGeneralDialog(
         context: context,
@@ -72,7 +76,7 @@ class MeScreen extends StatelessWidget {
   final AppState app;
   const MeScreen({super.key, required this.app});
 
-  static const _moods = [('online', 'Online', Color(0xFF22C55E)), ('away', 'Away', Color(0xFFF59E0B)), ('dnd', 'Busy', Color(0xFFEF4444)), ('offline', 'Invisible', Color(0xFF94A3B8))];
+  static const _moods = [('online', 'Online', Color(0xFF22C55E)), ('away', 'Away', Color(0xFFF59E0B)), ('dnd', 'DND', Color(0xFFEF4444)), ('offline', 'Invisible', Color(0xFF94A3B8))];
 
   String _compact(int v) {
     if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(v % 1000000 == 0 ? 0 : 1)}M';
@@ -112,8 +116,6 @@ class MeScreen extends StatelessWidget {
           ),
         );
 
-    void openMenu() => openSideMenu(context, app);
-
     return RefreshIndicator(
       onRefresh: app.refreshMe,
       child: ListView(
@@ -122,29 +124,6 @@ class MeScreen extends StatelessWidget {
           Stack(
             children: [
               ProfileCover(u.username),
-              Positioned(
-                left: 12,
-                top: 12,
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.32),
-                  borderRadius: BorderRadius.circular(99),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(99),
-                    onTap: openMenu,
-                    child: const Padding(
-                      padding: EdgeInsets.fromLTRB(10, 8, 14, 8),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          MigIcon('menu', size: 20, color: Colors.white),
-                          SizedBox(width: 6),
-                          Text('Menu', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
           Container(
@@ -259,8 +238,80 @@ class MeScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+            child: Text(
+              const {
+                'online': 'You show as online and can receive everything.',
+                'away': 'People who message you see a polite “I’m away” note.',
+                'dnd': 'Do Not Disturb: nobody can send you private messages.',
+                'offline': 'You appear offline but can still use the app.',
+              }[status] ?? '',
+              style: TextStyle(color: pal.muted, fontSize: 12.5),
+            ),
+          ),
           const SizedBox(height: 10),
           _MyDetails(app: app, key: ValueKey(u.id)),
+          for (final sec in _menuSections(context, app)) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+              child: Text(sec.$1.toUpperCase(), style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+            ),
+            LayoutBuilder(builder: (ctx, c) {
+              final w = (c.maxWidth - 20) / 3;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final it in sec.$2)
+                    SizedBox(
+                      width: w,
+                      child: Material(
+                        color: pal.card,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => it.onTap(),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(6, 14, 6, 12),
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: pal.border)),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    gradient: LinearGradient(colors: [acc.primary, Color.lerp(acc.primary, Colors.black, 0.35)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                  ),
+                                  child: MigIcon(it.icon, size: 22, color: Colors.white),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(it.label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                if (it.hint.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(it.hint, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 10.5)),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }),
+          ],
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE5484D), padding: const EdgeInsets.symmetric(vertical: 13), side: BorderSide(color: pal.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+            onPressed: () => app.logout(),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Log out', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
         ],
       ),
     );

@@ -33,6 +33,7 @@ const SUBTABS = [
   ['official',  'Official',  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>'],
   ['countries', 'Countries', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.5 12h17"/></svg>'],
   ['popular',   'Popular',   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3.5 5 5.3 5 9.5a5 5 0 1 1-10 0c0-2 1-3.8 2.2-5 .3 1.4 1.3 2.2 2.3 2.2C11.5 7 11.2 4.8 12 3z"/></svg>'],
+  ['fav',       'Favourites', '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/></svg>'],
   ['mine',      'Mine',      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c0-3.8 3.4-6.5 7.5-6.5s7.5 2.7 7.5 6.5"/></svg>'],
 ];
 
@@ -308,6 +309,15 @@ function paintBody() {
       <div class="v2-sec-head"><h3>Busiest right now</h3></div>
       <div class="v2-card v2-list-card">
         ${sorted.map((r) => roomRowHtml(r)).join('')}
+      </div>`;
+  } else if (subTab === 'fav') {
+    const favs = rooms.filter((r) => r.isStarred);
+    body.innerHTML = `
+      <div class="v2-sec-head"><h3>★ Favourites <span class="muted">${favs.length}</span></h3></div>
+      <div class="v2-card v2-list-card">
+        ${favs.length
+          ? favs.map((r) => roomRowHtml(r, { showGameBadge: true })).join('')
+          : '<div class="v2-empty">No favourites yet. Tap ☆ on a chatroom, or use ⋮ → Add to favourites inside a room.</div>'}
       </div>`;
   } else if (subTab === 'mine') {
     const starred = rooms.filter((r) => r.isStarred);

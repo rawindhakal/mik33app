@@ -31,6 +31,10 @@ class _ChatsScreenState extends State<ChatsScreen> {
         .where((f) => term.isEmpty || f.username.toLowerCase().contains(term))
         .toList();
 
+    final favRooms = widget.app.rooms
+        .where((r) => widget.app.favRoomIds.contains(r.id) && !r.isDm && (term.isEmpty || r.name.toLowerCase().contains(term)))
+        .toList();
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
       children: [
@@ -57,6 +61,35 @@ class _ChatsScreenState extends State<ChatsScreen> {
           ),
         ),
         const SizedBox(height: 14),
+
+        if (favRooms.isNotEmpty) ...[
+          Text('★ Favourite Rooms ${favRooms.length}', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+            child: Column(
+              children: [
+                for (int i = 0; i < favRooms.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: pal.border),
+                  ListTile(
+                    onTap: () => widget.app.openRoom(favRooms[i]),
+                    leading: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: pal.surfaceSoft, borderRadius: BorderRadius.circular(14)),
+                      child: Text(favRooms[i].icon.isEmpty ? '💬' : favRooms[i].icon, style: const TextStyle(fontSize: 22)),
+                    ),
+                    title: Text(favRooms[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                    subtitle: Text(widget.app.openChats.containsKey(favRooms[i].id) ? '● Open — tap to jump in' : 'Tap to join', style: TextStyle(color: pal.muted, fontSize: 12.5)),
+                    trailing: const Icon(Icons.star_rounded, color: Color(0xFFF59E0B)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
 
         // Active Chatrooms
         Row(

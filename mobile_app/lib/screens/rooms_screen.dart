@@ -83,6 +83,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
       setState(() {
         for (final r in _rooms) {
           if ((r['id'] as num?)?.toInt() == roomId) r['isStarred'] = starred;
+          starred ? widget.app.favRoomIds.add(roomId) : widget.app.favRoomIds.remove(roomId);
         }
       });
     } catch (e) {
@@ -204,7 +205,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
     final id = (r['id'] as num).toInt();
     final isOpen = widget.app.openChats.containsKey(id);
     final isOfficial = r['isOfficial'] == true;
-    final isStarred = r['isStarred'] == true;
+    final isStarred = _isFav(r);
     final live = widget.app.roomLiveCounts[id] ?? ((r['live'] as num?)?.toInt() ?? 0);
     final cap = (r['capacity'] as num?)?.toInt() ?? 50;
     final hasGame = r['activeGame'] is Map;
@@ -303,6 +304,8 @@ class _RoomsScreenState extends State<RoomsScreen> {
     );
   }
 
+  bool _isFav(Map r) => widget.app.favRoomIds.contains((r['id'] as num?)?.toInt()) || r['isStarred'] == true && widget.app.favRoomIds.isEmpty;
+
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
@@ -315,6 +318,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
       ('official', 'Official', Icons.verified_user_outlined),
       ('countries', 'Countries', Icons.public_rounded),
       ('popular', 'Popular', Icons.local_fire_department_outlined),
+      ('fav', 'Favourites', Icons.star_rounded),
       ('mine', 'Mine', Icons.person_outline_rounded),
     ];
 
@@ -641,10 +645,14 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 Text('Busiest right now', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
                 const SizedBox(height: 8),
                 _cardList([..._rooms]..sort((a, b) => ((b['live'] as num?) ?? 0).compareTo((a['live'] as num?) ?? 0)), pal, acc),
+              ] else if (_subTab == 'fav') ...[
+                Text('★ Favourites', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
+                const SizedBox(height: 8),
+                _cardList(_rooms.where((r) => _isFav(r)).toList(), pal, acc, showGame: true, empty: 'No favourites yet. Tap ☆ on a room, or use ⋮ → Add to favourites inside a room.'),
               ] else ...[
                 Text('Starred', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: pal.ink)),
                 const SizedBox(height: 8),
-                _cardList(_rooms.where((r) => r['isStarred'] == true).toList(), pal, acc, showGame: true, empty: 'Tap ☆ on any chatroom to pin it here.'),
+                _cardList(_rooms.where((r) => _isFav(r)).toList(), pal, acc, showGame: true, empty: 'Tap ☆ on any chatroom to pin it here.'),
               ],
             ],
           ),

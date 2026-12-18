@@ -173,7 +173,7 @@ roomsRouter.get('/:id/info', authRequired, (req, res) => {
     isLocked: !!r.is_locked, minLevel: r.min_level || 0, announcement: r.announcement || '',
     silencedUntil: r.silenced_until && r.silenced_until > new Date().toISOString() ? r.silenced_until : '',
     owner: owner?.username || '', createdAt: r.created_at,
-    fav: !!db.prepare('SELECT 1 FROM room_favs WHERE user_id = ? AND room_id = ?').get(req.user.id, r.id),
+    fav: !!db.prepare('SELECT 1 FROM starred_rooms WHERE user_id = ? AND room_id = ?').get(req.user.id, r.id),
     canModerate: canModerateRoom(r, req.user),
     banned: canModerateRoom(r, req.user)
       ? db.prepare('SELECT u.id, u.username FROM room_bans b JOIN users u ON u.id = b.user_id WHERE b.room_id = ?').all(r.id)
@@ -182,15 +182,15 @@ roomsRouter.get('/:id/info', authRequired, (req, res) => {
 });
 
 roomsRouter.get('/favs', authRequired, (req, res) => {
-  res.json({ ids: db.prepare('SELECT room_id FROM room_favs WHERE user_id = ?').all(req.user.id).map((r) => r.room_id) });
+  res.json({ ids: db.prepare('SELECT room_id FROM starred_rooms WHERE user_id = ?').all(req.user.id).map((r) => r.room_id) });
 });
 
 roomsRouter.post('/:id/fav', authRequired, (req, res) => {
   const room = db.prepare('SELECT id FROM rooms WHERE id = ?').get(req.params.id);
   if (!room) return res.status(404).json({ error: 'Room not found' });
   const on = req.body?.on !== false;
-  if (on) db.prepare('INSERT OR IGNORE INTO room_favs (user_id, room_id) VALUES (?, ?)').run(req.user.id, room.id);
-  else db.prepare('DELETE FROM room_favs WHERE user_id = ? AND room_id = ?').run(req.user.id, room.id);
+  if (on) db.prepare('INSERT OR IGNORE INTO starred_rooms (user_id, room_id) VALUES (?, ?)').run(req.user.id, room.id);
+  else db.prepare('DELETE FROM starred_rooms WHERE user_id = ? AND room_id = ?').run(req.user.id, room.id);
   res.json({ ok: true, fav: on });
 });
 

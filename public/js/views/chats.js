@@ -8,6 +8,7 @@ import { $, $$, esc, avatarHtml, roleColorClass, toast } from '../ui.js';
 let container = null;
 let query = '';
 let dmFriends = [];
+let favRooms = [];
 
 export async function renderChats(root) {
   container = root;
@@ -26,6 +27,16 @@ export async function renderChats(root) {
     dmFriends = friends || [];
   } catch {}
   paint();
+  loadFavRooms();
+}
+
+async function loadFavRooms() {
+  try {
+    const [{ ids }, { rooms }] = await Promise.all([api.get('/rooms/favs'), api.get('/rooms')]);
+    const set = new Set(ids);
+    favRooms = (rooms || []).filter((r) => set.has(r.id) && !r.isDm);
+  } catch { favRooms = []; }
+  if (container?.isConnected) paint();
 }
 
 function paint() {
@@ -37,7 +48,21 @@ function paint() {
   const openDms = openRooms.filter((t) => t.room?.isDm || t.room?.slug?.startsWith('dm-'));
   const friendsFiltered = dmFriends.filter((f) => !term || (f.username || '').toLowerCase().includes(term));
 
+  const favFiltered = favRooms.filter((r) => !term || (r.name || '').toLowerCase().includes(term));
   host.innerHTML = `
+    ${favFiltered.length ? `
+    <div class="v2-sec-head"><h3>★ Favourite Rooms <span class="muted">${favFiltered.length}</span></h3></div>
+    <div class="v2-card v2-list-card">
+      ${favFiltered.map((r) => `
+        <div class="v2-rm-row clickable" data-favroom="${r.id}">
+          <div class="v2-rm-tile soft">${esc(r.icon || '💬')}</div>
+          <div class="v2-rm-info">
+            <div class="v2-rm-title"><span>${esc(r.name)}</span> ${Tabs.has('room:' + r.id) ? '<span class="v2-chip green">● Open</span>' : ''}</div>
+            <div class="v2-rm-desc">${r.live || 0} online · tap to ${Tabs.has('room:' + r.id) ? 'open' : 'join'}</div>
+          </div>
+          <span class="v2-star-btn starred">★</span>
+        </div>`).join('')}
+    </div>` : ''}
     <div class="v2-sec-head">
       <h3>Active Chatrooms <span class="muted">${chatrooms.length}</span></h3>
       <button class="v2-see-all" id="ch-browse-rooms">Browse rooms ›</button>
@@ -95,6 +120,10 @@ function paint() {
     </div>
   `;
 
+  $$('[data-favroom]', host).forEach((el) => (el.onclick = () => {
+    const r = favRooms.find((x) => x.id === Number(el.dataset.favroom));
+    if (r) openRoomTab({ capacity: 100, ...r });
+  }));
   $('#ch-browse-rooms', host).onclick = () => openTab('rooms');
   $('#ch-go-friends', host).onclick = () => openTab('home');
   $$('[data-act]', host).forEach((el) => (el.onclick = (e) => {

@@ -147,6 +147,16 @@ class AppState extends ChangeNotifier {
   Stream<void> get storyPosted => _storyController.stream;
 
 
+  final Map<int, DateTime> _dmOsAt = {};
+  /// True the first time a DM in this room asks for an OS notification within 6 s (alert + message arrive together).
+  bool _claimDmOsNotice(int roomId) {
+    final now = DateTime.now();
+    final last = _dmOsAt[roomId];
+    if (last != null && now.difference(last).inSeconds < 6) return false;
+    _dmOsAt[roomId] = now;
+    return true;
+  }
+
   void _announceDm(int fromId, String from, MigMessage msg) {
     if (!isAppForeground || fromId <= 0) return;
     _dmNoticeController.add(DmNotice(fromId, from, msg.imageUrl.isNotEmpty && msg.content.isEmpty ? 'Photo' : msg.content));
@@ -1419,13 +1429,15 @@ class AppState extends ChangeNotifier {
         unreadAlerts = alerts.where((x) => !x.isRead).length;
         notifyListeners();
 
-        // Trigger real Android/iOS OS notification respecting user preferences
-        if (_shouldDeliverOsNotification(a.type)) {
-          NotificationService.instance.showForAlert(a);
-        }
-        // Trigger sleek clickable in-app notification banner when in foreground
+        // One notification per alert: a banner while the app is open, an OS notification only while it is not.
         if (isAppForeground) {
-          _liveAlertController.add(a);
+          // DMs already raise their own banner via dm:incoming.
+          if (a.type != 'dm') _liveAlertController.add(a);
+        } else if (_shouldDeliverOsNotification(a.type)) {
+          final rid = (a.body['roomId'] as num?)?.toInt() ?? 0;
+          if (a.type != 'dm' || _claimDmOsNotice(rid)) {
+            NotificationService.instance.showForAlert(a);
+          }
         }
 
         // Keep dependent UI state fresh automatically
@@ -1630,12 +1642,15 @@ class AppState extends ChangeNotifier {
             // Notify on incoming DMs when user is in another tab/room or app is backgrounded
             if (sess.room.isDm && !msg.isSystem && msg.userId != me?.id && notViewing) {
               final senderName = (msg.author?.username.isNotEmpty == true) ? msg.author!.username : sess.room.name;
-              NotificationService.instance.showDirectMessage(
-                roomId: msg.roomId,
-                senderId: msg.userId ?? sess.room.peerId ?? 0,
-                senderName: senderName,
-                text: stickerText(msg.content),
-              );
+              // Open app -> banner only (below); background -> a single OS notification.
+              if (!isAppForeground && _claimDmOsNotice(msg.roomId)) {
+                NotificationService.instance.showDirectMessage(
+                  roomId: msg.roomId,
+                  senderId: msg.userId ?? sess.room.peerId ?? 0,
+                  senderName: senderName,
+                  text: stickerText(msg.content),
+                );
+              }
               if (activeChatRoomId != msg.roomId) {
                 _announceDm(msg.userId ?? sess.room.peerId ?? 0, senderName, msg);
               }
