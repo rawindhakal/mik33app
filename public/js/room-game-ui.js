@@ -299,12 +299,30 @@ export function createGamePanelController(view, sendRawCmd) {
           <div class="mx-launch-bids">
             ${LAUNCH_BIDS.map((v) => `<button type="button" class="rb-chip ${v === uiState.launchBid ? 'active' : ''}" data-lbid="${v}">${v >= 1000 ? '1k' : v}</button>`).join('')}
           </div>
+          <div class="mx-launch-custom">
+            <input type="number" inputmode="numeric" min="1" step="1" placeholder="Custom bid" data-lcustom value="${LAUNCH_BIDS.includes(uiState.launchBid) ? '' : uiState.launchBid}"/>
+          </div>
           <button type="button" class="rb-place-btn ready" data-launch>Start ${esc(kind.name)} · bid ${uiState.launchBid}</button>
         </div>
       </div>`;
     $$('[data-lbid]', host).forEach((b) => (b.onclick = () => { uiState.launchBid = Number(b.dataset.lbid); renderLauncher(); }));
     const go = $('[data-launch]', host);
-    if (go) go.onclick = () => sendCmd(`!start ${uiState.launchBid}`);
+    const custom = $('[data-lcustom]', host);
+    if (custom) {
+      // Typing a custom bid un-selects the chips and updates the button label without redrawing (keeps focus).
+      custom.oninput = () => {
+        const v = Math.floor(Number(custom.value));
+        if (v > 0) {
+          uiState.launchBid = v;
+          $$('[data-lbid]', host).forEach((b) => b.classList.toggle('active', Number(b.dataset.lbid) === v));
+          if (go) go.textContent = `Start ${kind.name} · bid ${v}`;
+        }
+      };
+    }
+    if (go) go.onclick = () => {
+      const typed = custom ? Math.floor(Number(custom.value)) : 0;
+      sendCmd(`!start ${typed > 0 ? typed : uiState.launchBid}`);
+    };
   }
 
   function setGame(game) {

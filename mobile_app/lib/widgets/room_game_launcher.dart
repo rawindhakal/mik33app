@@ -29,6 +29,13 @@ class RoomGameLauncher extends StatefulWidget {
 class _RoomGameLauncherState extends State<RoomGameLauncher> {
   static const _bids = [10, 50, 100, 500, 1000];
   int _bid = 50;
+  final _custom = TextEditingController();
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
 
   String _label(int v) => v >= 1000 ? '${v ~/ 1000}k' : '$v';
 
@@ -62,7 +69,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
             children: [
               for (final v in _bids)
                 GestureDetector(
-                  onTap: () => setState(() => _bid = v),
+                  onTap: () => setState(() { _bid = v; _custom.clear(); }),
                   child: Container(
                     width: 58,
                     height: 38,
@@ -77,6 +84,27 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 10),
+          // A bid of your own: typing it picks it, tapping a chip clears it.
+          TextField(
+            controller: _custom,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800),
+            decoration: InputDecoration(
+              hintText: 'Custom bid',
+              isDense: true,
+              filled: true,
+              fillColor: pal.raised,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: pal.border)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: pal.border)),
+            ),
+            onChanged: (t) {
+              final v = int.tryParse(t.trim()) ?? 0;
+              if (v > 0) setState(() => _bid = v);
+            },
           ),
           const SizedBox(height: 12),
           FilledButton(
