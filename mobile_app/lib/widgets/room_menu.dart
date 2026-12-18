@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../screens/community_screens.dart';
+import 'chat_extras.dart';
 import 'user_profile_sheet.dart';
 
 /// Chat backgrounds you can pick in Chat appearance: key -> (label, colour, dark?).
@@ -145,6 +146,15 @@ Future<void> showRoomMenu(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _Card([
+                  _Row(
+                    icon: Icons.auto_awesome_rounded,
+                    title: 'Chat tools',
+                    sub: 'Theme, disappearing messages, entry effect',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showChatTools(context, app, room.id);
+                    },
+                  ),
                   _Row(
                     icon: Icons.info_outline_rounded,
                     title: 'Room info',
@@ -737,6 +747,15 @@ Future<void> _showDmMenu(BuildContext context, AppState app, OpenChatSession ses
                   child: Text('✉️ @$peer', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 ),
                 _Card([
+                  _Row(
+                    icon: Icons.auto_awesome_rounded,
+                    title: 'Chat tools',
+                    sub: 'Theme, disappearing messages, entry effect',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showChatTools(context, app, room.id);
+                    },
+                  ),
                   _Row(
                     icon: Icons.person_outline_rounded,
                     title: 'View profile',

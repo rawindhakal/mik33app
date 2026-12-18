@@ -1087,13 +1087,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
-                  _circleHeaderBtn(
-                    icon: 'sparkle',
-                    pal: pal,
-                    tooltip: 'Chat tools',
-                    onTap: () => showChatTools(context, widget.app, room.id),
-                  ),
-                  const SizedBox(width: 3),
                   if (!room.isDm) ...[
                     // The All / Results switch only matters while a game is running here.
                     if (s.gameState != null) ...[
@@ -1928,7 +1921,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (a != null && !isSelf && !isBot && widget.session.room.isDm) ...[
+            if (a != null && !isBot && widget.session.room.isDm) ...[
               MigAvatar(avatar: a.avatar, name: a.username, size: 26),
               const SizedBox(width: 6),
             ],
