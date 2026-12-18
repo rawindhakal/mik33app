@@ -30,7 +30,8 @@ const activeGame = new Map(); // roomId -> 'lowcard' | 'dice' | 'teenpatti' | 'c
 // --- Keep-alive: a game started in a room keeps running (new round after each one) until the
 // room owner, a room admin or staff stops it. The game bot runs the rounds by itself; it is not a
 // participant. Persisted so a server restart carries on.
-const AUTO_TYPES = new Set(['lowcard', 'dice', 'cricket', 'teenpatti']);
+// Teen Patti is not kept alive: a player starts every pot (bid chips + Start, or !start <bid>).
+const AUTO_TYPES = new Set(['lowcard', 'dice', 'cricket']);
 const AUTO_GAP_MS = 5000;
 const autoRuns = new Map(); // roomId -> { type, bet, idle }
 const autoTimers = new Map();
