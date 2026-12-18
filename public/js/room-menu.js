@@ -2,6 +2,8 @@
 import { $, $$, el, esc, toast, modal } from './ui.js';
 import { api } from './api.js';
 import { State } from './app.js';
+import { viewUser } from './views/usermodal.js';
+import { openTransferModal } from './views/transfer.js';
 
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -132,7 +134,8 @@ function pickUser(view, title) {
 }
 
 // ── main menu
-export async function openRoomMenu(view, { send, onParticipants, onExit }) {
+export async function openRoomMenu(view, { send, onParticipants, onExit, onGift }) {
+  if (view.room.isDm) return openDmMenu(view, { onExit, onGift });
   const room = view.room;
   let info = { fav: false, canModerate: false };
   try { info = await api.get(`/rooms/${room.id}/info`); } catch { /* menu still opens */ }
@@ -256,26 +259,73 @@ function appearance(view) {
     </div>
     <div class="rm-lab">BACKGROUND</div><p class="rm-note">The message bar adapts to match your background.</p>
     <div class="rm-bgs">${Object.entries(BACKGROUNDS).map(([k, [n, c]]) => `<button class="rm-bg-sw ${prefs.bg === k ? 'on' : ''}" data-bg="${k}"><i style="background:${c}"></i><small>${n}</small></button>`).join('')}</div>
-    <div class="rm-lab">ROOM OPTIONS</div>
+    ${view.room.isDm ? '' : `    <div class="rm-lab">ROOM OPTIONS</div>
     <b class="rm-opt">Game display</b>
-    <div class="rm-seg"><button class="${prefs.game === 'full' ? 'on' : ''}" data-gd="full">Full panel</button><button class="${prefs.game === 'text' ? 'on' : ''}" data-gd="text">Text only</button></div>
+    <div class="rm-seg"><button class="\${prefs.game === 'full' ? 'on' : ''}" data-gd="full">Full panel</button><button class="\${prefs.game === 'text' ? 'on' : ''}" data-gd="text">Text only</button></div>
     <p class="rm-note">Keep the interactive game interface above the message box.</p>
-    <div class="rm-tog"><span><b class="rm-opt">Hide game messages</b><small class="rm-note">Game-bot lines leave the chat — the game panel still shows everything. Applies to every game.</small></span><button class="rm-sw ${prefs.hideGame ? 'on' : ''}" data-hg><i></i></button></div>
+    <div class="rm-tog"><span><b class="rm-opt">Hide game messages</b><small class="rm-note">Game-bot lines leave the chat — the game panel still shows everything. Applies to every game.</small></span><button class="rm-sw \${prefs.hideGame ? 'on' : ''}" data-hg><i></i></button></div>
     <b class="rm-opt">Game feedback</b><p class="rm-note">Your-turn ding, card snap, win fanfare and vibration.</p>
-    <div class="rm-seg three">${[['sound', 'Sound'], ['vibrate', 'Vibrate'], ['off', 'Off']].map(([k, t]) => `<button class="${prefs.feedback === k ? 'on' : ''}" data-fb="${k}">${t}</button>`).join('')}</div>`;
+    <div class="rm-seg three">\${[['sound', 'Sound'], ['vibrate', 'Vibrate'], ['off', 'Off']].map(([k, t]) => \`<button class="\${prefs.feedback === k ? 'on' : ''}" data-fb="\${k}">\${t}</button>\`).join('')}</div>`}`;
   sheet(`<div class="rm-pad" data-ap>${draw()}</div>`, (bg) => {
     const host = $('[data-ap]', bg);
     const bind = () => {
       $$('[data-st]', host).forEach((b) => (b.onclick = () => { set('mig33_chat_style', b.dataset.st); applyAll(); host.innerHTML = draw(); bind(); }));
       $$('[data-bg]', host).forEach((b) => (b.onclick = () => { set('mig33_chat_bg', b.dataset.bg); applyAll(); host.innerHTML = draw(); bind(); }));
       $$('[data-gd]', host).forEach((b) => (b.onclick = () => { set('mig33_chat_game', b.dataset.gd); applyAll(); host.innerHTML = draw(); bind(); }));
-      $('[data-hg]', host).onclick = () => { set('mig33_ga_chat_msgs', prefs.hideGame ? '1' : '0'); view.refreshGamePrefs?.(); host.innerHTML = draw(); bind(); };
+      const hg = $('[data-hg]', host); if (hg) hg.onclick = () => { set('mig33_ga_chat_msgs', prefs.hideGame ? '1' : '0'); view.refreshGamePrefs?.(); host.innerHTML = draw(); bind(); };
       $$('[data-fb]', host).forEach((b) => (b.onclick = () => {
         const k = b.dataset.fb;
         set('mig33_ga_sounds', k === 'sound' ? '1' : '0'); set('mig33_vibrate', k === 'off' ? '0' : '1');
         host.innerHTML = draw(); bind();
       }));
     };
+    bind();
+  });
+}
+
+// ── Direct-message menu (⋮ inside a private chat): person-focused, no room tools.
+async function openDmMenu(view, { onExit, onGift }) {
+  const room = view.room;
+  const peerId = room.peerId;
+  const peer = String(room.name || room.title || '').replace(/^@/, '');
+  let prof = {};
+  try { if (peerId) prof = await api.get(`/users/${peerId}`); } catch { /* menu still opens */ }
+  let blocked = !!prof.isBlocked;
+  const isFriend = prof.friendship?.status === 'accepted' || prof.isFriend;
+  const draw = () => `
+    <div class="rm-pad"><h3>✉️ @${esc(peer)}</h3><p class="muted">${esc(prof.user?.statusMessage || prof.user?.bio || 'Private chat')}</p></div>
+    <div class="rm-card">
+      ${row('👤', 'View profile', 'Level, badges and details', 'data-a="profile"')}
+      ${row('🎁', 'Send a gift', 'They also get a credit bonus', 'data-a="gift"')}
+      ${row('💳', 'Send migCredit', '', 'data-a="credit"')}
+    </div>
+    <div class="rm-card">
+      ${row('🎨', 'Chat appearance', 'Chat style and background', 'data-a="look"')}
+      ${row('🌐', `Auto-translate: ${prefs.auto ? 'On' : 'Off'}`, 'Messages in other languages show in yours', 'data-a="auto"', sw(prefs.auto))}
+      ${row('🔤', `Translate to: ${esc(langLabel())}`, '', 'data-a="lang"')}
+    </div>
+    <div class="rm-card">
+      ${row(blocked ? '✅' : '⛔', blocked ? `Unblock @${esc(peer)}` : `Block @${esc(peer)}`, blocked ? 'They can message you again' : "They won't be able to message you", 'data-a="block"', '', blocked ? '' : 'danger')}
+      ${row('✕', 'Close chat', 'Your messages stay saved', 'data-a="exit"')}
+    </div>`;
+  return sheet(`<div data-body>${draw()}</div>`, (bg, close) => {
+    const body = $('[data-body]', bg);
+    const rerender = () => { body.innerHTML = draw(); bind(); };
+    const bind = () => $$('[data-a]', body).forEach((b) => (b.onclick = async () => {
+      const a = b.dataset.a;
+      if (a === 'profile') { close(); if (peerId) viewUser(peerId); }
+      else if (a === 'gift') { close(); onGift?.(); }
+      else if (a === 'credit') { close(); openTransferModal(peer); }
+      else if (a === 'look') { close(); appearance(view); }
+      else if (a === 'auto') { set('mig33_chat_auto', prefs.auto ? '0' : '1'); rerender(); if (prefs.auto) autoTranslateExisting(view); }
+      else if (a === 'lang') { close(); languagePicker(view); }
+      else if (a === 'block') {
+        try {
+          if (blocked) await api.del(`/community/blocks/${peerId}`); else await api.post('/community/blocks', { userId: peerId });
+          blocked = !blocked; toast(blocked ? `Blocked @${peer}` : `Unblocked @${peer}`, 'ok'); rerender();
+        } catch (e) { toast(e.message, 'err'); }
+      } else if (a === 'exit') { close(); onExit?.(); }
+    }));
     bind();
   });
 }

@@ -457,6 +457,7 @@ export function mountRoomView(root, room) {
     send: (text) => sendRaw(room.id, text),
     onParticipants: () => $('[data-parts-toggle]', root)?.click(),
     onExit: () => Tabs.close('room:' + room.id),
+    onGift: () => openGiftModal(view),
   }));
   const giftBtn = $('[data-gift-btn]', root);
   if (giftBtn) giftBtn.onclick = () => openGiftModal(view);

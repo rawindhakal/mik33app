@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../screens/community_screens.dart';
+import 'user_profile_sheet.dart';
 
 /// Chat backgrounds you can pick in Chat appearance: key -> (label, colour, dark?).
 const Map<String, (String, Color, bool)> chatBackgrounds = {
@@ -127,8 +129,10 @@ Future<void> showRoomMenu(
   required VoidCallback onParticipants,
   required VoidCallback onExit,
   required bool canModerate,
+  VoidCallback? onGift,
 }) async {
   final room = session.room;
+  if (room.isDm) return _showDmMenu(context, app, session, onExit: onExit, onGift: onGift);
   await _sheet<void>(
     context,
     (ctx) => ListenableBuilder(
@@ -664,6 +668,128 @@ Future<void> showChatAppearance(BuildContext context, AppState app) async {
           ),
         );
       },
+    ),
+  );
+}
+
+
+// ───────────────────────────── Direct-message menu ─────────────────────────────
+
+/// The ⋮ menu of a private chat: the person, gifts and credit, appearance, translation, block, close.
+Future<void> _showDmMenu(BuildContext context, AppState app, OpenChatSession session, {required VoidCallback onExit, VoidCallback? onGift}) async {
+  final room = session.room;
+  final peerId = room.peerId;
+  final peer = room.name.replaceFirst('@', '');
+  var blocked = false;
+  try {
+    if (peerId != null) {
+      final r = await app.api.get('/users/$peerId');
+      blocked = r['isBlocked'] == true;
+    }
+  } catch (_) {}
+  if (!context.mounted) return;
+  await _sheet<void>(
+    context,
+    (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => ListenableBuilder(
+        listenable: app,
+        builder: (ctx, _) => SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Text('✉️ @$peer', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                ),
+                _Card([
+                  _Row(
+                    icon: Icons.person_outline_rounded,
+                    title: 'View profile',
+                    sub: 'Level, badges and details',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      if (peerId != null) showUserProfileSheet(context, app, peerId);
+                    },
+                  ),
+                  _Row(
+                    icon: Icons.card_giftcard_rounded,
+                    title: 'Send a gift',
+                    sub: 'They also get a credit bonus',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onGift?.call();
+                    },
+                  ),
+                  _Row(
+                    icon: Icons.payments_outlined,
+                    title: 'Send migCredit',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => TransferCreditsScreen(app: app, prefillUsername: peer)));
+                    },
+                  ),
+                ]),
+                _Card([
+                  _Row(
+                    icon: Icons.palette_outlined,
+                    title: 'Chat appearance',
+                    sub: 'Chat style and background',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showChatAppearance(context, app);
+                    },
+                  ),
+                  _Row(
+                    icon: Icons.translate_rounded,
+                    title: 'Auto-translate: ${app.autoTranslate ? 'On' : 'Off'}',
+                    sub: 'Messages in other languages show in yours',
+                    trailing: _switch(app.autoTranslate, (v) => app.setChatPref('auto', v)),
+                    onTap: () => app.setChatPref('auto', !app.autoTranslate),
+                  ),
+                  _Row(
+                    icon: Icons.notes_rounded,
+                    title: 'Translate to: ${langName(app)}',
+                    onTap: () => _pickLanguage(context, app),
+                  ),
+                ]),
+                _Card([
+                  _Row(
+                    icon: blocked ? Icons.lock_open_rounded : Icons.block_rounded,
+                    title: blocked ? 'Unblock @$peer' : 'Block @$peer',
+                    sub: blocked ? 'They can message you again' : "They won't be able to message you",
+                    color: blocked ? null : const Color(0xFFE5484D),
+                    onTap: () async {
+                      if (peerId == null) return;
+                      try {
+                        if (blocked) {
+                          await app.api.delete('/community/blocks/$peerId');
+                        } else {
+                          await app.api.post('/community/blocks', {'userId': peerId});
+                        }
+                        blocked = !blocked;
+                        app.showToast(blocked ? 'Blocked @$peer' : 'Unblocked @$peer');
+                        setS(() {});
+                      } catch (e) {
+                        app.showToast(e.toString(), isError: true);
+                      }
+                    },
+                  ),
+                  _Row(
+                    icon: Icons.close_rounded,
+                    title: 'Close chat',
+                    sub: 'Your messages stay saved',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onExit();
+                    },
+                  ),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

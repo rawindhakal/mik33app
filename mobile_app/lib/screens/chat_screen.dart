@@ -1098,6 +1098,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         onParticipants: _showParticipantsSheet,
                         onExit: () => widget.app.closeRoom(room.id),
                         canModerate: _canModerateRoom(),
+                        onGift: _showGiftPicker,
                       ),
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
