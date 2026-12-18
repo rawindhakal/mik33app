@@ -11,6 +11,7 @@ import { icon } from '../icons.js';
 import { createGamePanelController } from '../room-game-ui.js';
 import { pickPhoto, isPhotoUrl } from '../photo.js';
 import { dmBanner } from '../banner.js';
+import { openRoomMenu, applyChatPrefs, autoTranslateNode } from '../room-menu.js';
 import { loadChatTheme, openChatTools, translateInto, playEntryFx, playGiftFx } from '../chat-extras.js';
 
 
@@ -263,6 +264,7 @@ export function mountRoomView(root, room) {
                 <button class="mx-ic-btn" data-tools-btn title="Chat tools" aria-label="Chat tools">🎨</button>
                 <button class="mx-ic-btn" data-gift-btn title="Send a gift" aria-label="Send a gift">${icon('gift', 19)}</button>
                 ${dm ? '' : `<button class="mx-ic-btn members-toggle" data-parts-toggle title="People in room">${icon('friends', 19)}</button>`}
+                <button class="mx-ic-btn" data-menu-btn title="Room menu" aria-label="Room menu">⋮</button>
                 <div class="flex" data-actions></div>
               </div>
             </div>
@@ -449,6 +451,13 @@ export function mountRoomView(root, room) {
   // Gifts live in the room header, out of the message box.
   loadChatTheme();
   $('[data-tools-btn]', root)?.addEventListener('click', () => openChatTools(view));
+  applyChatPrefs(root);
+  view.refreshGamePrefs = applyGameFilterAllViews;
+  $('[data-menu-btn]', root)?.addEventListener('click', () => openRoomMenu(view, {
+    send: (text) => sendRaw(room.id, text),
+    onParticipants: () => $('[data-parts-toggle]', root)?.click(),
+    onExit: () => Tabs.close('room:' + room.id),
+  }));
   const giftBtn = $('[data-gift-btn]', root);
   if (giftBtn) giftBtn.onclick = () => openGiftModal(view);
   $('[data-photo-btn]', root).onclick = async () => {
@@ -1128,7 +1137,9 @@ function appendMessage(view, m, isReplay = false) {
   bumpSyncCursors(view, m);
   if ($(`.msg[data-id="${m.id}"]`, box)) return;
   const isMine = m.userId === State.me.id;
-  box.appendChild(messageNode(m));
+  const mNode = messageNode(m);
+  box.appendChild(mNode);
+  if (!isReplay) autoTranslateNode(mNode, m);
   // Keep the DOM light for multi-hour sessions: drop the oldest lines once we are well past the cap.
   if (view.pinnedToBottom && box.children.length > 450) {
     for (let i = 0; i < 50 && box.firstElementChild; i++) { const f = box.firstElementChild; if (f.classList.contains('mx-room-welcome')) { if (!f.nextElementSibling) break; f.nextElementSibling.remove(); } else f.remove(); }
