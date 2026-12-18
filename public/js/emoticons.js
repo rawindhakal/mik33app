@@ -16,12 +16,6 @@ if (window.visualViewport) {
 
 loadEmojiManifest();
 
-export const UNICODE_EMOJIS = [
-  '😀','😁','😂','🤣','😊','😇','🥰','😍','😘','😜','🤪','😎','🥳','🤩','🤔','🤭',
-  '🤫','😴','🤤','🤒','🤢','🤮','😵','🤯','😡','🤬','😢','😭','😱','😳','🥺','😈',
-  '👻','💀','🤖','👾','❤️','💔','💘','🔥','⭐','✨','🎉','🏆','👑','💎','🌹','👍',
-];
-
 // Pack definitions: code -> { label, icon, items: [{ code, glyph, pill?, color?, label }] }
 export const EMOTE_PACKS_DATA = {
   classic: {
@@ -199,6 +193,10 @@ export const EMOTE_PACKS_DATA = {
   },
 };
 
+// The phone keyboard already has every plain emoji / face, so the picker only offers what it does not:
+// the text badges (pills) of the free packs, plus everything inside the paid packs.
+const packItems = (p) => (p.store ? p.items : p.items.filter((it) => it.pill));
+
 // Build lookup map of (shortcode) -> item
 const CODE_MAP = new Map();
 for (const pack of Object.values(EMOTE_PACKS_DATA)) {
@@ -241,7 +239,7 @@ let lastEmojiPack = EMOJI_PACKS[0][0];
 export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = null, onBackspace = null) {
   if (document.querySelector('.emote-pop')) { document.querySelector('.emote-pop').remove(); anchor.closest?.('.room-view')?.classList.remove('emote-open'); return; }
   const ownedSet = new Set(ownedPacks);
-  let activeTab = lastTab === 'stickers' && !onSticker ? 'cp:cl' : lastTab;
+  let activeTab = (lastTab === 'stickers' && !onSticker) || lastTab === 'unicode' || lastTab === 'classic' || lastTab === 'extra' ? 'cp:cl' : lastTab;
   let stickerPacks = null;
   let stickerPack = null;
 
@@ -257,8 +255,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
   const tabs = [
     ...CLASSIC_PACKS.map(([id, name, keys]) => ({ id: `cp:${id}`, icon: `<img class="mx-emoji" src="${classicUrl(`${id}_${keys[Math.min(8, keys.length - 1)]}`)}" alt=""/>`, label: name })),
     { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mig33' },
-    { id: 'unicode', icon: '😀', label: 'Emoji' },
-    ...Object.entries(EMOTE_PACKS_DATA).map(([id, p]) => ({
+    ...Object.entries(EMOTE_PACKS_DATA).filter(([, p]) => packItems(p).length).map(([id, p]) => ({
       id, icon: p.icon, label: p.label, locked: p.store && !ownedSet.has(p.store),
     })),
     ...(onSticker ? [{ id: 'stickers', icon: '🎭', label: 'Stickers' }] : []),
@@ -283,15 +280,13 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
       paintClassic(gHost, activeTab.slice(3));
     } else if (activeTab === 'mini') {
       paintEmojis(gHost);
-    } else if (activeTab === 'unicode') {
-      gHost.innerHTML = UNICODE_EMOJIS.map((em) => `<button class="emote-cell" data-ins="${em}">${em}</button>`).join('');
     } else {
       const pack = EMOTE_PACKS_DATA[activeTab];
       const locked = pack.store && !ownedSet.has(pack.store);
       if (locked) {
         gHost.innerHTML = `<div class="muted" style="grid-column:1/-1;text-align:center;padding:24px">🔒 Unlock the <b>${esc(pack.label)}</b> pack in the <b>Store → Emotes</b> tab!</div>`;
       } else {
-        gHost.innerHTML = pack.items.map((it) => `
+        gHost.innerHTML = packItems(pack).map((it) => `
           <button class="emote-cell ${it.pill ? 'is-pill' : ''}" data-ins="${esc(it.code)}" title="${esc(it.label)} ${esc(it.code)}">
             ${it.pill ? `<span class="em-pill" style="background:${it.color}">${esc(it.pill)}</span>` : it.glyph}
           </button>`).join('');
