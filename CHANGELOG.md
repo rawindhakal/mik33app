@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.48 (build 48) — 2026-12-18
+
+Photo editor (crop, rotate, tick), local photo preview with round upload progress, Instagram-style photo carousel, 20k-character posts, recent-first Chats list, video sharing removed
+
 ## v1.0.0-beta.47 (build 47) — 2026-12-18
 
 Official rooms only (managed by mig33), game BOT labels, gift receiver bonus, DM chat menu, tap-to-close keyboard/emoji, appoint moderators outside the room, mods in room info, invite and earn, new profile page

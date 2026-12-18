@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.47",
-  "buildNumber": 47,
+  "version": "1.0.0-beta.48",
+  "buildNumber": 48,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-18T09:32:33.029Z",
-  "notes": "Official rooms only (managed by mig33), game BOT labels, gift receiver bonus, DM chat menu, tap-to-close keyboard/emoji, appoint moderators outside the room, mods in room info, invite and earn, new profile page",
-  "apkFilename": "mig33-v1.0.0-beta.47.apk",
-  "apkSize": 72244092,
-  "apkSha256": "f037a7710b44d90a4ac25c180933ac3d19004495e5048b6384373d5d5068856f"
+  "releasedAt": "2026-12-18T10:19:50.462Z",
+  "notes": "Photo editor (crop, rotate, tick), local photo preview with round upload progress, Instagram-style photo carousel, 20k-character posts, recent-first Chats list, video sharing removed",
+  "apkFilename": "mig33-v1.0.0-beta.48.apk",
+  "apkSize": 72719756,
+  "apkSha256": "df950d2657d510d91f235e0deef48d06eca9d3c7dfd4b9a27dcd06b1322f8c21"
 }
