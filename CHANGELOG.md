@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.45 (build 45) — 2026-12-18
+
+Chatroom menu (room info, favourites, moderation, chat appearance), All emoji tab with Pop & Night packs, 30-min kick cooldown and per-user silence, login theme picker, push notifications, new app id com.mig33app.app
+
 ## v1.0.0-beta.44 (build 44) — 2026-12-17
 
 Game Lounge Neon Arcade redesign: animated games and a new duel arena. Daily Rewards page, login Lucky Spin popup, buy-only Store, bigger level mascot. Compulsory email verification with a branded email, 70% classic emoji, server-driven emoji packs, emoji backspace key.

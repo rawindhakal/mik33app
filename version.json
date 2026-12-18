@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.44",
-  "buildNumber": 44,
+  "version": "1.0.0-beta.45",
+  "buildNumber": 45,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-17T19:09:42.750Z",
-  "notes": "Game Lounge Neon Arcade redesign: animated games and a new duel arena. Daily Rewards page, login Lucky Spin popup, buy-only Store, bigger level mascot. Compulsory email verification with a branded email, 70% classic emoji, server-driven emoji packs, emoji backspace key.",
-  "apkFilename": "mig33-v1.0.0-beta.44.apk",
-  "apkSize": 67232929,
-  "apkSha256": "9429c58563131f6119c758fd9b38e94d3b450481e60c89a1eeed8781e8f052ee"
+  "releasedAt": "2026-12-18T06:07:08.554Z",
+  "notes": "Chatroom menu (room info, favourites, moderation, chat appearance), All emoji tab with Pop & Night packs, 30-min kick cooldown and per-user silence, login theme picker, push notifications, new app id com.mig33app.app",
+  "apkFilename": "mig33-v1.0.0-beta.45.apk",
+  "apkSize": 72227416,
+  "apkSha256": "dbed4a84f7c4ddcdf283854ac443265975a3d2f572d460a98b6aadcdd863f674"
 }
