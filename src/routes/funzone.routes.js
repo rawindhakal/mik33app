@@ -248,6 +248,8 @@ function resolveSoloBj(userId, s, res) {
 const CANDY_MIN = 10;
 const CANDY_MAX = 5000;
 const candyLast = new Map();
+const candyPity = new Map();             // user id -> paid base spins since the last scatter bonus
+const CANDY_PITY_EVERY = 20;
 funzoneRouter.post('/candyrush', authRequired, (req, res) => {
   const bet = Math.floor(Number(req.body?.bet) || 0);
   if (bet < CANDY_MIN || bet > CANDY_MAX) return res.status(400).json({ error: `Bet must be between ${CANDY_MIN} and ${CANDY_MAX} migCredit` });
@@ -258,7 +260,11 @@ funzoneRouter.post('/candyrush', authRequired, (req, res) => {
   if (now - (candyLast.get(req.user.id) || 0) < 500) return res.status(429).json({ error: 'Slow down a little' });
   candyLast.set(req.user.id, now);
   if (candyLast.size > 5000) for (const [k, t] of candyLast) if (now - t > 60000) candyLast.delete(k);
-  const round = playRound(undefined, true, buy);
+  let pity = candyPity.get(req.user.id) || 0;
+  const force = !buy && pity + 1 >= CANDY_PITY_EVERY;       // every 20th spin lands the scatters
+  const round = playRound(undefined, true, buy, force);
+  if (!buy) candyPity.set(req.user.id, round.triggered ? 0 : pity + 1);
+  if (candyPity.size > 5000) candyPity.clear();
   const payout = Math.floor(bet * round.totalX);
   addCredit(req.user.id, payout - cost, `funzone:candyrush ${buy ? `bonus buy ${BUY_SPINS} spins ` : ''}${(round.totalX).toFixed(2)}x${round.triggered ? ' free spins' : ''}`);
   recordGameStat(req.user.id, 'candyrush', payout >= cost, payout);

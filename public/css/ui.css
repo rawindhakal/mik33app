@@ -1327,3 +1327,21 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .cr-winpop.mega .cr-wp-card { background: linear-gradient(160deg, #f59e0b, #dc2626 55%, #7e22ce); } .cr-winpop.epic .cr-wp-card { background: linear-gradient(160deg, #22d3ee, #7c3aed 50%, #db2777); box-shadow: 0 0 0 6px #fde047, 0 0 60px #fde047, 0 24px 60px rgba(0,0,0,.6); }
 @keyframes crThrob { to { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .cr-flash, .cr-rays, .cr.cr-shake, .cr-wp-rays, .cr-wp-card > i { animation: none !important; } }
+
+/* Candy Rush: multiplier hits show "base ×N = total"; layout fits one screen without scrolling */
+.cr-pop.mult { font-size: 17px; white-space: nowrap; background: linear-gradient(180deg, #fbbf24, #ea580c); color: #3b0764; border-color: #fff; box-shadow: 0 0 18px #fde047; animation-duration: 1.5s; }
+.cr { display: flex; flex-direction: column; padding: 6px 8px 8px; max-width: min(460px, 100%); }
+.cr-logo { margin: 0 0 4px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cr-logo span { display: inline; font-size: 16px; letter-spacing: 2px; }
+.cr-logo b { font-size: 22px; padding: 0 10px; border-radius: 10px; }
+.cr-frame { align-self: center; width: min(100%, max(240px, calc(100dvh - 330px))); padding: 5px; }
+.cr-fs { margin: 0 2px 5px; padding: 5px 12px; font-size: 12px; }
+.cr-win { margin: 6px auto 0; padding: 0 18px 2px; min-width: 150px; } .cr-win b { font-size: 22px; }
+.cr-msg { margin: 4px 4px 0; min-height: 16px; font-size: 12px; }
+.cr-ctl { margin-top: 5px; }
+.cr-spin { width: 70px; height: 70px; font-size: 15px; }
+.cr-mini { padding: 4px 8px; font-size: 11px; }
+.cr-side { gap: 3px; }
+.cr-bet button { width: 28px; height: 28px; }
+.cr-buy { margin-top: 5px; }
+@media (max-width: 380px) { .cr-spin { width: 64px; height: 64px; } }

@@ -8,7 +8,7 @@ const N = 7;
 const fmt = (n) => Number(n || 0).toLocaleString();
 const BETS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 const SCATTER = 7;
-let BUY_X = 235;
+let BUY_X = 36;
 
 const GRAD = {
   0: ['#bbf7d0', '#16a34a'], 1: ['#fed7aa', '#ea580c'], 2: ['#fbcfe8', '#db2777'], 3: ['#f5d0fe', '#a21caf'],
@@ -84,7 +84,7 @@ export function mountCandyRush(root) {
     <button type="button" class="cr-buy" data-buy><span>BUY 10 FREE SPINS · ALL ×2</span><b data-buycost></b></button></div>`;
   const board = $('[data-board]', root);
   $$('.cr-cell', root).forEach((c) => cells.push(c));
-  const wait = (ms) => new Promise((r) => setTimeout(r, dead ? 0 : turbo ? ms * 0.35 : ms * 1.55));
+  const wait = (ms) => new Promise((r) => setTimeout(r, dead ? 0 : turbo ? ms * 0.35 : ms * 2.0));
   const bet = () => BETS[betIdx];
   const setWin = (v) => { $('[data-win]', root).textContent = fmt(Math.floor(v)); };
   const say = (t, bad = false) => { const m = $('[data-msg]', root); m.textContent = t; m.className = `cr-msg${bad ? ' bad' : ''}`; };
@@ -111,9 +111,9 @@ export function mountCandyRush(root) {
     }
     grid = g.map((r) => r.slice());
   }
-  function pop(cl, text) {
+  function pop(cl, text, big = false) {
     const mx = cl.cells.reduce((a, [, x]) => a + x, 0) / cl.cells.length; const my = cl.cells.reduce((a, [y]) => a + y, 0) / cl.cells.length;
-    const p = document.createElement('div'); p.className = 'cr-pop'; p.textContent = text;
+    const p = document.createElement('div'); p.className = `cr-pop${big ? ' mult' : ''}`; p.textContent = text;
     p.style.left = `${((mx + 0.5) / N) * 100}%`; p.style.top = `${((my + 0.5) / N) * 100}%`;
     $('[data-pops]', root).appendChild(p); setTimeout(() => p.remove(), turbo ? 500 : 1500);
     for (let i = 0; i < 7; i++) { const k = document.createElement('i'); k.className = 'cr-spark'; k.textContent = ['✦', '✧', '★'][i % 3]; k.style.left = p.style.left; k.style.top = p.style.top; k.style.setProperty('--dx', `${Math.cos(i * 0.9) * (30 + i * 6)}px`); k.style.setProperty('--dy', `${Math.sin(i * 0.9) * (30 + i * 6)}px`); $('[data-pops]', root).appendChild(k); setTimeout(() => k.remove(), 1000); }
@@ -178,7 +178,7 @@ export function mountCandyRush(root) {
         const hit = new Set();
         for (const cl of st.clusters) {
           cl.cells.forEach(([y, x]) => { cells[idx(y, x)].classList.add('win'); hit.add(idx(y, x)); });
-          pop(cl, `+${fmt(Math.max(1, Math.floor(cl.win * b)))}${cl.mult > 1 ? ` ×${cl.mult}` : ''}`);
+          pop(cl, cl.mult > 1 ? `${fmt(Math.max(1, Math.floor(cl.base * b)))} ×${cl.mult} = ${fmt(Math.max(1, Math.floor(cl.win * b)))}` : `+${fmt(Math.max(1, Math.floor(cl.win * b)))}`, cl.mult > 1);
         }
         const topMult = Math.max(...st.clusters.map((c) => c.mult));
         const biggest = Math.max(...st.clusters.map((c) => c.size));
