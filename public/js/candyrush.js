@@ -8,7 +8,7 @@ const N = 7;
 const fmt = (n) => Number(n || 0).toLocaleString();
 const BETS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 const SCATTER = 7;
-let BUY_X = 24;
+let BUY_X = 21;
 
 const GRAD = {
   0: ['#bbf7d0', '#16a34a'], 1: ['#fed7aa', '#ea580c'], 2: ['#fbcfe8', '#db2777'], 3: ['#f5d0fe', '#a21caf'],
@@ -75,13 +75,13 @@ export function mountCandyRush(root) {
     <div class="cr-fs hidden" data-fs><span data-fstext>FREE SPINS</span><em data-fstotal></em></div>
     <div class="cr-frame"><div class="cr-board" data-board>${Array.from({ length: N * N }, (_, i) => `<div class="cr-cell" data-i="${i}"><i class="cr-sp"></i><div class="cr-sym"></div></div>`).join('')}<div class="cr-pops" data-pops></div><div class="cr-banner hidden" data-banner></div></div></div>
     <div class="cr-win"><small>WIN</small><b data-win>0</b><i data-x></i></div>
-    <div class="cr-msg" data-msg>Match 4+ candies that touch. Winning spots grow multipliers!</div>
+    <div class="cr-msg" data-msg>Match 5+ candies that touch. Winning spots grow multipliers!</div>
     <div class="cr-ctl">
       <div class="cr-bet"><button type="button" data-bm aria-label="Lower bet">−</button><div><small>BET</small><b data-bet>${fmt(BETS[betIdx])}</b></div><button type="button" data-bp aria-label="Raise bet">+</button></div>
       <button type="button" class="cr-spin" data-spin><span>SPIN</span></button>
       <div class="cr-side"><button type="button" data-turbo class="cr-mini">⚡ Turbo</button><button type="button" data-auto class="cr-mini">⟳ Auto</button><button type="button" data-snd class="cr-mini"></button><button type="button" data-info class="cr-mini">ⓘ Rules</button></div>
     </div>
-    <button type="button" class="cr-buy" data-buy><span>BUY 10 FREE SPINS · ALL ×2</span><b data-buycost></b></button></div>`;
+    <button type="button" class="cr-buy" data-buy><span>BUY FREE SPINS</span><b data-buycost></b></button></div>`;
   const board = $('[data-board]', root);
   $$('.cr-cell', root).forEach((c) => cells.push(c));
   const wait = (ms) => new Promise((r) => setTimeout(r, dead ? 0 : turbo ? ms * 0.35 : ms * 2.0));
@@ -150,13 +150,13 @@ export function mountCandyRush(root) {
     const b = res.bet; let shown = 0;
     const fsBox = $('[data-fs]', root); let fsTotal = 0;
     const firstFree = res.spins.findIndex((x) => x.type === 'free');
-    if (res.buy) paintSpots(res.startSpots || Array.from({ length: N }, () => Array(N).fill(2)));
     for (let si = 0; si < res.spins.length && !dead; si++) {
       const sp = res.spins[si];
       if (sp.type === 'free' && si === firstFree) {
         sfx.bonus();
         await banner(`<h3>FREE SPINS!</h3><p>${res.freeSpinsAwarded} spins · multiplier spots stay</p>`, 2000);
         fsBox.classList.remove('hidden');
+        paintSpots(Array.from({ length: N }, () => Array(N).fill(0)));
       }
       if (sp.type === 'free') {
         $('[data-fstext]', root).textContent = sp.left === 0 ? 'LAST FREE SPIN' : `FREE SPINS LEFT: ${sp.left}`;
@@ -166,12 +166,6 @@ export function mountCandyRush(root) {
       paintGrid(sp.first, true);
       sfx.drop();
       await wait(620);
-      const sc = sp.scatters;
-      if (sc > 0) { sp.first.forEach((row, y) => row.forEach((s, x) => { if (s === SCATTER) cells[idx(y, x)].classList.add('scat'); })); }
-      if (sc >= 1) scatterFx(sc, sp.first);
-      if (sc >= 3) sfx.scatter();
-      if (sp.type === 'base' && sc >= 3) { await banner(`<h3>${sc} SCATTERS</h3><p>${res.freeSpinsAwarded} free spins!</p>`, 1500); }
-      else if (sp.type === 'free' && sp.retrigger) await banner(`<h3>${sc} SCATTERS</h3><p>+${sp.retrigger} free spins</p>`, 1300);
       let spinWin = 0; let stepNo = 0;
       for (const st of sp.steps) {
         if (dead) return;
@@ -196,6 +190,12 @@ export function mountCandyRush(root) {
         sfx.drop();
         await wait(520);
       }
+      const sc = sp.scatters;
+      if (sc > 0) { (sp.last || sp.first).forEach((row, y) => row.forEach((s, x) => { if (s === SCATTER) cells[idx(y, x)].classList.add('scat'); })); }
+      if (sc >= 1) scatterFx(sc, sp.last || sp.first);
+      if (sc >= 3) sfx.scatter();
+      if (sp.type === 'base' && sc >= 3) { await banner(`<h3>${sc} SCATTERS</h3><p>${res.freeSpinsAwarded} free spins!</p>`, 1500); }
+      else if (sp.type === 'free' && sp.retrigger) await banner(`<h3>${sc} SCATTERS</h3><p>+${sp.retrigger} free spins</p>`, 1300);
       if (sp.type === 'free') { fsTotal += sp.win; $('[data-fstotal]', root).textContent = `Bonus ${fmt(Math.floor(fsTotal * b))}`; }
     }
     fsBox.classList.add('hidden');
@@ -260,11 +260,11 @@ export function mountCandyRush(root) {
     if (busy) return;
     sfx.click();
     if (!buyArmed) {
-      buyArmed = setTimeout(() => { buyArmed = 0; $('[data-buy] span', root).textContent = 'BUY 10 FREE SPINS · ALL ×2'; }, 3500);
+      buyArmed = setTimeout(() => { buyArmed = 0; $('[data-buy] span', root).textContent = 'BUY FREE SPINS'; }, 3500);
       $('[data-buy] span', root).textContent = 'TAP AGAIN TO CONFIRM';
       return;
     }
-    clearTimeout(buyArmed); buyArmed = 0; $('[data-buy] span', root).textContent = 'BUY 10 FREE SPINS · ALL ×2';
+    clearTimeout(buyArmed); buyArmed = 0; $('[data-buy] span', root).textContent = 'BUY FREE SPINS';
     spin(true);
   };
   $('[data-snd]', root).onclick = () => { sfx.toggle(); syncBtns(); };
@@ -273,12 +273,12 @@ export function mountCandyRush(root) {
   $('[data-turbo]', root).onclick = () => { turbo = !turbo; syncBtns(); };
   $('[data-auto]', root).onclick = () => { if (auto > 0) auto = 0; else { auto = 10; if (!busy) spin(); } syncBtns(); };
   $('[data-info]', root).onclick = () => modal('Candy Rush rules', `<div class="cr-rules">
-    <p><b>Win:</b> land 4 or more of the same candy touching up, down, left or right. Winning candies pop and new ones tumble in until nothing wins.</p>
-    <p><b>Multiplier spots:</b> every winning cell marks a spot. Win on a marked spot again and it becomes ×2, then ×4, ×8 … up to ×128. Every multiplier spot a cluster covers is multiplied together (×2 and ×4 = ×8) and the win is multiplied by that.</p>
-    <p><b>Free spins:</b> 3 or more 🫙 scatters on the first drop start 8–20 free spins. Spots are kept for the whole bonus, and more scatters add spins.</p>
+    <p><b>Win:</b> land 5 or more of the same candy touching up, down, left or right. Winning candies pop and new ones tumble in until nothing wins.</p>
+    <p><b>Multiplier spots:</b> every winning cell marks a spot. The first win only marks a spot; win on it again and it becomes ×2, then ×4, ×8 … up to ×128. A cluster pays times the sum of the spots it covers (×2 and ×8 = ×10).</p>
+    <p><b>Free spins:</b> 3 or more 🫙 scatters on the grid when the spin finishes start 10–30 free spins. Spots are kept for the whole bonus, and more scatters add spins.</p>
     <p><b>Bears</b> pay the most, then the star, heart, lolly and bean candies. Bigger clusters pay more.</p>
-    <p><b>Buy bonus:</b> pay ${BUY_X}× your bet to start 10 free spins right away — <b>every spot starts at ×2</b>. Return is about the same as normal play.</p>
-    <p><b>Max win:</b> ${fmt(2000)}× your bet per spin. Bets ${fmt(BETS[0])}–${fmt(BETS[BETS.length - 1])} migCredit. </p>
+    <p><b>Buy bonus:</b> pay ${BUY_X}× your bet to land 3–7 scatters and start the free spins. Return is about the same as normal play.</p>
+    <p><b>Max win:</b> ${fmt(5000)}× your bet per spin. Bets ${fmt(BETS[0])}–${fmt(BETS[BETS.length - 1])} migCredit. </p>
     <p class="muted">Every spin is decided on the server. Play for fun and keep it in balance.</p></div>`);
 
   return () => { dead = true; if (buyArmed) clearTimeout(buyArmed); };

@@ -271,7 +271,7 @@ funzoneRouter.post('/candyrush', authRequired, (req, res) => {
   res.json({
     bet, cost, buy, payout, mult: Number(round.totalX.toFixed(2)), win: payout > 0, triggered: round.triggered,
     freeSpinsAwarded: round.freeSpinsAwarded, capped: round.capped, capX: WIN_CAP_X, spins: round.spins,
-    startSpots: round.startSpots, buyX: BUY_PRICE_X,
+    buyX: BUY_PRICE_X,
     mikCredit: getCredit(req.user.id),
   });
 });

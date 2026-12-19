@@ -1,45 +1,49 @@
 // Candy Rush: 7x7 cluster-pays tumble slot played with migCredit.
-// - Clusters of 5+ matching candies (touching up/down/left/right) pay and are removed; candies above fall and
-//   new ones drop in (tumble) until nothing wins.
-// - Every winning cell marks a multiplier spot. Winning on a marked spot again doubles it (x2, x4 ... x128),
-//   and a cluster pays times the sum of the spots it covers.
-// - 3+ gumball-jar scatters on the first drop start free spins; spots stay for the whole bonus.
-// Everything is decided on the server; the client only plays the sequence back.
+// - Clusters of 5+ identical candies touching up/down/left/right pay and explode; the rest fall and new ones drop in
+//   (tumble) until nothing wins.
+// - Multiplier spots: a cell's 1st explosion only marks it, the 2nd makes it x2, then x4 ... up to x128. A cluster pays
+//   base x max(1, SUM of the active spot multipliers under it). Spots update AFTER the payout of that tumble.
+// - Scatters never explode; once the tumble chain ends, 3+ scatters on the grid start free spins (retriggers too).
+//   Spots reset after every base spin and also when the free spins begin, then persist through the whole bonus.
+// - Win cap 5,000x the bet. Everything is decided on the server; the client only plays the sequence back.
 import crypto from 'crypto';
 
 export const SIZE = 7;
 export const SCATTER = 7;
-export const MAX_SPOT_LEVEL = 8;           // level 8 = x128
-export const WIN_CAP_X = 2000;             // total win per spin is capped at this many bets
-export const MAX_FREE_SPINS = 60;
+export const MAX_MULT = 128;
+export const MAX_SPOT_LEVEL = 8;           // hit 8 = x128
+export const WIN_CAP_X = 5000;             // total win per round is capped at this many bets
+export const MAX_FREE_SPINS = 120;         // safety net against endless retriggers
 
-// 0..3 = low candies (star, heart, lolly, bean), 4..6 = gummy bears (red, orange, purple), 7 = scatter.
-const WEIGHTS = [20, 20, 20, 20, 12, 10, 8];
-// The bonus uses fewer candy types so clusters (and multiplier spots) build up faster.
-const FS_WEIGHTS = (process.env.CR_FSW ? JSON.parse(process.env.CR_FSW) : [25, 25, 12, 0, 14, 12, 10]);
-const SCATTER_P = process.env.CR_SP ? Number(process.env.CR_SP) : 0.002;                  // chance a cell lands as a scatter
+// 0 star, 1 heart, 2 lollipop, 3 bean, 4 red bear, 5 orange bear, 6 purple bear, 7 scatter (rocket).
+// High pays: lollipop, heart, bean. Low pays: star and the three gummy bears.
+const WEIGHTS = [22, 11, 9, 13, 22, 22, 22];
+const FS_WEIGHTS = (process.env.CR_FSW ? JSON.parse(process.env.CR_FSW) : [26, 10, 8, 0, 26, 26, 26]);   // bonus: 6 symbols, so clusters and spots build faster
+const SCATTER_P = process.env.CR_SP ? Number(process.env.CR_SP) : 0.0025;   // chance a drawn cell is a scatter
 const WEIGHT_SUM = WEIGHTS.reduce((a, b) => a + b, 0);
 
-export const MIN_CLUSTER = 4;
-// Pay table (x bet) by cluster size bucket: 4, 5, 6, 7-8, 9-10, 11-12, 13-15, 16-19, 20+
-const BUCKETS = [4, 5, 6, 7, 9, 11, 13, 16, 20];
+export const MIN_CLUSTER = 5;
+// Pay table (x bet) by cluster size bucket: 5, 6, 7-8, 9-10, 11-12, 13-15, 16-19, 20+
+const BUCKETS = [5, 6, 7, 9, 11, 13, 16, 20];
 export const PAY = [
-  [0.02, 0.04, 0.07, 0.12, 0.22, 0.4, 0.8, 1.6, 4],
-  [0.025, 0.05, 0.09, 0.16, 0.3, 0.55, 1.1, 2.4, 6],
-  [0.03, 0.06, 0.11, 0.2, 0.4, 0.75, 1.5, 3.2, 8],
-  [0.04, 0.08, 0.15, 0.28, 0.55, 1.0, 2.2, 4.8, 12],
-  [0.07, 0.14, 0.28, 0.55, 1.1, 2.2, 5, 12, 30],
-  [0.1, 0.2, 0.4, 0.8, 1.7, 3.4, 8, 20, 50],
-  [0.15, 0.3, 0.6, 1.2, 2.6, 5.5, 14, 32, 90],
+  [0.05, 0.09, 0.15, 0.3, 0.6, 1.2, 2.5, 6],        // star
+  [0.2, 0.4, 0.8, 1.7, 3.4, 8, 20, 50],             // heart (high)
+  [0.3, 0.6, 1.2, 2.6, 5.5, 14, 32, 90],            // lollipop (high, best)
+  [0.15, 0.3, 0.6, 1.2, 2.6, 5.5, 14, 32],          // bean (high)
+  [0.05, 0.09, 0.15, 0.3, 0.6, 1.2, 2.5, 6],        // red bear
+  [0.06, 0.1, 0.17, 0.34, 0.7, 1.4, 3, 7],          // orange bear
+  [0.07, 0.12, 0.2, 0.4, 0.8, 1.6, 3.5, 8],         // purple bear
 ];
-const PAY_SCALE = process.env.CR_SCALE ? Number(process.env.CR_SCALE) : 0.74;     // base spins
-const FS_SCALE = process.env.CR_FSS ? Number(process.env.CR_FSS) : 0.044;       // free spins (spots stay, so they pay much more per hit)
-export const BUY_SPINS = 10;
-export const BUY_PRICE_X = process.env.CR_BUY ? Number(process.env.CR_BUY) : 24;
-const TRIGGER_SPINS = { 3: 8, 4: 10, 5: 12, 6: 15, 7: 20 };
-const RETRIGGER_SPINS = { 3: 3, 4: 5, 5: 8, 6: 10, 7: 15 };
+const PAY_SCALE = process.env.CR_SCALE ? Number(process.env.CR_SCALE) : 5.8;   // base spins
+const FS_SCALE = process.env.CR_FSS ? Number(process.env.CR_FSS) : 1.12;       // free spins (multiplier spots persist, so each hit pays much more)
+// 3..7 scatters -> free spins (same table for the trigger and for retriggers).
+const SPIN_TABLE = { 3: 10, 4: 12, 5: 15, 6: 20, 7: 30 };
+const spinsFor = (n) => (n >= 3 ? SPIN_TABLE[Math.min(7, n)] : 0);
+export const BUY_PRICE_X = process.env.CR_BUY ? Number(process.env.CR_BUY) : 21;
+export const BUY_SPINS = 10;               // label only: a bought bonus lands 3-7 scatters (10-30 spins)
 
-const spotMult = (level) => (level >= 2 ? 2 ** (level - 1) : 0);
+// hits: 0 untouched, 1 marked (no multiplier), 2 = x2, 3 = x4 ... 8+ = x128.
+const spotMult = (hits) => (hits < 2 ? 0 : Math.min(2 ** (hits - 1), MAX_MULT));
 const bucketOf = (size) => {
   let b = 0;
   for (let i = 0; i < BUCKETS.length; i++) if (size >= BUCKETS[i]) b = i;
@@ -104,82 +108,88 @@ function tumble(grid, removed, rng) {
   return g;
 }
 
-/** One paid spin (base or free): plays every tumble. `spots` is mutated (it persists through free spins). */
-function playOne(rng, spots, withSteps, free = false, preMult = false, forceScatter = false) {
+/** Drops exactly `n` scatters on random cells of a fresh grid (pity / bonus buy). */
+function plantScatters(grid, n, rng) {
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (grid[y][x] === SCATTER) grid[y][x] = 0;
+  let put = 0;
+  while (put < n) { const y = Math.floor(rng() * SIZE); const x = Math.floor(rng() * SIZE); if (grid[y][x] !== SCATTER) { grid[y][x] = SCATTER; put++; } }
+}
+
+/**
+ * One paid spin (base or free): resolves the whole tumble chain. `spots` (hit counters) is mutated and persists through
+ * free spins. `room` is how many bets may still be won before the 5,000x cap.
+ */
+function playOne(rng, spots, withSteps, free, plant, room) {
   mode = free ? FS_WEIGHTS : WEIGHTS;
   let grid = newGrid(rng);
-  if (forceScatter) {
-    // Pity scatter: drop exactly 3 jars on random cells (clear any others first so the count is 3).
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (grid[y][x] === SCATTER) grid[y][x] = 0;
-    let put = 0;
-    while (put < 3) { const y = Math.floor(rng() * SIZE); const x = Math.floor(rng() * SIZE); if (grid[y][x] !== SCATTER) { grid[y][x] = SCATTER; put++; } }
-  }
+  if (plant) plantScatters(grid, plant, rng);
   const first = copyGrid(grid);
-  const scatters = grid.flat().filter((s) => s === SCATTER).length;
   const steps = [];
   let win = 0;
-  for (let guard = 0; guard < 60; guard++) {
+  let capped = false;
+  for (let guard = 0; guard < 80; guard++) {
     const clusters = findClusters(grid);
     if (!clusters.length) break;
     const removed = [];
     const info = [];
     let stepWin = 0;
+    // 1. pay every cluster using the spot state BEFORE this tumble's explosions
     for (const cl of clusters) {
-      let m = 1;
-      for (const [y, x] of cl.cells) {
-        // Bonus-buy spots start at x2 and pay that x2 on their very first win; otherwise a spot pays its new level.
-        const before = spots[y][x];
-        spots[y][x] = Math.min(MAX_SPOT_LEVEL, before + 1);
-        const sm = spotMult(preMult && before >= 2 ? before : spots[y][x]);
-        if (sm > 1) m = Math.min(m * sm, 256);   // every multiplier spot in the cluster multiplies the win
-        removed.push([y, x]);
-      }
-      const mult = m;
+      let sum = 0;
+      for (const [y, x] of cl.cells) { sum += spotMult(spots[y][x]); removed.push([y, x]); }
+      const mult = Math.max(1, sum);
       const pay = PAY[cl.sym][bucketOf(cl.cells.length)] * (free ? FS_SCALE : PAY_SCALE) * mult;
       stepWin += pay;
       if (withSteps) info.push({ sym: cl.sym, cells: cl.cells, size: cl.cells.length, mult, win: pay, base: pay / mult });
     }
+    if (win + stepWin >= room) { stepWin = room - win; capped = true; }
     win += stepWin;
+    // 2. then update the multiplier spots
+    for (const [y, x] of removed) spots[y][x] = Math.min(MAX_SPOT_LEVEL, spots[y][x] + 1);
     grid = tumble(grid, removed, rng);
     if (withSteps) steps.push({ clusters: info, win: stepWin, grid: copyGrid(grid), spots: copyGrid(spots) });
+    if (capped) break;
   }
-  return { first, scatters, steps, win, spotsAfter: copyGrid(spots) };
+  // scatters never explode, so they are counted once the chain is over
+  const scatters = grid.flat().filter((v) => v === SCATTER).length;
+  return { first, last: copyGrid(grid), scatters, steps, win, capped, spotsAfter: copyGrid(spots) };
 }
 
-const freshSpots = (level = 0) => Array.from({ length: SIZE }, () => Array(SIZE).fill(level));
-const BUY_START_LEVEL = 2;               // every spot of a bought bonus starts at x2
+const freshSpots = () => Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
 
-/**
- * Plays one full bet. Returns the total win in bets and, when `withSteps`, the sequence to animate.
- */
+/** Plays one full bet. Returns the total win in bets and, when `withSteps`, the sequence to animate. */
 export function playRound(rng = makeRng(), withSteps = true, buy = false, forceScatter = false) {
-  const spots = freshSpots(buy ? BUY_START_LEVEL : 0);
-  // Buying the bonus skips the base spin and goes straight to 10 free spins.
-  const base = buy ? { first: null, scatters: 3, steps: [], win: 0, spotsAfter: copyGrid(spots) } : playOne(rng, spots, withSteps, false, false, forceScatter);
-  const spins = buy ? [] : [{ type: 'base', first: base.first, scatters: base.scatters, steps: base.steps, win: base.win, spots: base.spotsAfter }];
+  let spots = freshSpots();
+  // Bonus buy guarantees a base spin that lands 3-7 scatters; the pity spin lands exactly 3.
+  let plant = 0;
+  if (buy) { const r = rng(); plant = r < 0.7 ? 3 : r < 0.88 ? 4 : r < 0.96 ? 5 : r < 0.99 ? 6 : 7; } else if (forceScatter) plant = 3;
+  const base = playOne(rng, spots, withSteps, false, plant, WIN_CAP_X);
+  const spins = [{ type: 'base', first: base.first, last: base.last, scatters: base.scatters, steps: base.steps, win: base.win, spots: base.spotsAfter }];
   let total = base.win;
   let freeSpins = 0;
   let awarded = 0;
-  let capped = false;
-  if (base.scatters >= 3) {
-    freeSpins = buy ? BUY_SPINS : TRIGGER_SPINS[Math.min(7, base.scatters)];
+  let capped = base.capped;
+  if (!capped && base.scatters >= 3) {
+    freeSpins = spinsFor(base.scatters);
     awarded = freeSpins;
+    spots = freshSpots();                    // the bonus starts with a clean multiplier grid
+    spins[0].resetSpots = true;
     let played = 0;
-    while (freeSpins > 0 && played < MAX_FREE_SPINS) {
+    while (freeSpins > 0 && played < MAX_FREE_SPINS && !capped) {
       freeSpins--;
       played++;
-      const s = playOne(rng, spots, withSteps, true, buy);
+      const s = playOne(rng, spots, withSteps, true, 0, WIN_CAP_X - total);
       total += s.win;
-      spins.push({ type: 'free', first: s.first, scatters: s.scatters, steps: s.steps, win: s.win, spots: s.spotsAfter, left: freeSpins });
-      if (s.scatters >= 3) {
-        const extra = RETRIGGER_SPINS[Math.min(7, s.scatters)];
+      capped = s.capped || total >= WIN_CAP_X;
+      spins.push({ type: 'free', first: s.first, last: s.last, scatters: s.scatters, steps: s.steps, win: s.win, spots: s.spotsAfter, left: freeSpins });
+      if (s.scatters >= 3 && !capped) {
+        const extra = spinsFor(s.scatters);
         freeSpins += extra;
         awarded += extra;
         spins[spins.length - 1].retrigger = extra;
       }
-      if (total >= WIN_CAP_X) break;
     }
   }
   if (total >= WIN_CAP_X) { total = WIN_CAP_X; capped = true; }
-  return { totalX: total, startSpots: buy ? freshSpots(BUY_START_LEVEL) : undefined, freeSpinsAwarded: awarded, triggered: base.scatters >= 3, capped, spins: withSteps ? spins : undefined };
+  return { totalX: total, freeSpinsAwarded: awarded, triggered: awarded > 0, capped, spins: withSteps ? spins : undefined };
 }
