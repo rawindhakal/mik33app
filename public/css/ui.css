@@ -1291,3 +1291,39 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .sx-badge { font-style: normal; padding: 3px 9px; border-radius: 99px; background: #ef4444; color: #fff; font-size: 12px; font-weight: 800; }
 .sx-row:hover, .sx-spin:hover, .sx-bal:hover { background: var(--ui-fill); }
 .sx-head .sm-x { display: none; } .sx-go { margin-right: 0; }
+
+/* Candy Rush: scatter flash, ring bursts, sparkles and the win popup */
+.cr-spark { position: absolute; transform: translate(-50%, -50%); color: #fde047; font-style: normal; font-size: 16px; text-shadow: 0 0 8px #fff; pointer-events: none; animation: crSpark .9s ease-out both; }
+@keyframes crSpark { to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.3) rotate(160deg); opacity: 0; } }
+.cr-ring { position: absolute; width: 14%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 4px solid #7dd3fc; box-shadow: 0 0 18px #38bdf8, inset 0 0 14px #bae6fd; pointer-events: none; animation: crRing 1.2s ease-out both; }
+@keyframes crRing { from { transform: translate(-50%, -50%) scale(.6); opacity: 1; } to { transform: translate(-50%, -50%) scale(4.5); opacity: 0; } }
+.cr-flash { position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,.96) 0, rgba(244,114,182,.75) 35%, rgba(126,34,206,.45) 70%); animation: crFlash 2.1s ease-out both; overflow: hidden; }
+@keyframes crFlash { 0% { opacity: 0; } 8% { opacity: 1; } 30% { opacity: .65; } 45% { opacity: .95; } 100% { opacity: 0; } }
+.cr-flash b { position: relative; z-index: 2; font-size: clamp(34px, 11vw, 64px); font-weight: 900; color: #fde047; letter-spacing: 2px; text-shadow: 0 4px 0 #b45309, 0 0 30px #fff, 0 10px 30px #7e22ce; animation: crZoom 1.6s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes crZoom { from { transform: scale(.2) rotate(-8deg); } 30% { transform: scale(1.25) rotate(3deg); } to { transform: scale(1); } }
+.cr-rays { position: absolute; width: 220vmax; height: 220vmax; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.55) 0 8deg, transparent 8deg 20deg); animation: crSpin 2.2s linear both; mask-image: radial-gradient(circle, #000 0, transparent 55%); -webkit-mask-image: radial-gradient(circle, #000 0, transparent 55%); }
+@keyframes crSpin { to { transform: rotate(60deg); } }
+.cr-flash u { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: #fde047; box-shadow: 0 0 14px #fff; animation: crShot 1.3s ease-out var(--d) both; }
+@keyframes crShot { from { transform: rotate(var(--a)) translateX(0); opacity: 1; } to { transform: rotate(var(--a)) translateX(48vmax); opacity: 0; } }
+.cr.cr-shake { animation: crShake .9s ease-in-out; }
+@keyframes crShake { 10%, 50%, 90% { transform: translate(-5px, 3px) rotate(-.6deg); } 30%, 70% { transform: translate(5px, -3px) rotate(.6deg); } }
+.cr-winpop { position: fixed; inset: 0; z-index: 9400; display: grid; place-items: center; padding: 20px; background: rgba(20, 8, 40, .72); backdrop-filter: blur(4px); animation: crFade .25s both; }
+.cr-winpop.out { opacity: 0; transition: opacity .2s; }
+@keyframes crFade { from { opacity: 0; } }
+.cr-wp-card { position: relative; width: min(340px, 100%); padding: 30px 20px 22px; text-align: center; color: #fff; border-radius: 28px; overflow: hidden; background: linear-gradient(160deg, #ec4899, #7e22ce 60%, #4c1d95); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(253,224,71,.5), 0 24px 60px rgba(0,0,0,.6); animation: crPopIn .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes crPopIn { from { transform: scale(.3) rotate(-6deg); opacity: 0; } }
+.cr-wp-rays { position: absolute; left: 50%; top: 38%; width: 600px; height: 600px; margin: -300px 0 0 -300px; background: repeating-conic-gradient(rgba(255,255,255,.2) 0 10deg, transparent 10deg 24deg); animation: crSpinSlow 12s linear infinite; pointer-events: none; }
+@keyframes crSpinSlow { to { transform: rotate(360deg); } }
+.cr-wp-card > * { position: relative; }
+.cr-wp-card small { display: block; font-size: 22px; font-weight: 900; letter-spacing: 3px; color: #fde047; text-shadow: 0 3px 0 #b45309; }
+.cr-wp-card b { display: block; margin: 6px 0 0; font-size: 50px; font-weight: 900; line-height: 1.1; text-shadow: 0 4px 0 rgba(0,0,0,.3), 0 0 24px rgba(253,224,71,.7); font-variant-numeric: tabular-nums; }
+.cr-wp-card > span { font-weight: 800; opacity: .9; letter-spacing: 1px; }
+.cr-wp-meta { display: flex; gap: 8px; justify-content: center; margin: 12px 0 4px; } .cr-wp-meta em { font-style: normal; font-weight: 800; font-size: 13px; padding: 4px 12px; border-radius: 99px; background: rgba(0,0,0,.3); }
+.cr-wp-card p { margin: 6px 0 0; font-weight: 800; font-size: 13px; color: #fde68a; }
+.cr-wp-card button { margin-top: 14px; width: 100%; padding: 13px; border: 0; border-radius: 16px; font: inherit; font-weight: 900; font-size: 16px; color: #fff; cursor: pointer; background: linear-gradient(180deg, #fb923c, #ea580c); box-shadow: 0 5px 0 #9a3412; }
+.cr-wp-card > i { position: absolute; top: -20px; left: var(--x); width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7ad, #f59e0b); border: 2px solid #b45309; transform: scale(var(--s)); animation: crCoin 2.2s linear var(--d) infinite; pointer-events: none; }
+@keyframes crCoin { to { transform: translateY(420px) rotate(540deg) scale(var(--s)); opacity: .2; } }
+.cr-winpop.big .cr-wp-card b, .cr-winpop.mega .cr-wp-card b, .cr-winpop.epic .cr-wp-card b { font-size: 58px; animation: crThrob .6s ease-in-out infinite alternate; }
+.cr-winpop.mega .cr-wp-card { background: linear-gradient(160deg, #f59e0b, #dc2626 55%, #7e22ce); } .cr-winpop.epic .cr-wp-card { background: linear-gradient(160deg, #22d3ee, #7c3aed 50%, #db2777); box-shadow: 0 0 0 6px #fde047, 0 0 60px #fde047, 0 24px 60px rgba(0,0,0,.6); }
+@keyframes crThrob { to { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .cr-flash, .cr-rays, .cr.cr-shake, .cr-wp-rays, .cr-wp-card > i { animation: none !important; } }

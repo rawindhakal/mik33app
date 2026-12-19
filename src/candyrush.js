@@ -17,23 +17,24 @@ export const MAX_FREE_SPINS = 60;
 const WEIGHTS = [20, 20, 20, 20, 12, 10, 8];
 // The bonus uses fewer candy types so clusters (and multiplier spots) build up faster.
 const FS_WEIGHTS = (process.env.CR_FSW ? JSON.parse(process.env.CR_FSW) : [25, 25, 12, 0, 14, 12, 10]);
-const SCATTER_P = 0.0062;                  // chance a cell lands as a scatter
+const SCATTER_P = process.env.CR_SP ? Number(process.env.CR_SP) : 0.0085;                  // chance a cell lands as a scatter
 const WEIGHT_SUM = WEIGHTS.reduce((a, b) => a + b, 0);
 
-// Pay table (x bet) by cluster size bucket: 5, 6, 7-8, 9-10, 11-12, 13-15, 16-19, 20+
-const BUCKETS = [5, 6, 7, 9, 11, 13, 16, 20];
+export const MIN_CLUSTER = 4;
+// Pay table (x bet) by cluster size bucket: 4, 5, 6, 7-8, 9-10, 11-12, 13-15, 16-19, 20+
+const BUCKETS = [4, 5, 6, 7, 9, 11, 13, 16, 20];
 export const PAY = [
-  [0.04, 0.07, 0.12, 0.22, 0.4, 0.8, 1.6, 4],
-  [0.05, 0.09, 0.16, 0.3, 0.55, 1.1, 2.4, 6],
-  [0.06, 0.11, 0.2, 0.4, 0.75, 1.5, 3.2, 8],
-  [0.08, 0.15, 0.28, 0.55, 1.0, 2.2, 4.8, 12],
-  [0.14, 0.28, 0.55, 1.1, 2.2, 5, 12, 30],
-  [0.2, 0.4, 0.8, 1.7, 3.4, 8, 20, 50],
-  [0.3, 0.6, 1.2, 2.6, 5.5, 14, 32, 90],
+  [0.02, 0.04, 0.07, 0.12, 0.22, 0.4, 0.8, 1.6, 4],
+  [0.025, 0.05, 0.09, 0.16, 0.3, 0.55, 1.1, 2.4, 6],
+  [0.03, 0.06, 0.11, 0.2, 0.4, 0.75, 1.5, 3.2, 8],
+  [0.04, 0.08, 0.15, 0.28, 0.55, 1.0, 2.2, 4.8, 12],
+  [0.07, 0.14, 0.28, 0.55, 1.1, 2.2, 5, 12, 30],
+  [0.1, 0.2, 0.4, 0.8, 1.7, 3.4, 8, 20, 50],
+  [0.15, 0.3, 0.6, 1.2, 2.6, 5.5, 14, 32, 90],
 ];
-const PAY_SCALE = process.env.CR_SCALE ? Number(process.env.CR_SCALE) : 5.94;
+const PAY_SCALE = process.env.CR_SCALE ? Number(process.env.CR_SCALE) : 1.03;
 export const BUY_SPINS = 10;
-export const BUY_PRICE_X = process.env.CR_BUY ? Number(process.env.CR_BUY) : 160;
+export const BUY_PRICE_X = process.env.CR_BUY ? Number(process.env.CR_BUY) : 235;
 const TRIGGER_SPINS = { 3: 8, 4: 10, 5: 12, 6: 15, 7: 20 };
 const RETRIGGER_SPINS = { 3: 3, 4: 5, 5: 8, 6: 10, 7: 15 };
 
@@ -84,7 +85,7 @@ function findClusters(grid) {
           stack.push([ny, nx]);
         }
       }
-      if (cells.length >= 5) out.push({ sym, cells });
+      if (cells.length >= MIN_CLUSTER) out.push({ sym, cells });
     }
   }
   return out;
@@ -103,7 +104,7 @@ function tumble(grid, removed, rng) {
 }
 
 /** One paid spin (base or free): plays every tumble. `spots` is mutated (it persists through free spins). */
-function playOne(rng, spots, withSteps, free = false) {
+function playOne(rng, spots, withSteps, free = false, preMult = false) {
   mode = free ? FS_WEIGHTS : WEIGHTS;
   let grid = newGrid(rng);
   const first = copyGrid(grid);
@@ -119,8 +120,10 @@ function playOne(rng, spots, withSteps, free = false) {
     for (const cl of clusters) {
       let m = 0;
       for (const [y, x] of cl.cells) {
-        spots[y][x] = Math.min(MAX_SPOT_LEVEL, spots[y][x] + 1);
-        m += spotMult(spots[y][x]);
+        // Bonus-buy spots start at x2 and pay that x2 on their very first win; otherwise a spot pays its new level.
+        const before = spots[y][x];
+        spots[y][x] = Math.min(MAX_SPOT_LEVEL, before + 1);
+        m += spotMult(preMult && before >= 2 ? before : spots[y][x]);
         removed.push([y, x]);
       }
       const mult = Math.max(1, m);
@@ -135,13 +138,14 @@ function playOne(rng, spots, withSteps, free = false) {
   return { first, scatters, steps, win, spotsAfter: copyGrid(spots) };
 }
 
-const freshSpots = () => Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+const freshSpots = (level = 0) => Array.from({ length: SIZE }, () => Array(SIZE).fill(level));
+const BUY_START_LEVEL = 2;               // every spot of a bought bonus starts at x2
 
 /**
  * Plays one full bet. Returns the total win in bets and, when `withSteps`, the sequence to animate.
  */
 export function playRound(rng = makeRng(), withSteps = true, buy = false) {
-  const spots = freshSpots();
+  const spots = freshSpots(buy ? BUY_START_LEVEL : 0);
   // Buying the bonus skips the base spin and goes straight to 10 free spins.
   const base = buy ? { first: null, scatters: 3, steps: [], win: 0, spotsAfter: copyGrid(spots) } : playOne(rng, spots, withSteps);
   const spins = buy ? [] : [{ type: 'base', first: base.first, scatters: base.scatters, steps: base.steps, win: base.win, spots: base.spotsAfter }];
@@ -156,7 +160,7 @@ export function playRound(rng = makeRng(), withSteps = true, buy = false) {
     while (freeSpins > 0 && played < MAX_FREE_SPINS) {
       freeSpins--;
       played++;
-      const s = playOne(rng, spots, withSteps, true);
+      const s = playOne(rng, spots, withSteps, true, buy);
       total += s.win;
       spins.push({ type: 'free', first: s.first, scatters: s.scatters, steps: s.steps, win: s.win, spots: s.spotsAfter, left: freeSpins });
       if (s.scatters >= 3) {
@@ -169,5 +173,5 @@ export function playRound(rng = makeRng(), withSteps = true, buy = false) {
     }
   }
   if (total >= WIN_CAP_X) { total = WIN_CAP_X; capped = true; }
-  return { totalX: total, freeSpinsAwarded: awarded, triggered: base.scatters >= 3, capped, spins: withSteps ? spins : undefined };
+  return { totalX: total, startSpots: buy ? freshSpots(BUY_START_LEVEL) : undefined, freeSpinsAwarded: awarded, triggered: base.scatters >= 3, capped, spins: withSteps ? spins : undefined };
 }
