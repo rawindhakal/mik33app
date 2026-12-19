@@ -129,6 +129,8 @@ function startGame(roomId, user, betArg, { continuous = false, quiet = false } =
     continuous: isBig || continuous,
     players: new Map(), round: 0, timer: null, endsAt: Date.now() + JOIN_MS,
   };
+  clearTimeout(bigTimers.get(roomId));
+  bigTimers.delete(roomId);
   games.set(roomId, game);
   setGame(roomId, 'lowcard');
   if (!continuous && user?.id) addPlayer(game, user); // human/manual starter auto-joins
@@ -140,6 +142,18 @@ function startGame(roomId, user, betArg, { continuous = false, quiet = false } =
         `Click *Join* or type *!j* in the next ${JOIN_MS / 1000}s. (min 2 players)`);
   pushLowcard(roomId);
   game.timer = setTimeout(() => beginRounds(roomId), JOIN_MS);
+}
+
+// Big Game: after each round the table waits a short while so a player can open the next round with
+// their own bid (min 20,000: /lowcard <bid> or !start <bid>); otherwise the bot opens it at the minimum.
+const BIG_BID_WINDOW_MS = 15000;
+const bigTimers = new Map();
+function scheduleBigGame(roomId) {
+  clearTimeout(bigTimers.get(roomId));
+  botSay(roomId, `🃏 *Big Game* — next round in ${BIG_BID_WINDOW_MS / 1000}s. Pick your bid (min ${bigGameMinBet().toLocaleString()}) and press Start, or type *!start <bid>*. Otherwise it opens at ${bigGameMinBet().toLocaleString()}.`);
+  const t = setTimeout(() => { bigTimers.delete(roomId); ensureBigGameRunning((rid) => setGame(rid, 'lowcard')); }, BIG_BID_WINDOW_MS);
+  t.unref?.();
+  bigTimers.set(roomId, t);
 }
 
 export function ensureBigGameRunning(onStart) {
@@ -184,7 +198,7 @@ function beginRounds(roomId) {
     games.delete(roomId);
     clearGame(roomId);
     if (keepRunning) {
-      setTimeout(() => ensureBigGameRunning((rid) => setGame(rid, 'lowcard')), 3000);
+      scheduleBigGame(roomId);
     }
     return;
   }
@@ -316,7 +330,7 @@ function finish(roomId) {
   games.delete(roomId);
   clearGame(roomId);
   if (keepRunning) {
-    setTimeout(() => ensureBigGameRunning((rid) => setGame(rid, 'lowcard')), 4500);
+    scheduleBigGame(roomId);
   }
 }
 

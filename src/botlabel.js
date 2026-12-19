@@ -28,12 +28,12 @@ export function roomBotInfo(roomId) {
 }
 export const botLabel = (roomId) => roomBotInfo(roomId).label;
 
-/** Which game a room is for ('lowcard' | 'cricket' | 'teenpatti'), or null. Game Arena, Baccarat, Big Game and plain rooms have no !start game. */
+/** Which game a room is for ('lowcard' | 'cricket' | 'teenpatti'), or null. Game Arena, Baccarat and plain rooms have no !start game. */
 export function roomStartGame(roomId) {
   const r = db.prepare('SELECT name, slug FROM rooms WHERE id = ?').get(Number(roomId));
   if (!r) return null;
   const hay = `${r.slug} ${r.name}`.toLowerCase();
-  if (/big-game|big game/.test(hay)) return null;
+  if (/big-game|big game/.test(hay)) return 'lowcard'; // Big Game: bid between rounds, min 20,000
   if (/lowcard/.test(hay)) return 'lowcard';
   if (/cricket/.test(hay)) return 'cricket';
   if (/teenpatti|teen-patti|teen patti/.test(hay)) return 'teenpatti';

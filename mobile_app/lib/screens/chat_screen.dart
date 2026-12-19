@@ -1481,6 +1481,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               ),
               child: RoomGameLauncher(
                 accent: MigAccent.of(widget.app.accentKey).gradient,
+                minBid: roomLauncherKind(room.slug, room.name)!.min,
+                bids: roomLauncherKind(room.slug, room.name)!.bids,
                 gameName: roomLauncherKind(room.slug, room.name)!.name,
                 icon: roomLauncherKind(room.slug, room.name)!.icon,
                 onCommand: (cmd) {

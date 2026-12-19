@@ -4,12 +4,13 @@ import '../core/theme.dart';
 
 /// Which game an idle room is for ("LowCard", "Cricket", "Teen Patti"), or null.
 /// Game Arena, Baccarat, Big Game and ordinary rooms have no bid-and-start launcher.
-({String name, String icon})? roomLauncherKind(String slug, String name) {
+({String name, String icon, int min, List<int> bids})? roomLauncherKind(String slug, String name) {
   final hay = '$slug $name'.toLowerCase();
-  if (RegExp(r'big-game|big game').hasMatch(hay)) return null;
-  if (hay.contains('lowcard')) return (name: 'LowCard', icon: '🃏');
-  if (hay.contains('cricket')) return (name: 'Cricket', icon: '🏏');
-  if (RegExp(r'teenpatti|teen-patti|teen patti').hasMatch(hay)) return (name: 'Teen Patti', icon: '👑');
+  const std = [200, 500, 1000, 5000, 10000];
+  if (RegExp(r'big-game|big game').hasMatch(hay)) return (name: 'Big Game', icon: '🃏', min: 20000, bids: const [20000, 50000, 100000, 500000, 1000000]);
+  if (hay.contains('lowcard')) return (name: 'LowCard', icon: '🃏', min: 200, bids: std);
+  if (hay.contains('cricket')) return (name: 'Cricket', icon: '🏏', min: 200, bids: std);
+  if (RegExp(r'teenpatti|teen-patti|teen patti').hasMatch(hay)) return (name: 'Teen Patti', icon: '👑', min: 200, bids: std);
   return null;
 }
 
@@ -20,15 +21,16 @@ class RoomGameLauncher extends StatefulWidget {
   final String icon;
   final void Function(String command) onCommand;
   final Gradient accent;
-  const RoomGameLauncher({super.key, required this.gameName, required this.icon, required this.onCommand, required this.accent});
+  final int minBid;
+  final List<int> bids;
+  const RoomGameLauncher({super.key, required this.gameName, required this.icon, required this.onCommand, required this.accent, required this.minBid, required this.bids});
 
   @override
   State<RoomGameLauncher> createState() => _RoomGameLauncherState();
 }
 
 class _RoomGameLauncherState extends State<RoomGameLauncher> {
-  static const _bids = [200, 500, 1000, 5000, 10000];
-  int _bid = 200;
+  late int _bid = widget.minBid;
   final _custom = TextEditingController();
 
   @override
@@ -37,7 +39,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
     super.dispose();
   }
 
-  String _label(int v) => v >= 1000 ? '${v ~/ 1000}k' : '$v';
+  String _label(int v) => v >= 1000000 ? '${v ~/ 1000000}M' : v >= 1000 ? '${v ~/ 1000}k' : '$v';
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +69,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final v in _bids)
+              for (final v in widget.bids)
                 GestureDetector(
                   onTap: () => setState(() { _bid = v; _custom.clear(); }),
                   child: Container(
@@ -93,7 +95,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
             textAlign: TextAlign.center,
             style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800),
             decoration: InputDecoration(
-              hintText: 'Custom bid (min 200)',
+              hintText: 'Custom bid (min ${widget.minBid})',
               isDense: true,
               filled: true,
               fillColor: pal.raised,
@@ -103,7 +105,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
             ),
             onChanged: (t) {
               final v = int.tryParse(t.trim()) ?? 0;
-              if (v >= 200) setState(() => _bid = v);
+              if (v >= widget.minBid) setState(() => _bid = v);
             },
           ),
           const SizedBox(height: 12),
