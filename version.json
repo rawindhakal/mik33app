@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.51",
-  "buildNumber": 51,
+  "version": "1.0.0-beta.52",
+  "buildNumber": 52,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-19T02:21:13.820Z",
-  "notes": "Game start panel with bid chips + custom bid (min 200; Big Game min 20,000), !start <bid>, LowCard many-player grid, mini cards in chat, DM photo/name fixes, Chats opens on Friends, cricket dismissal types",
-  "apkFilename": "mig33-v1.0.0-beta.51.apk",
-  "apkSize": 72851036,
-  "apkSha256": "35f0318d8ab50885cc553650e8ec2d25bedd28e7db5563f7f03c3c64388e7e03"
+  "releasedAt": "2026-12-19T04:28:54.282Z",
+  "notes": "Challenge any player from their profile on Android (Tic-Tac-Toe, Connect 4, Dice, Rock Paper Scissors, Ludo, Bagh-Chal, with stakes); redesigned Home post box on Android and web; web side menu now matches the Android menu",
+  "apkFilename": "mig33-v1.0.0-beta.52.apk",
+  "apkSize": 73145936,
+  "apkSha256": "2f967decbde90ba2d15873c95b4429e34152eca55653efe3cdffc2b12b7452c6"
 }

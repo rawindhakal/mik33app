@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.52 (build 52) — 2026-12-19
+
+Challenge any player from their profile on Android (Tic-Tac-Toe, Connect 4, Dice, Rock Paper Scissors, Ludo, Bagh-Chal, with stakes); redesigned Home post box on Android and web; web side menu now matches the Android menu
+
 ## v1.0.0-beta.51 (build 51) — 2026-12-19
 
 Game start panel with bid chips + custom bid (min 200; Big Game min 20,000), !start <bid>, LowCard many-player grid, mini cards in chat, DM photo/name fixes, Chats opens on Friends, cricket dismissal types
