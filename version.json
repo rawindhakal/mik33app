@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.50",
-  "buildNumber": 50,
+  "version": "1.0.0-beta.51",
+  "buildNumber": 51,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-18T14:45:47.803Z",
-  "notes": "Teen Patti table redesign (seats, turn banner, result banner, invite), new sidebar with level/XP/coins/status, leave-room confirm dialog, simple number cards, inline Live score, DM alignment, emoticons in notifications, Friends|Chats order",
-  "apkFilename": "mig33-v1.0.0-beta.50.apk",
-  "apkSize": 72834652,
-  "apkSha256": "571ac433e9ac0e6f6bd9b9e4ded12b20fde479d9a38f0132fe85f14fbe33002e"
+  "releasedAt": "2026-12-19T02:21:13.820Z",
+  "notes": "Game start panel with bid chips + custom bid (min 200; Big Game min 20,000), !start <bid>, LowCard many-player grid, mini cards in chat, DM photo/name fixes, Chats opens on Friends, cricket dismissal types",
+  "apkFilename": "mig33-v1.0.0-beta.51.apk",
+  "apkSize": 72851036,
+  "apkSha256": "35f0318d8ab50885cc553650e8ec2d25bedd28e7db5563f7f03c3c64388e7e03"
 }

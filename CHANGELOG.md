@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.51 (build 51) — 2026-12-19
+
+Game start panel with bid chips + custom bid (min 200; Big Game min 20,000), !start <bid>, LowCard many-player grid, mini cards in chat, DM photo/name fixes, Chats opens on Friends, cricket dismissal types
+
 ## v1.0.0-beta.50 (build 50) — 2026-12-18
 
 Teen Patti table redesign (seats, turn banner, result banner, invite), new sidebar with level/XP/coins/status, leave-room confirm dialog, simple number cards, inline Live score, DM alignment, emoticons in notifications, Friends|Chats order
