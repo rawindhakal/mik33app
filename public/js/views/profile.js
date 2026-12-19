@@ -69,6 +69,7 @@ const menuActions = {
   apk: () => { location.href = '/api/releases/download/latest'; },
   admin: () => { location.href = '/admin'; },
   logout: () => logout(),
+  spin: async () => { const m = await import('./rewards.js'); m.openSpinPopup(); },
   invite: async () => {
     let link = location.origin;
     try { const r = await api.get('/engage/referral'); link = `${location.origin}/?ref=${r.code}`; } catch {}
@@ -77,34 +78,51 @@ const menuActions = {
   },
 };
 
-/** The slide-in side bar that holds everything that used to be listed on the profile page. */
+const SM_TINTS = ['#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#ef4444', '#06b6d4', '#84cc16'];
+const SM_MOODS = [['online', 'Online', '#22c55e'], ['dnd', 'Busy', '#ef4444'], ['away', 'Away', '#f59e0b'], ['offline', 'Offline', '#94a3b8']];
+const smCompact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(n % 1e3 ? 1 : 0)}K` : Number(n).toLocaleString('en-US'));
+
+/** The slide-in side bar (same layout as the Android app): profile header, coin card, then Social / Style / App. */
 export function openSideMenu() {
   if (document.querySelector('.sm-root')) return;
   const u = State.me;
-  const p = u.progress || { level: u.level };
+  if (!u) return;
+  const p = u.progress || { level: u.level, percent: 0 };
+  const status = u.status === 'busy' ? 'dnd' : (u.status || 'online');
+  const toGo = Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0));
   let n = 0;
   const sections = menuSections(u).map(([title, items]) => `
-    <section class="sm-sec" data-sec>
-      <h4>${title}</h4>
-      ${items.map(([go, ic, label, hint]) => `<button type="button" class="sm-item" data-go="${go}" data-label="${esc(`${label} ${hint || ''}`.toLowerCase())}" style="--i:${n++}">
-        <span class="sm-ic">${icon(ic, 19)}</span><span class="sm-tx"><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span><span class="sm-chev">›</span></button>`).join('')}
+    <h4 class="sx-h">${title}</h4>
+    <section class="sx-card">
+      ${items.map(([go, ic, label, hint]) => `<button type="button" class="sx-row" data-go="${go}" style="--t:${SM_TINTS[n++ % SM_TINTS.length]}">
+        <span class="sx-ic">${icon(ic, 20)}</span><span class="sx-tx"><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span>${go === 'notifications' && State.unread ? `<em class="sx-badge">${State.unread}</em>` : ''}<span class="sx-chev">›</span></button>`).join('')}
     </section>`).join('');
 
   const root = document.createElement('div');
   root.className = 'sm-root';
   root.innerHTML = `
     <div class="sm-backdrop" data-sm-close></div>
-    <aside class="sm-panel" role="dialog" aria-modal="true" aria-label="Menu">
-      <header class="sm-head" style="${coverStyle(u.username)}">
+    <aside class="sm-panel sx-panel" role="dialog" aria-modal="true" aria-label="Menu">
+      <header class="sx-head">
         <button type="button" class="sm-x" data-sm-close aria-label="Close menu">${icon('close', 18)}</button>
-        <button type="button" class="sm-user" data-go="edit_profile">
-          ${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}
-          <span><b>${esc(u.displayName || u.username)}</b><small>@${esc(u.username)}</small></span>
+        <button type="button" class="sx-user" data-go="edit_profile">
+          <span class="sx-av">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}</span>
+          <span class="sx-who"><b>${esc(u.displayName || u.username)}</b><span class="sx-sub">${roleBadge(u)}<small>@${esc(u.username)}</small></span></span>
+          <span class="sx-go">›</span>
         </button>
-        <div class="sm-stats"><span>${mascotHtml(p.level, 46)} Level ${p.level} · ${Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0)).toLocaleString('en-US')} XP to go</span><button type="button" class="sm-credit" data-go="wallet">${(u.mikCredit ?? 0).toLocaleString('en-US')} credits ›</button></div>
+        <button type="button" class="sx-status" data-status-msg><i>${icon('comment', 18)}</i><span>${u.statusMessage ? esc(u.statusMessage) : '<em>Set a status message</em>'}</span><i>${icon('edit', 16)}</i></button>
+        <div class="sx-moods">${SM_MOODS.map(([k, l, c]) => `<button type="button" data-mood="${k}" class="${status === k ? 'on' : ''}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
+        <div class="sx-lvl"><span>${mascotHtml(p.level, 40)} Level ${p.level}</span><small>${toGo.toLocaleString('en-US')} XP to Lv ${p.level + 1}</small></div>
+        <div class="sx-xp"><em style="width:${Math.max(3, p.percent || 0)}%"></em></div>
       </header>
-      <label class="sm-search">${icon('search', 16)}<input type="search" data-sm-q placeholder="Search menu" autocomplete="off"/></label>
-      <nav class="sm-nav">${sections}<p class="sm-empty hidden" data-sm-empty>Nothing matches that.</p></nav>
+      <nav class="sx-nav">
+        <section class="sx-coin">
+          <button type="button" class="sx-bal" data-go="wallet"><span class="sx-coinic"></span><span><small>Coin balance</small><b>${smCompact(u.mikCredit ?? 0)}</b></span><span class="sx-chev">›</span></button>
+          <div class="sx-coin-btns"><button type="button" class="sx-buy" data-go="wallet">＋ Buy coins</button><button type="button" class="sx-store" data-go="market">${icon('store', 18)} Store</button></div>
+          <button type="button" class="sx-spin" data-go="spin"><span class="sx-spinic">🎰</span><span class="sx-tx"><b>Daily lucky draw</b><small data-spin-sub>Your free spin is ready</small></span><span class="sx-chev">›</span></button>
+        </section>
+        ${sections}
+      </nav>
       <footer class="sm-foot"><button type="button" class="sm-logout" data-go="logout">${icon('logout', 18)} Log out</button></footer>
     </aside>`;
   document.body.appendChild(root);
@@ -120,21 +138,21 @@ export function openSideMenu() {
   $$('[data-sm-close]', root).forEach((b) => (b.onclick = () => close()));
   $$('[data-go]', root).forEach((b) => (b.onclick = () => close(() => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))())));
 
-  const q = $('[data-sm-q]', root);
-  q.oninput = () => {
-    const needle = q.value.trim().toLowerCase();
-    let shown = 0;
-    $$('[data-sec]', root).forEach((sec) => {
-      let any = false;
-      $$('.sm-item', sec).forEach((it) => {
-        const hit = !needle || it.dataset.label.includes(needle);
-        it.classList.toggle('hidden', !hit);
-        if (hit) { any = true; shown++; }
-      });
-      sec.classList.toggle('hidden', !any);
-    });
-    $('[data-sm-empty]', root).classList.toggle('hidden', shown > 0);
+  // today's spin state
+  api.get('/store/rewards').then((d) => { const el = $('[data-spin-sub]', root); if (el) el.textContent = d.spin?.claimed ? 'Claimed today · come back tomorrow' : 'Your free spin is ready'; }).catch(() => {});
+
+  $('[data-status-msg]', root).onclick = async () => {
+    const v = prompt('Status message', State.me.statusMessage || '');
+    if (v === null) return;
+    try { await api.patch('/users/me/status', { status: State.me.status || 'online', statusMessage: v.trim().slice(0, 80) }); await refreshMe(); toast('Status message saved', 'ok'); close(() => openSideMenu()); } catch (e) { toast(e.message, 'err'); }
   };
+  $$('[data-mood]', root).forEach((b) => (b.onclick = async () => {
+    try {
+      await api.patch('/users/me/status', { status: b.dataset.mood, statusMessage: State.me.statusMessage || '' });
+      await refreshMe();
+      $$('[data-mood]', root).forEach((x) => x.classList.toggle('on', x === b));
+    } catch (e) { toast(e.message, 'err'); }
+  }));
 
   // swipe left on the panel to close
   const panel = $('.sm-panel', root);

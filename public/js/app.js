@@ -240,6 +240,8 @@ function wireShellNav() {
     // Chats opens on Friends; keep the Friends|Chats choice if already inside that section.
     openTab(t === 'chats' ? (Tabs.active === 'chats' ? 'chats' : 'home') : t);
   }));
+  const menu = $('#shell-menu-btn');
+  if (menu) menu.onclick = () => openSideMenu();
   const bell = $('#shell-bell-btn');
   if (bell) bell.onclick = () => openTab('notifications');
   const back = $('#shell-back-btn');
