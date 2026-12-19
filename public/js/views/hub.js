@@ -30,18 +30,20 @@ export async function renderHub(root) {
         <button class="v2-card nx-tour-mini lg-entry" id="hm-lounge"><b>🎮 Game Lounge</b><small>Crash · Duels · Season Pass · Clans</small></button>
       </div>
       <!-- Social Post / Buzz Composer Card (matching background of Screenshot 1) -->
-      <div class="v2-card v2-composer-card">
-        <div class="v2-comp-row">
+      <div class="v2-card v2-composer-card nx-comp">
+        <div class="nx-comp-row">
           ${avatarHtml(u.avatar, u.username, 'sm', u.activeFrame)}
-          <textarea id="hm-post-in" class="v2-comp-input v2-comp-area" rows="1" maxlength="20000" placeholder="What's on your mind, @${esc(u.username)}?"></textarea>
-          <button class="v2-comp-post-btn" id="hm-post-btn" title="Post to mig33 feed">Post</button>
+          <textarea id="hm-post-in" class="v2-comp-input v2-comp-area" rows="2" maxlength="20000" placeholder="What's on your mind?"></textarea>
         </div>
         <div class="bz-draft hidden" id="hm-draft"></div>
-        <div class="v2-comp-shortcuts">
-          <button class="v2-comp-chip" id="hm-photo">Photo</button>
-          <select class="v2-comp-chip nx-aud" id="hm-audience" aria-label="Who can see this">
-            <option value="public">🌍 Public</option><option value="followers">👥 Followers</option><option value="friends">🤝 Friends</option><option value="private">🔒 Only me</option>
-          </select>
+        <div class="nx-comp-bar">
+          <button type="button" class="nx-comp-tool" id="hm-photo" title="Add photos"><i>🖼️</i><span>Photo</span></button>
+          <label class="nx-comp-tool nx-aud-wrap" title="Who can see this">
+            <select class="nx-aud" id="hm-audience" aria-label="Who can see this">
+              <option value="public">🌍 Public</option><option value="followers">👥 Followers</option><option value="friends">🤝 Friends</option><option value="private">🔒 Only me</option>
+            </select>
+          </label>
+          <button class="v2-comp-post-btn nx-post" id="hm-post-btn" title="Post to mig33 feed" disabled>Post</button>
         </div>
       </div>
 
@@ -70,10 +72,11 @@ export async function renderHub(root) {
       inp.value = ''; inp.style.height = '';
       draftPhotos = [];
       paintDraft();
+      refreshPost();
       toast('Posted to mig33 Home!', 'ok');
       await loadFeed();
     } catch (e) { toast(e.message, 'err'); }
-    finally { btn.disabled = false; }
+    finally { refreshPost(); }
   };
   const startUpload = (d) => {
     d.error = false;
@@ -82,6 +85,10 @@ export async function renderHub(root) {
     uploadPhoto(d.local, (p) => { d.pct = p; d.ring?.set(p); })
       .then((url) => { d.url = url; d.ring?.done(); })
       .catch((e) => { d.error = true; d.ring?.fail(() => startUpload(d)); toast(e.message || 'Upload failed', 'err'); });
+  };
+  const refreshPost = () => {
+    const btn = $('#hm-post-btn', root), inp = $('#hm-post-in', root);
+    if (btn && inp) btn.disabled = !(inp.value.trim().length >= 2 || draftPhotos.length);
   };
   const paintDraft = () => {
     const box = $('#hm-draft', root);
@@ -95,7 +102,8 @@ export async function renderHub(root) {
       d.ring = progressRing(w);
       if (d.error) d.ring.fail(() => startUpload(d)); else d.ring.set(d.pct || 0);
     });
-    $('#hm-photo', root).textContent = draftPhotos.length ? `Photo (${draftPhotos.length}/10)` : 'Photo';
+    $('#hm-photo span', root).textContent = draftPhotos.length ? `Photo ${draftPhotos.length}/10` : 'Photo';
+    refreshPost();
   };
   paintDraft();
   $('#hm-photo', root).onclick = async () => {
@@ -110,7 +118,7 @@ export async function renderHub(root) {
   $('#hm-post-btn', root).onclick = submitPost;
   const area = $('#hm-post-in', root);
   const grow = () => { area.style.height = 'auto'; area.style.height = Math.min(area.scrollHeight, 220) + 'px'; };
-  area.addEventListener('input', grow);
+  area.addEventListener('input', () => { grow(); refreshPost(); });
   area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitPost(); } });
 
   $$('[data-hf]', root).forEach((b) => (b.onclick = () => {

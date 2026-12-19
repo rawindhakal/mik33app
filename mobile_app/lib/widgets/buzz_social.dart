@@ -756,36 +756,73 @@ class _BuzzComposerState extends State<BuzzComposer> {
     if (mounted) setState(() => _posting = false);
   }
 
+  bool get _ready => _ctrl.text.trim().length >= 2 || _photos.isNotEmpty;
+
+  Future<void> _addPhoto() async {
+    if (_photos.length >= 10) {
+      widget.app.showToast('You can add up to 10 photos', isError: true);
+      return;
+    }
+    final bytes = await pickLocalPhoto(context, widget.app);
+    if (bytes == null || !mounted) return;
+    final up = PhotoUpload(bytes);
+    setState(() => _photos.add(up));
+    up.start(widget.app);
+  }
+
+  Widget _tool(MigPalette pal, Widget child, {VoidCallback? onTap}) => Material(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(99),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(99),
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: child),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
+    final me = widget.app.me;
+    final accent = Theme.of(context).colorScheme.primary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (me != null) ...[
+              MigAvatar(avatar: me.avatar, name: me.username, size: 42, activeFrame: me.activeFrame),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: TextField(
                 controller: _ctrl,
                 maxLength: 20000,
-                minLines: 1,
+                minLines: 2,
                 maxLines: 8,
+                onChanged: (_) => setState(() {}),
                 keyboardType: TextInputType.multiline,
-                decoration: const InputDecoration(
+                style: const TextStyle(fontSize: 15, height: 1.4),
+                decoration: InputDecoration(
                   counterText: '',
                   hintText: "What's on your mind?",
+                  hintStyle: TextStyle(color: pal.muted),
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  filled: true,
+                  fillColor: pal.muted.withValues(alpha: .12),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: accent, width: 1.5)),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: _posting ? null : _post, child: Text(_posting ? '…' : 'Post')),
           ],
         ),
         if (_photos.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 10),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (var i = 0; i < _photos.length; i++)
                 Stack(children: [
@@ -807,32 +844,44 @@ class _BuzzComposerState extends State<BuzzComposer> {
                 ]),
             ]),
           ),
+        const SizedBox(height: 12),
+        Divider(height: 1, color: pal.border),
+        const SizedBox(height: 12),
         Row(
           children: [
-            TextButton.icon(
-              onPressed: () async {
-                if (_photos.length >= 10) {
-                  widget.app.showToast('You can add up to 10 photos', isError: true);
-                  return;
-                }
-                final bytes = await pickLocalPhoto(context, widget.app);
-                if (bytes == null || !mounted) return;
-                final up = PhotoUpload(bytes);
-                setState(() => _photos.add(up));
-                up.start(widget.app);
-              },
-              icon: const Icon(Icons.photo_camera_rounded, size: 18),
-              label: Text(_photos.isEmpty ? 'Photo' : 'Photo (${_photos.length}/10)'),
+            _tool(
+              pal,
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Text('🖼️', style: TextStyle(fontSize: 15)),
+                const SizedBox(width: 6),
+                Text(_photos.isEmpty ? 'Photo' : 'Photo ${_photos.length}/10', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              ]),
+              onTap: _addPhoto,
+            ),
+            const SizedBox(width: 8),
+            _tool(
+              pal,
+              DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _audience,
+                  isDense: true,
+                  dropdownColor: pal.card,
+                  iconSize: 18,
+                  style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  items: [for (final e in _audiences.entries) DropdownMenuItem(value: e.key, child: Text('${e.value.$1} ${e.value.$2}'))],
+                  onChanged: (v) => setState(() => _audience = v ?? 'public'),
+                ),
+              ),
             ),
             const Spacer(),
-            DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _audience,
-                dropdownColor: pal.card,
-                style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5),
-                items: [for (final e in _audiences.entries) DropdownMenuItem(value: e.key, child: Text('${e.value.$1} ${e.value.$2}'))],
-                onChanged: (v) => setState(() => _audience = v ?? 'public'),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
               ),
+              onPressed: (_posting || !_ready) ? null : _post,
+              child: Text(_posting ? '…' : 'Post'),
             ),
           ],
         ),

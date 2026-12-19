@@ -1,5 +1,6 @@
 import 'level_mascot.dart';
 import 'package:flutter/material.dart';
+import 'duel_ui.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -207,6 +208,14 @@ class _UserProfileSheetBodyState extends State<_UserProfileSheetBody> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text('Add as a friend to send messages', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12)),
                       ),
+                    if (!u.isBot)
+                      Row(children: [
+                        button('Challenge', Icons.sports_esports_rounded, () {
+                          final nav = Navigator.of(context);
+                          nav.pop();
+                          showChallengeSheet(nav.context, widget.app, userId: u.id, name: u.displayName.isNotEmpty ? u.displayName : u.username);
+                        }, filled: true, color: const Color(0xFF7C3AED)),
+                      ]),
                     Row(children: [
                       button('Send Credits', Icons.payments_outlined, () {
                         Navigator.pop(context);

@@ -142,6 +142,9 @@ class AppState extends ChangeNotifier {
   final _dmNoticeController = StreamController<DmNotice>.broadcast();
   Stream<DmNotice> get dmNotices => _dmNoticeController.stream;
 
+  /// Live 1-v-1 duel (Tic-Tac-Toe, Connect 4, Dice, RPS, Ludo, Bagh-Chal) pushed by the server; null when none.
+  final ValueNotifier<Map<String, dynamic>?> duel = ValueNotifier(null);
+
 
   final _buzzCommentController = StreamController<int>.broadcast();
   Stream<int> get buzzCommented => _buzzCommentController.stream;
@@ -1394,6 +1397,13 @@ class AppState extends ChangeNotifier {
       // Silently re-attach any open rooms & refresh alerts after reconnect / resume!
       _rejoinOpenRoomsSilently();
       refreshAlerts();
+      socket.emitWithAck('duel:state', {}, ack: (r) {
+        if (r is Map && r['duel'] is Map) duel.value = Map<String, dynamic>.from(r['duel'] as Map);
+      });
+    });
+
+    socket.on('duel:state', (data) {
+      if (data is Map) duel.value = Map<String, dynamic>.from(data);
     });
 
     socket.onConnectError((err) {
@@ -1853,6 +1863,7 @@ class AppState extends ChangeNotifier {
     _syncTimer = null;
     _socket?.dispose();
     _socket = null;
+    duel.value = null;
   }
 
   @override
