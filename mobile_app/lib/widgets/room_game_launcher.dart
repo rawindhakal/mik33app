@@ -27,8 +27,8 @@ class RoomGameLauncher extends StatefulWidget {
 }
 
 class _RoomGameLauncherState extends State<RoomGameLauncher> {
-  static const _bids = [10, 50, 100, 500, 1000];
-  int _bid = 50;
+  static const _bids = [200, 500, 1000, 5000, 10000];
+  int _bid = 200;
   final _custom = TextEditingController();
 
   @override
@@ -71,7 +71,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
                 GestureDetector(
                   onTap: () => setState(() { _bid = v; _custom.clear(); }),
                   child: Container(
-                    width: 58,
+                    width: 60,
                     height: 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
@@ -93,7 +93,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
             textAlign: TextAlign.center,
             style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800),
             decoration: InputDecoration(
-              hintText: 'Custom bid',
+              hintText: 'Custom bid (min 200)',
               isDense: true,
               filled: true,
               fillColor: pal.raised,
@@ -103,7 +103,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
             ),
             onChanged: (t) {
               final v = int.tryParse(t.trim()) ?? 0;
-              if (v > 0) setState(() => _bid = v);
+              if (v >= 200) setState(() => _bid = v);
             },
           ),
           const SizedBox(height: 12),

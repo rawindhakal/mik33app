@@ -10,8 +10,9 @@ import { ownPhotoUrl } from './uploads.js';
 import { memberRole } from './routes/rooms.routes.js';
 import { stickerError } from './routes/store.routes.js';
 import { friendIdsOf } from './routes/friends.routes.js';
-import { handleLowcardCommand, ensureBigGameRunning } from './lowcard.js';
+import { handleLowcardCommand, ensureBigGameRunning, isBigGameRoom } from './lowcard.js';
 import { roomStartGame } from './botlabel.js';
+import { MIN_START_BID } from './botlabel.js';
 import { handleEmote } from './emotes.js';
 import { handleGift } from './gifts.js';
 import { handleDiceCommand } from './dice.js';
@@ -674,10 +675,22 @@ export function registerSocketHandlers(io) {
             return ack?.({ ok: true });
           }
           if (!Number.isFinite(bid) || bid <= 0) {
-            botWhisper(roomId, userId, `ℹ️ Type !start <bid> — for example !start 50 — to open a game with that bid.`);
+            botWhisper(roomId, userId, `ℹ️ Type !start <bid> — for example !start 200 (minimum 200) — to open a game with that bid.`);
             return ack?.({ ok: true });
           }
           content = `/${kind} ${Math.floor(bid)}`;
+        }
+        // Every game starts from at least MIN_START_BID (the Big Game keeps its own, higher minimum).
+        const startCmd = content.trim().split(/\s+/);
+        if (['/lowcard', '/dice', '/cricket', '/teenpatti'].includes(startCmd[0].toLowerCase()) && startCmd.length <= 2 && !isBigGameRoom(roomId)) {
+          const argBid = startCmd[1] === undefined ? null : Number(startCmd[1]);
+          if (argBid === null || Number.isFinite(argBid)) {
+            if (argBid !== null && argBid < MIN_START_BID) {
+              botWhisper(roomId, userId, `❌ Minimum bid to start a game is ${MIN_START_BID}. Try ${startCmd[0]} ${MIN_START_BID}.`);
+              return ack?.({ ok: true });
+            }
+            if (argBid === null) content = `${startCmd[0]} ${MIN_START_BID}`;
+          }
         }
         handleLowcardCommand({ roomId, user: u, text: content }) ||
           handleDiceCommand({ roomId, user: u, text: content }) ||

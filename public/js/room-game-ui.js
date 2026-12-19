@@ -271,7 +271,7 @@ export function createGamePanelController(view, sendRawCmd) {
   }
 
   // Idle game room (LowCard / Cricket / Teen Patti): pick a bid and start the game right from the table.
-  const LAUNCH_BIDS = [10, 50, 100, 500, 1000];
+  const LAUNCH_BIDS = [200, 500, 1000, 5000, 10000];
   function launchKind() {
     const hay = `${view.room?.slug || ''} ${view.room?.name || ''}`.toLowerCase();
     if (/big-game|big game/.test(hay)) return null;
@@ -284,7 +284,7 @@ export function createGamePanelController(view, sendRawCmd) {
     const kind = launchKind();
     const host = view.gameBarEl;
     if (!kind || !host || view.room?.isDm) return;
-    if (!uiState.launchBid) uiState.launchBid = 50;
+    if (!uiState.launchBid || uiState.launchBid < 200) uiState.launchBid = 200;
     host.classList.remove('hidden');
     $('.mx-stage', view.root)?.classList.add('has-game');
     host.innerHTML = `
@@ -297,10 +297,10 @@ export function createGamePanelController(view, sendRawCmd) {
         <div class="mx-launch-body">
           <div class="mx-launch-lbl">Choose a bid — everyone joins with the same bid</div>
           <div class="mx-launch-bids">
-            ${LAUNCH_BIDS.map((v) => `<button type="button" class="rb-chip ${v === uiState.launchBid ? 'active' : ''}" data-lbid="${v}">${v >= 1000 ? '1k' : v}</button>`).join('')}
+            ${LAUNCH_BIDS.map((v) => `<button type="button" class="rb-chip ${v === uiState.launchBid ? 'active' : ''}" data-lbid="${v}">${v >= 1000 ? v / 1000 + 'k' : v}</button>`).join('')}
           </div>
           <div class="mx-launch-custom">
-            <input type="number" inputmode="numeric" min="1" step="1" placeholder="Custom bid" data-lcustom value="${LAUNCH_BIDS.includes(uiState.launchBid) ? '' : uiState.launchBid}"/>
+            <input type="number" inputmode="numeric" min="200" step="1" placeholder="Custom bid (min 200)" data-lcustom value="${LAUNCH_BIDS.includes(uiState.launchBid) ? '' : uiState.launchBid}"/>
           </div>
           <button type="button" class="rb-place-btn ready" data-launch>Start ${esc(kind.name)} · bid ${uiState.launchBid}</button>
         </div>
@@ -312,7 +312,7 @@ export function createGamePanelController(view, sendRawCmd) {
       // Typing a custom bid un-selects the chips and updates the button label without redrawing (keeps focus).
       custom.oninput = () => {
         const v = Math.floor(Number(custom.value));
-        if (v > 0) {
+        if (v >= 200) {
           uiState.launchBid = v;
           $$('[data-lbid]', host).forEach((b) => b.classList.toggle('active', Number(b.dataset.lbid) === v));
           if (go) go.textContent = `Start ${kind.name} · bid ${v}`;
@@ -321,7 +321,7 @@ export function createGamePanelController(view, sendRawCmd) {
     }
     if (go) go.onclick = () => {
       const typed = custom ? Math.floor(Number(custom.value)) : 0;
-      sendCmd(`!start ${typed > 0 ? typed : uiState.launchBid}`);
+      sendCmd(`!start ${typed >= 200 ? typed : uiState.launchBid}`);
     };
   }
 

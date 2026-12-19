@@ -39,3 +39,6 @@ export function roomStartGame(roomId) {
   if (/teenpatti|teen-patti|teen patti/.test(hay)) return 'teenpatti';
   return null;
 }
+
+/** Smallest bid a player can open any game with (Big Game has its own, higher minimum). */
+export const MIN_START_BID = 200;
