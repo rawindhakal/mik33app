@@ -8,7 +8,7 @@ const N = 7;
 const fmt = (n) => Number(n || 0).toLocaleString();
 const BETS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 const SCATTER = 7;
-let BUY_X = 36;
+let BUY_X = 24;
 
 const GRAD = {
   0: ['#bbf7d0', '#16a34a'], 1: ['#fed7aa', '#ea580c'], 2: ['#fbcfe8', '#db2777'], 3: ['#f5d0fe', '#a21caf'],
@@ -274,7 +274,7 @@ export function mountCandyRush(root) {
   $('[data-auto]', root).onclick = () => { if (auto > 0) auto = 0; else { auto = 10; if (!busy) spin(); } syncBtns(); };
   $('[data-info]', root).onclick = () => modal('Candy Rush rules', `<div class="cr-rules">
     <p><b>Win:</b> land 4 or more of the same candy touching up, down, left or right. Winning candies pop and new ones tumble in until nothing wins.</p>
-    <p><b>Multiplier spots:</b> every winning cell marks a spot. Win on a marked spot again and it becomes ×2, then ×4, ×8 … up to ×128. A cluster pays times the total of the spots it covers.</p>
+    <p><b>Multiplier spots:</b> every winning cell marks a spot. Win on a marked spot again and it becomes ×2, then ×4, ×8 … up to ×128. Every multiplier spot a cluster covers is multiplied together (×2 and ×4 = ×8) and the win is multiplied by that.</p>
     <p><b>Free spins:</b> 3 or more 🫙 scatters on the first drop start 8–20 free spins. Spots are kept for the whole bonus, and more scatters add spins.</p>
     <p><b>Bears</b> pay the most, then the star, heart, lolly and bean candies. Bigger clusters pay more.</p>
     <p><b>Buy bonus:</b> pay ${BUY_X}× your bet to start 10 free spins right away — <b>every spot starts at ×2</b>. Return is about the same as normal play.</p>

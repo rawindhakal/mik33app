@@ -32,10 +32,10 @@ export const PAY = [
   [0.1, 0.2, 0.4, 0.8, 1.7, 3.4, 8, 20, 50],
   [0.15, 0.3, 0.6, 1.2, 2.6, 5.5, 14, 32, 90],
 ];
-const PAY_SCALE = process.env.CR_SCALE ? Number(process.env.CR_SCALE) : 1.7;      // base spins
-const FS_SCALE = process.env.CR_FSS ? Number(process.env.CR_FSS) : 0.15;       // free spins (spots stay, so they pay much more per hit)
+const PAY_SCALE = process.env.CR_SCALE ? Number(process.env.CR_SCALE) : 0.74;     // base spins
+const FS_SCALE = process.env.CR_FSS ? Number(process.env.CR_FSS) : 0.044;       // free spins (spots stay, so they pay much more per hit)
 export const BUY_SPINS = 10;
-export const BUY_PRICE_X = process.env.CR_BUY ? Number(process.env.CR_BUY) : 36;
+export const BUY_PRICE_X = process.env.CR_BUY ? Number(process.env.CR_BUY) : 24;
 const TRIGGER_SPINS = { 3: 8, 4: 10, 5: 12, 6: 15, 7: 20 };
 const RETRIGGER_SPINS = { 3: 3, 4: 5, 5: 8, 6: 10, 7: 15 };
 
@@ -125,15 +125,16 @@ function playOne(rng, spots, withSteps, free = false, preMult = false, forceScat
     const info = [];
     let stepWin = 0;
     for (const cl of clusters) {
-      let m = 0;
+      let m = 1;
       for (const [y, x] of cl.cells) {
         // Bonus-buy spots start at x2 and pay that x2 on their very first win; otherwise a spot pays its new level.
         const before = spots[y][x];
         spots[y][x] = Math.min(MAX_SPOT_LEVEL, before + 1);
-        m += spotMult(preMult && before >= 2 ? before : spots[y][x]);
+        const sm = spotMult(preMult && before >= 2 ? before : spots[y][x]);
+        if (sm > 1) m = Math.min(m * sm, 256);   // every multiplier spot in the cluster multiplies the win
         removed.push([y, x]);
       }
-      const mult = Math.max(1, m);
+      const mult = m;
       const pay = PAY[cl.sym][bucketOf(cl.cells.length)] * (free ? FS_SCALE : PAY_SCALE) * mult;
       stepWin += pay;
       if (withSteps) info.push({ sym: cl.sym, cells: cl.cells, size: cl.cells.length, mult, win: pay, base: pay / mult });
