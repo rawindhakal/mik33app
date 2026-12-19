@@ -844,10 +844,12 @@ adminRouter.get('/buzz', authRequired, requirePerm('content.moderate'), (req, re
 
 adminRouter.post('/buzz', authRequired, requirePerm('broadcast'), (req, res) => {
   const headline = String(req.body?.headline || '').trim().slice(0, 200);
-  const detail = String(req.body?.detail || '').trim().slice(0, 280);
+  const detail = String(req.body?.detail || '').trim().slice(0, 2000);
   const icon = String(req.body?.icon || '📢').trim().slice(0, 8) || '📢';
+  // Optional picture: only a file this server already hosts (no external URLs).
+  const imageUrl = /^\/(img|uploads)\/[\w./-]{1,200}$/.test(String(req.body?.imageUrl || '')) && !String(req.body.imageUrl).includes('..') ? String(req.body.imageUrl) : '';
   if (!headline) return res.status(400).json({ error: 'Headline is required' });
-  const item = postBuzz({ kind: 'post', actor: officialUser(), icon, headline, detail });
+  const item = postBuzz({ kind: 'post', actor: officialUser(), icon, headline, detail, imageUrl });
   logAudit(req.user, 'buzz:post', `#${item?.id || ''}`, headline.slice(0, 100));
   res.json({ ok: true, item });
 });
