@@ -179,8 +179,25 @@ export const Tabs = {
 
   renderBar() {
     if (this.bar) this.bar.classList.add('hidden');
-    const strip = $('#shell-open-pills');
-    if (!strip) return;
+    // the header strip plus the copies under the title bar of other panels
+    document.querySelectorAll('#shell-open-pills, .sub-rooms-strip').forEach((s) => this.fillStrip(s));
+  },
+
+  // Panels with their own title bar (Settings, Notifications, Store...) get the open chats under it.
+  mountStrip(bar) {
+    const tab = this.list.find((t) => t.id === bar.closest('.tabpane')?.dataset.tab);
+    if (!tab || tab.type === 'room' || PRIMARY_TYPES.has(tab.type)) return;
+    const header = bar.closest('.v2-sub-header') || bar;
+    const inside = header.classList.contains('v2-sub-header');
+    const holder = inside ? header : header.parentElement;
+    if (holder.querySelector(':scope > .sub-rooms-strip')) return;
+    const strip = document.createElement('div');
+    strip.className = 'spn-rooms-strip sub-rooms-strip';
+    header.insertAdjacentElement(inside ? 'beforeend' : 'afterend', strip);
+    this.fillStrip(strip);
+  },
+
+  fillStrip(strip) {
     const rooms = this.openRooms();
     strip.classList.toggle('hidden', !rooms.length);
     strip.innerHTML = rooms

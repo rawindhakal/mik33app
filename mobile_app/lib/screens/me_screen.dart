@@ -1,3 +1,4 @@
+import '../widgets/chat_strip.dart';
 import '../widgets/level_mascot.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -19,7 +20,7 @@ import 'tournament_screen.dart';
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
 void _storeScreen(BuildContext context, AppState app, {bool maker = false}) {
-  _push(context, Scaffold(appBar: AppBar(title: Text(maker ? 'Avatar Maker' : 'Store'), actions: shellActions(context, app)), body: StoreScreen(app: app, maker: maker)));
+  _push(context, Scaffold(appBar: AppBar(title: Text(maker ? 'Avatar Maker' : 'Store'), actions: shellActions(context, app)), body: withChatStrip(app, StoreScreen(app: app, maker: maker))));
 }
 
 /// Opens the slide-in side bar. Works from any screen (Me, chat, tabs).
@@ -451,7 +452,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Edit profile'), actions: shellActions(context, widget.app)),
-      body: AnimatedBuilder(
+      body: withChatStrip(widget.app, AnimatedBuilder(
         animation: widget.app,
         builder: (_, _) {
           final u = widget.app.me;
@@ -513,7 +514,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 }
@@ -551,7 +552,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
     final list = _visitors;
     return Scaffold(
       appBar: AppBar(title: const Text('Profile visitors'), actions: shellActions(context, widget.app)),
-      body: list == null
+      body: withChatStrip(widget.app, list == null
           ? const Center(child: CircularProgressIndicator())
           : list.isEmpty
               ? const Center(child: Text('No visitors yet.'))
@@ -571,7 +572,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                       onTap: () => showUserProfileSheet(context, widget.app, (v['id'] as num).toInt()),
                     );
                   },
-                ),
+                )),
     );
   }
 }
@@ -1022,7 +1023,7 @@ class _InviteScreenState extends State<InviteScreen> {
     final invited = ((d?['invited'] as List?) ?? const []).whereType<Map>().toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Invite & earn'), actions: shellActions(context, widget.app)),
-      body: d == null
+      body: withChatStrip(widget.app, d == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(14),
@@ -1096,7 +1097,7 @@ class _InviteScreenState extends State<InviteScreen> {
                   ),
                 ),
               ],
-            ),
+            )),
     );
   }
 }

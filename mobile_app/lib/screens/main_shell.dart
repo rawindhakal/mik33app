@@ -257,7 +257,7 @@ class _MainShellState extends State<MainShell> {
                         const SizedBox(height: 8),
                         _segment(app, MigPalette.onAccent),
                       ],
-                      if (!inChatRoom && openRooms.isNotEmpty && curTab < 4) ...[
+                      if (!inChatRoom && openRooms.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         _roomStrip(app, openRooms, activeChat, MigPalette.onAccent, acc),
                       ],

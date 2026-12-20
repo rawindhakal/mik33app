@@ -107,6 +107,7 @@ function mountBarNav() {
     return b;
   };
   const add = () => area.querySelectorAll('.ui-bar, .view-head, .v2-sh-row').forEach((bar) => {
+    Tabs.mountStrip(bar);
     if (bar.querySelector(':scope > .bar-nav')) return;
     if (Tabs.active === 'notifications') return; // its title bar is already full
     const menu = make('Menu', 'menu', () => openSideMenu());

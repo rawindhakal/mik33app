@@ -1,3 +1,4 @@
+import '../widgets/chat_strip.dart';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
@@ -56,7 +57,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
     return Scaffold(
       backgroundColor: pal.bg,
       appBar: AppBar(title: const Text('Room vs Room'), actions: shellActions(context, widget.app)),
-      body: data == null
+      body: withChatStrip(widget.app, data == null
           ? Center(child: _error.isEmpty ? const CircularProgressIndicator() : Text(_error, style: TextStyle(color: pal.muted)))
           : RefreshIndicator(
               onRefresh: _load,
@@ -117,7 +118,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                     )),
                 ],
               ),
-            ),
+            )),
     );
   }
 }

@@ -1,3 +1,4 @@
+import '../widgets/chat_strip.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -425,7 +426,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
         title: const Text('🎁 Daily Rewards'),
         actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: Text('💳 ${_commas(bal)}', style: const TextStyle(fontWeight: FontWeight.w800)))), ...shellActions(context, widget.app)],
       ),
-      body: _loading
+      body: withChatStrip(widget.app, _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _load,
@@ -535,7 +536,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                 heading('Milestones', 'one-time bonuses'),
                 ...milestones.map((m) => _card(m, pal, milestone: true)),
               ]),
-            ),
+            )),
     );
   }
 }

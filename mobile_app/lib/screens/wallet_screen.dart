@@ -1,3 +1,4 @@
+import '../widgets/chat_strip.dart';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
@@ -88,7 +89,7 @@ class _WalletScreenState extends State<WalletScreen> {
   void _openStore(int tab) {
     widget.app.storeInitialTab = tab;
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store'), actions: shellActions(context, widget.app)), body: StoreScreen(app: widget.app)),
+      builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store'), actions: shellActions(context, widget.app)), body: withChatStrip(widget.app, StoreScreen(app: widget.app))),
     ));
   }
 

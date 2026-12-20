@@ -1,3 +1,4 @@
+import '../widgets/chat_strip.dart';
 import '../widgets/emojis.dart';
 import '../widgets/level_mascot.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +51,7 @@ class MigCurvedHeader extends StatelessWidget {
             ],
           ),
           if (floatingBar != null) ...[const SizedBox(height: 10), floatingBar!],
+          ChatStrip(app: app),
         ],
       ),
     );
@@ -1524,7 +1526,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                           EntryFxPicker(
                             app: widget.app,
                             onShop: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                              builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store')), body: StoreScreen(app: widget.app, initialTab: 2)),
+                              builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store')), body: withChatStrip(widget.app, StoreScreen(app: widget.app, initialTab: 2))),
                             )),
                           ),
                           _lbl('Sound & vibration', pal),

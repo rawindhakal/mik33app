@@ -31,6 +31,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto
 .app.in-room .shell-header { display: flex; align-items: center; gap: 8px; }
 #app .shell-header #shell-seg { max-width: 720px; margin: 8px auto 0; }
 #app .spn-rooms-strip { max-width: 720px; margin: 8px auto 0; border: 0; padding: 0; overflow-x: auto; scrollbar-width: none; }
+#app .sub-rooms-strip { flex: none; width: 100%; }
+#app .view-head + .sub-rooms-strip, #app .ui-bar + .sub-rooms-strip { margin: 0; padding: 8px 14px 0; }
 #app.in-room .spn-rooms-strip { flex: 1; min-width: 0; margin: 0; }
 #app .spn-room-pill { background: var(--ui-fill); border-color: transparent; }
 #app .spn-room-pill.active { background: var(--accent-grad); }
