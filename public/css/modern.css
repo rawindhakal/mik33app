@@ -277,7 +277,6 @@
 .nx-tour-info small { color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-tour-pts { font-weight: 900; font-size: 18px; color: #f97316; }
 .v2-card.nx-tour-row, .v2-card.nx-tour-hero { padding: 12px; }
-#app .nx-daily .nx-d-card { margin: 0; }
 .nx-daily b { font-size: 14px; }
 
 .emote-head { display: flex; align-items: center; }
