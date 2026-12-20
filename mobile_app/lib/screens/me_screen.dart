@@ -656,8 +656,6 @@ class _SideMenuState extends State<_SideMenu> {
 
     final status = u.status == 'busy' ? 'dnd' : u.status;
     final toGo = (u.neededForNext - u.intoLevel).clamp(0, 999999999);
-    final spin = app.rewardsSummary?['spin'] is Map ? app.rewardsSummary!['spin'] as Map : const {};
-    final spinDone = spin['claimed'] == true;
 
     Widget sectionCard(List<Widget> rows) => Container(
           decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: pal.border)),
@@ -758,29 +756,6 @@ class _SideMenuState extends State<_SideMenu> {
                     ),
                   ),
                 ],
-              ),
-            ),
-            Divider(height: 1, color: pal.border),
-            InkWell(
-              onTap: () => _pick(() => showSpinPopup(context, app)),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                child: Row(
-                  children: [
-                    Container(width: 46, height: 46, alignment: Alignment.center, decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(14)), child: Icon(Icons.casino_rounded, color: acc.primary, size: 24)),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Daily lucky draw', style: TextStyle(color: pal.ink, fontSize: 17, fontWeight: FontWeight.w800)),
-                          Text(spinDone ? 'Claimed today · come back tomorrow' : 'Your free spin is ready', style: TextStyle(color: pal.muted, fontSize: 13.5)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: pal.muted),
-                  ],
-                ),
               ),
             ),
           ],

@@ -70,7 +70,6 @@ const menuActions = {
   apk: () => { location.href = '/api/releases/download/latest'; },
   admin: () => { location.href = '/admin'; },
   logout: () => logout(),
-  spin: async () => { const m = await import('./rewards.js'); m.openSpinPopup(); },
   invite: async () => {
     let link = location.origin;
     try { const r = await api.get('/engage/referral'); link = `${location.origin}/?ref=${r.code}`; } catch {}
@@ -123,7 +122,6 @@ export function openSideMenu() {
         <section class="sx-coin">
           <button type="button" class="sx-bal" data-go="wallet"><span class="sx-coinic"></span><span><small>Coin balance</small><b>${smCompact(u.mikCredit ?? 0)}</b></span><span class="sx-chev">›</span></button>
           <div class="sx-coin-btns"><button type="button" class="sx-buy" data-go="wallet">＋ Buy coins</button><button type="button" class="sx-store" data-go="market">${icon('store', 18)} Store</button></div>
-          <button type="button" class="sx-spin" data-go="spin"><span class="sx-spinic">🎰</span><span class="sx-tx"><b>Daily lucky draw</b><small data-spin-sub>Your free spin is ready</small></span><span class="sx-chev">›</span></button>
         </section>
         <h4 class="sx-h">Play &amp; earn</h4>
         <section class="sx-play">
@@ -148,10 +146,9 @@ export function openSideMenu() {
   $$('[data-sm-close]', root).forEach((b) => (b.onclick = () => close()));
   $$('[data-go]', root).forEach((b) => (b.onclick = () => close(() => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))())));
 
-  // today's spin, streak and tournament state
+  // streak and tournament state
   api.get('/store/rewards').then((d) => {
     const set = (sel, text) => { const n = $(sel, root); if (n) n.textContent = text; };
-    set('[data-spin-sub]', d.spin?.claimed ? 'Claimed today · come back tomorrow' : 'Your free spin is ready');
     const done = d.missions.filter((m) => m.claimed || m.ready).length;
     set('[data-streak]', `${d.streak.days}-day streak`);
     set('[data-missions]', `${done} of ${d.missions.length} missions done`);
