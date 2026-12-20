@@ -1,4 +1,5 @@
 // Lounge games (web): live Crash, Mines, Wordle, Trivia, Reaction, Coin, Limbo, Plinko, Keno, Blackjack, Duels.
+import { openHowTo } from './howto.js';
 import { api } from './api.js';
 import { State } from './app.js';
 import { $, $$, esc, modal } from './ui.js';
@@ -302,7 +303,8 @@ const DUEL_COL = { ttt: ['#6366f1', '#06b6d4'], c4: ['#ef4444', '#f59e0b'], dice
 export function openChallenge(user) {
   modal(`⚔️ Challenge ${user.displayName || user.username}`, `<div class="lg-duel-pick">${Object.entries(DUELS).map(([k, [ic, n, d]], i) => `<label style="--a:${DUEL_COL[k][0]};--b:${DUEL_COL[k][1]}"><input type="radio" name="dg" value="${k}" ${i ? '' : 'checked'}/><span><em>${ic}</em><b>${n}</b><small>${d}</small></span></label>`).join('')}</div>
     <div class="gx-stake"><span>Stake each</span><input type="number" min="0" step="50" value="0" data-st/><div class="gx-chips">${[0, 100, 500, 1000].map((n) => `<button type="button" data-sk="${n}">${n || 'Free'}</button>`).join('')}</div></div><div class="lg-msg" data-msg></div>
-    <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" data-send style="flex:1">Send challenge</button></div>`, (bg, close) => {
+    <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-ghost" data-howto style="flex:1">❓ Rules</button><button class="btn-primary" data-send style="flex:1">Send challenge</button></div>`, (bg, close) => {
+    $('[data-howto]', bg).onclick = () => { const k = $('input[name=dg]:checked', bg).value; openHowTo(k === 'dice' ? 'duel-dice' : k, 'Duels (1 v 1)'); };
     bg.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => { $('[data-st]', bg).value = b.dataset.sk; }));
     $('[data-send]', bg).onclick = () => State.socket.emit('duel:challenge', { toUserId: user.id, game: $('input[name=dg]:checked', bg).value, stake: Number($('[data-st]', bg).value) || 0 }, (r) => { if (r?.error) msg(bg, r.error, true); else close?.(); });
   });

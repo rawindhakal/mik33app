@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../screens/community_screens.dart';
 import 'chat_extras.dart';
 import 'user_profile_sheet.dart';
+import 'how_to.dart';
 
 /// Chat backgrounds you can pick in Chat appearance: key -> (label, colour, dark?).
 const Map<String, (String, Color, bool)> chatBackgrounds = {
@@ -155,6 +156,15 @@ Future<void> showRoomMenu(
                       showChatTools(context, app, room.id);
                     },
                   ),
+                  if (!room.isDm)
+                    _Row(
+                      icon: Icons.help_outline_rounded,
+                      title: 'How to play games',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        showHowTo(context, app.api.baseUrl);
+                      },
+                    ),
                   _Row(
                     icon: Icons.info_outline_rounded,
                     title: 'Room info',

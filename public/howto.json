@@ -1,0 +1,324 @@
+{
+ "games": [
+  {
+   "id": "lowcard",
+   "icon": "🃏",
+   "name": "LowCard",
+   "group": "Chatroom games",
+   "goal": "Be the last player left.",
+   "steps": [
+    "Start with a bid: pick a chip and press Start, or type !start <bid> (min 200).",
+    "Others join with the same bid by typing !j (30 seconds).",
+    "Each round type !d to draw a card (20 seconds, or it is drawn for you).",
+    "The lowest card goes out. Ace is high, 2 is low; a tie for lowest is redrawn."
+   ],
+   "win": "The last player takes the pot, minus a small commission."
+  },
+  {
+   "id": "biggame",
+   "icon": "💰",
+   "name": "Big Game",
+   "group": "Chatroom games",
+   "goal": "LowCard for high stakes.",
+   "steps": [
+    "Same rules as LowCard, but the minimum bid is 20,000.",
+    "After a round there are 15 seconds to open the next one with your own bid: !start <bid>."
+   ],
+   "win": "The last player takes the pot, minus a small commission."
+  },
+  {
+   "id": "dice",
+   "icon": "🎲",
+   "name": "Dice",
+   "group": "Chatroom games",
+   "goal": "Roll the highest total.",
+   "steps": [
+    "Type /dice <bet> to open a game.",
+    "Players press Join or type !j.",
+    "Everyone rolls two dice automatically. A tie for highest rolls again."
+   ],
+   "win": "Highest total takes the pot, minus a small commission."
+  },
+  {
+   "id": "teenpatti",
+   "icon": "👑",
+   "name": "Teen Patti",
+   "group": "Chatroom games",
+   "goal": "Finish with the best 3-card hand, or be the last one in.",
+   "steps": [
+    "Start with a boot (entry) and others press Join.",
+    "You may press See to look at your cards.",
+    "On your turn: Bet, Raise (double) or Pack (leave).",
+    "When two players remain, Show compares both hands.",
+    "Hands from best: Trail, Pure Sequence, Sequence, Color, Pair, High Card."
+   ],
+   "win": "The winner takes the pot, minus a small commission."
+  },
+  {
+   "id": "cricket",
+   "icon": "🏏",
+   "name": "Cricket",
+   "group": "Chatroom games",
+   "goal": "Score the most runs in one over.",
+   "steps": [
+    "Start with a bid; others join with !j.",
+    "For each of the 6 balls press Bat or type !bat (12 seconds, or you bat automatically).",
+    "You can be out bowled, LBW, stumped, run out or caught out.",
+    "A tie for the top score is settled by a Super Over."
+   ],
+   "win": "Most runs takes the pot, minus a small commission."
+  },
+  {
+   "id": "flappy",
+   "icon": "🐤",
+   "name": "Flappy Run",
+   "group": "Chatroom games",
+   "goal": "Fly further than everyone else.",
+   "steps": [
+    "Start with /flappy <bet> (100 to 100,000). Others join with the same bet.",
+    "At least 2 players are needed.",
+    "Tap to flap and pass through the pipes. Everyone flies the same course."
+   ],
+   "win": "The highest score takes the pot, minus a small commission."
+  },
+  {
+   "id": "baccarat",
+   "icon": "🎴",
+   "name": "Baccarat",
+   "group": "Chatroom games",
+   "goal": "Guess which hand is closer to 9.",
+   "steps": [
+    "Choose a chip and tap Player, Banker, Tie or a side bet.",
+    "Press Deal. Your hand is your own, no waiting for others.",
+    "10s and face cards count 0; only the last digit of the total counts."
+   ],
+   "win": "Player pays 1:1, Banker 0.95:1, Tie 8:1."
+  },
+  {
+   "id": "arena",
+   "icon": "⚔️",
+   "name": "Game Arena (Red vs Blue)",
+   "group": "Chatroom games",
+   "goal": "Bet on the winning side or hand type.",
+   "steps": [
+    "Rounds run non-stop. Bet while the timer is open (min 500).",
+    "Pick Red or Blue (pays 1.8×), or a winning hand: Pair 2.5×, Color 10×, Sequence 15×, Pure Sequence 100×, Trail 150×.",
+    "Cards are revealed when betting closes."
+   ],
+   "win": "Winning bets are paid automatically."
+  },
+  {
+   "id": "candyrush",
+   "icon": "🍭",
+   "name": "Candy Rush",
+   "group": "Game Lounge",
+   "goal": "Make clusters of matching candies.",
+   "steps": [
+    "Set your bet and press Spin.",
+    "5 or more of the same candy touching (not diagonally) pays, pops, and new ones fall.",
+    "A spot that wins twice becomes ×2, then ×4 up to ×128. Spot multipliers in one cluster are added.",
+    "3+ scatters give 10 to 30 free spins, where spots stay. Every 20th spin brings scatters.",
+    "Buy bonus starts free spins right away."
+   ],
+   "win": "Each cluster pays by size times its multiplier (max 5,000× bet)."
+  },
+  {
+   "id": "crash",
+   "icon": "🚀",
+   "name": "Live Crash",
+   "group": "Game Lounge",
+   "goal": "Cash out before the rocket crashes.",
+   "steps": [
+    "Place your bet before take-off (10 to 50,000). You can set an auto cash-out.",
+    "The multiplier climbs as the rocket flies.",
+    "Press Cash out before it crashes."
+   ],
+   "win": "You get bet × multiplier. If it crashes first, the bet is lost."
+  },
+  {
+   "id": "mines",
+   "icon": "💎",
+   "name": "Mines",
+   "group": "Game Lounge",
+   "goal": "Open gems, avoid bombs.",
+   "steps": [
+    "Choose your bet and the number of mines (1 to 12).",
+    "Open tiles one by one; each gem raises the multiplier.",
+    "Cash out any time after your first gem."
+   ],
+   "win": "Hitting a mine loses the bet."
+  },
+  {
+   "id": "wordle",
+   "icon": "🔤",
+   "name": "Daily Word",
+   "group": "Game Lounge",
+   "goal": "Guess the 5-letter word.",
+   "steps": [
+    "You have 6 tries and there is one word a day.",
+    "Green: right letter, right place. Yellow: in the word, wrong place. Grey: not in the word."
+   ],
+   "win": "4,000 for the first try, 500 less for each extra try."
+  },
+  {
+   "id": "trivia",
+   "icon": "🧠",
+   "name": "Trivia Blitz",
+   "group": "Game Lounge",
+   "goal": "Answer 10 questions fast.",
+   "steps": [
+    "Each question has 15 seconds.",
+    "A right answer scores 100 plus a speed bonus.",
+    "You get 5 rounds a day."
+   ],
+   "win": "Your reward is 3× your score."
+  },
+  {
+   "id": "reaction",
+   "icon": "⚡",
+   "name": "Reaction Race",
+   "group": "Game Lounge",
+   "goal": "Tap as fast as you can.",
+   "steps": [
+    "Press Start and wait for the signal.",
+    "Tap the moment it changes. Tapping early wastes the try.",
+    "You get 10 tries a day."
+   ],
+   "win": "Under 220 ms: 800. Under 300 ms: 400. Under 450 ms: 150."
+  },
+  {
+   "id": "coin",
+   "icon": "🪙",
+   "name": "Heads or Tails",
+   "group": "Game Lounge",
+   "goal": "Call the coin.",
+   "steps": [
+    "Set your bet and pick Heads or Tails."
+   ],
+   "win": "A right call pays 1.95×."
+  },
+  {
+   "id": "plinko",
+   "icon": "🔻",
+   "name": "Plinko",
+   "group": "Game Lounge",
+   "goal": "Drop the ball into a big slot.",
+   "steps": [
+    "Set your bet and pick Low, Medium or High risk.",
+    "Drop the ball; it bounces down to a slot."
+   ],
+   "win": "The slot multiplier pays your bet (up to 16×)."
+  },
+  {
+   "id": "limbo",
+   "icon": "🎯",
+   "name": "Limbo",
+   "group": "Game Lounge",
+   "goal": "Beat your target multiplier.",
+   "steps": [
+    "Set your bet and a target (1.1× to 50×).",
+    "A higher target pays more but hits less often."
+   ],
+   "win": "If the result reaches your target you get bet × target."
+  },
+  {
+   "id": "keno",
+   "icon": "🔢",
+   "name": "Keno",
+   "group": "Game Lounge",
+   "goal": "Match the drawn numbers.",
+   "steps": [
+    "Pick 1 to 8 numbers from 1 to 30.",
+    "8 numbers are drawn."
+   ],
+   "win": "The more of yours that are drawn, the bigger the multiplier."
+  },
+  {
+   "id": "blackjack",
+   "icon": "🃏",
+   "name": "Blackjack",
+   "group": "Game Lounge",
+   "goal": "Beat the dealer without going over 21.",
+   "steps": [
+    "Place your bet and get two cards.",
+    "Hit for a card, Stand to stop, or Double to double the bet and take one card.",
+    "Face cards count 10, an Ace 1 or 11. The dealer draws to 17."
+   ],
+   "win": "Win pays 2×, Blackjack 2.5×, a tie returns your bet."
+  },
+  {
+   "id": "ttt",
+   "icon": "⭕",
+   "name": "Tic-Tac-Toe",
+   "group": "Duels (1 v 1)",
+   "goal": "Three in a row.",
+   "steps": [
+    "Challenge a player from their profile and set a stake (0 is free).",
+    "Take turns marking a square."
+   ],
+   "win": "Winner takes the pot (5% fee). A draw refunds both."
+  },
+  {
+   "id": "c4",
+   "icon": "🔵",
+   "name": "Connect 4",
+   "group": "Duels (1 v 1)",
+   "goal": "Four in a row.",
+   "steps": [
+    "Take turns dropping a disc into a column.",
+    "Line up 4 across, down or diagonally."
+   ],
+   "win": "Winner takes the pot (5% fee). A draw refunds both."
+  },
+  {
+   "id": "duel-dice",
+   "icon": "🎲",
+   "name": "Dice Duel",
+   "group": "Duels (1 v 1)",
+   "goal": "Out-roll your opponent.",
+   "steps": [
+    "Both players roll once.",
+    "The higher total wins."
+   ],
+   "win": "Winner takes the pot (5% fee). A draw refunds both."
+  },
+  {
+   "id": "rps",
+   "icon": "✂️",
+   "name": "Rock Paper Scissors",
+   "group": "Duels (1 v 1)",
+   "goal": "Pick the winning hand.",
+   "steps": [
+    "Both pick in secret.",
+    "Rock beats Scissors, Scissors beats Paper, Paper beats Rock."
+   ],
+   "win": "Winner takes the pot (5% fee). A draw refunds both."
+  },
+  {
+   "id": "ludo",
+   "icon": "🎯",
+   "name": "Ludo",
+   "group": "Duels (1 v 1)",
+   "goal": "Bring all 4 tokens home.",
+   "steps": [
+    "Tap Roll on your turn.",
+    "A 6 is needed to bring a token out.",
+    "Tap a highlighted token to move it. A 6 or a capture gives another roll; landing on the other player sends their token back."
+   ],
+   "win": "First to get all tokens home takes the pot (5% fee)."
+  },
+  {
+   "id": "bagh",
+   "icon": "🐯",
+   "name": "Bagh-Chal",
+   "group": "Duels (1 v 1)",
+   "goal": "Tigers hunt, goats trap.",
+   "steps": [
+    "The challenger plays the 20 goats, the other player the 4 tigers.",
+    "Goats are placed one at a time, then move to a neighbouring point.",
+    "Tigers move to a neighbouring point or jump over a goat to capture it."
+   ],
+   "win": "Tigers win by capturing 5 goats; goats win by trapping every tiger."
+  }
+ ]
+}

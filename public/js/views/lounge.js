@@ -4,6 +4,7 @@ import { State, openTab, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, modal, avatarHtml, toast } from '../ui.js';
 import * as G from '../lounge-games.js';
+import { openHowTo } from '../howto.js';
 import { mountCandyRush } from '../candyrush.js';
 import { viewUser } from './usermodal.js';
 import { postCardHtml, bindPostCards } from '../buzz-card.js';
@@ -40,20 +41,21 @@ function leaveLounge() {
 }
 function leave() { try { cleanup?.(); } catch {} cleanup = null; }
 function go(p) { leave(); page = p; paint(); }
-const bar = (title, back = true) => `<div class="ui-bar">${back ? '<button type="button" data-back aria-label="Back">←</button>' : ''}<h2>${title}</h2><span class="lg-bal">💳 <b data-bal>${fmt(State.me?.mikCredit)}</b></span></div>`;
+const bar = (title, back = true, help = false) => `<div class="ui-bar">${back ? '<button type="button" data-back aria-label="Back">←</button>' : ''}<h2>${title}</h2>${help ? '<button type="button" class="ht-btn" data-help>❓ How to play</button>' : ''}<span class="lg-bal">💳 <b data-bal>${fmt(State.me?.mikCredit)}</b></span></div>`;
 
 function paint() {
   if (!host?.isConnected) return;
   if (page === 'home') return paintHome();
-  host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels', challenge: 'Photo challenge', confess: 'Confessions', market: 'Collectibles' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true)}<div class="lg-body" data-body></div></div>`;
+  host.innerHTML = `<div class="v2-page lg-page">${bar(({ pass: 'Season Pass', draw: 'Lucky Draw', clans: 'Clans', ach: 'Achievements', refer: 'Invite friends', streaks: 'Friend streaks', duels: 'Duels', challenge: 'Photo challenge', confess: 'Confessions', market: 'Collectibles' })[page] || (GAMES.find((g) => g[0] === page)?.[2] || ''), true, !!MOUNT[page] || page === 'duels')}<div class="lg-body" data-body></div></div>`;
   $('[data-back]', host).onclick = () => (page === 'home' ? leaveLounge() : go('home'));
+  $('[data-help]', host)?.addEventListener('click', () => (page === 'duels' ? openHowTo('', 'Duels (1 v 1)') : openHowTo(page)));
   const body = $('[data-body]', host);
   if (MOUNT[page]) { const me = page; Promise.resolve(MOUNT[page](body)).then((c) => { if (typeof c !== 'function') return; if (page === me && host.isConnected) cleanup = c; else c(); }); return; }
   ({ pass: paintPass, draw: paintDraw, clans: paintClans, ach: paintAch, refer: paintRefer, streaks: paintStreaks, duels: paintDuels, challenge: paintChallenge, confess: paintConfess, market: paintMarket }[page] || (() => {}))(body);
 }
 
 async function paintHome() {
-  host.innerHTML = `<div class="v2-page lg-page">${bar('Game Lounge', true)}<div class="lg-body">
+  host.innerHTML = `<div class="v2-page lg-page">${bar('Game Lounge', true, true)}<div class="lg-body">
     <div class="lg-tiles" data-tiles><div class="v2-empty">Loading…</div></div>
     <div class="gx-hero"><div><small>GAME LOUNGE</small><h2>Play. Win. Level up.</h2><p>${GAMES.length} games · live rooms · 1v1 duels</p></div><span class="gx-hero-ic">🎮</span></div>
     <div class="gx-cats" data-cats>${CATS.map(([k, n], i) => `<button class="${i ? '' : 'on'}" data-cat="${k}">${n}</button>`).join('')}</div>
@@ -62,6 +64,7 @@ async function paintHome() {
     <div class="lg-games">${[['pass', '🎟️', 'Season Pass', 'Monthly rewards'], ['draw', '🎰', 'Lucky Draw', 'Hourly jackpot'], ['clans', '🛡️', 'Clans', 'Team up & compete'], ['ach', '🏅', 'Achievements', 'Badge collection'], ['streaks', '🔥', 'Friend streaks', 'Chat daily'], ['refer', '🤝', 'Invite friends', 'Earn credits'], ['challenge', '📸', 'Photo challenge', 'Daily theme · win credits'], ['confess', '🤫', 'Confessions', 'Anonymous & kind'], ['market', '🏷️', 'Collectibles', 'Mint, trade & collect']]
       .map(([id, ic, n, d]) => `<button class="lg-game" data-go="${id}"><span class="ic">${ic}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div></div></div>`;
   $('[data-back]', host).onclick = () => leaveLounge();
+  $('[data-help]', host).onclick = () => openHowTo();
   $$('[data-go]', host).forEach((b) => (b.onclick = () => go(b.dataset.go)));
   $$('[data-cat]', host).forEach((c) => (c.onclick = () => { $$('[data-cat]', host).forEach((x) => x.classList.toggle('on', x === c)); $$('.gx-card', host).forEach((g) => (g.hidden = c.dataset.cat !== 'all' && g.dataset.c !== c.dataset.cat)); }));
   try {

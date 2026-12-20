@@ -12,6 +12,7 @@ import { createGamePanelController } from '../room-game-ui.js';
 import { pickPhotoLocal, uploadPhoto, progressRing, isPhotoUrl } from '../photo.js';
 import { dmBanner } from '../banner.js';
 import { openRoomMenu, applyChatPrefs, autoTranslateNode } from '../room-menu.js';
+import { openHowTo } from '../howto.js';
 import { loadChatTheme, openChatTools, translateInto, playEntryFx, playGiftFx } from '../chat-extras.js';
 
 
@@ -689,11 +690,12 @@ function openRoomGamesModal(roomId) {
     <div class="rg-grid" style="grid-template-columns:1fr 1fr">
       ${QUICK_GAMES.map((g) => `<button class="rg-btn" data-gcmd="${g.cmd}" data-nb="${g.needsBet ? '1' : '0'}"><span>${g.icon}</span><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`).join('')}
     </div>
-    <div class="row" style="gap:8px"><button class="btn-ghost" data-close style="flex:1">Close</button></div>
+    <div class="row" style="gap:8px"><button class="btn-ghost" data-howto style="flex:1">❓ How to play</button><button class="btn-ghost" data-close style="flex:1">Close</button></div>
   </div></div>`);
   root.appendChild(bg);
   const close = () => bg.remove();
   $('[data-close]', bg).onclick = close;
+  $('[data-howto]', bg).onclick = () => openHowTo();
   bg.onclick = (e) => { if (e.target === bg) close(); };
   $$('[data-eb]', bg).forEach((b) => (b.onclick = () => {
     entryBet = Number(b.dataset.eb);

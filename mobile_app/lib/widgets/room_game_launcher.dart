@@ -23,7 +23,8 @@ class RoomGameLauncher extends StatefulWidget {
   final Gradient accent;
   final int minBid;
   final List<int> bids;
-  const RoomGameLauncher({super.key, required this.gameName, required this.icon, required this.onCommand, required this.accent, required this.minBid, required this.bids});
+  final VoidCallback onHowTo;
+  const RoomGameLauncher({super.key, required this.gameName, required this.icon, required this.onCommand, required this.accent, required this.minBid, required this.bids, required this.onHowTo});
 
   @override
   State<RoomGameLauncher> createState() => _RoomGameLauncherState();
@@ -59,6 +60,8 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
                 decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(999)),
                 child: const Text('Ready', style: TextStyle(color: Color(0xFFDC2626), fontSize: 11, fontWeight: FontWeight.w800)),
               ),
+              const Spacer(),
+              TextButton.icon(onPressed: widget.onHowTo, icon: const Icon(Icons.help_outline_rounded, size: 18), label: const Text('How to play')),
             ],
           ),
           const SizedBox(height: 10),

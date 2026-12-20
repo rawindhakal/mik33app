@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
+import 'how_to.dart';
 
 /// 1-v-1 duels from a player's profile — same games, stakes and look as the web Challenge flow.
 class _DuelGame {
@@ -77,7 +78,14 @@ class _ChallengeSheetState extends State<_ChallengeSheet> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)))),
           const SizedBox(height: 12),
-          Text('⚔️ Challenge ${widget.name}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          Row(children: [
+            Expanded(child: Text('⚔️ Challenge ${widget.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+            TextButton.icon(
+              onPressed: () => showHowTo(context, widget.app.api.baseUrl, id: _game == 'dice' ? 'duel-dice' : _game),
+              icon: const Icon(Icons.help_outline_rounded, size: 18),
+              label: const Text('How to play'),
+            ),
+          ]),
           const SizedBox(height: 12),
           GridView.count(
             crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),

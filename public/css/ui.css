@@ -1345,3 +1345,13 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .cr-bet button { width: 28px; height: 28px; }
 .cr-buy { margin-top: 5px; }
 @media (max-width: 380px) { .cr-spin { width: 64px; height: 64px; } }
+
+/* How to play guides */
+.ht { max-height: 70vh; overflow-y: auto; }
+.ht .ht-goal { font-weight: 800; margin: 0 0 8px; }
+.ht ol { margin: 0 0 10px; padding-left: 20px; } .ht li { margin: 0 0 7px; font-size: 13.5px; line-height: 1.45; }
+.ht .ht-win { font-weight: 800; font-size: 13.5px; padding: 8px 12px; border-radius: 12px; background: rgba(245,158,11,.16); margin: 0 0 12px; }
+.ht h4 { margin: 10px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: .7; }
+.ht-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.ht-list button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(127,127,127,.3); background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+.ui-bar .ht-btn { border: 0; border-radius: 99px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; color: inherit; background: rgba(127,127,127,.22); white-space: nowrap; }

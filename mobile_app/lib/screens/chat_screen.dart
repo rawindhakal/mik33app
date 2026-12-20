@@ -1,4 +1,5 @@
 import '../widgets/leave_room_dialog.dart';
+import '../widgets/how_to.dart';
 import '../widgets/room_game_launcher.dart';
 import '../widgets/buzz_social.dart';
 import '../widgets/stickers.dart';
@@ -1501,6 +1502,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 bids: roomLauncherKind(room.slug, room.name)!.bids,
                 gameName: roomLauncherKind(room.slug, room.name)!.name,
                 icon: roomLauncherKind(room.slug, room.name)!.icon,
+                onHowTo: () => showHowTo(context, widget.app.api.baseUrl,
+                    id: const {'Big Game': 'biggame', 'LowCard': 'lowcard', 'Cricket': 'cricket', 'Teen Patti': 'teenpatti'}[roomLauncherKind(room.slug, room.name)!.name] ?? ''),
                 onCommand: (cmd) {
                   widget.app.gameCommandSent(room.id, cmd);
                   _send(cmd);
