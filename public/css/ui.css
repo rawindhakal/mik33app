@@ -1355,3 +1355,7 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .ht-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .ht-list button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(127,127,127,.3); background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
 .ui-bar .ht-btn { border: 0; border-radius: 99px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; color: inherit; background: rgba(127,127,127,.22); white-space: nowrap; }
+
+/* Compact side menu: a narrower panel with everything inside drawn at 80%. */
+.sm-panel.sx-panel { width: min(272px, 74vw); }
+.sx-panel > header, .sx-panel > nav, .sx-panel > footer { zoom: .8; }

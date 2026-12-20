@@ -611,7 +611,9 @@ class _SideMenuState extends State<_SideMenu> {
     if (u == null) return const SizedBox.shrink();
     final pal = MigPalette.of(context);
     final acc = MigAccent.of(app.accentKey);
-    final width = (MediaQuery.of(context).size.width * 0.86).clamp(0.0, 340.0);
+    // The panel is laid out at full size and drawn at [scale], so everything in it shrinks together.
+    const scale = 0.8;
+    final width = (MediaQuery.of(context).size.width * 0.74).clamp(0.0, 272.0);
 
     String commas(num v) => v.toInt().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
     String compact(int v) {
@@ -800,11 +802,16 @@ class _SideMenuState extends State<_SideMenu> {
           child: SizedBox(
             width: width,
             height: double.infinity,
-            child: Column(
+            child: LayoutBuilder(builder: (context, box) => FittedBox(
+              fit: BoxFit.fill,
+              child: SizedBox(
+                width: box.maxWidth / scale,
+                height: box.maxHeight / scale,
+                child: Column(
               children: [
                 Container(
                   width: double.infinity,
-                  padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 14, 14),
+                  padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top / scale + 12, 14, 14),
                   decoration: BoxDecoration(gradient: LinearGradient(colors: [acc.light, acc.primary, acc.dark], begin: Alignment.topLeft, end: Alignment.bottomRight)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -892,8 +899,8 @@ class _SideMenuState extends State<_SideMenu> {
                           LevelMascot(level: u.level, size: 40),
                           const SizedBox(width: 6),
                           Text('Level ${u.level}', style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-                          const Spacer(),
-                          Text('${commas(toGo)} XP to Lv ${u.level + 1}', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('${commas(toGo)} XP to Lv ${u.level + 1}', textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600))),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -906,7 +913,7 @@ class _SideMenuState extends State<_SideMenu> {
                 ),
                 Expanded(child: ListView(key: const ValueKey('side-menu-list'), padding: const EdgeInsets.fromLTRB(12, 14, 12, 10), children: children)),
                 Container(
-                  padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).padding.bottom + 14),
+                  padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).padding.bottom / scale + 14),
                   decoration: BoxDecoration(color: pal.card, border: Border(top: BorderSide(color: pal.border))),
                   child: SizedBox(
                     width: double.infinity,
@@ -923,6 +930,8 @@ class _SideMenuState extends State<_SideMenu> {
                 ),
               ],
             ),
+              ),
+            )),
           ),
         ),
       ),
