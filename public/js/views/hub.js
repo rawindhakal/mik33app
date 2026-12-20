@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 // Home Tab (1st primary pill tab) — Modern social feed + Shoutout Composer + Quick Access + Android Beta Download.
 import { pickPhotoLocal, uploadPhoto, progressRing, isPhotoUrl } from '../photo.js';
 import { postCardHtml, bindPostCards } from '../buzz-card.js';
@@ -25,9 +26,9 @@ export async function renderHub(root) {
     <div class="v2-page">
       <div class="nx-stories" id="hm-stories" aria-label="Stories"></div>
       <div class="nx-daily">
-        <button class="v2-card nx-streak" id="hm-streak"><b>Daily streak</b><small>Loading…</small></button>
-        <button class="v2-card nx-tour-mini" id="hm-tour"><b>Room vs Room</b><small>Loading…</small></button>
-        <button class="v2-card nx-tour-mini lg-entry" id="hm-lounge"><b>🎮 Game Lounge</b><small>Crash · Duels · Season Pass · Clans</small></button>
+        <button class="v2-card nx-d-card nx-d-streak" id="hm-streak">${dailyCard('flame', 'Daily streak', 'Loading…')}</button>
+        <button class="v2-card nx-d-card nx-d-tour" id="hm-tour">${dailyCard('trophy', 'Room vs Room', 'Loading…')}</button>
+        <button class="v2-card nx-d-card nx-d-lounge" id="hm-lounge">${dailyCard('game', 'Game Lounge', 'Crash · Duels', 'Season Pass · Clans')}</button>
       </div>
       <!-- Social Post / Buzz Composer Card (matching background of Screenshot 1) -->
       <div class="v2-card v2-composer-card nx-comp">
@@ -139,16 +140,23 @@ export async function renderHub(root) {
   await loadFeed();
 }
 
+// One daily card: coloured icon, title, up to two lines, and an optional extra (claim pill, progress bar).
+function dailyCard(ic, title, line, meta = '', extra = '') {
+  return `<span class="nx-d-ic">${icon(ic, 20)}</span><span class="nx-d-text"><b>${title}</b><small>${line}</small>${meta ? `<small>${meta}</small>` : ''}</span>${extra}`;
+}
+
 async function loadDaily(root) {
   try {
     const r = await api.get('/store/rewards');
     const done = r.missions.filter((m) => m.claimed || m.ready).length;
-    $('#hm-streak', root).innerHTML = `<b>🔥 ${r.streak.days}-day streak</b><small>${done}/${r.missions.length} missions done${r.readyCount ? ` · <em>${r.readyCount} to claim</em>` : ''}</small>`;
+    const total = r.missions.length;
+    $('#hm-streak', root).innerHTML = dailyCard('flame', `${r.streak.days}-day streak`, `${done} of ${total} missions done`, '',
+      `${r.readyCount ? `<span class="nx-d-claim">Claim ${r.readyCount}</span>` : '<span class="nx-d-go">›</span>'}<span class="nx-d-bar"><i style="width:${total ? Math.round((done / total) * 100) : 0}%"></i></span>`);
   } catch {}
   try {
     const t = await api.get('/community/tournament');
     const top = t.rooms[0];
-    $('#hm-tour', root).innerHTML = `<b>Room vs Room</b><small>${top ? `🥇 ${esc(top.name)} · ${top.points} pts` : 'No leader yet'} · ${esc(timeLeft(t.endsAt))}</small>`;
+    $('#hm-tour', root).innerHTML = dailyCard('trophy', 'Room vs Room', top ? `🥇 ${esc(top.name)}` : 'No leader yet', `${top ? `${top.points} pts · ` : ''}${esc(timeLeft(t.endsAt))}`);
   } catch {}
 }
 

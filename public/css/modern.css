@@ -251,9 +251,23 @@
 
 /* Streak + tournament */
 .nx-daily { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.nx-daily button { text-align: left; display: flex; flex-direction: column; gap: 3px; color: var(--nx-ink); min-width: 0; }
+.nx-daily .nx-d-card { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 12px; text-align: left; color: var(--nx-ink); cursor: pointer; transition: transform .12s, border-color .15s; }
+.nx-daily .nx-d-card:hover { border-color: var(--accent); }
+.nx-daily .nx-d-card:active { transform: scale(.98); }
+.nx-daily .nx-d-streak { grid-column: 1 / -1; flex-wrap: wrap; row-gap: 10px; }
+.nx-d-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #fb923c, #ef4444); }
+.nx-d-tour .nx-d-ic { background: linear-gradient(135deg, #fbbf24, #d97706); }
+.nx-d-lounge .nx-d-ic { background: linear-gradient(135deg, #a78bfa, #6d28d9); }
+.nx-d-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#app .nx-daily .nx-d-card { margin: 0; }
+.nx-daily b { font-size: 14px; }
+.nx-daily b, .nx-daily small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nx-daily small { color: var(--nx-soft); font-size: 11.5px; }
-.nx-daily em { color: #f97316; font-style: normal; font-weight: 800; }
+.nx-d-claim { flex: none; padding: 7px 14px; border-radius: 999px; background: linear-gradient(135deg, #fb923c, #f97316); color: #fff; font-size: 12px; font-weight: 800; }
+.nx-d-go { flex: none; color: var(--nx-soft); font-size: 22px; line-height: 1; }
+.nx-d-bar { flex-basis: 100%; height: 6px; border-radius: 999px; overflow: hidden; background: rgba(127, 140, 165, .22); }
+.nx-d-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #fb923c, #ef4444); transition: width .5s; }
+@media (max-width: 380px) { .nx-daily .nx-d-tour, .nx-daily .nx-d-lounge { flex-direction: column; align-items: flex-start; gap: 8px; } .nx-d-tour .nx-d-text, .nx-d-lounge .nx-d-text { width: 100%; } }
 .nx-tour-hero { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .nx-tour-hero p { width: 100%; margin: 0; font-size: 12.5px; color: var(--nx-soft); }
 .nx-tour-row { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; color: var(--nx-ink); }
@@ -262,7 +276,8 @@
 .nx-tour-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .nx-tour-info small { color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-tour-pts { font-weight: 900; font-size: 18px; color: #f97316; }
-.nx-daily .v2-card, .v2-card.nx-tour-row, .v2-card.nx-tour-hero { padding: 12px; }
+.v2-card.nx-tour-row, .v2-card.nx-tour-hero { padding: 12px; }
+#app .nx-daily .nx-d-card { margin: 0; }
 .nx-daily b { font-size: 14px; }
 
 .emote-head { display: flex; align-items: center; }
