@@ -29,6 +29,7 @@ import {
   totalBotsCount, totalActiveBotsCount,
   enterBotsToRoom, removeBotsFromRoom, floodRoomText, stopRoomFlood,
   makeBotsPlayGame, makeBotsSendGifts, startConversationInRoom,
+  getRoomRules, setRoomRule, setOnlineBots, setRoomBotCount,
 } from '../chatbots.js';
 
 import { saveRoleStyle } from '../role-styles.js';
@@ -1171,6 +1172,9 @@ adminRouter.get('/bots', authRequired, requirePerm('panel.view'), (req, res) => 
     ORDER BY r.is_system DESC, r.id ASC
   `).all();
 
+  const rules = getRoomRules();
+  for (const r of rooms) r.rule = rules[r.id] || {};
+
   res.json({
     summary: getBotStatsSummary(),
     rooms,
@@ -1185,6 +1189,25 @@ adminRouter.patch('/bots/config', authRequired, requirePerm('bots.manage'), (req
   broadcastAllRoomCounts();
   logAudit(req.user, 'bots:config', 'Bot Engine', `enabled=${cfg.enabled}, lang=${cfg.languageMode}, interval=${cfg.intervalMs}ms, welcome=${cfg.welcomeEnabled}, games=${cfg.gamesEnabled}, gifts=${cfg.giftsEnabled}`);
   res.json({ ok: true, config: cfg, summary: getBotStatsSummary() });
+});
+
+adminRouter.post('/bots/online', authRequired, requirePerm('bots.manage'), (req, res) => {
+  const count = Number(req.body?.count);
+  if (!Number.isFinite(count) || count < 0) return res.status(400).json({ error: 'Enter how many bots should be online' });
+  const online = setOnlineBots(count);
+  logAudit(req.user, 'bots:online', `${online} bots`, 'Set online bot count');
+  res.json({ ok: true, online, summary: getBotStatsSummary() });
+});
+
+adminRouter.post('/bots/room-set', authRequired, requirePerm('bots.manage'), (req, res) => {
+  const body = req.body || {};
+  const room = db.prepare("SELECT id, name FROM rooms WHERE id = ? AND is_private = 0 AND slug NOT LIKE 'dm-%'").get(Number(body.roomId));
+  if (!room) return res.status(404).json({ error: 'Public room not found' });
+  setRoomRule(room.id, body);
+  let count;
+  if (body.count !== undefined && body.count !== '') count = setRoomBotCount(room.id, body.count);
+  logAudit(req.user, 'bots:room-set', room.name, JSON.stringify({ count, silent: body.silent, noGames: body.noGames, hold: body.hold }));
+  res.json({ ok: true, roomName: room.name, count, rule: getRoomRules()[room.id] || {} });
 });
 
 // --- Admin Testing Lab & Fine-Grained Bot Room Controls ---------------------
@@ -1344,7 +1367,7 @@ adminRouter.patch('/bots/:id', authRequired, requirePerm('bots.manage'), (req, r
   const id = Number(req.params.id);
   const bot = db.prepare('SELECT * FROM chat_bots WHERE id = ?').get(id);
   if (!bot) return res.status(404).json({ error: 'Bot not found' });
-  const { username, displayName, roomId, lang, personality, level, bio, isActive } = req.body || {};
+  const { username, displayName, roomId, lang, personality, level, bio, isActive, isSilent } = req.body || {};
   let nextUsername = bot.username;
   if (username !== undefined) {
     const clean = String(username).trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
@@ -1369,6 +1392,7 @@ adminRouter.patch('/bots/:id', authRequired, requirePerm('bots.manage'), (req, r
     isActive !== undefined ? (isActive ? 1 : 0) : bot.is_active,
     id
   );
+  if (isSilent !== undefined) db.prepare('UPDATE chat_bots SET is_silent = ? WHERE id = ?').run(isSilent ? 1 : 0, id);
   reloadBotCache();
   broadcastAllRoomCounts();
   logAudit(req.user, 'bots:update', `@${nextUsername}`, `active=${isActive !== undefined ? !!isActive : !!bot.is_active}`);

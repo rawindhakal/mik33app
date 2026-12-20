@@ -631,6 +631,7 @@ CREATE TABLE IF NOT EXISTS ip_geo_cache (
   updated_at    TEXT DEFAULT (datetime('now'))
 );
 `);
+ensureColumn('chat_bots', 'is_silent', 'is_silent INTEGER DEFAULT 0');
 
 // Seed default official mig33 announcements & sample contests (only if empty)
 if ((db.prepare('SELECT COUNT(*) AS c FROM announcements').get()?.c || 0) === 0) {

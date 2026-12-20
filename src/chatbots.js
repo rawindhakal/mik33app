@@ -489,11 +489,10 @@ export function spawnRandomBots(count = 100, targetRoomId = null) {
 
 export function ensureInitial5000Bots() {
   const existing = db.prepare('SELECT COUNT(*) AS c FROM chat_bots').get()?.c || 0;
-  if (existing < TARGET_DEFAULT_BOTS) {
-    const needed = TARGET_DEFAULT_BOTS - existing;
+  if (!existing) {
     const t0 = Date.now();
-    const created = spawnRandomBots(needed);
-    console.log(`  🤖 Seeded ${created} active Nepali/English community bots (total: ${existing + created}) in ${Date.now() - t0}ms`);
+    const created = spawnRandomBots(TARGET_DEFAULT_BOTS);
+    console.log(`  🤖 Seeded ${created} community bots in ${Date.now() - t0}ms`);
   } else {
     reloadBotCache();
   }
@@ -501,7 +500,7 @@ export function ensureInitial5000Bots() {
 
 export function reloadBotCache() {
   const rows = db.prepare(`
-    SELECT id, username, display_name, avatar, level, bio, country, lang, personality, room_id, is_active, messages_sent, last_spoke_at
+    SELECT id, username, display_name, avatar, level, bio, country, lang, personality, room_id, is_active, is_silent, messages_sent, last_spoke_at
     FROM chat_bots
   `).all();
 
@@ -546,7 +545,39 @@ export function getBotConfig() {
       : 'mixed',
     customGreetings,
     customMessages,
+    silent: getSetting('bots_silent', '0') === '1',
+    silentUntil: Number(getSetting('bots_silent_until', '0')) || 0,
+    roamingEnabled: getSetting('bots_roaming_enabled', '1') === '1',
   };
+}
+
+// ---- Silence & per-room rules ----------------------------------------------
+// rule per room: silent (no chat or gifts), noGames, hold (bots do not roam in or out)
+export function getRoomRules() {
+  try { return JSON.parse(getSetting('bots_room_rules', '{}')) || {}; } catch { return {}; }
+}
+
+export function setRoomRule(roomId, patch = {}) {
+  const rules = getRoomRules();
+  const rule = { ...rules[Number(roomId)] };
+  for (const k of ['silent', 'noGames', 'hold']) if (patch[k] !== undefined) rule[k] = !!patch[k];
+  if (rule.silent || rule.noGames || rule.hold) rules[Number(roomId)] = rule;
+  else delete rules[Number(roomId)];
+  setSetting('bots_room_rules', JSON.stringify(rules));
+  if (rule.silent) stopRoomFlood(roomId);
+  return rule;
+}
+
+export function botsSilenced(roomId = null) {
+  if (getSetting('bots_silent', '0') === '1') return true;
+  if (Number(getSetting('bots_silent_until', '0')) > Date.now()) return true;
+  return roomId ? !!getRoomRules()[Number(roomId)]?.silent : false;
+}
+
+// bots in a room that are allowed to talk
+function speakers(roomId) {
+  if (botsSilenced(roomId)) return [];
+  return (botsByRoom.get(Number(roomId)) || []).filter((b) => !b.is_silent);
 }
 
 export function updateBotConfig(patch = {}) {
@@ -570,6 +601,17 @@ export function updateBotConfig(patch = {}) {
     const clean = patch.customMessages.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 120);
     setSetting('bots_custom_messages', JSON.stringify(clean));
   }
+  if (patch.roamingEnabled !== undefined) setSetting('bots_roaming_enabled', patch.roamingEnabled ? '1' : '0');
+  if (patch.silent !== undefined) {
+    setSetting('bots_silent', patch.silent ? '1' : '0');
+    if (!patch.silent) setSetting('bots_silent_until', '0');
+  }
+  if (patch.silentForMinutes !== undefined) {
+    const min = Math.max(1, Math.min(1440, Math.floor(Number(patch.silentForMinutes) || 0)));
+    setSetting('bots_silent', '0');
+    setSetting('bots_silent_until', String(Date.now() + min * 60000));
+  }
+  if (botsSilenced()) stopRoomFlood();
   restartChatterLoop();
   return getBotConfig();
 }
@@ -768,13 +810,14 @@ export function emitBotMessage(bot, roomId, text) {
   return true;
 }
 
-export function emitBotMessageWithTyping(bot, roomId, text, onDone = null) {
+// force: a line the admin asked for, sent even while bots are silenced
+export function emitBotMessageWithTyping(bot, roomId, text, onDone = null, force = false) {
   if (!io || !bot || !roomId || !text) return;
   const rid = Number(roomId);
   // Typing indicator is DM-only; chatrooms emit cleanly after a short natural delay
   const typeMs = Math.min(1400, Math.max(300, text.length * 16 + randInt(100, 300)));
   const t = setTimeout(() => {
-    emitBotMessage(bot, rid, text);
+    if (force || (!bot.is_silent && !botsSilenced(rid))) emitBotMessage(bot, rid, text);
     onDone?.();
   }, typeMs);
   t.unref?.();
@@ -805,7 +848,7 @@ export function startConversationInRoom(roomId, langOverride = null, force = fal
   const cfg = getBotConfig();
   if (!io || (!force && activeThreadRooms.has(rid))) return false;
 
-  const pool = botsByRoom.get(rid);
+  const pool = force ? botsByRoom.get(rid) : speakers(rid);
   if (!pool || pool.length < 2) return false;
 
   const room = db.prepare('SELECT id, name, slug, is_locked FROM rooms WHERE id = ?').get(rid);
@@ -852,7 +895,7 @@ export function startConversationInRoom(roomId, langOverride = null, force = fal
       emitBotMessageWithTyping(bot, rid, line, isLast ? () => {
         const cool = setTimeout(() => activeThreadRooms.delete(rid), 4500);
         cool.unref?.();
-      } : null);
+      } : null, force);
     }, delay);
     t.unref?.();
     delay += randInt(3200, 6200);
@@ -870,8 +913,8 @@ export function onUserEnteredRoom({ roomId, roomName, isDm, username }) {
   const cfg = getBotConfig();
   if (!cfg.enabled || !cfg.welcomeEnabled) return;
 
-  const pool = botsByRoom.get(Number(roomId));
-  if (!pool || !pool.length) return;
+  const pool = speakers(roomId);
+  if (!pool.length) return;
 
   const now = Date.now();
   if (now - (lastWelcomeByRoom.get(roomId) || 0) < 4000) return;
@@ -896,8 +939,8 @@ export function onRealUserMessage({ roomId, isDm, username, content }) {
   const cfg = getBotConfig();
   if (!cfg.enabled || !cfg.replyEnabled) return;
 
-  const pool = botsByRoom.get(Number(roomId));
-  if (!pool || !pool.length) return;
+  const pool = speakers(roomId);
+  if (!pool.length) return;
 
   const now = Date.now();
   if (now - (lastReplyByRoom.get(roomId) || 0) < 4500) return;
@@ -945,7 +988,8 @@ function runBotGamesTick() {
   const cfg = getBotConfig();
   if (!cfg.enabled || !cfg.gamesEnabled || !io) return;
 
-  const rooms = getPublicRooms().filter((r) => !r.is_locked);
+  const rules = getRoomRules();
+  const rooms = getPublicRooms().filter((r) => !r.is_locked && !rules[r.id]?.noGames);
   for (const room of rooms) {
     const rid = room.id;
     const pool = botsByRoom.get(rid);
@@ -1045,8 +1089,8 @@ function runBotGiftsTick() {
   const candidateRoomId = humanRooms.length ? pick(humanRooms) : (rooms.length ? pick(rooms).id : null);
   if (!candidateRoomId) return;
 
-  const pool = botsByRoom.get(candidateRoomId);
-  if (!pool || pool.length < 2) return;
+  const pool = speakers(candidateRoomId);
+  if (pool.length < 2) return;
 
   const senderBot = pick(pool);
   const realIds = [...(roomPresence.get(candidateRoomId) || [])];
@@ -1337,13 +1381,78 @@ export function triggerBotWave(roomId = null) {
   return started;
 }
 
+// ---- Online headcount -------------------------------------------------------
+const isOnline = (b) => !!(b.is_active && b.room_id);
+const shuffled = (list) => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randInt(0, i);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+// Exactly `count` bots online across all rooms.
+export function setOnlineBots(count) {
+  const n = Math.max(0, Math.min(allBots.length, Math.floor(Number(count) || 0)));
+  const rules = getRoomRules();
+  const all = getPublicRooms();
+  const open = all.filter((r) => !rules[r.id]?.hold);
+  const rooms = open.length ? open : all;
+  const online = allBots.filter(isOnline);
+  const on = db.prepare('UPDATE chat_bots SET is_active = 1, room_id = ? WHERE id = ?');
+  const off = db.prepare('UPDATE chat_bots SET is_active = 0 WHERE id = ?');
+  db.transaction(() => {
+    if (online.length > n) {
+      // held rooms keep their bots for as long as possible
+      const held = (b) => (rules[b.room_id]?.hold ? 1 : 0);
+      for (const b of shuffled(online).sort((x, y) => held(x) - held(y)).slice(0, online.length - n)) off.run(b.id);
+    } else if (rooms.length) {
+      for (const b of shuffled(allBots.filter((x) => !isOnline(x))).slice(0, n - online.length)) {
+        const keep = b.room_id && !rules[b.room_id]?.hold && all.some((r) => r.id === b.room_id);
+        on.run(keep ? b.room_id : pickWeightedRoomId(rooms), b.id);
+      }
+    }
+  })();
+  if (n > 0 && !getBotConfig().enabled) setSetting('bots_enabled', '1');
+  reloadBotCache();
+  broadcastAllRoomCounts();
+  return allBots.filter(isOnline).length;
+}
+
+// Exactly `count` bots in one room; the room is then held so roaming does not change it.
+export function setRoomBotCount(roomId, count) {
+  const rid = Number(roomId);
+  const n = Math.max(0, Math.min(2000, Math.floor(Number(count) || 0)));
+  const rules = getRoomRules();
+  const here = allBots.filter((b) => isOnline(b) && b.room_id === rid);
+  const on = db.prepare('UPDATE chat_bots SET is_active = 1, room_id = ? WHERE id = ?');
+  const off = db.prepare('UPDATE chat_bots SET is_active = 0, room_id = NULL WHERE id = ?');
+  db.transaction(() => {
+    if (here.length > n) {
+      for (const b of shuffled(here).slice(0, here.length - n)) off.run(b.id);
+      return;
+    }
+    // offline bots first, then borrow from rooms that are not held
+    const spare = shuffled(allBots.filter((b) => !isOnline(b)));
+    const borrow = shuffled(allBots.filter((b) => isOnline(b) && b.room_id !== rid && !rules[b.room_id]?.hold));
+    for (const b of [...spare, ...borrow].slice(0, n - here.length)) on.run(rid, b.id);
+  })();
+  setRoomRule(rid, { hold: true });
+  reloadBotCache();
+  broadcastAllRoomCounts();
+  return botsByRoom.get(rid)?.length || 0;
+}
+
 // Organic 24/7 room roaming
 function runRoamTick() {
-  if (!getBotConfig().enabled) return;
-  const rooms = getPublicRooms();
+  const cfg = getBotConfig();
+  if (!cfg.enabled || !cfg.roamingEnabled) return;
+  const rules = getRoomRules();
+  const rooms = getPublicRooms().filter((r) => !rules[r.id]?.hold);
   if (rooms.length < 2 || !allBots.length) return;
 
-  const active = allBots.filter((b) => b.is_active && b.room_id);
+  const active = allBots.filter((b) => b.is_active && b.room_id && !rules[b.room_id]?.hold);
   if (!active.length) return;
 
   const upd = db.prepare('UPDATE chat_bots SET room_id = ? WHERE id = ?');
@@ -1378,16 +1487,18 @@ function flushMessageCounts() {
 }
 
 export function rebalanceBotsAcrossRooms() {
-  const rooms = getPublicRooms();
+  const rules = getRoomRules();
+  const rooms = getPublicRooms().filter((r) => !rules[r.id]?.hold);
   if (!rooms.length) return 0;
-  const upd = db.prepare('UPDATE chat_bots SET room_id = ?, is_active = 1 WHERE id = ?');
+  const movers = allBots.filter((b) => b.is_active && !rules[b.room_id]?.hold);
+  const upd = db.prepare('UPDATE chat_bots SET room_id = ? WHERE id = ?');
   const tx = db.transaction(() => {
-    for (const b of allBots) upd.run(pickWeightedRoomId(rooms), b.id);
+    for (const b of movers) upd.run(pickWeightedRoomId(rooms), b.id);
   });
   tx();
   reloadBotCache();
   broadcastAllRoomCounts();
-  return allBots.length;
+  return movers.length;
 }
 
 export function broadcastAllRoomCounts() {

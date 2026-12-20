@@ -1966,7 +1966,7 @@ const botFilterState = { q: '', roomId: '', status: 'all', lang: 'all', page: 1 
 
 async function bots() {
   const host = $('#adm-content');
-  host.innerHTML = '<div class="muted">Loading 24/7 Bot Army…</div>';
+  if (!$('#bt-q', host)) host.innerHTML = '<div class="muted">Loading 24/7 Bot Army…</div>';
   const qs = new URLSearchParams({
     q: botFilterState.q,
     roomId: botFilterState.roomId,
@@ -1988,18 +1988,97 @@ async function bots() {
   const giftOpts = `<option value="">Random Gift</option>` +
     giftsCatalog.map((g) => `<option value="${esc(g.code)}">${isGiftImg(g.icon) ? '🖼️' : esc(g.icon || '🎁')} ${esc(g.name)} (${g.price})</option>`).join('');
 
+  const manage = has('bots.manage');
+  const silentLeft = Math.max(0, Math.ceil(((cfg.silentUntil || 0) - Date.now()) / 60000));
+  const silent = cfg.silent || silentLeft > 0;
+  const sw = (key, on, title, sub) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);cursor:pointer">
+    <input type="checkbox" data-bq="${key}" ${on ? 'checked' : ''} style="width:18px;height:18px;margin-top:2px;flex:none"/>
+    <span><b>${title}</b><div class="muted" style="font-size:11.5px">${sub}</div></span></label>`;
+  const opt = (v, t, cur) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
+  const speed = [4000, 7000, 10000, 18000, 30000].reduce((a, v) => (Math.abs(v - cfg.intervalMs) < Math.abs(a - cfg.intervalMs) ? v : a));
+
+  const labOpen = !!$('#bt-lab')?.open;
   host.innerHTML = `
     <div class="stat-grid">
-      ${st(summary.total.toLocaleString(), 'Total Bots Created')}
-      ${st(summary.liveOnline.toLocaleString(), cfg.enabled ? 'Active 24/7 in Rooms' : 'Engine Paused', cfg.enabled ? 'ok' : 'org')}
-      ${st((summary.runtimeGamesPlayed || 0).toLocaleString(), 'Games Played (Session)')}
+      ${st(summary.liveOnline.toLocaleString(), 'Bots Online Now', summary.liveOnline ? 'ok' : 'org')}
+      ${st(summary.total.toLocaleString(), 'Total Bots')}
+      ${st(silent ? 'Silent' : 'Talking', silentLeft && !cfg.silent ? `${silentLeft} min left` : 'Bot Chat', silent ? 'org' : 'ok')}
+      ${st(summary.totalMessagesSent.toLocaleString(), 'Messages Sent', 'org')}
       ${st((summary.runtimeGiftsSent || 0).toLocaleString(), 'Gifts Sent (Session)', 'pink')}
-      ${st(summary.totalMessagesSent.toLocaleString(), 'Total Human-Like Msgs', 'org')}
+    </div>
+
+    ${manage ? `
+    <div class="card">
+      <h3>Bots Online</h3>
+      <div class="muted" style="margin-bottom:10px">Kati jana bot online rakhne? Number halnu wa slider tannu, ani Apply thichnu.</div>
+      <div class="flex" style="align-items:center;gap:12px;flex-wrap:wrap">
+        <input id="bq-range" type="range" min="0" max="${summary.total}" step="10" value="${summary.liveOnline}" style="flex:1;min-width:200px"/>
+        <input id="bq-num" type="number" min="0" max="${summary.total}" value="${summary.liveOnline}" style="width:110px"/>
+        <button class="btn-grad btn-sm" id="bq-apply">Apply</button>
+      </div>
+      <div class="flex" style="margin-top:10px;flex-wrap:wrap">
+        ${[0, 100, 500, 1000, 2500].filter((n) => n < summary.total).map((n) => `<button class="btn-ghost btn-sm" data-bq-n="${n}">${n ? n.toLocaleString() : 'All offline'}</button>`).join('')}
+        <button class="btn-ghost btn-sm" data-bq-n="${summary.total}">All online</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Silence Bots</h3>
+      <div class="muted" style="margin-bottom:10px">Silent bhayeko bot online nai dekhinchha, tara bolne ra gift pathaune kaam gardaina.</div>
+      <div class="flex" style="flex-wrap:wrap">
+        ${silent
+          ? '<button class="btn-grad btn-sm" data-bq-silent="off">🔊 Let bots talk again</button>'
+          : '<button class="btn-orange btn-sm" data-bq-silent="on">🔇 Silence all bots</button>'}
+        ${[10, 30, 60, 180].map((m) => `<button class="btn-ghost btn-sm" data-bq-silent="${m}">Silence ${m < 60 ? `${m} min` : `${m / 60} hr`}</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>What Bots Do</h3>
+      <div class="muted" style="margin-bottom:10px">Switches apply immediately.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
+        ${sw('enabled', cfg.enabled, 'Bot engine', 'Off = every bot goes offline')}
+        ${sw('welcomeEnabled', cfg.welcomeEnabled, 'Welcome users', 'Greet people who enter a room')}
+        ${sw('replyEnabled', cfg.replyEnabled, 'Reply to users', 'Answer real chat messages')}
+        ${sw('gamesEnabled', cfg.gamesEnabled, 'Play games', 'Join and bet in room games')}
+        ${sw('giftsEnabled', cfg.giftsEnabled, 'Send gifts', 'Occasional virtual gifts')}
+        ${sw('roamingEnabled', cfg.roamingEnabled, 'Move between rooms', 'A few bots change room every 2 minutes')}
+      </div>
+      <div class="two-col" style="margin-top:12px">
+        <div class="field" style="margin:0"><label>Chat speed</label><select data-bq-sel="intervalMs">
+          ${opt(4000, 'Fast (every 4s)', speed)}${opt(7000, 'Lively (every 7s)', speed)}${opt(10000, 'Normal (every 10s)', speed)}${opt(18000, 'Relaxed (every 18s)', speed)}${opt(30000, 'Calm (every 30s)', speed)}
+        </select></div>
+        <div class="field" style="margin:0"><label>Language</label><select data-bq-sel="languageMode">
+          ${opt('mixed', 'Nepali + English', cfg.languageMode)}${opt('nepali', 'Nepali only', cfg.languageMode)}${opt('english', 'English only', cfg.languageMode)}
+        </select></div>
+      </div>
+    </div>` : ''}
+
+    <div class="card">
+      <h3>Room Controls</h3>
+      <div class="muted" style="margin-bottom:10px">Room ma kati jana bot rakhne tesko number halera Set thichnu. Set gareko room "Fixed" hunchha, bot afai aaune jaane gardaina.</div>
+      <div class="tbl-wrap"><table style="white-space:nowrap">
+        <thead><tr><th>Room</th><th>Bots now</th>${manage ? '<th>Set bots</th><th>Chat</th><th>Games</th><th>Fixed</th>' : ''}<th></th></tr></thead>
+        <tbody>${roomList.map((r) => `<tr>
+          <td><b>${esc(r.icon || '💬')} ${esc(r.name)}</b></td>
+          <td><span class="pill ok">${r.active_bots.toLocaleString()}</span></td>
+          ${manage ? `
+            <td><div class="flex" style="flex-wrap:nowrap"><input type="number" min="0" max="2000" value="${r.active_bots}" data-rc="${r.id}" style="width:80px"/><button class="btn-grad btn-sm" data-rc-set="${r.id}">Set</button></div></td>
+            <td><button class="${r.rule.silent ? 'btn-orange' : 'btn-ghost'} btn-sm" data-rr="silent" data-rid="${r.id}" data-on="${r.rule.silent ? 1 : 0}">${r.rule.silent ? '🔇 Silent' : '🔊 Talking'}</button></td>
+            <td><button class="${r.rule.noGames ? 'btn-orange' : 'btn-ghost'} btn-sm" data-rr="noGames" data-rid="${r.id}" data-on="${r.rule.noGames ? 1 : 0}">${r.rule.noGames ? 'Off' : 'On'}</button></td>
+            <td><button class="${r.rule.hold ? 'btn-orange' : 'btn-ghost'} btn-sm" data-rr="hold" data-rid="${r.id}" data-on="${r.rule.hold ? 1 : 0}">${r.rule.hold ? '📌 Fixed' : 'Auto'}</button></td>` : ''}
+          <td><div class="flex" style="flex-wrap:nowrap">
+            <button class="btn-ghost btn-sm" data-bt-filter-room="${r.id}">Bot list</button>
+            ${manage ? `<button class="btn-ghost btn-sm" data-bt-wave="${r.id}">Start chat</button>` : ''}
+          </div></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
     </div>
 
     ${has('bots.manage') ? `
-    <div class="card" style="border:1px solid rgba(0,166,232,0.35)">
-      <h3>Live Bot Testing Lab &amp; Room Control Console</h3>
+    <details class="card" id="bt-lab">
+      <summary style="cursor:pointer;font-weight:900">Advanced: testing lab, bulk actions &amp; scripts</summary>
+      <h3 style="margin-top:14px">Live Bot Testing Lab</h3>
       <div class="muted" style="margin-bottom:14px">Enter or remove bots from any room, trigger natural multi-turn Nepali/English conversations, send custom text, run stress-test text floods, play room games, or send virtual gifts live.</div>
 
       <div class="two-col" style="margin-bottom:14px">
@@ -2088,61 +2167,10 @@ async function bots() {
       </div>
     </div>
 
-    <div class="two-col">
-      <div class="card">
-        <h3>⚙️ 24/7 Autonomous Human-Like Engine</h3>
-        <div class="two-col" style="margin-bottom:10px">
-          <div class="field"><label>24/7 Bot Engine</label>
-            <select id="bt-enabled">
-              <option value="1" ${cfg.enabled ? 'selected' : ''}>Running 24/7 (Active)</option>
-              <option value="0" ${!cfg.enabled ? 'selected' : ''}>Paused / Offline</option>
-            </select>
-          </div>
-          <div class="field"><label>Language Mode</label>
-            <select id="bt-lang-mode">
-              <option value="mixed" ${cfg.languageMode === 'mixed' ? 'selected' : ''}>🇳🇵🇬🇧 Nepali + English (Mixed)</option>
-              <option value="nepali" ${cfg.languageMode === 'nepali' ? 'selected' : ''}>🇳🇵 Nepali Only</option>
-              <option value="english" ${cfg.languageMode === 'english' ? 'selected' : ''}>🇬🇧 English Only</option>
-            </select>
-          </div>
-          <div class="field"><label>Auto-Welcome Entering Users</label>
-            <select id="bt-welcome">
-              <option value="1" ${cfg.welcomeEnabled ? 'selected' : ''}>Enabled (Greet on Join)</option>
-              <option value="0" ${!cfg.welcomeEnabled ? 'selected' : ''}>Disabled</option>
-            </select>
-          </div>
-          <div class="field"><label>Smart Human Replies</label>
-            <select id="bt-reply">
-              <option value="1" ${cfg.replyEnabled ? 'selected' : ''}>Enabled (Contextual Replies)</option>
-              <option value="0" ${!cfg.replyEnabled ? 'selected' : ''}>Disabled</option>
-            </select>
-          </div>
-          <div class="field"><label>Auto-Play Room Games</label>
-            <select id="bt-games">
-              <option value="1" ${cfg.gamesEnabled !== false ? 'selected' : ''}>Enabled (RB, LowCard, Dice, TP)</option>
-              <option value="0" ${cfg.gamesEnabled === false ? 'selected' : ''}>Disabled</option>
-            </select>
-          </div>
-          <div class="field"><label>Auto-Send Virtual Gifts</label>
-            <select id="bt-gifts">
-              <option value="1" ${cfg.giftsEnabled !== false ? 'selected' : ''}>Enabled (Friendly Gifting)</option>
-              <option value="0" ${cfg.giftsEnabled === false ? 'selected' : ''}>Disabled</option>
-            </select>
-          </div>
-        </div>
-        <div class="field"><label>Conversation Pacing (Interval between natural human threads)</label>
-          <select id="bt-speed">
-            <option value="4000" ${cfg.intervalMs <= 4500 ? 'selected' : ''}>Fast (every 4s)</option>
-            <option value="7000" ${cfg.intervalMs > 4500 && cfg.intervalMs <= 8000 ? 'selected' : ''}>Lively (every 7s)</option>
-            <option value="10000" ${cfg.intervalMs > 8000 && cfg.intervalMs <= 12000 ? 'selected' : ''}>Natural Human Pace (every 10s)</option>
-            <option value="18000" ${cfg.intervalMs > 12000 && cfg.intervalMs <= 22000 ? 'selected' : ''}>Relaxed (every 18s)</option>
-            <option value="30000" ${cfg.intervalMs > 22000 ? 'selected' : ''}>Calm (every 30s)</option>
-          </select>
-        </div>
-        <button class="btn-grad" id="bt-save-cfg" style="width:100%">Save &amp; Apply Engine Settings</button>
-      </div>
+    </div>
 
-      <div class="card">
+    <div>
+      <div style="margin-top:14px">
         <h3>Fleet Bulk Actions &amp; Custom Scripts</h3>
         <div class="muted" style="margin-bottom:12px">Control all ${summary.total.toLocaleString()} bots in one click (${(summary.unassigned || 0).toLocaleString()} currently outside rooms).</div>
         <div class="flex" style="margin-bottom:10px">
@@ -2169,32 +2197,7 @@ async function bots() {
           <button class="btn-ghost btn-sm" id="bt-save-scripts" style="margin-top:8px">Save Custom Scripts</button>
         </div>
       </div>
-    </div>` : ''}
-
-    <div class="card">
-      <h3>Live Bot Distribution by Room</h3>
-      <div class="tbl-wrap"><table>
-        <thead><tr><th>Room</th><th>Active Bots</th><th>Total Assigned</th><th>Share</th><th>Quick Room Controls</th></tr></thead>
-        <tbody>${roomList.map((r) => {
-          const share = summary.total ? Math.round((r.active_bots / Math.max(1, summary.total)) * 100) : 0;
-          return `<tr>
-            <td><b>${esc(r.icon || '💬')} ${esc(r.name)}</b> <span class="muted">/${esc(r.slug)}</span></td>
-            <td><span class="pill ok">🟢 ${r.active_bots.toLocaleString()}</span></td>
-            <td>${r.total_bots.toLocaleString()}</td>
-            <td><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;max-width:110px;height:6px;background:var(--border);border-radius:99px;overflow:hidden"><div style="width:${share}%;height:100%;background:linear-gradient(90deg,#00a6e8,#10b981)"></div></div><span class="muted">${share}%</span></div></td>
-            <td class="flex">
-              <button class="btn-ghost btn-sm" data-bt-filter-room="${r.id}">Roster</button>
-              ${has('bots.manage') ? `
-                <button class="btn-grad btn-sm" data-bt-enter50="${r.id}" data-rname="${esc(r.name)}">+50 In</button>
-                <button class="btn-orange btn-sm" data-bt-rem50="${r.id}" data-rname="${esc(r.name)}">-50 Out</button>
-                <button class="btn-danger btn-sm" data-bt-clear="${r.id}" data-rname="${esc(r.name)}">Clear</button>
-                <button class="btn-ghost btn-sm" data-bt-wave="${r.id}">Convo</button>
-              ` : ''}
-            </td>
-          </tr>`;
-        }).join('')}</tbody>
-      </table></div>
-    </div>
+    </details>` : ''}
 
     <div class="card">
       <h3>Bot Roster (${pagination.total.toLocaleString()} matching · Page ${pagination.page} of ${pagination.pages})</h3>
@@ -2229,6 +2232,7 @@ async function bots() {
             ${has('bots.manage') ? `
               <button class="btn-grad btn-sm" data-bt-say="${b.id}" data-bname="${esc(b.username)}" data-broom="${b.room_id || ''}">Say</button>
               <button class="btn-ghost btn-sm" data-bt-toggle="${b.id}" data-active="${b.is_active ? 1 : 0}">${b.is_active ? 'Pause' : '▶ Resume'}</button>
+              <button class="${b.is_silent ? 'btn-orange' : 'btn-ghost'} btn-sm" data-bt-mute="${b.id}" data-on="${b.is_silent ? 1 : 0}">${b.is_silent ? '🔇 Silent' : 'Silence'}</button>
               <button class="btn-ghost btn-sm" data-bt-edit="${b.id}">Edit</button>
               <button class="btn-danger btn-sm" data-bt-del="${b.id}" data-bname="${esc(b.username)}">${icon('close', 15)}</button>
             ` : '<span class="muted">View only</span>'}
@@ -2245,6 +2249,8 @@ async function bots() {
         </div>
       </div>
     </div>`;
+
+  if (labOpen && $('#bt-lab')) $('#bt-lab').open = true;
 
   // Wire filters & pagination
   const applyFilters = () => {
@@ -2351,23 +2357,39 @@ async function bots() {
     } catch (e) { toast(e.message, 'err'); }
   };
 
-  // --- Engine Settings & Bulk Actions ---
-  $('#bt-save-cfg').onclick = async () => {
-    try {
-      await api.patch('/admin/bots/config', {
-        enabled: $('#bt-enabled').value === '1',
-        languageMode: $('#bt-lang-mode').value,
-        welcomeEnabled: $('#bt-welcome').value === '1',
-        replyEnabled: $('#bt-reply').value === '1',
-        gamesEnabled: $('#bt-games').value === '1',
-        giftsEnabled: $('#bt-gifts').value === '1',
-        intervalMs: Number($('#bt-speed').value),
-      });
-      toast('Bot engine settings saved & live!', 'ok');
-      bots();
-    } catch (e) { toast(e.message, 'err'); }
+  // --- Quick controls ---
+  const act = async (fn, done) => {
+    try { const r = await fn(); toast(typeof done === 'function' ? done(r) : done, 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+    bots();
   };
+  const config = (patch, done = 'Saved') => act(() => api.patch('/admin/bots/config', patch), done);
+  const setOnline = (count) => act(() => api.post('/admin/bots/online', { count }), (r) => `${r.online.toLocaleString()} bots online`);
+  $('#bq-range').oninput = (e) => { $('#bq-num').value = e.target.value; };
+  $('#bq-num').oninput = (e) => { $('#bq-range').value = e.target.value; };
+  $('#bq-num').onkeydown = (e) => { if (e.key === 'Enter') setOnline(Number(e.target.value)); };
+  $('#bq-apply').onclick = () => setOnline(Number($('#bq-num').value));
+  $$('[data-bq-n]', host).forEach((b) => (b.onclick = () => setOnline(Number(b.dataset.bqN))));
+  $$('[data-bq-silent]', host).forEach((b) => (b.onclick = () => {
+    const v = b.dataset.bqSilent;
+    if (v === 'on') config({ silent: true }, 'All bots are silent');
+    else if (v === 'off') config({ silent: false }, 'Bots can talk again');
+    else config({ silentForMinutes: Number(v) }, `Bots silent for ${v} minutes`);
+  }));
+  $$('[data-bq]', host).forEach((b) => (b.onchange = () => config({ [b.dataset.bq]: b.checked })));
+  $$('[data-bq-sel]', host).forEach((b) => (b.onchange = () => {
+    const key = b.dataset.bqSel;
+    config({ [key]: key === 'intervalMs' ? Number(b.value) : b.value });
+  }));
+  const roomSet = (body, done) => act(() => api.post('/admin/bots/room-set', body), done);
+  $$('[data-rc-set]', host).forEach((b) => (b.onclick = () => {
+    const rid = b.dataset.rcSet;
+    roomSet({ roomId: Number(rid), count: Number($(`[data-rc="${rid}"]`, host).value) }, (r) => `${r.roomName}: ${r.count} bots`);
+  }));
+  $$('[data-rr]', host).forEach((b) => (b.onclick = () => roomSet({ roomId: Number(b.dataset.rid), [b.dataset.rr]: b.dataset.on !== '1' }, 'Room updated')));
+  $$('[data-bt-mute]', host).forEach((b) => (b.onclick = () => act(() => api.patch(`/admin/bots/${b.dataset.btMute}`, { isSilent: b.dataset.on !== '1' }), 'Bot updated')));
 
+  // --- Bulk Actions ---
   $('#bt-save-scripts').onclick = async () => {
     const customGreetings = $('#bt-custom-wel').value.split('\n').map((s) => s.trim()).filter(Boolean);
     const customMessages = $('#bt-custom-msg').value.split('\n').map((s) => s.trim()).filter(Boolean);
@@ -2405,19 +2427,6 @@ async function bots() {
     catch (e) { toast(e.message, 'err'); }
   };
 
-  $$('[data-bt-enter50]', host).forEach((btn) => (btn.onclick = async () => {
-    try { const r = await api.post('/admin/bots/room-enter', { roomId: Number(btn.dataset.btEnter50), count: 50 }); toast(`➕ ${r.entered} bots entered ${btn.dataset.rname}`, 'ok'); bots(); }
-    catch (e) { toast(e.message, 'err'); }
-  }));
-  $$('[data-bt-rem50]', host).forEach((btn) => (btn.onclick = async () => {
-    try { const r = await api.post('/admin/bots/room-remove', { roomId: Number(btn.dataset.btRem50), count: 50 }); toast(`➖ ${r.removed} bots removed from ${btn.dataset.rname}`, 'ok'); bots(); }
-    catch (e) { toast(e.message, 'err'); }
-  }));
-  $$('[data-bt-clear]', host).forEach((btn) => (btn.onclick = async () => {
-    if (!confirm(`Remove ALL bots from ${btn.dataset.rname}?`)) return;
-    try { const r = await api.post('/admin/bots/room-remove', { roomId: Number(btn.dataset.btClear), all: true }); toast(`Cleared ${r.removed} bots from ${btn.dataset.rname}`, 'ok'); bots(); }
-    catch (e) { toast(e.message, 'err'); }
-  }));
   $$('[data-bt-wave]', host).forEach((btn) => (btn.onclick = async () => {
     try { await api.post('/admin/bots/convo', { roomId: Number(btn.dataset.btWave) }); toast('Multi-turn human convo started!', 'ok'); }
     catch (e) { toast(e.message, 'err'); }
