@@ -32,7 +32,7 @@ void _goTab(BuildContext context, AppState app, int tab) {
 List<(String, List<_MenuItem>)> _menuSections(BuildContext context, AppState app) {
   return <(String, List<_MenuItem>)>[
     ('Social', [
-      _MenuItem('home', 'Home', '', () => _goTab(context, app, 0)),
+      _MenuItem('home', 'Buzz Feed', '', () => _goTab(context, app, 0)),
       _MenuItem('friends', 'Friends', '', () => _goTab(context, app, 1)),
       _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
       _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),

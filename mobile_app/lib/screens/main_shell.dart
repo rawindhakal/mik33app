@@ -479,7 +479,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _bottomBar(AppState app, int tab, MigPalette pal, MigAccent acc, bool hasOpen, bool unread) {
-    const items = [(0, 'home', 'Home'), (2, 'rooms', 'Rooms'), (3, 'chats', 'Chats'), (4, 'wallet', 'Wallet'), (5, 'user', 'Me')];
+    const items = [(0, 'home', 'Buzz Feed'), (2, 'rooms', 'Rooms'), (3, 'chats', 'Chats'), (4, 'wallet', 'Wallet'), (5, 'user', 'Me')];
     final selected = items.indexWhere((e) => e.$1 == (tab == 1 ? 3 : tab));
     return NavigationBar(
       height: 66,

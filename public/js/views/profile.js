@@ -91,7 +91,7 @@ export function openSideMenu() {
   const status = u.status === 'busy' ? 'dnd' : (u.status || 'online');
   const toGo = Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0));
   let n = 0;
-  const list = menuSections(u).map(([title, items], i) => [title, i ? items : [['hub', 'home', 'Home'], ...items]]);
+  const list = menuSections(u).map(([title, items], i) => [title, i ? items : [['hub', 'home', 'Buzz Feed'], ...items]]);
   const sections = list.map(([title, items]) => `
     <h4 class="sx-h">${title}</h4>
     <section class="sx-card">

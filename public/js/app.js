@@ -248,7 +248,7 @@ async function onAuthed(user) {
   hydrateIcons();
   Tabs.onClose = (tab) => { if (tab.type === 'room') teardownRoomView(tab.roomId); };
 
-  Tabs.open({ id: 'hub', type: 'hub', title: 'Home', pinned: true });
+  Tabs.open({ id: 'hub', type: 'hub', title: 'Buzz Feed', pinned: true });
   wireShellNav();
   // The Android app embeds the Lounge in a WebView (?embed=lounge): no shell chrome, Lounge only.
   if (new URLSearchParams(location.search).get('embed') === 'lounge') {
@@ -281,7 +281,7 @@ function wireShellNav() {
 }
 
 const TAB_META = {
-  hub: ['hub', '🏠', 'Home', true],
+  hub: ['hub', '🏠', 'Buzz Feed', true],
   home: ['home', '👥', 'Friends', true],
   rooms: ['rooms', '💬', 'Chatrooms', true],
   chats: ['chats', '🗨️', 'Chats', true],
