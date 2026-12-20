@@ -1419,3 +1419,33 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .tp-who { border: 0; background: none; padding: 0; font: inherit; color: var(--accent, #00a6e8); font-weight: 700; cursor: pointer; }
 .tp-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; cursor: pointer; text-align: left; }
 .tp-row span { flex: 1; min-width: 0; } .tp-row b, .tp-row small { display: block; } .tp-row small { color: var(--ui-soft); } .tp-row i { font-style: normal; }
+
+/* Candy Rush: slow bouncy fall, scatter show, bonus meter */
+.cr-sym.drop { animation: crFall var(--dur, 900ms) linear both; animation-delay: var(--d, 0ms); transform-origin: 50% 100%; }
+@keyframes crFall { 0% { transform: translateY(-640%); opacity: 0; animation-timing-function: cubic-bezier(.45, 0, .9, .55); } 8% { opacity: 1; }
+  66% { transform: translateY(0) scale(1.14, .84); animation-timing-function: ease-out; } 80% { transform: translateY(-16%) scale(.95, 1.06); animation-timing-function: ease-in; }
+  92% { transform: translateY(0) scale(1.05, .95); } 100% { transform: none; opacity: 1; } }
+.cr-cell.tease { animation: crTease .3s ease-in-out infinite alternate; }
+@keyframes crTease { from { box-shadow: inset 0 0 6px #38bdf8; background: rgba(56,189,248,.12); } to { box-shadow: inset 0 0 18px #7dd3fc; background: rgba(56,189,248,.38); } }
+.cr-combo { position: absolute; left: 50%; top: 14%; transform: translate(-50%, 0); white-space: nowrap; font-weight: 900; color: #fde047; -webkit-text-stroke: 1.5px #7e22ce; text-shadow: 0 4px 12px rgba(0,0,0,.45); pointer-events: none; z-index: 6; animation: crCombo 1.3s ease-out both; }
+@keyframes crCombo { 0% { transform: translate(-50%, 20px) scale(.3); opacity: 0; } 25% { transform: translate(-50%, 0) scale(1.2); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -30px) scale(1); opacity: 0; } }
+.cr-meter { margin: 5px 4px 0; font-size: 11px; font-weight: 700; color: #e9d5ff; text-align: center; } .cr-meter em { font-style: normal; }
+.cr-meter u { display: block; height: 6px; margin-top: 3px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+.cr-meter i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #38bdf8, #f472b6); transition: width .8s; }
+.cr-meter.hot { color: #fde047; } .cr-meter.hot u { animation: crThrob .5s ease-in-out infinite alternate; }
+.cr-show { position: fixed; inset: 0; z-index: 9500; overflow: hidden; background: radial-gradient(circle at 50% 42%, rgba(147,51,234,.94), rgba(24,4,48,.97) 70%); animation: crFade .3s both; }
+.cr-show .cr-rays { left: calc(50% - 110vmax); top: calc(42% - 110vmax); opacity: .35; animation: crSpin 5s linear both; }
+.cr-show u { position: absolute; z-index: 3; text-decoration: none; animation: crJar 1.15s cubic-bezier(.5, -.3, .4, 1.1) var(--i) both; }
+.cr-show u svg { width: 100%; height: 100%; filter: drop-shadow(0 0 14px #7dd3fc); }
+@keyframes crJar { 0% { transform: none; } 30% { transform: scale(1.7) rotate(-18deg); } 85% { transform: translate(var(--tx), var(--ty)) scale(2.4) rotate(360deg); opacity: 1; } 100% { transform: translate(var(--tx), var(--ty)) scale(5) rotate(400deg); opacity: 0; } }
+.cr-wave { position: absolute; left: 50%; top: 42%; width: 80px; height: 80px; margin: -40px; border-radius: 50%; border: 8px solid #fff; box-shadow: 0 0 40px #f0abfc; opacity: 0; animation: crWave 1s ease-out 1.1s both; }
+.cr-wave.two { border-color: #7dd3fc; animation-delay: 1.35s; }
+@keyframes crWave { from { transform: scale(.2); opacity: 1; } to { transform: scale(14); opacity: 0; } }
+.cr-show s { position: absolute; top: -40px; left: var(--x); text-decoration: none; font-size: 26px; animation: crRain 2.4s linear var(--d) both; }
+@keyframes crRain { to { transform: translateY(108vh) rotate(var(--r)); } }
+.cr-show-title { position: absolute; left: 0; right: 0; top: 30%; z-index: 4; display: flex; flex-direction: column; align-items: center; animation: crSlam .7s cubic-bezier(.2, 1.6, .4, 1) 1.15s both; }
+.cr-show-title small { color: #7dd3fc; font-weight: 900; letter-spacing: 5px; font-size: 16px; }
+.cr-show-title b { color: #fde047; font-size: clamp(38px, 12vw, 68px); font-weight: 900; text-shadow: 0 5px 0 #b45309, 0 0 34px #fff; white-space: nowrap; }
+.cr-show-title em { font-style: normal; color: #fff; font-size: clamp(80px, 26vw, 150px); font-weight: 900; line-height: 1; text-shadow: 0 6px 0 #db2777, 0 0 40px #f0abfc; }
+@keyframes crSlam { from { transform: scale(3.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cr-show s, .cr-show u, .cr-wave, .cr-show .cr-rays, .cr-cell.tease { display: none; } .cr-sym.drop { animation-duration: 1ms; } }

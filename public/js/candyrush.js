@@ -54,6 +54,8 @@ function makeSfx() {
     click() { tone(660, 0.07, 'triangle', 0.12); },
     spin() { tone(220, 0.25, 'sawtooth', 0.07, 0, 520); tone(330, 0.2, 'triangle', 0.08, 0.06, 760); },
     drop() { tone(150, 0.14, 'sine', 0.22, 0, 55); tone(95, 0.12, 'triangle', 0.12, 0.05, 50); },
+    land(n = 1) { tone(880 * (1 + n * 0.22), 0.4, 'sine', 0.18); tone(1320 * (1 + n * 0.22), 0.5, 'triangle', 0.1, 0.07); },
+    roll() { for (let n = 0; n < 16; n++) tone(180 + n * 26, 0.09, 'square', 0.035, n * 0.085); },
     win(step = 0, size = 5) { const i = Math.min(step, 5); [0, 2, 4].forEach((k, n) => tone(PENTA[Math.min(8, i + k)], 0.22, 'triangle', 0.16, n * 0.055)); if (size >= 10) tone(PENTA[8], 0.3, 'sine', 0.12, 0.2); },
     pop() { tone(900, 0.09, 'square', 0.06, 0, 300); },
     spot(level = 1) { tone(1200 + level * 90, 0.16, 'sine', 0.12); tone(1800 + level * 120, 0.2, 'sine', 0.08, 0.06); },
@@ -74,6 +76,7 @@ export function mountCandyRush(root) {
     <div class="cr-logo"><span>Candy</span><b>RUSH</b></div>
     <div class="cr-fs hidden" data-fs><span data-fstext>FREE SPINS</span><em data-fstotal></em></div>
     <div class="cr-frame"><div class="cr-board" data-board>${Array.from({ length: N * N }, (_, i) => `<div class="cr-cell" data-i="${i}"><i class="cr-sp"></i><div class="cr-sym"></div></div>`).join('')}<div class="cr-pops" data-pops></div><div class="cr-banner hidden" data-banner></div></div></div>
+    <div class="cr-meter" data-meter><span>🫙 <em data-metertext>Free spins guaranteed within 20 spins</em></span><u><i data-meterbar></i></u></div>
     <div class="cr-win"><small>WIN</small><b data-win>0</b><i data-x></i></div>
     <div class="cr-msg" data-msg>Match 5+ candies that touch. Winning spots grow multipliers!</div>
     <div class="cr-ctl">
@@ -98,19 +101,50 @@ export function mountCandyRush(root) {
     }
     level = lv;
   }
+  // Candies fall column by column, bottom row first. Returns how long the whole fall takes.
   function paintGrid(g, dropAll = false) {
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const c = cells[idx(y, x)]; const sym = $('.cr-sym', c); const s = g[y][x];
-      const changed = dropAll || !grid || grid[y][x] !== s || c.classList.contains('gone');
-      c.classList.remove('win', 'gone', 'scat');
-      if (changed) {
+    const k = turbo ? 0.25 : 1;
+    const dur = turbo ? 320 : 900;
+    let seen = 0; let held = 0; let last = 0;
+    for (let x = 0; x < N; x++) {
+      // Two scatters already down: the columns still to come arrive one by one.
+      const tease = dropAll && !turbo && seen >= 2;
+      if (tease) held += 620;
+      for (let y = N - 1; y >= 0; y--) {
+        const c = cells[idx(y, x)]; const sym = $('.cr-sym', c); const s = g[y][x];
+        const changed = dropAll || !grid || grid[y][x] !== s || c.classList.contains('gone');
+        c.classList.remove('win', 'gone', 'scat', 'tease');
+        if (!changed) continue;
+        const delay = (dropAll ? x * 110 + (N - 1 - y) * 55 : (N - 1 - y) * 60 + x * 30) * k + held;
+        last = Math.max(last, delay);
         sym.innerHTML = symSvg(s);
-        sym.style.setProperty('--d', `${(dropAll ? x * 45 + y * 18 : (N - y) * 12 + x * 8) * (turbo ? 0.4 : 1)}ms`);
+        sym.style.setProperty('--d', `${delay}ms`);
+        sym.style.setProperty('--dur', `${dur}ms`);
         sym.classList.remove('drop'); void sym.offsetWidth; sym.classList.add('drop');
+        if (tease) { c.classList.add('tease'); later(delay + dur, () => c.classList.remove('tease')); }
+        if (s === SCATTER) {
+          const n = dropAll ? ++seen : 1;
+          later(delay + dur * 0.7, () => { sfx.land(n); burst(x, y); });
+        }
       }
+      if (tease) later((x * 110) * k + held - 500, () => { sfx.roll(); say('🫙🫙 One more scatter…'); });
     }
     grid = g.map((r) => r.slice());
+    return last + dur;
   }
+  const later = (ms, fn) => setTimeout(() => { if (!dead) fn(); }, Math.max(0, ms));
+  // A scatter touching down: shockwave ring and a spray of stars.
+  function burst(x, y) {
+    const host = $('[data-pops]', root); const left = `${((x + 0.5) / N) * 100}%`; const top = `${((y + 0.5) / N) * 100}%`;
+    const add = (el, ms) => { el.style.left = left; el.style.top = top; host.appendChild(el); setTimeout(() => el.remove(), ms); };
+    const ring = document.createElement('i'); ring.className = 'cr-ring'; add(ring, 1300);
+    for (let i = 0; i < 10; i++) {
+      const p = document.createElement('i'); p.className = 'cr-spark'; p.textContent = ['✦', '✧', '★'][i % 3];
+      p.style.setProperty('--dx', `${Math.cos(i * 0.63) * 62}px`); p.style.setProperty('--dy', `${Math.sin(i * 0.63) * 62}px`); add(p, 1000);
+    }
+  }
+  // Wait for a fall to finish (wait() stretches its argument, so this one is in real time).
+  const settle = (ms) => new Promise((r) => setTimeout(r, dead ? 0 : ms + 120));
   function pop(cl, text, big = false) {
     const mx = cl.cells.reduce((a, [, x]) => a + x, 0) / cl.cells.length; const my = cl.cells.reduce((a, [y]) => a + y, 0) / cl.cells.length;
     const p = document.createElement('div'); p.className = `cr-pop${big ? ' mult' : ''}`; p.textContent = text;
@@ -118,15 +152,30 @@ export function mountCandyRush(root) {
     $('[data-pops]', root).appendChild(p); setTimeout(() => p.remove(), turbo ? 500 : 1500);
     for (let i = 0; i < 7; i++) { const k = document.createElement('i'); k.className = 'cr-spark'; k.textContent = ['✦', '✧', '★'][i % 3]; k.style.left = p.style.left; k.style.top = p.style.top; k.style.setProperty('--dx', `${Math.cos(i * 0.9) * (30 + i * 6)}px`); k.style.setProperty('--dy', `${Math.sin(i * 0.9) * (30 + i * 6)}px`); $('[data-pops]', root).appendChild(k); setTimeout(() => k.remove(), 1000); }
   }
-  // Scatter landing: ring bursts on every jar; 3+ floods the whole screen with a pink-gold flash, rays and a shake.
-  function scatterFx(sc, g) {
-    g.forEach((row, y) => row.forEach((s, x) => { if (s === SCATTER) { const r = document.createElement('i'); r.className = 'cr-ring'; r.style.left = `${((x + 0.5) / N) * 100}%`; r.style.top = `${((y + 0.5) / N) * 100}%`; $('[data-pops]', root).appendChild(r); setTimeout(() => r.remove(), 1500); } }));
-    if (sc < 3) { say(sc === 2 ? '🫙🫙 One more scatter for free spins!' : '🫙 Scatter!'); return; }
-    const f = document.createElement('div'); f.className = 'cr-flash';
-    f.innerHTML = `<div class="cr-rays"></div><b>${sc} SCATTERS!</b>${Array.from({ length: 18 }, (_, i) => `<u style="--a:${i * 20}deg;--d:${(i % 5) * 70}ms"></u>`).join('')}`;
-    document.body.appendChild(f); setTimeout(() => f.remove(), turbo ? 900 : 2200);
-    root.classList.remove('cr-shake'); void root.offsetWidth; root.classList.add('cr-shake'); setTimeout(() => root.classList.remove('cr-shake'), 1000);
-    try { navigator.vibrate?.([60, 40, 120]); } catch {}
+  // 3+ scatters: the jars leap off the board into the middle, blow up, and the free spins count up.
+  async function scatterShow(count, g, spins) {
+    const show = document.createElement('div'); show.className = 'cr-show';
+    const rain = Array.from({ length: 40 }, (_, i) => `<s style="--x:${(i * 41) % 100}%;--d:${1100 + (i % 10) * 130}ms;--r:${(i % 2 ? 1 : -1) * (180 + (i % 5) * 90)}deg">${['🍬', '🍭', '🫙', '⭐'][i % 4]}</s>`).join('');
+    show.innerHTML = `<div class="cr-rays"></div><i class="cr-wave"></i><i class="cr-wave two"></i>${rain}
+      <div class="cr-show-title"><small>${count} SCATTERS</small><b>FREE SPINS</b><em data-n>0</em></div>`;
+    const from = [];
+    g.forEach((row, y) => row.forEach((s, x) => { if (s === SCATTER) from.push(cells[idx(y, x)].getBoundingClientRect()); }));
+    from.slice(0, 7).forEach((r, i) => {
+      const jar = document.createElement('u'); jar.innerHTML = symSvg(SCATTER);
+      jar.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--tx:${window.innerWidth / 2 - r.left - r.width / 2}px;--ty:${window.innerHeight * 0.42 - r.top - r.height / 2}px;--i:${i * 90}ms`;
+      show.appendChild(jar);
+    });
+    document.body.appendChild(show);
+    sfx.scatter(); sfx.roll();
+    try { navigator.vibrate?.([60, 40, 60, 40, 200]); } catch {}
+    later(1100, () => { sfx.bonus(); root.classList.remove('cr-shake'); void root.offsetWidth; root.classList.add('cr-shake'); later(1000, () => root.classList.remove('cr-shake')); });
+    later(1300, () => {
+      const n = $('[data-n]', show); const t0 = performance.now();
+      const tick = (t) => { const k = Math.min(1, (t - t0) / 1200); n.textContent = Math.round(spins * k); if (k < 1 && n.isConnected) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+    await new Promise((r) => setTimeout(r, turbo ? 1900 : 4200));
+    show.remove();
   }
   // Win popup with a count-up, tiered by how many bets were won.
   function winPopup(payout, bet, mult, extra = '') {
@@ -144,6 +193,19 @@ export function mountCandyRush(root) {
       setTimeout(close, auto > 0 || turbo ? 1800 : (tier[1] === 'small' || tier[1] === 'nice') ? 3200 : 7000);
     });
   }
+  // Chain reaction badge: grows with every tumble in the same spin.
+  function combo(n) {
+    const p = document.createElement('div'); p.className = 'cr-combo'; p.textContent = `COMBO ×${n}`;
+    p.style.fontSize = `${Math.min(46, 22 + n * 5)}px`;
+    $('[data-pops]', root).appendChild(p); setTimeout(() => p.remove(), 1300);
+  }
+  // The server guarantees a bonus within 20 paid spins; show how close it is.
+  function paintMeter(left, every = 20) {
+    const m = $('[data-meter]', root);
+    $('[data-metertext]', root).textContent = left <= 1 ? 'NEXT SPIN: FREE SPINS GUARANTEED!' : `Free spins guaranteed within ${left} spins`;
+    $('[data-meterbar]', root).style.width = `${((every - left) / every) * 100}%`;
+    m.classList.toggle('hot', left <= 5);
+  }
   const banner = async (html, ms = 1600) => { const b = $('[data-banner]', root); b.innerHTML = html; b.classList.remove('hidden'); await wait(ms); b.classList.add('hidden'); };
 
   async function animate(res) {
@@ -153,8 +215,7 @@ export function mountCandyRush(root) {
     for (let si = 0; si < res.spins.length && !dead; si++) {
       const sp = res.spins[si];
       if (sp.type === 'free' && si === firstFree) {
-        sfx.bonus();
-        await banner(`<h3>FREE SPINS!</h3><p>${res.freeSpinsAwarded} spins · multiplier spots stay</p>`, 2000);
+        await banner(`<h3>FREE SPINS!</h3><p>Multiplier spots stay</p>`, 700);
         fsBox.classList.remove('hidden');
         paintSpots(Array.from({ length: N }, () => Array(N).fill(0)));
       }
@@ -163,9 +224,9 @@ export function mountCandyRush(root) {
         if (sp.retrigger) say(`+${sp.retrigger} free spins!`);
       }
       if (sp.type === 'base') paintSpots(Array.from({ length: N }, () => Array(N).fill(0)));
-      paintGrid(sp.first, true);
-      sfx.drop();
-      await wait(620);
+      const fall = paintGrid(sp.first, true);
+      for (let x = 0; x < N; x++) later(x * (turbo ? 28 : 110) + (turbo ? 200 : 620), () => sfx.drop());
+      await settle(fall);
       let spinWin = 0; let stepNo = 0;
       for (const st of sp.steps) {
         if (dead) return;
@@ -179,6 +240,7 @@ export function mountCandyRush(root) {
         sfx.win(stepNo, biggest);
         if (topMult > 1) setTimeout(() => sfx.mult(Math.log2(topMult) + 1), 140); else setTimeout(() => sfx.spot(stepNo), 140);
         stepNo++;
+        if (stepNo >= 2) combo(stepNo);
         paintSpots(st.spots, hit);
         spinWin += st.win; shown += st.win; setWin(shown * b);
         say(`Cluster win! ${fmt(Math.floor(spinWin * b))}`);
@@ -186,15 +248,14 @@ export function mountCandyRush(root) {
         cells.forEach((c) => { if (c.classList.contains('win')) { c.classList.remove('win'); c.classList.add('gone'); $('.cr-sym', c).classList.remove('drop'); } });
         sfx.pop();
         await wait(260);
-        paintGrid(st.grid);
-        sfx.drop();
-        await wait(520);
+        const refill = paintGrid(st.grid);
+        later(refill * 0.6, () => sfx.drop());
+        await settle(refill);
       }
       const sc = sp.scatters;
       if (sc > 0) { (sp.last || sp.first).forEach((row, y) => row.forEach((s, x) => { if (s === SCATTER) cells[idx(y, x)].classList.add('scat'); })); }
-      if (sc >= 1) scatterFx(sc, sp.last || sp.first);
-      if (sc >= 3) sfx.scatter();
-      if (sp.type === 'base' && sc >= 3) { await banner(`<h3>${sc} SCATTERS</h3><p>${res.freeSpinsAwarded} free spins!</p>`, 1500); }
+      if (sp.type === 'base' && sc >= 3) { await wait(350); await scatterShow(sc, sp.last || sp.first, res.freeSpinsAwarded); }
+      else if (sc === 2) say('🫙🫙 So close — 2 scatters');
       else if (sp.type === 'free' && sp.retrigger) await banner(`<h3>${sc} SCATTERS</h3><p>+${sp.retrigger} free spins</p>`, 1300);
       if (sp.type === 'free') { fsTotal += sp.win; $('[data-fstotal]', root).textContent = `Bonus ${fmt(Math.floor(fsTotal * b))}`; }
     }
@@ -225,6 +286,7 @@ export function mountCandyRush(root) {
     await animate(res);
     if (dead) return;
     setWin(res.payout);
+    if (res.bonusWithin) paintMeter(res.bonusWithin, res.bonusEvery);
     if (State.me) State.me.mikCredit = res.mikCredit; if (bl) bl.textContent = fmt(res.mikCredit);
     if (res.payout > 0) {
       $('[data-x]', root).textContent = `${res.mult}×`;
