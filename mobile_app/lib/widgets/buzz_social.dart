@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
+import '../core/countries.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'buzz_post_card.dart' show buzzAgo;
@@ -475,68 +476,106 @@ Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, 
     return;
   }
   if (!context.mounted) return;
-  final gifts = ((cat['gifts'] as List?) ?? const []).whereType<Map>().take(24).toList();
+  final gifts = ((cat['gifts'] as List?) ?? const []).whereType<Map>().toList();
+  final cats = <String>{'All', for (final g in gifts) if (g['category'] != null) '${g['category']}'}.toList();
   String? sel = gifts.isNotEmpty ? '${gifts.first['code']}' : null;
+  String tab = 'All';
+  String query = '';
+  final countryNames = {for (final c in migCountries) c.code: c.name};
   await _sheet(context, (ctx) {
     final pal = MigPalette.of(ctx);
     return StatefulBuilder(builder: (ctx, setS) {
-      return SizedBox(
-        height: MediaQuery.sizeOf(ctx).height * 0.6,
-        child: Column(children: [
-          Text('Send a gift to @${item.actorName}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-          Expanded(
-            child: GridView.count(
-              crossAxisCount: 4,
-              padding: const EdgeInsets.all(12),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              children: [
-                for (final g in gifts)
-                  InkWell(
-                    onTap: () => setS(() => sel = '${g['code']}'),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: pal.surfaceSoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: sel == '${g['code']}' ? MigColors.brand : Colors.transparent, width: 2),
-                      ),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text('${g['icon'] is String && (g['icon'] as String).length <= 4 ? g['icon'] : '🎁'}', style: const TextStyle(fontSize: 26)),
-                        Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 11, fontWeight: FontWeight.w800)),
-                        Text('💳 ${g['price']}', style: TextStyle(color: pal.muted, fontSize: 10.5)),
-                      ]),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: sel == null
-                      ? null
-                      : () async {
-                          try {
-                            final r = await app.api.post('/buzz/${item.id}/tip', {'code': sel});
-                            app.showToast('Gift sent! 🎁');
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            onDone((r['tips'] as num?)?.toInt() ?? item.tips + 1);
-                            app.refreshMe();
-                          } catch (e) {
-                            app.showToast(e.toString(), isError: true);
-                          }
-                        },
-                  child: const Text('Send gift'),
+      // Search matches the gift name, its category and, for country gifts, the country.
+      final list = gifts.where((g) {
+        if (query.isEmpty) return tab == 'All' || g['category'] == tab;
+        return '${g['name']} ${g['category']} ${countryNames[g['country']] ?? ''}'.toLowerCase().contains(query);
+      }).toList();
+      final chosen = gifts.where((g) => '${g['code']}' == sel).firstOrNull;
+      final inset = MediaQuery.viewInsetsOf(ctx).bottom;
+      return Padding(
+        padding: EdgeInsets.only(bottom: inset),
+        child: SizedBox(
+          height: (MediaQuery.sizeOf(ctx).height - inset) * 0.72,
+          child: Column(children: [
+            Text('Send a gift to @${item.actorName}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+              child: TextField(
+                onChanged: (v) => setS(() => query = v.trim().toLowerCase()),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Search ${gifts.length} gifts',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(99)),
                 ),
               ),
             ),
-          ),
-        ]),
+            SizedBox(
+              height: 40,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+                for (final c in cats)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(label: Text(c), selected: query.isEmpty && c == tab, showCheckmark: false, onSelected: (_) => setS(() => tab = c)),
+                  ),
+              ]),
+            ),
+            Expanded(
+              child: list.isEmpty
+                  ? Center(child: Text('No gift matches that.', style: TextStyle(color: pal.muted)))
+                  : GridView.builder(
+                      padding: const EdgeInsets.all(12),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.9),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final g = list[i];
+                        return InkWell(
+                          onTap: () => setS(() => sel = '${g['code']}'),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: pal.surfaceSoft,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: sel == '${g['code']}' ? MigColors.brand : Colors.transparent, width: 2),
+                            ),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              SizedBox(height: 34, child: Center(child: GiftIconWidget(icon: '${g['icon']}', size: 30, baseUrl: app.api.baseUrl))),
+                              Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 11, fontWeight: FontWeight.w800)),
+                              Text('💳 ${g['price']}', style: TextStyle(color: pal.muted, fontSize: 10.5)),
+                            ]),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: chosen == null
+                        ? null
+                        : () async {
+                            try {
+                              final r = await app.api.post('/buzz/${item.id}/tip', {'code': sel});
+                              app.showToast('Gift sent! 🎁');
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              onDone((r['tips'] as num?)?.toInt() ?? item.tips + 1);
+                              app.refreshMe();
+                            } catch (e) {
+                              app.showToast(e.toString(), isError: true);
+                            }
+                          },
+                    child: Text(chosen == null ? 'Send gift' : 'Send ${chosen['name']} · ${chosen['price']}'),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
       );
     });
   });

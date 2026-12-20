@@ -116,17 +116,37 @@ export function openReport(kind, id) {
 export async function openTip(buzzId, onDone) {
   let cat;
   try { cat = await api.get('/store/catalog'); } catch (e) { return toast(e.message, 'err'); }
+  const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+  const cats = ['All', ...new Set(cat.gifts.map((g) => g.category).filter(Boolean))];
   let sel = cat.gifts[0]?.code;
+  let tab = 'All';
+  let query = '';
+  // Search matches the gift name, its category and, for country gifts, the country.
+  const haystack = new Map(cat.gifts.map((g) => [g.code, `${g.name} ${g.category || ''} ${g.country ? regions.of(g.country) : ''}`.toLowerCase()]));
   sheet(`<h3>Send a gift to the author (💳 ${cat.mikCredit.toLocaleString()})</h3>
-    <div class="gm-grid" id="tp-grid"></div>
+    <input type="search" class="tp-search" id="tp-q" placeholder="Search ${cat.gifts.length} gifts" autocomplete="off"/>
+    <div class="tp-tabs" id="tp-tabs"></div>
+    <div class="gm-grid tp-grid" id="tp-grid"></div>
     <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="tp-go" style="flex:1">Send gift</button></div>`, (bg, close) => {
     const paint = () => {
-      $('#tp-grid', bg).innerHTML = cat.gifts.slice(0, 24).map((g) => `
+      const list = cat.gifts.filter((g) => (query ? haystack.get(g.code).includes(query) : tab === 'All' || g.category === tab));
+      $('#tp-tabs', bg).innerHTML = cats.map((c) => `<button type="button" class="${!query && c === tab ? 'on' : ''}" data-tab="${esc(c)}">${esc(c)}</button>`).join('');
+      $('#tp-grid', bg).innerHTML = list.map((g) => `
         <button class="gm-item gift-tile ${g.code === sel ? 'active' : ''}" style="--ga:${esc(g.color || '#dc2626')}" data-gc="${g.code}">
           <span style="display:inline-flex;align-items:center;justify-content:center;height:32px">${giftIconHtml(g.icon, 30)}</span>
-          <b>${esc(g.name)}</b><small class="gift-cost">💳 ${g.price.toLocaleString('en-US')}</small></button>`).join('');
-      $$('[data-gc]', bg).forEach((b) => (b.onclick = () => { sel = b.dataset.gc; paint(); }));
+          <b>${esc(g.name)}</b><small class="gift-cost">💳 ${g.price.toLocaleString('en-US')}</small></button>`).join('')
+        || '<div class="muted tp-none">No gift matches that.</div>';
+      const chosen = cat.gifts.find((g) => g.code === sel);
+      $('#tp-go', bg).textContent = chosen ? `Send ${chosen.name} · ${chosen.price.toLocaleString('en-US')}` : 'Send gift';
+      $$('[data-tab]', bg).forEach((b) => (b.onclick = () => { tab = b.dataset.tab; query = ''; $('#tp-q', bg).value = ''; paint(); }));
+      $$('[data-gc]', bg).forEach((b) => (b.onclick = () => {
+        sel = b.dataset.gc;
+        const top = $('#tp-grid', bg).scrollTop;
+        paint();
+        $('#tp-grid', bg).scrollTop = top;
+      }));
     };
+    $('#tp-q', bg).oninput = (e) => { query = e.target.value.trim().toLowerCase(); paint(); };
     paint();
     $('#tp-go', bg).onclick = async () => {
       try {

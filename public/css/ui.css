@@ -1408,3 +1408,11 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 :root[data-theme="dark"] .rw2-node b { color: var(--ui-ink); }
 :root[data-theme="dark"] .rw2-node.done { background: rgba(34, 197, 94, .16); } :root[data-theme="dark"] .rw2-node.done span { background: #22c55e; }
 :root[data-theme="dark"] .rw2-node.today { background: rgba(251, 146, 60, .2); } :root[data-theme="dark"] .rw2-node.today span { background: linear-gradient(#fde047, #f59e0b); }
+
+/* Feed gift picker */
+.tp-search { width: 100%; margin: 0 0 8px; padding: 10px 14px; border-radius: 99px; border: 1px solid var(--ui-line); background: var(--ui-fill); color: var(--ui-ink); font: inherit; font-size: 16px; }
+.tp-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; scrollbar-width: none; }
+.tp-tabs button { flex: none; border: 1px solid var(--ui-line); background: none; color: var(--ui-ink); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.tp-tabs button.on { background: var(--accent, #00a6e8); border-color: transparent; color: #fff; }
+.gm-grid.tp-grid { height: 44vh; max-height: 420px; align-content: start; grid-auto-rows: max-content; }
+.tp-none { grid-column: 1 / -1; padding: 16px; text-align: center; }
