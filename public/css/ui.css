@@ -728,14 +728,18 @@ body.embed #shell-header, body.embed #shell-pill-nav { display: none !important;
 .bc-pt { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid var(--ui-line, #94a3b8); background: var(--ui-card, #1e293b); font-size: 20px; padding: 0; line-height: 1; }
 .bc-pt.sel { border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,.4); }
 /* chat themes */
-body[data-chat-theme="sunset"] .mx-messages { background: linear-gradient(180deg, #4c1d95, #be185d 60%, #f97316) !important; }
-body[data-chat-theme="ocean"] .mx-messages { background: linear-gradient(180deg, #0c4a6e, #0e7490 70%, #14b8a6) !important; }
-body[data-chat-theme="forest"] .mx-messages { background: linear-gradient(180deg, #052e16, #166534 80%) !important; }
-body[data-chat-theme="neon"] .mx-messages { background: linear-gradient(180deg, #0f0524, #2e1065 60%, #0e7490) !important; }
-body[data-chat-theme="rose"] .mx-messages { background: linear-gradient(180deg, #4c0519, #be123c 85%) !important; }
-body[data-chat-theme="midnight"] .mx-messages { background: linear-gradient(180deg, #020617, #1e293b) !important; }
-body[data-chat-theme="gold"] .mx-messages { background: linear-gradient(180deg, #422006, #a16207 85%) !important; }
-body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg .msg-text { color: #fff; }
+body[data-chat-theme="sunset"] #app .mx-messages { background: linear-gradient(180deg, #4c1d95, #be185d 60%, #f97316) !important; }
+body[data-chat-theme="ocean"] #app .mx-messages { background: linear-gradient(180deg, #0c4a6e, #0e7490 70%, #14b8a6) !important; }
+body[data-chat-theme="forest"] #app .mx-messages { background: linear-gradient(180deg, #052e16, #166534 80%) !important; }
+body[data-chat-theme="neon"] #app .mx-messages { background: linear-gradient(180deg, #0f0524, #2e1065 60%, #0e7490) !important; }
+body[data-chat-theme="rose"] #app .mx-messages { background: linear-gradient(180deg, #4c0519, #be123c 85%) !important; }
+body[data-chat-theme="midnight"] #app .mx-messages { background: linear-gradient(180deg, #020617, #1e293b) !important; }
+body[data-chat-theme="gold"] #app .mx-messages { background: linear-gradient(180deg, #422006, #a16207 85%) !important; }
+/* Every theme is a dark gradient, so text and names stay light in both light and dark mode. */
+body[data-chat-theme] #app .room-view.mx-room .mx-messages .msg, body[data-chat-theme] #app .room-view.mx-room .mx-messages .msg .msg-text { color: #fff !important; }
+body[data-chat-theme] #app .room-view.mx-room .mx-messages .msg-colon, body[data-chat-theme] #app .room-view.mx-room .mx-messages .msg-time { color: rgba(255, 255, 255, .75); }
+body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-user, body[data-chat-theme] #app .room-view.mx-room .mx-messages .msg.mine .uname.un-user { color: #9fd8ff !important; }
+body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[data-chat-theme] #app .room-view.mx-room .mx-messages .msg.mine .uname.un-self { color: #8dffae !important; }
 .ct-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .ct-sw { border: 1px solid var(--ui-line, #475569); background: transparent; color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
 .ct-sw.on { background: var(--ui-accent, #2563eb); color: #fff; border-color: transparent; }
