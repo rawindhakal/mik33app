@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.54",
-  "buildNumber": 54,
+  "version": "1.0.0-beta.55",
+  "buildNumber": 55,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-20T17:24:22.336Z",
-  "notes": "New: BuzzBeam, Find Nearby Friends (18+): see who is around you, send a Buzz and chat when they accept. Streak, Room vs Room and Game Lounge moved to the side bar for a cleaner feed. Home is now Buzz Feed. Chat bar on every screen, better feed photos, and readable Daily Rewards in night mode.",
-  "apkFilename": "mig33-v1.0.0-beta.54.apk",
-  "apkSize": 73408568,
-  "apkSha256": "c0ee5c304a72da23400d459e2fbe33256691ad188c766f458f378646a3d57440"
+  "releasedAt": "2026-12-20T17:58:33.527Z",
+  "notes": "New: all web emoticon packs in the app (ABC, Devil, Love, Bot tags, Festive, Spooky) and My stickers made from your own photos. Candy Rush: slower bouncy candies and a new scatter show. Search all gifts on a feed post and see who sent them, repost notifications, chat opening fix, and better fit on small phones",
+  "apkFilename": "mig33-v1.0.0-beta.55.apk",
+  "apkSize": 73457720,
+  "apkSha256": "f5c8544f18eafbe9a6fa01159e25de83be8164c1b4938b4f182801c771be3f46"
 }

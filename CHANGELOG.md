@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.55 (build 55) — 2026-12-20
+
+New: all web emoticon packs in the app (ABC, Devil, Love, Bot tags, Festive, Spooky) and My stickers made from your own photos. Candy Rush: slower bouncy candies and a new scatter show. Search all gifts on a feed post and see who sent them, repost notifications, chat opening fix, and better fit on small phones
+
 ## v1.0.0-beta.54 (build 54) — 2026-12-20
 
 New: BuzzBeam, Find Nearby Friends (18+): see who is around you, send a Buzz and chat when they accept. Streak, Room vs Room and Game Lounge moved to the side bar for a cleaner feed. Home is now Buzz Feed. Chat bar on every screen, better feed photos, and readable Daily Rewards in night mode.
