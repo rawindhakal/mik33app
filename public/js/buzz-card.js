@@ -36,9 +36,13 @@ function photosHtml(it) {
   if (!imgs.length) return '';
   const img = (u) => `<img class="nx-bz-photo" data-photo src="${esc(u)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>`;
   const heart = '<span class="bz-heart" aria-hidden="true">❤️</span>';
-  if (imgs.length === 1) return `<div class="bz-photos n1" data-dbl="${it.id}">${img(imgs[0])}${heart}</div>`;
+  // The whole photo is shown; a blurred copy of it fills whatever space is left around it.
+  const bg = (u) => `style="--ph:url('${esc(u)}')"`;
+  if (imgs.length === 1) return `<div class="bz-photos n1" ${bg(imgs[0])} data-dbl="${it.id}">${img(imgs[0])}${heart}</div>`;
   // Instagram-style carousel: swipe sideways, counter + dots.
-  return `<div class="bz-car" data-dbl="${it.id}"><div class="bz-car-track" data-car>${imgs.map((u) => `<div class="bz-slide">${img(u)}</div>`).join('')}</div>
+  return `<div class="bz-car" data-dbl="${it.id}"><div class="bz-car-track" data-car>${imgs.map((u) => `<div class="bz-slide" ${bg(u)}>${img(u)}</div>`).join('')}</div>
+    <button type="button" class="bz-nav prev" data-carnav="-1" aria-label="Previous photo">‹</button>
+    <button type="button" class="bz-nav next" data-carnav="1" aria-label="Next photo">›</button>
     <span class="bz-count" data-carcount>1/${imgs.length}</span>
     <div class="bz-dots">${imgs.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>${heart}</div>`;
 }
@@ -203,6 +207,12 @@ export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {})
       wrap.querySelector('[data-carcount]').textContent = `${i + 1}/${dots.length}`;
     }, { passive: true });
   });
+
+  $$('[data-carnav]', host).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const t = b.closest('.bz-car').querySelector('[data-car]');
+    t.scrollBy({ left: Number(b.dataset.carnav) * t.clientWidth, behavior: 'smooth' });
+  }));
 
   // Double-tap a photo to like it.
   $$('[data-dbl]', host).forEach((w) => {

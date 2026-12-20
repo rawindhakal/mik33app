@@ -262,10 +262,20 @@ export async function snapPhoto() {
   try { return await uploadPhoto(local); } catch (e) { toast(e.message || 'Could not upload that photo', 'err'); return null; }
 }
 
+// Full-screen viewer: tap the photo to zoom, tap outside, ✕ or Esc to close.
 export function viewPhoto(url) {
-  const box = el('<div class="nx-lightbox" title="Close"><img alt="Shared photo"/></div>');
-  box.querySelector('img').src = url;
-  box.onclick = () => box.remove();
+  const box = el('<div class="nx-lightbox"><button type="button" class="nx-lb-x" aria-label="Close">✕</button><img alt="Shared photo"/></div>');
+  const img = box.querySelector('img');
+  img.src = url;
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+  box.onclick = (e) => {
+    if (e.target !== img) return close();
+    const r = img.getBoundingClientRect();
+    img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+    box.classList.toggle('zoom');
+  };
+  document.addEventListener('keydown', onKey);
   document.body.appendChild(box);
 }
 

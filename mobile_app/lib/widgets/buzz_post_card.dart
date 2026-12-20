@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:url_launcher/url_launcher.dart';
 import '../core/api_service.dart';
 import 'package:flutter/material.dart';
@@ -197,13 +198,13 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
     }
   }
 
-  Widget _photos(MigBuzzItem p, {double h = 360}) {
+  Widget _photos(MigBuzzItem p, {double h = 440}) {
     final imgs = p.allImages;
     if (imgs.isEmpty) return const SizedBox.shrink();
     final app = widget.app;
     Widget body;
     if (imgs.length == 1) {
-      body = MigPhoto(app: app, url: imgs[0], maxHeight: h, width: double.infinity);
+      body = _SinglePhoto(app: app, url: imgs[0], maxHeight: h);
     } else {
       // Instagram-style carousel: swipe sideways, counter and dots.
       body = _PhotoCarousel(app: app, urls: imgs);
@@ -496,6 +497,50 @@ class _BuzzProfilePostsState extends State<BuzzProfilePosts> {
   }
 }
 
+/// A blurred, dimmed copy of the photo that fills the space the photo itself does not.
+Widget _blurredBackdrop(String url) => ClipRect(
+      child: ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp),
+        child: Image.network(url, fit: BoxFit.cover, color: Colors.black38, colorBlendMode: BlendMode.darken, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+      ),
+    );
+
+/// One photo, shown whole (never cropped); tap to open it full screen.
+class _SinglePhoto extends StatelessWidget {
+  final AppState app;
+  final String url;
+  final double maxHeight;
+  const _SinglePhoto({required this.app, required this.url, required this.maxHeight});
+
+  @override
+  Widget build(BuildContext context) {
+    final full = photoUrl(app, url);
+    return GestureDetector(
+      onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+          body: InteractiveViewer(maxScale: 5, child: Center(child: Image.network(full))),
+        ),
+      )),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(children: [
+          Positioned.fill(child: _blurredBackdrop(full)),
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: 160, maxHeight: maxHeight < 160 ? 160 : maxHeight),
+            child: SizedBox(
+              width: double.infinity,
+              child: Image.network(full, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Center(child: Text('Photo unavailable'))),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Swipeable photo carousel with a 1/N counter and page dots; tap a photo to open it full screen.
 class _PhotoCarousel extends StatefulWidget {
   final AppState app;
@@ -542,11 +587,14 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
                   onPageChanged: (v) => setState(() => _i = v),
                   itemBuilder: (_, k) => GestureDetector(
                     onTap: () => _open(k),
-                    child: Image.network(
-                      photoUrl(widget.app, widget.urls[k]),
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Center(child: Text('Photo unavailable', style: TextStyle(color: Colors.white54))),
-                    ),
+                    child: Stack(fit: StackFit.expand, children: [
+                      _blurredBackdrop(photoUrl(widget.app, widget.urls[k])),
+                      Image.network(
+                        photoUrl(widget.app, widget.urls[k]),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Center(child: Text('Photo unavailable', style: TextStyle(color: Colors.white54))),
+                      ),
+                    ]),
                   ),
                 ),
               ),
