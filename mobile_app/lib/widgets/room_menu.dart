@@ -22,21 +22,6 @@ const Map<String, (String, Color, bool)> chatBackgrounds = {
   'paper': ('Paper', Color(0xFFF2E8D0), false),
 };
 
-const _langs = [
-  ('auto', 'Automatic', 'From your country'),
-  ('en', 'English', ''),
-  ('ne', 'नेपाली', ''),
-  ('hi', 'हिन्दी', ''),
-];
-String langName(AppState app) {
-  final cur = app.translateTo;
-  if (cur == 'auto') {
-    final l = _langs.firstWhere((e) => e.$1 == app.translateLang, orElse: () => _langs[1]);
-    return l.$2;
-  }
-  return _langs.firstWhere((e) => e.$1 == cur, orElse: () => _langs[1]).$2;
-}
-
 Future<T?> _sheet<T>(BuildContext context, Widget Function(BuildContext) builder) {
   final pal = MigPalette.of(context);
   return showModalBottomSheet<T>(
@@ -122,7 +107,7 @@ Widget _switch(bool v, ValueChanged<bool> on) => Switch(
 
 // ───────────────────────────── Room menu ─────────────────────────────
 
-/// The ⋮ menu of a chatroom: info, people, favourite, moderation, appearance, translation and exit.
+/// The ⋮ menu of a chatroom: info, people, favourite, moderation, appearance and exit.
 Future<void> showRoomMenu(
   BuildContext context,
   AppState app,
@@ -221,19 +206,6 @@ Future<void> showRoomMenu(
                       trailing: _switch(app.gameDisplay == 'full', (v) => app.setChatPref('game', v ? 'full' : 'text')),
                       onTap: () => app.setChatPref('game', app.gameDisplay == 'full' ? 'text' : 'full'),
                     ),
-                  _Row(
-                    icon: Icons.translate_rounded,
-                    title: 'Auto-translate: ${app.autoTranslate ? 'On' : 'Off'}',
-                    sub: 'Messages in other languages show in yours',
-                    trailing: _switch(app.autoTranslate, (v) => app.setChatPref('auto', v)),
-                    onTap: () => app.setChatPref('auto', !app.autoTranslate),
-                  ),
-                  _Row(
-                    icon: Icons.notes_rounded,
-                    title: 'Translate to: ${langName(app)}',
-                    sub: app.translateTo == 'auto' ? 'Automatic, from your country' : 'Tap to change',
-                    onTap: () => _pickLanguage(context, app),
-                  ),
                 ]),
                 _Card([
                   _Row(
@@ -255,34 +227,6 @@ Future<void> showRoomMenu(
   );
 }
 
-Future<void> _pickLanguage(BuildContext context, AppState app) {
-  return _sheet<void>(
-    context,
-    (ctx) => SafeArea(
-      child: ListenableBuilder(
-        listenable: app,
-        builder: (_, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _Card([
-              for (final (k, name, sub) in _langs)
-                _Row(
-                  icon: app.translateTo == k ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  title: name,
-                  sub: sub,
-                  color: app.translateTo == k ? MigColors.brand : null,
-                  onTap: () {
-                    app.setChatPref('to', k);
-                    Navigator.pop(ctx);
-                  },
-                ),
-            ]),
-          ],
-        ),
-      ),
-    ),
-  );
-}
 
 Future<void> _showRoomInfo(BuildContext context, AppState app, OpenChatSession s) async {
   Map<String, dynamic> info = {};
@@ -732,7 +676,7 @@ Future<void> showChatAppearance(BuildContext context, AppState app) async {
 
 // ───────────────────────────── Direct-message menu ─────────────────────────────
 
-/// The ⋮ menu of a private chat: the person, gifts and credit, appearance, translation, block, close.
+/// The ⋮ menu of a private chat: the person, gifts and credit, appearance, block, close.
 Future<void> _showDmMenu(BuildContext context, AppState app, OpenChatSession session, {required VoidCallback onExit, VoidCallback? onGift}) async {
   final room = session.room;
   final peerId = room.peerId;
@@ -796,18 +740,6 @@ Future<void> _showDmMenu(BuildContext context, AppState app, OpenChatSession ses
                       Navigator.pop(ctx);
                       showChatAppearance(context, app);
                     },
-                  ),
-                  _Row(
-                    icon: Icons.translate_rounded,
-                    title: 'Auto-translate: ${app.autoTranslate ? 'On' : 'Off'}',
-                    sub: 'Messages in other languages show in yours',
-                    trailing: _switch(app.autoTranslate, (v) => app.setChatPref('auto', v)),
-                    onTap: () => app.setChatPref('auto', !app.autoTranslate),
-                  ),
-                  _Row(
-                    icon: Icons.notes_rounded,
-                    title: 'Translate to: ${langName(app)}',
-                    onTap: () => _pickLanguage(context, app),
                   ),
                 ]),
                 _Card([

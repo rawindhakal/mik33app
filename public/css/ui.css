@@ -743,7 +743,6 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .ct-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .ct-sw { border: 1px solid var(--ui-line, #475569); background: transparent; color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
 .ct-sw.on { background: var(--ui-accent, #2563eb); color: #fff; border-color: transparent; }
-.msg-tr { font-size: 12px; opacity: .85; font-style: italic; margin-top: 2px; }
 /* particle effects */
 .fx-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 40; }
 .fx-layer span { position: absolute; top: -30px; animation: fxfall 2.4s ease-in forwards; }

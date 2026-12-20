@@ -1,4 +1,4 @@
-// Chatroom menu (⋮): room info, people, favourites, moderation, chat appearance, game display, auto-translate, exit.
+// Chatroom menu (⋮): room info, people, favourites, moderation, chat appearance, game display, exit.
 import { $, $$, el, esc, toast, modal } from './ui.js';
 import { api } from './api.js';
 import { State } from './app.js';
@@ -15,28 +15,17 @@ export const BACKGROUNDS = {
   slate: ['Slate', '#0c1a26', true], midnight: ['Midnight', '#150f28', true], ocean: ['Ocean', '#06222e', true],
   forest: ['Forest', '#0b1a10', true], paper: ['Paper', '#f2e8d0', false],
 };
-const LANGS = [['auto', 'Automatic', 'From your country'], ['en', 'English', ''], ['ne', 'नेपाली', ''], ['hi', 'हिन्दी', '']];
 
 export const prefs = {
   get style() { return get('mig33_chat_style', 'normal'); },
   get bg() { return get('mig33_chat_bg', 'classic'); },
   get game() { return get('mig33_chat_game', 'full'); },
-  get auto() { return get('mig33_chat_auto', '0') === '1'; },
-  get to() { return get('mik_tr_to', 'auto'); },
   get hideGame() { return get('mig33_ga_chat_msgs', '1') === '0'; },
   get feedback() {
     if (get('mig33_ga_sounds', '1') !== '0') return 'sound';
     return get('mig33_vibrate', '1') !== '0' ? 'vibrate' : 'off';
   },
 };
-
-export function translateLang() {
-  if (prefs.to !== 'auto') return prefs.to;
-  const c = String(State.me?.country || '').toUpperCase();
-  return c === 'NP' || c === 'NEPAL' ? 'ne' : c === 'IN' || c === 'INDIA' ? 'hi' : 'en';
-}
-
-const langLabel = () => (LANGS.find((l) => l[0] === (prefs.to === 'auto' ? translateLang() : prefs.to)) || LANGS[1])[1];
 
 /** Paints style / background / game display onto every open room. */
 export function applyChatPrefs(root) {
@@ -48,52 +37,6 @@ export function applyChatPrefs(root) {
   else { delete r.dataset.cbg; delete r.dataset.cdark; }
   r.dataset.cgame = prefs.game;
   r.style.setProperty('--cbg', bg[1]);
-}
-
-// ── auto-translate (only messages written in another script than the language you read)
-function scriptOf(raw) {
-  const t = String(raw || '').replace(/:[a-z]{2}_[a-z]+:|\([a-z0-9_]+\)|\[[a-z]+:[^\]]*\]|https?:\/\/\S+|@\w+/g, ' ');
-  const n = {};
-  for (const ch of t) {
-    const r = ch.codePointAt(0);
-    const k = (r >= 0x41 && r <= 0x5a) || (r >= 0x61 && r <= 0x7a) || (r >= 0xc0 && r <= 0x24f) ? 'latin'
-      : r >= 0x900 && r <= 0x97f ? 'deva'
-      : (r >= 0x600 && r <= 0x6ff) ? 'arabic'
-      : (r >= 0x4e00 && r <= 0x9fff) || (r >= 0x3040 && r <= 0x30ff) || (r >= 0xac00 && r <= 0xd7af) ? 'cjk'
-      : r >= 0x400 && r <= 0x4ff ? 'other' : null;
-    if (k) n[k] = (n[k] || 0) + 1;
-  }
-  const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
-  return best && best[1] >= 3 ? best[0] : null;
-}
-const trCache = new Map();
-export async function autoTranslateNode(node, m) {
-  if (!prefs.auto || !node || m.userId === State.me?.id || m.isBot || m.isAction || m.isDeleted || !m.content || m.content.length < 4) return;
-  if (/^\[st:/.test(m.content)) return;
-  const to = translateLang();
-  const s = scriptOf(m.content);
-  if (!s || s === (to === 'en' ? 'latin' : 'deva')) return;
-  const key = `${to}:${m.content}`;
-  let out = trCache.get(key);
-  if (!out) {
-    try { out = (await api.post('/extras/translate', { text: m.content, to })).text; } catch { return; }
-    if (!out) return;
-    trCache.set(key, out);
-  }
-  if (!node.isConnected && !node.parentNode) return;
-  node.querySelector('.msg-auto-tr')?.remove();
-  const line = el(`<div class="msg-auto-tr">🌐 ${esc(out)}</div>`);
-  const rx = node.querySelector('.reactions');
-  rx ? node.insertBefore(line, rx) : node.appendChild(line);
-}
-
-export function autoTranslateExisting(view) {
-  if (!prefs.auto) return;
-  // Re-run for lines already on screen (their data is not kept, so read it back from the DOM).
-  $$('.msg:not(.mine):not(.is-bot):not(.is-action)', view.messagesEl).slice(-40).forEach((n) => {
-    const text = n.querySelector('.msg-text')?.textContent || '';
-    autoTranslateNode(n, { userId: -1, content: text });
-  });
 }
 
 // ── sheet helpers
@@ -156,8 +99,6 @@ export async function openRoomMenu(view, { send, onParticipants, onExit, onGift 
       <div class="rm-card">
         ${row('🎨', 'Chat appearance', 'Chat style, background and bubbles', 'data-a="look"')}
         ${dm ? '' : row('🎮', 'Game display', prefs.game === 'full' ? 'Full game panel' : 'Text only', 'data-a="gdisp"', sw(prefs.game === 'full'))}
-        ${row('🌐', `Auto-translate: ${prefs.auto ? 'On' : 'Off'}`, 'Messages in other languages show in yours', 'data-a="auto"', sw(prefs.auto))}
-        ${row('🔤', `Translate to: ${esc(langLabel())}`, prefs.to === 'auto' ? 'Automatic, from your country' : 'Tap to change', 'data-a="lang"')}
       </div>
       <div class="rm-card">${row('⎋', 'Exit room', '', 'data-a="exit"', '', 'danger')}</div>`;
   };
@@ -176,8 +117,6 @@ export async function openRoomMenu(view, { send, onParticipants, onExit, onGift 
       else if (a === 'coins') { close(); toast(`💳 ${Number(State.me?.mikCredit ?? 0).toLocaleString()} migCredit`); }
       else if (a === 'look') { close(); appearance(view); }
       else if (a === 'gdisp') { set('mig33_chat_game', prefs.game === 'full' ? 'text' : 'full'); applyAll(); rerender(); }
-      else if (a === 'auto') { set('mig33_chat_auto', prefs.auto ? '0' : '1'); rerender(); if (prefs.auto) autoTranslateExisting(view); }
-      else if (a === 'lang') { close(); languagePicker(view); }
       else if (a === 'exit') { close(); onExit?.(); }
     }));
     bind();
@@ -187,12 +126,6 @@ export async function openRoomMenu(view, { send, onParticipants, onExit, onGift 
 
 function applyAll() {
   $$('.room-view').forEach((r) => applyChatPrefs(r));
-}
-
-function languagePicker(view) {
-  sheet(`<div class="rm-card">${LANGS.map(([k, n, s]) => row(prefs.to === k ? '◉' : '○', esc(n), s, `data-l="${k}"`, '', prefs.to === k ? 'on' : '')).join('')}</div>`, (bg, close) => {
-    $$('[data-l]', bg).forEach((b) => (b.onclick = () => { set('mik_tr_to', b.dataset.l); close(); if (prefs.auto) autoTranslateExisting(view); }));
-  });
 }
 
 async function roomInfo(view, info) {
@@ -328,8 +261,6 @@ async function openDmMenu(view, { onExit, onGift }) {
     </div>
     <div class="rm-card">
       ${row('🎨', 'Chat appearance', 'Chat style and background', 'data-a="look"')}
-      ${row('🌐', `Auto-translate: ${prefs.auto ? 'On' : 'Off'}`, 'Messages in other languages show in yours', 'data-a="auto"', sw(prefs.auto))}
-      ${row('🔤', `Translate to: ${esc(langLabel())}`, '', 'data-a="lang"')}
     </div>
     <div class="rm-card">
       ${row(blocked ? '✅' : '⛔', blocked ? `Unblock @${esc(peer)}` : `Block @${esc(peer)}`, blocked ? 'They can message you again' : "They won't be able to message you", 'data-a="block"', '', blocked ? '' : 'danger')}
@@ -344,8 +275,6 @@ async function openDmMenu(view, { onExit, onGift }) {
       else if (a === 'gift') { close(); onGift?.(); }
       else if (a === 'credit') { close(); openTransferModal(peer); }
       else if (a === 'look') { close(); appearance(view); }
-      else if (a === 'auto') { set('mig33_chat_auto', prefs.auto ? '0' : '1'); rerender(); if (prefs.auto) autoTranslateExisting(view); }
-      else if (a === 'lang') { close(); languagePicker(view); }
       else if (a === 'block') {
         try {
           if (blocked) await api.del(`/community/blocks/${peerId}`); else await api.post('/community/blocks', { userId: peerId });

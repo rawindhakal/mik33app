@@ -11,9 +11,9 @@ import { icon } from '../icons.js';
 import { createGamePanelController } from '../room-game-ui.js';
 import { pickPhotoLocal, uploadPhoto, progressRing, isPhotoUrl } from '../photo.js';
 import { dmBanner } from '../banner.js';
-import { openRoomMenu, applyChatPrefs, autoTranslateNode } from '../room-menu.js';
+import { openRoomMenu, applyChatPrefs } from '../room-menu.js';
 import { openHowTo } from '../howto.js';
-import { loadChatTheme, translateInto, playEntryFx, playGiftFx } from '../chat-extras.js';
+import { loadChatTheme, playEntryFx, playGiftFx } from '../chat-extras.js';
 
 
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '😮'];
@@ -842,7 +842,6 @@ function openMessageSheet(m, view) {
         <div class="mx-ms-list">
           ${!m.isDeleted ? '<button type="button" class="mx-ms-btn" data-ms-act="reply">↩️ Reply to this text</button>' : ''}
           ${!m.isDeleted ? '<button type="button" class="mx-ms-btn" data-ms-act="copy">Copy text</button>' : ''}
-          ${!m.isDeleted && m.content && !/^\[st:/.test(m.content) ? '<button type="button" class="mx-ms-btn" data-ms-act="translate">🌐 Translate</button>' : ''}
           ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="tag">Tag @${esc(author)}</button>` : ''}
           ${!m.isBot && m.userId ? `<button type="button" class="mx-ms-btn" data-ms-act="profile">View @${esc(author)}</button>` : ''}
           ${canDelete ? '<button type="button" class="mx-ms-btn danger" data-ms-act="delete">Delete message</button>' : ''}
@@ -861,7 +860,6 @@ function openMessageSheet(m, view) {
     const act = b.dataset.msAct;
     close();
     if (act === 'reply') setReplyTo(view, m);
-    else if (act === 'translate') translateInto($(`.msg[data-id="${m.id}"]`, view.root), m);
     else if (act === 'copy') {
       try { await navigator.clipboard.writeText(m.content || ''); toast('Copied!', 'ok'); } catch {}
     } else if (act === 'tag') {
@@ -1179,7 +1177,6 @@ function appendMessage(view, m, isReplay = false) {
   const mNode = messageNode(m);
   box.appendChild(mNode);
   if (!isReplay) {
-    autoTranslateNode(mNode, m);
     const at = Date.parse(m.createdAt) || Date.now();
     Tabs.touch('room:' + view.room.id, at);
     if (view.room?.isDm && view.room.peerId) Tabs.touch('dm:' + view.room.peerId, at);

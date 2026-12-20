@@ -252,7 +252,6 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .rm-input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cfd6e2; font: inherit; box-sizing: border-box; }
 .rm-people { max-height: 46vh; overflow-y: auto; } .rm-people .rm-row { padding: 11px 6px; }
 
-.msg-auto-tr { margin: 1px 0 3px 8px; font-size: 13px; font-style: italic; opacity: .72; }
 
 /* game display: text only hides the interactive panel */
 .room-view[data-cgame="text"] .room-gamepanel, .room-view[data-cgame="text"] .mx-mini-gamebar { display: none !important; }

@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import '../core/app_state.dart';
-import '../core/theme.dart';
 
 /// Accent colour of each chat theme ('' = classic).
 const Map<String, Color> chatThemeColors = {
@@ -35,25 +33,4 @@ BoxDecoration chatBackground(String theme, Color base, bool isDark) {
       colors: [base, Color.lerp(base, accent, isDark ? 0.5 : 0.22)!],
     ),
   );
-}
-
-/// Translates one message with the server (only that text is sent) and shows the result.
-Future<void> translateMessage(BuildContext context, AppState app, String text) async {
-  final pal = MigPalette.of(context);
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  try {
-    final r = await app.api.post('/extras/translate', {'text': text, 'to': 'en'});
-    if (!context.mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: pal.card,
-        title: Text('🌐 Translation', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 16)),
-        content: SelectableText(r['text']?.toString() ?? '', style: TextStyle(color: pal.ink)),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
-      ),
-    );
-  } catch (e) {
-    messenger?.showSnackBar(SnackBar(content: Text(e.toString())));
-  }
 }

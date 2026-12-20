@@ -187,16 +187,7 @@ class AppState extends ChangeNotifier {
   String chatStyle = 'normal'; // normal | bubbles
   String chatBg = 'classic'; // see chatBackgrounds in room_menu.dart
   String gameDisplay = 'full'; // full | text
-  bool autoTranslate = false;
-  String translateTo = 'auto'; // auto | en | ne | hi
   Set<int> favRoomIds = {};
-
-  /// The language messages are translated into ("auto" follows the country of the account).
-  String get translateLang {
-    if (translateTo != 'auto') return translateTo;
-    final c = (me?.country ?? '').toUpperCase();
-    return (c == 'NP' || c == 'NEPAL') ? 'ne' : (c == 'IN' || c == 'INDIA') ? 'hi' : 'en';
-  }
 
   /// Game feedback in one word: sound (sounds + vibration), vibrate, off.
   String get gameFeedback => gaSounds ? 'sound' : (Fx.vibration ? 'vibrate' : 'off');
@@ -215,8 +206,6 @@ class AppState extends ChangeNotifier {
       case 'style': chatStyle = v as String;
       case 'bg': chatBg = v as String;
       case 'game': gameDisplay = v as String;
-      case 'auto': autoTranslate = v as bool;
-      case 'to': translateTo = v as String;
     }
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
@@ -362,8 +351,6 @@ class AppState extends ChangeNotifier {
     chatStyle = prefs.getString('mig33_chat_style') == 'bubbles' ? 'bubbles' : 'normal';
     chatBg = prefs.getString('mig33_chat_bg') ?? 'classic';
     gameDisplay = prefs.getString('mig33_chat_game') == 'text' ? 'text' : 'full';
-    autoTranslate = prefs.getBool('mig33_chat_auto') ?? false;
-    translateTo = prefs.getString('mig33_chat_to') ?? 'auto';
     backgroundConnection = prefs.getBool('mig33_bg_conn') ?? true;
     themeMode = savedTheme == 'light'
         ? ThemeMode.light

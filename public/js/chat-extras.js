@@ -1,4 +1,4 @@
-// Chat extras: themes, translate, entry & gift effects, sticker maker.
+// Chat extras: themes, entry & gift effects, sticker maker.
 import { api } from './api.js';
 import { $, $$, esc, modal } from './ui.js';
 
@@ -55,19 +55,6 @@ export function playGiftFx(view, tier) {
   f.className = 'fx-flash';
   host.appendChild(f);
   setTimeout(() => f.remove(), 900);
-}
-
-// ── Translate one message
-export async function translateInto(node, m) {
-  const box = node?.querySelector('.msg-text');
-  if (!box) return;
-  let out = node.querySelector('.msg-tr');
-  if (!out) { out = document.createElement('div'); out.className = 'msg-tr'; box.after(out); }
-  out.textContent = '🌐 Translating…';
-  try {
-    const r = await api.post('/extras/translate', { text: m.content, to: localStorage.getItem('mik_tr_to') || 'en' });
-    out.textContent = `🌐 ${r.text}`;
-  } catch (e) { out.textContent = `🌐 ${e.message}`; }
 }
 
 // ── Sticker maker: photo -> 256px rounded sticker with a white outline and optional caption

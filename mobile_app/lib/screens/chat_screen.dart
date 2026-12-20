@@ -9,7 +9,6 @@ import '../widgets/emojis.dart';
 import '../widgets/room_fx.dart';
 import '../widgets/chat_extras.dart';
 import '../widgets/room_menu.dart';
-import '../widgets/auto_translate.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -586,16 +585,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     Navigator.pop(ctx);
                     Clipboard.setData(ClipboardData(text: m.content));
                     widget.app.showToast('Copied text');
-                  },
-                ),
-              if (!m.isDeleted && m.content.isNotEmpty && stickerId(m.content) == null && customStickerId(m.content) == null)
-                ListTile(
-                  dense: true,
-                  leading: Icon(Icons.translate_rounded, color: pal.muted),
-                  title: Text('Translate', style: TextStyle(color: pal.ink)),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    translateMessage(context, widget.app, m.content);
                   },
                 ),
               if (m.author != null && !(m.author!.isBot) && !widget.session.room.isDm)
@@ -1761,18 +1750,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildMessageRow(MigMessage m, MigPalette pal) {
-    final row = _buildMessageRowBase(m, pal);
-    final mine = m.userId == widget.app.me?.id;
-    if (!widget.app.autoTranslate || mine || m.isSystem || m.isAction || m.isDeleted || (m.author?.isBot ?? false) || m.content.length < 4) return row;
-    if (!needsTranslation(m.content, widget.app.translateLang)) return row;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [row, TranslatedLine(key: ValueKey('tr${m.id}${widget.app.translateLang}'), app: widget.app, text: m.content)],
-    );
-  }
-
-  Widget _buildMessageRowBase(MigMessage m, MigPalette pal) {
     if (m.isSystem) {
       if (m.gameTag == 'private_gift') {
         final body = m.content.replaceFirst(RegExp(r'^🎁\s*'), '');

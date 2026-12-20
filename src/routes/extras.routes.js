@@ -1,4 +1,4 @@
-// Chat extras: themes, translate, custom stickers, entry effects, city rooms, room picks.
+// Chat extras: themes, custom stickers, entry effects, city rooms, room picks.
 import { Router } from 'express';
 import { db, getSetting, setSetting } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -58,26 +58,8 @@ export function sweepExpired() {
   }
 }
 
-// ── Translate (user taps "Translate" on one message; only that text is sent, nothing about the user)
-const trCache = new Map();
-extrasRouter.post('/translate', authRequired, writeLimiter, async (req, res) => {
-  const text = String(req.body?.text || '').replace(/\[[a-z]+:[^\]]*\]/gi, '').trim().slice(0, 400);
-  const to = ['en', 'ne', 'hi'].includes(req.body?.to) ? req.body.to : 'en';
-  if (!text) return bad(res, 'Nothing to translate');
-  const key = `${to}:${text}`;
-  if (trCache.has(key)) return res.json({ text: trCache.get(key), cached: true });
-  try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=autodetect|${to}`, { signal: ctl.signal });
-    clearTimeout(t);
-    const j = await r.json();
-    let out = String(j?.responseData?.translatedText || '').trim();
-    if (!out || /MYMEMORY WARNING|INVALID/i.test(out)) throw new Error('empty');
-    if (trCache.size > 500) trCache.clear();
-    trCache.set(key, out);
-    res.json({ text: out });
-  } catch { bad(res, 'Translation is unavailable right now.', 503); }
-});
+// Translation was removed; older apps still ask.
+extrasRouter.post('/translate', authRequired, (req, res) => bad(res, 'Translation has been removed.', 410));
 
 // ── Sticker maker: any photo becomes your own sticker (max 20)
 extrasRouter.get('/stickers/mine', authRequired, (req, res) =>
