@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { State } from './app.js';
 import { viewUser } from './views/usermodal.js';
 import { openTransferModal } from './views/transfer.js';
+import { THEMES, chatTheme, loadChatTheme, saveChatTheme } from './chat-extras.js';
 
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -265,13 +266,16 @@ async function moderation(view, send) {
   });
 }
 
-function appearance(view) {
+async function appearance(view) {
+  await loadChatTheme();
   const draw = () => `
     <h3 class="rm-h">Chat Appearance</h3>
     <div class="rm-lab">CHAT STYLE</div>
     <div class="rm-two">
       ${[['normal', 'Normal', 'Plain inline text', '☰'], ['bubbles', 'Bubbles', 'Messenger-style', '💬']].map(([k, t, s, ic]) => `<button class="rm-style ${prefs.style === k ? 'on' : ''}" data-st="${k}"><span>${ic}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}
     </div>
+    <div class="rm-lab">THEME</div>
+    <div class="ct-row">${THEMES.map(([k, t]) => `<button class="ct-sw ${chatTheme() === k ? 'on' : ''}" data-theme="${k}">${t}</button>`).join('')}</div>
     <div class="rm-lab">BACKGROUND</div><p class="rm-note">The message bar adapts to match your background.</p>
     <div class="rm-bgs">${Object.entries(BACKGROUNDS).map(([k, [n, c]]) => `<button class="rm-bg-sw ${prefs.bg === k ? 'on' : ''}" data-bg="${k}"><i style="background:${c}"></i><small>${n}</small></button>`).join('')}</div>
     ${view.room.isDm ? '' : `    <div class="rm-lab">ROOM OPTIONS</div>
@@ -285,7 +289,15 @@ function appearance(view) {
     const host = $('[data-ap]', bg);
     const bind = () => {
       $$('[data-st]', host).forEach((b) => (b.onclick = () => { set('mig33_chat_style', b.dataset.st); applyAll(); host.innerHTML = draw(); bind(); }));
-      $$('[data-bg]', host).forEach((b) => (b.onclick = () => { set('mig33_chat_bg', b.dataset.bg); applyAll(); host.innerHTML = draw(); bind(); }));
+      // a theme and a plain background cover the same space, so picking one clears the other
+      $$('[data-theme]', host).forEach((b) => (b.onclick = async () => {
+        try { await saveChatTheme(b.dataset.theme); if (b.dataset.theme) { set('mig33_chat_bg', 'classic'); applyAll(); } host.innerHTML = draw(); bind(); } catch (e) { toast(e.message, 'err'); }
+      }));
+      $$('[data-bg]', host).forEach((b) => (b.onclick = async () => {
+        set('mig33_chat_bg', b.dataset.bg); applyAll();
+        if (chatTheme()) await saveChatTheme('').catch((e) => toast(e.message, 'err'));
+        host.innerHTML = draw(); bind();
+      }));
       $$('[data-gd]', host).forEach((b) => (b.onclick = () => { set('mig33_chat_game', b.dataset.gd); applyAll(); host.innerHTML = draw(); bind(); }));
       const hg = $('[data-hg]', host); if (hg) hg.onclick = () => { set('mig33_ga_chat_msgs', prefs.hideGame ? '1' : '0'); view.refreshGamePrefs?.(); host.innerHTML = draw(); bind(); };
       $$('[data-fb]', host).forEach((b) => (b.onclick = () => {

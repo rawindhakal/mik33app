@@ -1,11 +1,13 @@
-// Chat extras: themes, disappearing-message timer, translate, entry & gift effects, sticker maker.
+// Chat extras: themes, translate, entry & gift effects, sticker maker.
 import { api } from './api.js';
-import { State } from './app.js';
 import { $, $$, esc, modal } from './ui.js';
 
 // ── Themes
 export const THEMES = [['', 'Classic'], ['sunset', 'Sunset'], ['ocean', 'Ocean'], ['forest', 'Forest'], ['neon', 'Neon'], ['rose', 'Rose'], ['midnight', 'Midnight'], ['gold', 'Gold']];
-export function applyChatTheme(t) { if (t) document.body.dataset.chatTheme = t; else delete document.body.dataset.chatTheme; }
+let theme = '';
+export const chatTheme = () => theme;
+export function applyChatTheme(t) { theme = t || ''; if (t) document.body.dataset.chatTheme = t; else delete document.body.dataset.chatTheme; }
+export async function saveChatTheme(t) { await api.put('/extras/theme', { theme: t }); applyChatTheme(t); }
 let themeLoaded = false;
 export async function loadChatTheme() {
   if (themeLoaded) return;
@@ -113,32 +115,4 @@ export function stickerMaker(onDone) {
     img.src = URL.createObjectURL(f);
   };
   inp.click();
-}
-
-// ── The 🎨 menu in a chat header
-export async function openChatTools(view) {
-  const room = view.room;
-  let dis = { secs: 0, canSet: false, options: [] };
-  let fxs = { fx: [], equipped: '' };
-  let theme = '';
-  try {
-    const [a, b, c] = await Promise.all([api.get(`/extras/rooms/${room.id}/disappear`), api.get('/extras/entry-fx'), api.get('/extras/theme')]);
-    dis = a; fxs = b; theme = c.theme;
-  } catch { /* show what we have */ }
-  const lab = (s) => (s === 0 ? 'Off' : s < 60 ? `${s}s` : s < 3600 ? `${s / 60} min` : s < 86400 ? `${s / 3600} hour` : '1 day');
-  modal('🎨 Chat tools', `
-    <b>Chat theme</b><div class="ct-row">${THEMES.map(([k, n]) => `<button class="ct-sw ${theme === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div>
-    ${dis.canSet ? `<b style="display:block;margin-top:12px">⏳ Disappearing messages</b><div class="ct-row">${dis.options.map((s) => `<button class="ct-sw ${dis.secs === s ? 'on' : ''}" data-dis="${s}">${lab(s)}</button>`).join('')}</div><small class="muted">New messages in this chat vanish after the timer.</small>` : ''}
-    <b style="display:block;margin-top:12px">✨ Entry effect</b><div class="ct-row">
-      <button class="ct-sw ${fxs.equipped ? '' : 'on'}" data-fx="none">None</button>
-      ${fxs.fx.map((f) => `<button class="ct-sw ${fxs.equipped === f.code ? 'on' : ''}" data-fx="${f.code}">${f.icon} ${esc(f.name)}${f.owned ? '' : ` · ${f.price.toLocaleString()}`}</button>`).join('')}</div>
-    <b style="display:block;margin-top:12px">🌐 Translate to</b><div class="ct-row">${[['en', 'English'], ['ne', 'नेपाली'], ['hi', 'हिन्दी']].map(([k, n]) => `<button class="ct-sw ${(localStorage.getItem('mik_tr_to') || 'en') === k ? 'on' : ''}" data-tr="${k}">${n}</button>`).join('')}</div>
-    <div class="lg-msg" data-msg></div><div class="lg-ctl" style="margin-top:12px"><button class="btn-primary" data-close>Done</button></div>`, (bg) => {
-    const say = (t) => { const m = $('[data-msg]', bg); m.className = 'lg-msg bad'; m.textContent = t; };
-    const mark = (sel, cur) => $$(sel, bg).forEach((b) => b.classList.toggle('on', b === cur));
-    $$('[data-theme]', bg).forEach((b) => (b.onclick = async () => { try { await api.put('/extras/theme', { theme: b.dataset.theme }); applyChatTheme(b.dataset.theme); mark('[data-theme]', b); } catch (e) { say(e.message); } }));
-    $$('[data-dis]', bg).forEach((b) => (b.onclick = async () => { try { await api.put(`/extras/rooms/${room.id}/disappear`, { secs: Number(b.dataset.dis) }); mark('[data-dis]', b); } catch (e) { say(e.message); } }));
-    $$('[data-fx]', bg).forEach((b) => (b.onclick = async () => { try { await api.post(`/extras/entry-fx/${b.dataset.fx}`); mark('[data-fx]', b); if (b.dataset.fx !== 'none') playEntryFx(view, { fx: b.dataset.fx, name: State.me.username }); } catch (e) { say(e.message); } }));
-    $$('[data-tr]', bg).forEach((b) => (b.onclick = () => { localStorage.setItem('mik_tr_to', b.dataset.tr); mark('[data-tr]', b); }));
-  });
 }

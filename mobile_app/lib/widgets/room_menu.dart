@@ -147,15 +147,6 @@ Future<void> showRoomMenu(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _Card([
-                  _Row(
-                    icon: Icons.auto_awesome_rounded,
-                    title: 'Chat tools',
-                    sub: 'Theme, disappearing messages, entry effect',
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      showChatTools(context, app, room.id);
-                    },
-                  ),
                   if (!room.isDm)
                     _Row(
                       icon: Icons.help_outline_rounded,
@@ -623,6 +614,15 @@ Future<void> showChatAppearance(BuildContext context, AppState app) async {
                   ]),
                 ),
                 const SizedBox(height: 18),
+                label('THEME'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final e in chatThemeNames.entries)
+                      ChoiceChip(label: Text(e.value), selected: app.chatTheme == e.key, onSelected: (_) => app.setChatTheme(e.key)),
+                  ]),
+                ),
+                const SizedBox(height: 18),
                 label('BACKGROUND'),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(26, 0, 22, 10),
@@ -636,7 +636,10 @@ Future<void> showChatAppearance(BuildContext context, AppState app) async {
                     children: [
                       for (final e in chatBackgrounds.entries)
                         GestureDetector(
-                          onTap: () => app.setChatPref('bg', e.key),
+                          onTap: () {
+                            app.setChatPref('bg', e.key);
+                            if (app.chatTheme.isNotEmpty) app.setChatTheme('');
+                          },
                           child: SizedBox(
                             width: 62,
                             child: Column(
@@ -757,15 +760,6 @@ Future<void> _showDmMenu(BuildContext context, AppState app, OpenChatSession ses
                   child: Text('✉️ @$peer', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 ),
                 _Card([
-                  _Row(
-                    icon: Icons.auto_awesome_rounded,
-                    title: 'Chat tools',
-                    sub: 'Theme, disappearing messages, entry effect',
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      showChatTools(context, app, room.id);
-                    },
-                  ),
                   _Row(
                     icon: Icons.person_outline_rounded,
                     title: 'View profile',

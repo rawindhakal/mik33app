@@ -87,9 +87,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void setChatThemeLocal(String t) {
-    chatTheme = t;
-    notifyListeners();
+  /// A theme and a plain background cover the same space, so picking a theme clears the background.
+  Future<void> setChatTheme(String t) async {
+    try {
+      await api.put('/extras/theme', {'theme': t});
+      chatTheme = t;
+      if (t.isNotEmpty) await setChatPref('bg', 'classic');
+      notifyListeners();
+    } catch (e) {
+      showToast(e.toString(), isError: true);
+    }
   }
 
   ThemeMode themeMode = ThemeMode.light; // Light, Night, or Auto

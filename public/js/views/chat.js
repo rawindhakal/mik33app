@@ -13,7 +13,7 @@ import { pickPhotoLocal, uploadPhoto, progressRing, isPhotoUrl } from '../photo.
 import { dmBanner } from '../banner.js';
 import { openRoomMenu, applyChatPrefs, autoTranslateNode } from '../room-menu.js';
 import { openHowTo } from '../howto.js';
-import { loadChatTheme, openChatTools, translateInto, playEntryFx, playGiftFx } from '../chat-extras.js';
+import { loadChatTheme, translateInto, playEntryFx, playGiftFx } from '../chat-extras.js';
 
 
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '😮'];
@@ -262,7 +262,6 @@ export function mountRoomView(root, room) {
               </div>
               <div class="mx-head-actions">
                 ${filterToggleHtml}
-                <button class="mx-ic-btn" data-tools-btn title="Chat tools" aria-label="Chat tools">🎨</button>
                 <button class="mx-ic-btn" data-gift-btn title="Send a gift" aria-label="Send a gift">${icon('gift', 19)}</button>
                 ${dm ? '' : `<button class="mx-ic-btn members-toggle" data-parts-toggle title="People in room">${icon('friends', 19)}</button>`}
                 <button class="mx-ic-btn" data-menu-btn title="Room menu" aria-label="Room menu">⋮</button>
@@ -460,7 +459,6 @@ export function mountRoomView(root, room) {
 
   // Gifts live in the room header, out of the message box.
   loadChatTheme();
-  $('[data-tools-btn]', root)?.addEventListener('click', () => openChatTools(view));
   applyChatPrefs(root);
   view.refreshGamePrefs = applyGameFilterAllViews;
   $('[data-menu-btn]', root)?.addEventListener('click', () => openRoomMenu(view, {
@@ -1275,17 +1273,15 @@ export function chatSocketHandlers(socket) {
     if (view) view.gamePanel?.setHand({ cards, seen });
   });
 
-  socket.on('room:entry', (d) => { const v = views.get(d.roomId); if (v) playEntryFx(v, d); });
-  socket.on('room:disappear', ({ roomId, secs, by }) => {
-    const v = views.get(roomId);
-    if (!v) return;
-    const box = v.messagesEl;
-    const line = document.createElement('div');
-    line.className = 'sys-line';
-    line.textContent = secs ? `⏳ @${by} set messages to disappear after ${secs < 60 ? secs + 's' : secs < 3600 ? secs / 60 + ' min' : secs < 86400 ? secs / 3600 + ' hour' : '1 day'}` : `⏳ @${by} turned off disappearing messages`;
-    box?.appendChild(line);
+  socket.on('room:entry', (d) => {
+    // Your own entry can arrive before the room screen is built, so wait a moment for it.
+    const play = (tries) => {
+      const v = views.get(d.roomId);
+      if (v?.root?.isConnected) playEntryFx(v, d);
+      else if (tries) setTimeout(() => play(tries - 1), 300);
+    };
+    play(10);
   });
-
   socket.on('message:deleted', ({ id, roomId }) => {
     const view = views.get(roomId);
     if (!view) return;

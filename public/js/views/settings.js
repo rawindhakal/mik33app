@@ -1,4 +1,6 @@
 // Settings Screen — exact match to Screenshots 19 & 20 in mig33 theme.
+import { paintEntryPicker } from '../entry-fx.js';
+import { openStoreTab } from './market.js';
 import { api } from '../api.js';
 import { fx, fxEnabled, setFxEnabled } from '../fx.js';
 import { State, openTab, refreshMe } from '../app.js';
@@ -132,6 +134,9 @@ function paint() {
       </div>
     </div>
 
+    <div class="v2-sec-lbl">Entry effect</div>
+    <div class="v2-card v2-list-card" id="st-entry"></div>
+
     <div class="v2-sec-lbl">Sound &amp; vibration</div>
     <div class="v2-card v2-list-card">
       ${[['game', '🎮', 'Game sounds', 'Cards, bets, your turn and wins'],
@@ -203,6 +208,7 @@ function paint() {
 
   $('#st-notif', body).onclick = () => openTab('notif_settings');
   $('#st-appear', body).onclick = openAppearanceModal;
+  paintEntryPicker($('#st-entry', body), () => openStoreTab('entry'));
   $('#st-night', body).onchange = (e) => {
     setThemePref(e.target.checked ? 'dark' : 'light');
   };

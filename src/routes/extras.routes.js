@@ -1,6 +1,6 @@
-// Chat extras: themes, disappearing messages, translate, custom stickers, entry effects, city rooms, room picks.
+// Chat extras: themes, translate, custom stickers, entry effects, city rooms, room picks.
 import { Router } from 'express';
-import { db, getSetting } from '../db.js';
+import { db, getSetting, setSetting } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { writeLimiter } from '../security.js';
 import { io, roomParticipants } from '../realtime.js';
@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS entry_fx_owned (
   code TEXT NOT NULL,
   PRIMARY KEY (user_id, code)
 );
+CREATE TABLE IF NOT EXISTS entry_fx_packs (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  uses INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, code)
+);
 `);
 for (const [t, c, d] of [['messages', 'expires_at', 'expires_at TEXT'], ['rooms', 'disappear_secs', 'disappear_secs INTEGER DEFAULT 0'],
   ['users', 'chat_theme', "chat_theme TEXT DEFAULT ''"], ['users', 'entry_fx', "entry_fx TEXT DEFAULT ''"]]) {
@@ -40,29 +46,10 @@ extrasRouter.put('/theme', authRequired, writeLimiter, (req, res) => {
   res.json({ ok: true });
 });
 
-// ── Disappearing messages
-export const DISAPPEAR_OPTIONS = [0, 30, 300, 3600, 86400];
-const isDmMember = (room, uid) => room.slug?.startsWith('dm-') && room.slug.split('-').slice(1).map(Number).includes(uid);
-extrasRouter.get('/rooms/:id/disappear', authRequired, (req, res) => {
-  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(Number(req.params.id));
-  if (!room) return bad(res, 'Room not found', 404);
-  const allowed = isDmMember(room, req.user.id) || canModerateRoom(room, req.user);
-  res.json({ secs: room.disappear_secs || 0, canSet: !!allowed, options: DISAPPEAR_OPTIONS });
-});
-extrasRouter.put('/rooms/:id/disappear', authRequired, writeLimiter, (req, res) => {
-  const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(Number(req.params.id));
-  if (!room) return bad(res, 'Room not found', 404);
-  if (!(isDmMember(room, req.user.id) || canModerateRoom(room, req.user))) return bad(res, 'Not allowed', 403);
-  const secs = Number(req.body?.secs) || 0;
-  if (!DISAPPEAR_OPTIONS.includes(secs)) return bad(res, 'Pick a valid timer');
-  db.prepare('UPDATE rooms SET disappear_secs = ? WHERE id = ?').run(secs, room.id);
-  io?.to(`room:${room.id}`).emit('room:disappear', { roomId: room.id, secs, by: req.user.username });
-  res.json({ ok: true, secs });
-});
-export function stampExpiry(roomId, messageId) {
-  const secs = db.prepare('SELECT disappear_secs FROM rooms WHERE id = ?').get(roomId)?.disappear_secs || 0;
-  if (secs > 0) db.prepare("UPDATE messages SET expires_at = datetime('now', ?) WHERE id = ?").run(`+${secs} seconds`, messageId);
-}
+// ── Disappearing messages were removed. Older apps still ask, so answer "not available".
+extrasRouter.get('/rooms/:id/disappear', authRequired, (req, res) => res.json({ secs: 0, canSet: false, options: [] }));
+extrasRouter.put('/rooms/:id/disappear', authRequired, (req, res) => bad(res, 'Disappearing messages have been removed.', 410));
+// Messages that were already sent with a timer still vanish when it runs out.
 export function sweepExpired() {
   const rows = db.prepare("SELECT id, room_id FROM messages WHERE expires_at IS NOT NULL AND expires_at <= datetime('now') AND is_deleted = 0 LIMIT 200").all();
   for (const r of rows) {
@@ -114,34 +101,76 @@ extrasRouter.get('/stickers/:id/img', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400').redirect(302, u);
 });
 
-// ── Entry effects (shown when you walk into a room)
+// ── Entry effects (shown when you walk into a room). Bought with coins in the Store as packs of
+// FX_PACK_USES entries; one entry is used each time the effect plays.
+export const FX_PACK_USES = 1000;
+const FX_MAX_PACKS = 50;
 export const ENTRY_FX = [
-  { code: 'sparkle', name: 'Sparkle', icon: '✨', price: 0 },
-  { code: 'confetti', name: 'Confetti', icon: '🎉', price: 2000 },
-  { code: 'fire', name: 'Flame Entrance', icon: '🔥', price: 5000 },
-  { code: 'snow', name: 'Snowfall', icon: '❄️', price: 8000 },
-  { code: 'royal', name: 'Royal Arrival', icon: '👑', price: 20000 },
-  { code: 'galaxy', name: 'Galaxy Portal', icon: '🌌', price: 40000 },
-  { code: 'dragon', name: 'Dragon Roar', icon: '🐉', price: 80000 },
+  { code: 'sparkle', name: 'Sparkle', icon: '✨', price: 110_000 },
+  { code: 'confetti', name: 'Confetti', icon: '🎉', price: 150_000 },
+  { code: 'fire', name: 'Flame Entrance', icon: '🔥', price: 200_000 },
+  { code: 'snow', name: 'Snowfall', icon: '❄️', price: 250_000 },
+  { code: 'royal', name: 'Royal Arrival', icon: '👑', price: 500_000 },
+  { code: 'galaxy', name: 'Galaxy Portal', icon: '🌌', price: 750_000 },
+  { code: 'dragon', name: 'Dragon Roar', icon: '🐉', price: 1_000_000 },
 ];
-export const entryFxOf = (uid) => db.prepare('SELECT entry_fx FROM users WHERE id = ?').get(uid)?.entry_fx || '';
-extrasRouter.get('/entry-fx', authRequired, (req, res) => {
-  const owned = new Set(db.prepare('SELECT code FROM entry_fx_owned WHERE user_id = ?').all(req.user.id).map((r) => r.code));
-  res.json({ equipped: entryFxOf(req.user.id), fx: ENTRY_FX.map((f) => ({ ...f, owned: f.price === 0 || owned.has(f.code) })) });
-});
-extrasRouter.post('/entry-fx/:code', authRequired, writeLimiter, (req, res) => {
-  const code = String(req.params.code);
-  if (code === 'none') { db.prepare("UPDATE users SET entry_fx = '' WHERE id = ?").run(req.user.id); return res.json({ ok: true, equipped: '' }); }
+const addUses = db.prepare('INSERT INTO entry_fx_packs (user_id, code, uses) VALUES (?, ?, ?) ON CONFLICT(user_id, code) DO UPDATE SET uses = uses + excluded.uses');
+// Effects paid for before packs existed become one full pack each (runs once).
+db.transaction(() => {
+  if (getSetting('entry_fx_packs_migrated', '') === '1') return;
+  for (const r of db.prepare('SELECT user_id, code FROM entry_fx_owned').all()) addUses.run(r.user_id, r.code, FX_PACK_USES);
+  setSetting('entry_fx_packs_migrated', '1');
+})();
+
+const equippedFx = (uid) => db.prepare('SELECT entry_fx FROM users WHERE id = ?').get(uid)?.entry_fx || '';
+const usesOf = (uid, code) => db.prepare('SELECT uses FROM entry_fx_packs WHERE user_id = ? AND code = ?').get(uid, code)?.uses || 0;
+const fxState = (uid) => {
+  const equipped = equippedFx(uid);
+  return {
+    equipped: usesOf(uid, equipped) > 0 ? equipped : '',
+    perPack: FX_PACK_USES,
+    fx: ENTRY_FX.map((f) => { const left = usesOf(uid, f.code); return { ...f, left, owned: left > 0 }; }),
+  };
+};
+/** Uses one entry of the chosen effect. Returns null when nothing should play. */
+export function useEntryFx(uid) {
+  const code = equippedFx(uid);
   const f = ENTRY_FX.find((x) => x.code === code);
-  if (!f) return bad(res, 'Unknown effect');
-  const has = f.price === 0 || db.prepare('SELECT 1 FROM entry_fx_owned WHERE user_id = ? AND code = ?').get(req.user.id, code);
-  if (!has) {
-    if (getCredit(req.user.id) < f.price) return bad(res, 'Not enough migCredit.');
-    addCredit(req.user.id, -f.price, `entry fx ${code}`);
-    db.prepare('INSERT OR IGNORE INTO entry_fx_owned (user_id, code) VALUES (?, ?)').run(req.user.id, code);
+  if (!f) return null;
+  const used = db.prepare('UPDATE entry_fx_packs SET uses = uses - 1 WHERE user_id = ? AND code = ? AND uses > 0').run(uid, code).changes;
+  const left = usesOf(uid, code);
+  if (!left) db.prepare("UPDATE users SET entry_fx = '' WHERE id = ?").run(uid);
+  return used ? { code, name: f.name, left } : null;
+}
+
+extrasRouter.get('/entry-fx', authRequired, (req, res) => res.json(fxState(req.user.id)));
+// Buy any number of packs of any number of effects in one go: { items: [{ code, qty }] }
+extrasRouter.post('/entry-fx/buy', authRequired, writeLimiter, (req, res) => {
+  const want = new Map();
+  for (const it of Array.isArray(req.body?.items) ? req.body.items : []) {
+    const f = ENTRY_FX.find((x) => x.code === it?.code);
+    const qty = Number(it?.qty);
+    if (!f || !Number.isInteger(qty) || qty < 1) return bad(res, 'Pick an effect and how many packs.');
+    want.set(f, (want.get(f) || 0) + qty);
   }
+  if (!want.size) return bad(res, 'Pick at least one effect.');
+  if ([...want.values()].some((q) => q > FX_MAX_PACKS)) return bad(res, `You can buy up to ${FX_MAX_PACKS} packs of one effect at a time.`);
+  const total = [...want].reduce((sum, [f, q]) => sum + f.price * q, 0);
+  if (getCredit(req.user.id) < total) return bad(res, `Not enough coins (need ${total.toLocaleString('en-US')}).`);
+  db.transaction(() => {
+    addCredit(req.user.id, -total, `entry effects: ${[...want].map(([f, q]) => `${f.name} x${q}`).join(', ')}`);
+    for (const [f, q] of want) addUses.run(req.user.id, f.code, q * FX_PACK_USES);
+    // wear the first one bought if nothing is chosen yet
+    if (!fxState(req.user.id).equipped) db.prepare('UPDATE users SET entry_fx = ? WHERE id = ?').run([...want][0][0].code, req.user.id);
+  })();
+  res.json({ ok: true, spent: total, mikCredit: getCredit(req.user.id), ...fxState(req.user.id) });
+});
+// Choose which effect plays ('none' turns it off).
+extrasRouter.post('/entry-fx/:code', authRequired, writeLimiter, (req, res) => {
+  const code = req.params.code === 'none' ? '' : String(req.params.code);
+  if (code && !usesOf(req.user.id, code)) return bad(res, 'Buy this entry effect in the Store first.');
   db.prepare('UPDATE users SET entry_fx = ? WHERE id = ?').run(code, req.user.id);
-  res.json({ ok: true, equipped: code, mikCredit: getCredit(req.user.id) });
+  res.json({ ok: true, ...fxState(req.user.id) });
 });
 
 // ── City rooms: one public room per city, created on demand

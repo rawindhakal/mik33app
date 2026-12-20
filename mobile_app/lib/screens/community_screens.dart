@@ -10,6 +10,8 @@ import '../core/version.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
 import 'me_screen.dart';
+import 'store_screen.dart';
+import '../widgets/entry_fx.dart';
 
 /// Shared header for secondary screens.
 class MigCurvedHeader extends StatelessWidget {
@@ -1518,6 +1520,13 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                               ),
                             ),
                           ],
+                          _lbl('Entry effect', pal),
+                          EntryFxPicker(
+                            app: widget.app,
+                            onShop: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                              builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store')), body: StoreScreen(app: widget.app, initialTab: 2)),
+                            )),
+                          ),
                           _lbl('Sound & vibration', pal),
                           Container(
                             decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),

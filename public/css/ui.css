@@ -1382,3 +1382,10 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 #app .room-view[data-cdark="0"] .mx-messages .uname.un-self { color: #15803d; }
 #app .room-view[data-cdark="1"] .mx-messages .msg, #app .room-view[data-cdark="1"] .mx-messages .msg .msg-text { color: #e6e9ef; }
 #app .room-view[data-cdark="1"] .mx-messages .msg-colon, #app .room-view[data-cdark="1"] .mx-messages .msg-time { color: #aab4c4; }
+
+/* Entry effect store */
+.efx-qty { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.efx-qty button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; }
+.efx-qty b { min-width: 24px; font-size: 16px; }
+.efx-pay { position: sticky; bottom: 0; padding: 12px 0 4px; }
+.efx-pay button { width: 100%; }

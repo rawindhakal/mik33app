@@ -5,10 +5,14 @@ import { State, refreshMe, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, toast, giftTierClass } from '../ui.js';
 import { stickerUrl } from '../stickers.js';
+import { paintEntryStore } from '../entry-fx.js';
 
 let container = null;
 let storeTab = 'frames';
 let giftCat = 'All';
+
+/** Opens the Store on a given tab. */
+export function openStoreTab(tab) { storeTab = tab; openTab('market'); Tabs.refresh('market'); }
 let catalog = null;
 
 export async function renderMarket(main) {
@@ -25,6 +29,7 @@ export async function renderMarket(main) {
         <button data-st="avatar"><span>👕</span>Wardrobe</button>
         <button data-st="emotes"><span>😎</span>Emotes</button>
         <button data-st="gifts"><span>🎁</span>Gifts</button>
+        <button data-st="entry"><span>✨</span>Entry</button>
       </div>
       <div id="store-body"><div class="muted">Loading store…</div></div>
     </div>`;
@@ -57,6 +62,11 @@ function paint() {
   else if (storeTab === 'avatar') paintAvatarItems(body);
   else if (storeTab === 'emotes') paintEmotes(body);
   else if (storeTab === 'gifts') paintGifts(body);
+  else if (storeTab === 'entry') {
+    const host = document.createElement('div'); // its own box, so a late reply cannot paint over another tab
+    body.replaceChildren(host);
+    paintEntryStore(host, loadCatalog);
+  }
 }
 
 function paintFrames(body) {

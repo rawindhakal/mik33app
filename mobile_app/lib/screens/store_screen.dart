@@ -3,13 +3,15 @@ import '../widgets/stickers.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/avatar_maker.dart';
+import '../widgets/entry_fx.dart';
 import '../widgets/mig_widgets.dart';
 
 class StoreScreen extends StatefulWidget {
   final AppState app;
   /// With [maker] the screen shows only the Avatar Maker (no shop tabs).
   final bool maker;
-  const StoreScreen({super.key, required this.app, this.maker = false});
+  final int initialTab;
+  const StoreScreen({super.key, required this.app, this.maker = false, this.initialTab = 0});
 
   @override
   State<StoreScreen> createState() => _StoreScreenState();
@@ -30,7 +32,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
     _loadAll();
   }
 
@@ -114,12 +116,15 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                 if (!widget.maker)
                   TabBar(
                     controller: _tabs,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.center,
                     labelColor: pal.isDark ? const Color(0xFF38BDF8) : MigColors.brandDark,
                     unselectedLabelColor: pal.muted,
                     indicatorColor: MigColors.orange,
                     tabs: const [
                       Tab(text: '🖼️  Frames'),
                       Tab(text: '😎  Emotes & Wardrobe'),
+                      Tab(text: '✨  Entry'),
                     ],
                   ),
               ],
@@ -135,6 +140,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                         children: [
                           _buildFrames(),
                           _buildPacksAndProps(),
+                          EntryFxStore(app: widget.app),
                         ],
                       ),
           ),
