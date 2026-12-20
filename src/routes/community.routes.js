@@ -196,7 +196,7 @@ communityRouter.get('/rooms/discover', authRequired, (req, res) => {
     totalOnline,
     activeRoomsCount,
     myCountry: me.country || 'Nepal',
-    friendsHere: friendsHere.slice(0, 12),
+    friendsHere: friendsHere.slice(0, 40),
     liveGames,
     starredIds: [...starredSet],
     rooms,

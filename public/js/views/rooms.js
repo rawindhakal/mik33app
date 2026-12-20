@@ -163,6 +163,14 @@ function paintBody() {
   const body = $('#rm-body', container);
   if (!body || !discoverData) return;
   const { totalOnline, activeRoomsCount, myCountry, friendsHere, liveGames, rooms } = discoverData;
+  // one row per room, naming every friend in it
+  const friendRooms = [...friendsHere.reduce((m, fh) => {
+    if (!m.has(fh.roomId)) m.set(fh.roomId, { ...fh, names: [] });
+    m.get(fh.roomId).names.push(fh.friend.username);
+    return m;
+  }, new Map()).values()];
+  const hereLine = (n) => (n.length === 1 ? `${n[0]} is in this room`
+    : `${n.length > 3 ? `${n.slice(0, 3).join(', ')} and ${n.length - 3} more` : n.join(', ')} are in this room`);
   const term = searchQ.trim().toLowerCase();
 
   // If user typed a search query, show instant filtered results across all rooms
@@ -209,14 +217,14 @@ function paintBody() {
       ${friendsHere.length ? `
       <div class="v2-sec-head"><h3>Friends here</h3></div>
       <div class="v2-card v2-list-card">
-        ${friendsHere.slice(0, 4).map((fh) => {
+        ${friendRooms.slice(0, 4).map((fh) => {
           const open = isRoomOpen(fh.roomId);
           return `
             <div class="v2-fh-row clickable" data-openroom="${fh.roomId}">
               ${avatarHtml(fh.friend.avatar, fh.friend.username, 'md', fh.friend.activeFrame)}
               <div class="v2-fh-mid">
                 <b>${esc(fh.roomName)}</b>
-                <span>${esc(fh.friend.username)} is here</span>
+                <span>${esc(hereLine(fh.names))}</span>
               </div>
               <button class="v2-soft-btn ${open ? 'open' : ''}" data-openroom="${fh.roomId}">${open ? 'Open' : 'Join'}</button>
             </div>`;

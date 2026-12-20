@@ -256,7 +256,8 @@ function findUser(token) {
   return db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE OR display_name = ? COLLATE NOCASE').get(clean, clean);
 }
 
-function recordGift(sender, recipient, gift, code, message, roomId = null) {
+// quiet: a gift shower is announced in the room, so each receiver gets no notification of their own.
+function recordGift(sender, recipient, gift, code, message, roomId = null, quiet = false) {
   db.prepare(
     'INSERT INTO gifts (sender_id, recipient_id, code, name, icon, price, message) VALUES (?, ?, ?, ?, ?, ?, ?)'
   ).run(sender.id, recipient.id, code, gift.name, gift.icon, gift.price, message || '');
@@ -269,7 +270,7 @@ function recordGift(sender, recipient, gift, code, message, roomId = null) {
   awardXp(sender.id, Math.max(2, Math.min(50, Math.floor(gift.price / 5))), `sent gift ${gift.name}`);
   awardXp(recipient.id, Math.max(2, Math.min(30, Math.floor(gift.price / 10))), `received gift ${gift.name}`);
   const roomName = roomId ? (db.prepare('SELECT name FROM rooms WHERE id = ?').get(roomId)?.name || '') : '';
-  pushAlert(recipient.id, 'gift', {
+  if (!quiet) pushAlert(recipient.id, 'gift', {
     fromId: sender.id,
     fromName: sender.username,
     giftCode: code,
@@ -302,7 +303,7 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
     if (getCredit(sender.id) < total) return { error: `You need ${total} migCredit (${recipientUsers.length}× ${gift.price}).` };
     addCredit(sender.id, -total, `gift shower ${gift.name}`);
     for (const r of recipientUsers) {
-      recordGift(sender, r, gift, code, cleanMsg, roomId);
+      recordGift(sender, r, gift, code, cleanMsg, roomId, true);
     }
     const names = recipientUsers.map((r) => r.username);
     let targetText;

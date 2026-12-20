@@ -148,6 +148,7 @@ class AppState extends ChangeNotifier {
 
   final _dmNoticeController = StreamController<DmNotice>.broadcast();
   Stream<DmNotice> get dmNotices => _dmNoticeController.stream;
+  List<Map<String, dynamic>> offlineDms = [];
 
   /// Live 1-v-1 duel (Tic-Tac-Toe, Connect 4, Dice, RPS, Ludo, Bagh-Chal) pushed by the server; null when none.
   final ValueNotifier<Map<String, dynamic>?> duel = ValueNotifier(null);
@@ -1170,9 +1171,10 @@ class AppState extends ChangeNotifier {
     switchToChat(keys[nextIdx]);
   }
 
-  Future<bool> openRoom(MigRoom room) async {
+  /// [activate] false opens the chat in the background, without leaving the current screen.
+  Future<bool> openRoom(MigRoom room, {bool activate = true}) async {
     if (openChats.containsKey(room.id)) {
-      switchToChat(room.id);
+      if (activate) switchToChat(room.id);
       return true;
     }
 
@@ -1249,8 +1251,14 @@ class AppState extends ChangeNotifier {
       session.liveCount = c;
       roomLiveCounts[room.id] = c;
     }
+    // opened twice at once (two quick messages): keep the first one
+    if (!activate && openChats.containsKey(room.id)) return true;
     openChats[room.id] = session;
-    activeChatRoomId = room.id;
+    if (activate) {
+      activeChatRoomId = room.id;
+    } else {
+      session.unread = 1;
+    }
     if (!room.isDm) trackVisitedRoom(room.id);
     notifyListeners();
     if (!room.isDm) {
@@ -1532,6 +1540,7 @@ class AppState extends ChangeNotifier {
           }
         }
         if (activeChatRoomId != room.id) _announceDm(room.peerId ?? msg.userId ?? 0, room.name, msg);
+        if (sess == null) openRoom(room, activate: false);
       }
     });
 
@@ -1562,7 +1571,12 @@ class AppState extends ChangeNotifier {
       }
     });
 
-    socket.on('dm:offline', (_) {});
+    // Messages that arrived while offline; the shell shows them in a popup.
+    socket.on('dm:offline', (data) {
+      if (data is! List || data.isEmpty) return;
+      offlineDms = data.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+      notifyListeners();
+    });
 
     socket.on('room:created', (_) => refreshRooms());
 

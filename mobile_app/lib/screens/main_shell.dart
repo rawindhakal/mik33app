@@ -1,6 +1,7 @@
 import '../widgets/leave_room_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../widgets/stickers.dart';
 import 'package:flutter/services.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
@@ -39,7 +40,6 @@ class _MainShellState extends State<MainShell> {
   final ScrollController _stripCtrl = ScrollController();
   final Map<int, GlobalKey> _pillKeys = {};
   int? _centeredRoomId;
-  int _lastChatPageCount = 0;
   StreamSubscription? _navSub;
   StreamSubscription? _idleSub;
 
@@ -65,6 +65,8 @@ class _MainShellState extends State<MainShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) maybeShowSpinPopup(context, widget.app);
     });
+    widget.app.addListener(_showOfflineDms);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showOfflineDms());
     _idleSub = widget.app.idleNotices.listen((n) {
       if (!mounted) return;
       showDialog<void>(
@@ -93,6 +95,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    widget.app.removeListener(_showOfflineDms);
     _navSub?.cancel();
     _idleSub?.cancel();
     _chatPageCtrl?.dispose();
@@ -105,29 +108,73 @@ class _MainShellState extends State<MainShell> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
 
+  void _showOfflineDms() {
+    final list = widget.app.offlineDms;
+    if (!mounted || list.isEmpty) return;
+    widget.app.offlineDms = [];
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Messages while you were away'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final m in list)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('@${m['from'] ?? 'someone'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(stickerText((m['content'] ?? '').toString()), maxLines: 3, overflow: TextOverflow.ellipsis),
+                  trailing: TextButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      widget.app.openDmWith((m['senderId'] as num).toInt());
+                    },
+                    child: const Text('Open chat'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+      ),
+    );
+  }
+
+  /// The page the chat pager is being moved to by us; pages it passes on the way are not "picked".
+  int? _pagerTarget;
+
+  void _showChatPage(int target) {
+    _pagerTarget = target;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final c = _chatPageCtrl;
+      if (c == null || !c.hasClients || _pagerTarget != target) return;
+      if (((c.page?.round() ?? target) - target).abs() > 1) {
+        c.jumpToPage(target);
+      } else {
+        await c.animateToPage(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+      }
+      if (_pagerTarget == target) _pagerTarget = null;
+    });
+  }
+
   void _syncChatController(List<OpenChatSession> openRooms, int activeIdx) {
     if (openRooms.isEmpty) {
       _chatPageCtrl?.dispose();
       _chatPageCtrl = null;
-      _lastChatPageCount = 0;
+      _pagerTarget = null;
       return;
     }
     final target = activeIdx.clamp(0, openRooms.length - 1);
-    if (_chatPageCtrl == null || _lastChatPageCount != openRooms.length) {
-      _chatPageCtrl?.dispose();
-      _chatPageCtrl = PageController(initialPage: target);
-      _lastChatPageCount = openRooms.length;
-    } else if (!_chatPageCtrl!.hasClients) {
+    if (_chatPageCtrl == null || !_chatPageCtrl!.hasClients) {
       // The chat pager is not on screen (user was on a tab). Start it on the
       // right page so it never flashes the previously open chat first.
-      _chatPageCtrl!.dispose();
+      _chatPageCtrl?.dispose();
       _chatPageCtrl = PageController(initialPage: target);
-    } else if (_chatPageCtrl!.page?.round() != target) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_chatPageCtrl != null && _chatPageCtrl!.hasClients && _chatPageCtrl!.page?.round() != target) {
-          _chatPageCtrl!.animateToPage(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
-        }
-      });
+      _pagerTarget = null;
+    } else if (_chatPageCtrl!.page?.round() != target && _pagerTarget != target) {
+      _showChatPage(target);
     }
   }
 
@@ -245,6 +292,7 @@ class _MainShellState extends State<MainShell> {
                           physics: const AlwaysScrollableScrollPhysics(parent: PageScrollPhysics()),
                           itemCount: openRooms.length,
                           onPageChanged: (idx) {
+                            if (_pagerTarget != null && idx != _pagerTarget) return;
                             if (idx >= 0 && idx < openRooms.length) {
                               final nextRoomId = openRooms[idx].room.id;
                               if (app.activeChatRoomId != nextRoomId) app.switchToChat(nextRoomId);
@@ -477,10 +525,8 @@ class _MainShellState extends State<MainShell> {
         children: [
           GestureDetector(
             onTap: () {
+              if (_chatPageCtrl != null && _chatPageCtrl!.hasClients) _showChatPage(pageIdx);
               app.switchToChat(sess.room.id);
-              if (_chatPageCtrl != null && _chatPageCtrl!.hasClients) {
-                _chatPageCtrl!.animateToPage(pageIdx, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
-              }
             },
             child: Padding(
               padding: const EdgeInsets.only(left: 10, right: 4),

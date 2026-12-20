@@ -262,6 +262,20 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   bool _isFav(Map r) => widget.app.favRoomIds.contains((r['id'] as num?)?.toInt()) || r['isStarred'] == true && widget.app.favRoomIds.isEmpty;
 
+  /// One row per room, naming every friend in it.
+  List<Map<String, dynamic>> _friendRooms() {
+    final byRoom = <int, Map<String, dynamic>>{};
+    for (final fh in _friendsHere) {
+      final row = byRoom.putIfAbsent((fh['roomId'] as num).toInt(), () => {...fh, 'names': <String>[]});
+      (row['names'] as List<String>).add(((fh['friend'] as Map?)?['username'] ?? '').toString());
+    }
+    return byRoom.values.toList();
+  }
+
+  String _hereLine(List<String> n) => n.length == 1
+      ? '${n.first} is in this room'
+      : '${n.length > 3 ? '${n.take(3).join(', ')} and ${n.length - 3} more' : n.join(', ')} are in this room';
+
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
@@ -457,7 +471,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   Container(
                     decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
                     child: Column(
-                      children: _friendsHere.take(4).map((fh) {
+                      children: _friendRooms().take(4).map((fh) {
                         final fr = Map<String, dynamic>.from((fh['friend'] as Map?) ?? {});
                         final rid = (fh['roomId'] as num).toInt();
                         final open = widget.app.openChats.containsKey(rid);
@@ -465,7 +479,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           onTap: () => widget.app.openRoomById(rid),
                           leading: MigAvatar(avatar: fr['avatar'] is Map ? Map<String, dynamic>.from(fr['avatar']) : const {}, name: (fr['username'] ?? '?').toString(), size: 40),
                           title: Text((fh['roomName'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink, fontSize: 14)),
-                          subtitle: Text('${fr['username'] ?? ''} is here', style: TextStyle(fontSize: 12, color: pal.muted)),
+                          subtitle: Text(_hereLine(fh['names'] as List<String>), style: TextStyle(fontSize: 12, color: pal.muted)),
                           trailing: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                             decoration: BoxDecoration(color: acc.soft, borderRadius: BorderRadius.circular(999)),

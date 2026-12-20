@@ -150,7 +150,7 @@ export function rejoinOpenRooms() {
   });
 }
 
-export function openRoomTab(room, { activate = true } = {}) {
+export function openRoomTab(room, { activate = true, opened } = {}) {
   const tabId = 'room:' + room.id;
   if (Tabs.has(tabId)) {
     if (activate) Tabs.activate(tabId);
@@ -177,6 +177,7 @@ export function openRoomTab(room, { activate = true } = {}) {
       initialCount: ack.count,
       roomInfo: ack.roomInfo || null,
     };
+    if (Tabs.has(tabId)) { if (activate) Tabs.activate(tabId); return; }
     Tabs.open({
       id: tabId,
       type: 'room',
@@ -184,8 +185,8 @@ export function openRoomTab(room, { activate = true } = {}) {
       icon: resolvedRoom.icon,
       roomId: room.id,
       room: resolvedRoom,
-    });
-    if (activate) Tabs.activate(tabId);
+    }, { activate });
+    opened?.();
   });
 }
 
@@ -1217,11 +1218,12 @@ function notifyDm(room, message) {
   });
 }
 
-// Fired when a DM arrives and its tab is not open: tell the user, leave them where they are.
+// Fired when a DM arrives and its tab is not open: open it in the background and tell the user,
+// without switching away from where they are.
 export function receiveDmIncoming({ room, message }) {
   const view = views.get(room.id);
-  if (view) appendMessage(view, message);
-  Tabs.blink('room:' + room.id);
+  if (view) { appendMessage(view, message); Tabs.blink('room:' + room.id); }
+  else openRoomTab(room, { activate: false, opened: () => Tabs.blink('room:' + room.id) });
   notifyDm(room, message);
 }
 

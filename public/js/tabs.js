@@ -64,8 +64,8 @@ export const Tabs = {
     return true;
   },
 
-  open(tab) {
-    if (this.has(tab.id)) return this.activate(tab.id);
+  open(tab, { activate = true } = {}) {
+    if (this.has(tab.id)) return activate ? this.activate(tab.id) : undefined;
     if (tab.type === 'room') this.touch(tab.id);
     tab.mounted = false;
     const content = document.createElement('div');
@@ -76,7 +76,12 @@ export const Tabs = {
     tab._el = content;
     this.list.push(tab);
     this.renderBar();
-    this.activate(tab.id);
+    if (activate) return this.activate(tab.id);
+    // opened in the background: build it now so new messages land in it, stay where we are
+    this.renderers[tab.type]?.(content, tab);
+    tab.mounted = true;
+    this.renderBar();
+    this.syncOpenRoomsDot();
   },
 
   activate(id, { fromBack = false } = {}) {
