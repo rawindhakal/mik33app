@@ -1389,3 +1389,6 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .efx-qty b { min-width: 24px; font-size: 16px; }
 .efx-pay { position: sticky; bottom: 0; padding: 12px 0 4px; }
 .efx-pay button { width: 100%; }
+
+/* five store tabs on one row */
+#app .st2-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
