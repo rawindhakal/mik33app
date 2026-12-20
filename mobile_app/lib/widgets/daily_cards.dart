@@ -4,11 +4,14 @@ import '../core/theme.dart';
 import '../screens/tournament_screen.dart';
 import '../screens/lounge_screen.dart';
 
-/// Streak and tournament summaries on the Home tab.
+/// Streak, Room vs Room and Game Lounge, shown in the side bar.
 class DailyCards extends StatefulWidget {
   final AppState app;
   final VoidCallback onOpenRewards;
-  const DailyCards({super.key, required this.app, required this.onOpenRewards});
+
+  /// Called to open the tournament or lounge; the side bar closes itself first.
+  final void Function(Widget screen) onOpen;
+  const DailyCards({super.key, required this.app, required this.onOpenRewards, required this.onOpen});
 
   @override
   State<DailyCards> createState() => _DailyCardsState();
@@ -81,17 +84,10 @@ class _DailyCardsState extends State<DailyCards> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: pal.border)),
           child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: Padding(padding: const EdgeInsets.all(12), child: child)),
         );
-    // Narrow phones: the icon sits above the text so the two tiles stay readable.
-    final narrow = MediaQuery.sizeOf(context).width < 380;
     Widget tile(IconData icon, List<Color> colors, String title, List<String> subs, Widget Function() screen) => Expanded(
           child: card(
-            narrow
-                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [badge(icon, colors), const SizedBox(height: 8), lines(title, subs)])
-                : Row(children: [badge(icon, colors), const SizedBox(width: 10), Expanded(child: lines(title, subs))]),
-            () async {
-              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen()));
-              _load();
-            },
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [badge(icon, colors), const SizedBox(height: 8), lines(title, subs)]),
+            () => widget.onOpen(screen()),
           ),
         );
 

@@ -1,3 +1,4 @@
+import '../widgets/daily_cards.dart';
 import '../widgets/chat_strip.dart';
 import '../widgets/level_mascot.dart';
 import 'dart:async';
@@ -68,6 +69,8 @@ void openSideMenu(BuildContext context, AppState app) {
           sections: menu,
           onEditProfile: () => _push(context, EditProfileScreen(app: app)),
           onWallet: () => _goTab(context, app, 4),
+          onRewards: () => _push(context, RewardsScreen(app: app)),
+          onOpen: (screen) => _push(context, screen),
         ),
         transitionBuilder: (ctx, anim, _, child) => SlideTransition(
           position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
@@ -618,7 +621,9 @@ class _SideMenu extends StatefulWidget {
   final AppState app;
   final List<(String, List<_MenuItem>)> sections;
   final VoidCallback onEditProfile;
-  const _SideMenu({required this.app, required this.sections, required this.onEditProfile, required this.onWallet});
+  final VoidCallback onRewards;
+  final void Function(Widget screen) onOpen;
+  const _SideMenu({required this.app, required this.sections, required this.onEditProfile, required this.onRewards, required this.onOpen, required this.onWallet});
   final VoidCallback onWallet;
 
   @override
@@ -781,15 +786,22 @@ class _SideMenuState extends State<_SideMenu> {
           ],
         ),
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
+        child: Text('PLAY & EARN', style: TextStyle(color: pal.muted, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
+      ),
+      DailyCards(app: app, onOpenRewards: () => _pick(widget.onRewards), onOpen: (screen) => _pick(() => widget.onOpen(screen))),
     ];
+    // Rewards and the room tournament are in the cards above, so their rows are left out here.
     for (final sec in widget.sections) {
-      if (sec.$2.isEmpty) continue;
+      final rows = sec.$2.where((i) => i.label != 'Daily rewards' && i.label != 'Room tournament').toList();
+      if (rows.isEmpty) continue;
       children.add(Padding(
         padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
         child: Text(sec.$1.toUpperCase(), style: TextStyle(color: pal.muted, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
       ));
       children.add(sectionCard([
-        for (final item in sec.$2)
+        for (final item in rows)
           menuRow(item, tint: tints[ti++ % tints.length], trailing: item.label == 'Notifications' && app.unreadAlerts > 0
               ? Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(99)), child: Text('${app.unreadAlerts}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)))
               : null),

@@ -22,6 +22,7 @@ import { storiesRouter, pruneStories } from './src/routes/stories.routes.js';
 import { settleTournament } from './src/tournament.js';
 
 import { authRouter } from './src/routes/auth.routes.js';
+import { beamRouter } from './src/routes/beam.routes.js';
 import { usersRouter } from './src/routes/users.routes.js';
 import { roomsRouter } from './src/routes/rooms.routes.js';
 import { messagesRouter } from './src/routes/messages.routes.js';
@@ -109,6 +110,7 @@ app.use('/api/extras', extrasRouter);
 app.use('/api/brain', brainRouter);
 app.use('/api/funzone', funzoneRouter);
 app.use('/api/stories', storiesRouter);
+app.use('/api/beam', beamRouter);
 app.use('/api/push', pushRouter);
 
 // --- Separated Standalone Super Admin Panel (/admin) ------------------------

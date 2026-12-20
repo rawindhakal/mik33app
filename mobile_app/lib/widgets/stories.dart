@@ -5,7 +5,7 @@ import '../core/theme.dart';
 import 'mig_icons.dart';
 import 'mig_widgets.dart';
 import 'photo_tools.dart';
-import 'story_radar.dart';
+import 'beam_screen.dart';
 
 /// Horizontal rail of friends' 24-hour stories, with "Add story" first.
 class StoryRail extends StatefulWidget {
@@ -61,8 +61,7 @@ class _StoryRailState extends State<StoryRail> {
   }
 
   Future<void> _radar() async {
-    final index = await Navigator.of(context, rootNavigator: true).push<int>(MaterialPageRoute(builder: (_) => StoryRadar(groups: _groups)));
-    if (index != null && mounted) await _view(index);
+    await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => BeamScreen(app: widget.app)));
   }
 
   Widget _bubble(MigPalette pal, {required Widget child, required String label, required bool unseen, required VoidCallback onTap}) {
@@ -107,7 +106,7 @@ class _StoryRailState extends State<StoryRail> {
         scrollDirection: Axis.horizontal,
         children: [
           _bubble(pal, label: 'Add story', unseen: false, onTap: _compose, child: const MigIcon('camera', color: MigColors.brand, size: 24)),
-          _bubble(pal, label: 'Story radar', unseen: false, onTap: _radar, child: const MigIcon('radar', color: MigColors.brand, size: 24)),
+          _bubble(pal, label: 'BuzzBeam', unseen: false, onTap: _radar, child: const MigIcon('radar', color: MigColors.brand, size: 24)),
           for (var i = 0; i < _groups.length; i++)
             _bubble(
               pal,

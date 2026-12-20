@@ -1,4 +1,5 @@
 // The "Me" tab (everything about your account, each thing listed once), plus Edit profile and Visitors.
+import { timeLeft } from './tournament.js';
 import { mascotHtml } from '../level-mascot.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
@@ -91,7 +92,9 @@ export function openSideMenu() {
   const status = u.status === 'busy' ? 'dnd' : (u.status || 'online');
   const toGo = Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0));
   let n = 0;
-  const list = menuSections(u).map(([title, items], i) => [title, i ? items : [['hub', 'home', 'Buzz Feed'], ...items]]);
+  // Rewards, Room vs Room and the Game Lounge live in the "Play & earn" block above the lists.
+  const inPlay = new Set(['rewards', 'tournament', 'lounge']);
+  const list = menuSections(u).map(([title, items], i) => [title, (i ? items : [['hub', 'home', 'Buzz Feed'], ...items]).filter(([go]) => !inPlay.has(go))]);
   const sections = list.map(([title, items]) => `
     <h4 class="sx-h">${title}</h4>
     <section class="sx-card">
@@ -122,6 +125,12 @@ export function openSideMenu() {
           <div class="sx-coin-btns"><button type="button" class="sx-buy" data-go="wallet">＋ Buy coins</button><button type="button" class="sx-store" data-go="market">${icon('store', 18)} Store</button></div>
           <button type="button" class="sx-spin" data-go="spin"><span class="sx-spinic">🎰</span><span class="sx-tx"><b>Daily lucky draw</b><small data-spin-sub>Your free spin is ready</small></span><span class="sx-chev">›</span></button>
         </section>
+        <h4 class="sx-h">Play &amp; earn</h4>
+        <section class="sx-play">
+          <button type="button" class="sx-streak" data-go="rewards"><span class="sx-pic fire">${icon('flame', 20)}</span><span class="sx-tx"><b data-streak>Daily streak</b><small data-missions>Missions and bonuses</small></span><em data-claim></em><i class="sx-bar"><u data-bar></u></i></button>
+          <button type="button" class="sx-tile gold" data-go="tournament"><span class="sx-pic">${icon('trophy', 20)}</span><b>Room vs Room</b><small data-tour>Weekly room battle</small></button>
+          <button type="button" class="sx-tile violet" data-go="lounge"><span class="sx-pic">${icon('game', 20)}</span><b>Game Lounge</b><small>Crash · Duels · Clans</small></button>
+        </section>
         ${sections}
       </nav>
       <footer class="sm-foot"><button type="button" class="sm-logout" data-go="logout">${icon('logout', 18)} Log out</button></footer>
@@ -139,8 +148,21 @@ export function openSideMenu() {
   $$('[data-sm-close]', root).forEach((b) => (b.onclick = () => close()));
   $$('[data-go]', root).forEach((b) => (b.onclick = () => close(() => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))())));
 
-  // today's spin state
-  api.get('/store/rewards').then((d) => { const el = $('[data-spin-sub]', root); if (el) el.textContent = d.spin?.claimed ? 'Claimed today · come back tomorrow' : 'Your free spin is ready'; }).catch(() => {});
+  // today's spin, streak and tournament state
+  api.get('/store/rewards').then((d) => {
+    const set = (sel, text) => { const n = $(sel, root); if (n) n.textContent = text; };
+    set('[data-spin-sub]', d.spin?.claimed ? 'Claimed today · come back tomorrow' : 'Your free spin is ready');
+    const done = d.missions.filter((m) => m.claimed || m.ready).length;
+    set('[data-streak]', `${d.streak.days}-day streak`);
+    set('[data-missions]', `${done} of ${d.missions.length} missions done`);
+    set('[data-claim]', d.readyCount ? `Claim ${d.readyCount}` : '');
+    const bar = $('[data-bar]', root);
+    if (bar) bar.style.width = `${d.missions.length ? (done / d.missions.length) * 100 : 0}%`;
+  }).catch(() => {});
+  api.get('/community/tournament').then((t) => {
+    const n = $('[data-tour]', root);
+    if (n) n.textContent = t.rooms[0] ? `🥇 ${t.rooms[0].name} · ${timeLeft(t.endsAt)}` : timeLeft(t.endsAt);
+  }).catch(() => {});
 
   $('[data-status-msg]', root).onclick = async () => {
     const v = prompt('Status message', State.me.statusMessage || '');

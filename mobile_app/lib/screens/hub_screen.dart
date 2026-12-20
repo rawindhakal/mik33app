@@ -4,8 +4,6 @@ import '../core/theme.dart';
 import '../widgets/buzz_social.dart';
 import '../widgets/buzz_post_card.dart';
 import '../widgets/stories.dart';
-import '../widgets/daily_cards.dart';
-import 'rewards_screen.dart';
 
 /// Home Tab (1st primary pill tab) — Modern social feed + Post composer + Quick shortcuts + Live Buzz stream!
 class HubScreen extends StatefulWidget {
@@ -57,10 +55,6 @@ class _HubScreenState extends State<HubScreen> {
         children: [
           StoryRail(app: app),
           const SizedBox(height: 8),
-          DailyCards(
-            app: app,
-            onOpenRewards: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RewardsScreen(app: app))),
-          ),
           const SizedBox(height: 10),
 
           // Social Post Composer Card

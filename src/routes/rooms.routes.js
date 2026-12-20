@@ -8,6 +8,7 @@ import { roomBotCount, sampleRoomBotParticipants } from '../chatbots.js';
 import { publicUser } from '../auth.js';
 import { isAdmin, isStaff, can } from '../perms.js';
 import { areFriends } from '../social.js';
+import { beamLinked } from './beam.routes.js';
 
 export const roomsRouter = Router();
 
@@ -129,7 +130,7 @@ roomsRouter.post('/dm', authRequired, (req, res) => {
     if (blocked) return res.status(403).json({ error: 'Cannot message this user (blocked)' });
 
     // Direct Messages are for friends only. An existing conversation can still be opened and read.
-    if (!target.is_bot && !areFriends(req.user.id, other)) {
+    if (!target.is_bot && !areFriends(req.user.id, other) && !beamLinked(req.user.id, other)) {
       const a0 = Math.min(req.user.id, other);
       const b0 = Math.max(req.user.id, other);
       const existingDm = db.prepare('SELECT id FROM rooms WHERE slug = ?').get(`dm-${a0}-${b0}`);

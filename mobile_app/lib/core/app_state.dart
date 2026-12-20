@@ -909,7 +909,7 @@ class AppState extends ChangeNotifier {
     final roomId = payload['roomId'] is num ? (payload['roomId'] as num).toInt() : null;
     final fromId = payload['fromId'] is num ? (payload['fromId'] as num).toInt() : null;
 
-    if (type == 'dm') {
+    if (type == 'dm' || type == 'beam_accept') {
       if (fromId != null && fromId > 0) {
         await openDmWith(fromId);
         return;

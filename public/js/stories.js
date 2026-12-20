@@ -4,6 +4,7 @@ import { State } from './app.js';
 import { el, esc, avatarHtml, timeAgo } from './ui.js';
 import { snapPhoto, isPhotoUrl } from './photo.js';
 import { icon } from './icons.js';
+import { openBeam } from './beam.js';
 
 let groups = [];
 let host = null;
@@ -22,10 +23,10 @@ function paint() {
       <span class="nx-story-ring">${avatarHtml(g.avatar, g.username, 'sm')}</span><span class="nx-story-name">${g.mine ? 'Your story' : esc(g.username)}</span></button>`;
   host.innerHTML = `
     <button class="nx-story add" data-add><span class="nx-story-ring"><b>${icon('camera', 24)}</b></span><span class="nx-story-name">Add story</span></button>
-    <button class="nx-story add" data-radar><span class="nx-story-ring"><b>${icon('radar', 24)}</b></span><span class="nx-story-name">Story radar</span></button>
+    <button class="nx-story add nx-beam" data-radar><span class="nx-story-ring"><b>${icon('radar', 24)}</b></span><span class="nx-story-name">BuzzBeam</span></button>
     ${mine ? ring(mine) : ''}${others.map(ring).join('')}`;
   host.querySelector('[data-add]').onclick = compose;
-  host.querySelector('[data-radar]').onclick = radar;
+  host.querySelector('[data-radar]').onclick = openBeam;
   host.querySelectorAll('[data-story]').forEach((b) => (b.onclick = () => view(groups.findIndex((g) => g.userId === Number(b.dataset.story)))));
 }
 
@@ -37,50 +38,6 @@ const myPosition = () => new Promise((resolve) => {
     { timeout: 8000, maximumAge: 300000 },
   );
 });
-
-function distanceKm(a, b) {
-  const r = Math.PI / 180;
-  const h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
-}
-
-// Friends' located stories plotted around you. Your own position never leaves the device.
-async function radar() {
-  const box = el(`<div class="nx-radar" role="dialog" aria-label="Story radar">
-    <div class="nx-viewer-head"><b>Story radar</b><span data-sub>Finding you…</span><button data-x aria-label="Close">${icon('close', 20)}</button></div>
-    <div class="nx-scope"><i></i><span class="nx-me" title="You"></span></div>
-    <ul class="nx-radar-list"></ul>
-  </div>`);
-  document.body.appendChild(box);
-  box.querySelector('[data-x]').onclick = () => box.remove();
-  const me = await myPosition();
-  if (!box.isConnected) return;
-  const sub = box.querySelector('[data-sub]');
-  if (!me) { sub.textContent = 'Allow location to see who is near.'; return; }
-  const spots = groups.filter((g) => !g.mine).map((g) => {
-    const s = [...g.stories].reverse().find((x) => x.lat != null && x.lng != null);
-    return s && { g, s, km: distanceKm(me, s) };
-  }).filter(Boolean).sort((a, b) => a.km - b.km);
-  sub.textContent = spots.length ? `${spots.length} friend${spots.length > 1 ? 's' : ''} on the map` : 'No friend has shared a location in the last 24 hours.';
-  const far = Math.max(5, ...spots.map((x) => x.km));
-  const scope = box.querySelector('.nx-scope');
-  const list = box.querySelector('.nx-radar-list');
-  const open = (g) => { box.remove(); view(groups.indexOf(g)); };
-  const label = (x) => `${x.s.place ? `${x.s.place} · ` : ''}${x.km < 2 ? 'close by' : `${Math.round(x.km).toLocaleString()} km`}`;
-  for (const x of spots) {
-    // Log scale keeps neighbours apart while friends abroad still fit.
-    const d = 12 + 30 * (Math.log1p(x.km) / Math.log1p(far));
-    const bearing = Math.atan2((x.s.lng - me.lng) * Math.cos(me.lat * Math.PI / 180), x.s.lat - me.lat);
-    const pin = el(`<button class="nx-blip" title="${esc(x.g.username)}">${avatarHtml(x.g.avatar, x.g.username, 'sm')}</button>`);
-    pin.style.left = `${50 + d * Math.sin(bearing)}%`;
-    pin.style.top = `${50 - d * Math.cos(bearing)}%`;
-    pin.onclick = () => open(x.g);
-    scope.appendChild(pin);
-    const row = el(`<li><button>${icon('pin', 18)}<b>${esc(x.g.username)}</b><span>${esc(label(x))}</span></button></li>`);
-    row.querySelector('button').onclick = () => open(x.g);
-    list.appendChild(row);
-  }
-}
 
 function compose() {
   let photo = '';

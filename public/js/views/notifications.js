@@ -1,4 +1,5 @@
 // Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mig33 theme.
+import { openBeam } from '../beam.js';
 import { api } from '../api.js';
 import { State, loadAlerts, markAlertRead, clearAllAlerts, markAllAlertsRead, deleteAlert, archiveAlert, unarchiveAlert, openTab, openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -64,6 +65,7 @@ function cornerBadge(a) {
   if (a.type === 'footprint') return '<span class="v2-nc-b" style="background:#14b8a6">👁</span>';
   if (a.type === 'gift') return '<span class="v2-nc-b" style="background:#ec4899">🎁</span>';
   if (a.type === 'mention') return '<span class="v2-nc-b" style="background:#8b5cf6">@</span>';
+  if (a.type === 'beam_buzz' || a.type === 'beam_accept') return '<span class="v2-nc-b" style="background:#14b8a6">⚡</span>';
   if (a.type === 'credit') return '<span class="v2-nc-b" style="background:#f59e0b">💳</span>';
   if (a.type === 'level_up' || a.type === 'achievement') return '<span class="v2-nc-b" style="background:#eab308">🏆</span>';
   if (a.type === 'announcement') return '<span class="v2-nc-b" style="background:#14b8a6">📣</span>';
@@ -131,7 +133,9 @@ function paintList() {
                 ? `<button class="v2-pill-btn primary" data-acc="${reqId}" data-al="${a.id}">Accept</button>`
                 : isFollow
                   ? '<span class="v2-soft-tag">Friends</span>'
-                  : a.type === 'announcement'
+                  : a.type === 'beam_buzz'
+                    ? '<button class="v2-pill-btn primary" data-beam>View</button>'
+                    : a.type === 'announcement'
                     ? `<button class="v2-pill-btn" data-openann="${a.id}">View</button>`
                     : b.roomId
                       ? `<button class="v2-pill-btn" data-openrm="${b.roomId}" data-rmname="${esc(a.type === 'dm' ? (b.fromName || b.roomName || 'DM') : (b.roomName || 'Room'))}" data-isdm="${a.type === 'dm' || b.isDm ? '1' : '0'}" data-peerid="${b.fromId || ''}">Open</button>`
@@ -256,6 +260,7 @@ function paintList() {
     markAlertRead(Number(b.dataset.openann));
     openTab('announcements');
   }));
+  $$('[data-beam]', container).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openBeam(); }));
   $$('[data-openrm]', container).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
     const isDm = b.dataset.isdm === '1';

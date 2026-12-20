@@ -1,3 +1,4 @@
+import '../widgets/beam_screen.dart';
 import '../widgets/chat_strip.dart';
 import '../widgets/emojis.dart';
 import '../widgets/level_mascot.dart';
@@ -232,6 +233,15 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
         widget.app.openRoomById(roomId, isDm: true, peerId: fromId, peerName: fromName);
         return;
       }
+    }
+    if (a.type == 'beam_buzz') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => BeamScreen(app: widget.app)));
+      return;
+    }
+    if (a.type == 'beam_accept' && fromId != null && fromId > 0) {
+      Navigator.of(context).pop();
+      widget.app.openDmWith(fromId);
+      return;
     }
     if (a.type == 'mention' && roomId != null && roomId > 0) {
       Navigator.of(context).pop();

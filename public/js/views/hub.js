@@ -1,9 +1,7 @@
-import { icon } from '../icons.js';
 // Home Tab (1st primary pill tab) — Modern social feed + Shoutout Composer + Quick Access + Android Beta Download.
 import { pickPhotoLocal, uploadPhoto, progressRing, isPhotoUrl } from '../photo.js';
 import { postCardHtml, bindPostCards } from '../buzz-card.js';
 import { renderStoryRail } from '../stories.js';
-import { timeLeft } from './tournament.js';
 import { api } from '../api.js';
 import { State, openTab, openRoomTab } from '../app.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
@@ -25,11 +23,6 @@ export async function renderHub(root) {
   root.innerHTML = `
     <div class="v2-page">
       <div class="nx-stories" id="hm-stories" aria-label="Stories"></div>
-      <div class="nx-daily">
-        <button class="v2-card nx-d-card nx-d-streak" id="hm-streak">${dailyCard('flame', 'Daily streak', 'Loading…')}</button>
-        <button class="v2-card nx-d-card nx-d-tour" id="hm-tour">${dailyCard('trophy', 'Room vs Room', 'Loading…')}</button>
-        <button class="v2-card nx-d-card nx-d-lounge" id="hm-lounge">${dailyCard('game', 'Game Lounge', 'Crash · Duels', 'Season Pass · Clans')}</button>
-      </div>
       <!-- Social Post / Buzz Composer Card (matching background of Screenshot 1) -->
       <div class="v2-card v2-composer-card nx-comp">
         <div class="nx-comp-row">
@@ -130,34 +123,10 @@ export async function renderHub(root) {
   const tagChip = $('#hm-tagchip', root);
   if (tagChip) tagChip.onclick = () => { feedTag = ''; renderHub(root); };
 
-  $('#hm-streak', root).onclick = () => { openTab('rewards'); };
-  $('#hm-tour', root).onclick = () => openTab('tournament');
-  $('#hm-lounge', root).onclick = () => openTab('lounge');
   renderStoryRail($('#hm-stories', root));
-  loadDaily(root);
 
   bindEvents();
   await loadFeed();
-}
-
-// One daily card: coloured icon, title, up to two lines, and an optional extra (claim pill, progress bar).
-function dailyCard(ic, title, line, meta = '', extra = '') {
-  return `<span class="nx-d-ic">${icon(ic, 20)}</span><span class="nx-d-text"><b>${title}</b><small>${line}</small>${meta ? `<small>${meta}</small>` : ''}</span>${extra}`;
-}
-
-async function loadDaily(root) {
-  try {
-    const r = await api.get('/store/rewards');
-    const done = r.missions.filter((m) => m.claimed || m.ready).length;
-    const total = r.missions.length;
-    $('#hm-streak', root).innerHTML = dailyCard('flame', `${r.streak.days}-day streak`, `${done} of ${total} missions done`, '',
-      `${r.readyCount ? `<span class="nx-d-claim">Claim ${r.readyCount}</span>` : '<span class="nx-d-go">›</span>'}<span class="nx-d-bar"><i style="width:${total ? Math.round((done / total) * 100) : 0}%"></i></span>`);
-  } catch {}
-  try {
-    const t = await api.get('/community/tournament');
-    const top = t.rooms[0];
-    $('#hm-tour', root).innerHTML = dailyCard('trophy', 'Room vs Room', top ? `🥇 ${esc(top.name)}` : 'No leader yet', `${top ? `${top.points} pts · ` : ''}${esc(timeLeft(t.endsAt))}`);
-  } catch {}
 }
 
 async function loadFeed() {

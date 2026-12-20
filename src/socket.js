@@ -28,6 +28,7 @@ import { moderate } from './moderation.js';
 import { helpReply } from './helpbot.js';
 import { pushAlert } from './alerts.js';
 import { areFriends } from './social.js';
+import { beamLinked } from './routes/beam.routes.js';
 import { registerCrashSocket } from './crash.js';
 import { registerDuelSocket } from './duel.js';
 import { touchFriendStreak } from './engage.js';
@@ -605,7 +606,7 @@ export function registerSocketHandlers(io) {
         const peerId = room.slug.split('-').map(Number).filter((n) => n && n !== userId)[0];
         const peer = peerId ? getUserById(peerId) : null;
         const me0 = getUserById(userId);
-        if (peer && !peer.is_bot && !areFriends(userId, peerId) && !can(me0, 'dm.anyone')) {
+        if (peer && !peer.is_bot && !areFriends(userId, peerId) && !beamLinked(userId, peerId) && !can(me0, 'dm.anyone')) {
           return ack?.({ error: `Add @${peer.username} as a friend to send messages.`, code: 'not_friends' });
         }
         if (peer && !peer.is_bot && peer.status === 'dnd' && !can(me0, 'dm.anyone')) {

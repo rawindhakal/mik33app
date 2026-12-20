@@ -1,3 +1,4 @@
+import '../widgets/beam_screen.dart';
 import '../widgets/leave_room_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -84,7 +85,9 @@ class _MainShellState extends State<MainShell> {
     if (!mounted) return;
     final type = (payload['type'] ?? '').toString();
     final fromId = payload['fromId'] is num ? (payload['fromId'] as num).toInt() : null;
-    if (type == 'announcement') {
+    if (type == 'beam_buzz') {
+      _pushScreen(BeamScreen(app: widget.app));
+    } else if (type == 'announcement') {
       _pushScreen(AnnouncementsScreen(app: widget.app));
     } else if ((type == 'footprint' || type == 'friend_accept' || type == 'gift') && fromId != null && fromId > 0) {
       showUserProfileSheet(context, widget.app, fromId);
