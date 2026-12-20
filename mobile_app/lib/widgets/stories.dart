@@ -113,7 +113,7 @@ class _StoryRailState extends State<StoryRail> {
                 subtitle: 'Share your moment',
                 colors: const [Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF97316)],
                 onTap: _compose,
-                art: (t) => _StoryArt(t: t, avatar: MigAvatar(avatar: me?.avatar ?? const {}, name: me?.username ?? '', size: 50)),
+                art: (t) => _StoryArt(t: t, avatar: MigAvatar(avatar: me?.avatar ?? const {}, name: me?.username ?? '', size: 34)),
               ),
             ),
             const SizedBox(width: 10),
@@ -124,9 +124,9 @@ class _StoryRailState extends State<StoryRail> {
                 colors: const [Color(0xFF065F6E), Color(0xFF0F766E), Color(0xFF0284C7)],
                 onTap: _radar,
                 art: (t) => SizedBox(
-                  width: 58,
-                  height: 58,
-                  child: CustomPaint(painter: _ScopePainter(t), child: const Center(child: MigIcon('radar', color: Colors.white, size: 22))),
+                  width: 40,
+                  height: 40,
+                  child: CustomPaint(painter: _ScopePainter(t), child: const Center(child: MigIcon('radar', color: Colors.white, size: 17))),
                 ),
               ),
             ),
@@ -213,12 +213,12 @@ class _HeroCardState extends State<_HeroCard> with SingleTickerProviderStateMixi
               // A streak of light crosses the card at the end of each loop.
               final shine = t < 0.65 ? -2.5 : -2.5 + (t - 0.65) / 0.35 * 5;
               return Container(
-                height: 134,
+                height: 66,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
                   gradient: LinearGradient(begin: Alignment(-1 + drift * 0.6, -1), end: Alignment(1, 1 - drift * 0.6), colors: widget.colors),
-                  boxShadow: [BoxShadow(color: widget.colors[1].withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, 7))],
+                  boxShadow: [BoxShadow(color: widget.colors[1].withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 4))],
                 ),
                 foregroundDecoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
@@ -228,19 +228,19 @@ class _HeroCardState extends State<_HeroCard> with SingleTickerProviderStateMixi
                     colors: const [Color(0x00FFFFFF), Color(0x40FFFFFF), Color(0x00FFFFFF)],
                   ),
                 ),
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
                   children: [
                     widget.art(t),
-                    Column(
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.title, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900, shadows: shadow)),
-                        Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700, shadows: shadow)),
+                        Text(widget.title, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, shadows: shadow)),
+                        Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, shadows: shadow)),
                       ],
-                    ),
+                    )),
                   ],
                 ),
               );
@@ -261,31 +261,31 @@ class _StoryArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final pulse = (t * 2) % 1;
     return SizedBox(
-      width: 68,
-      height: 58,
+      width: 46,
+      height: 40,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 40,
+            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: const Color(0x33FFFFFF),
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: 0.6 * (1 - pulse)), spreadRadius: 12 * pulse)],
+              border: Border.all(color: Colors.white, width: 2),
+              boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: 0.6 * (1 - pulse)), spreadRadius: 7 * pulse)],
             ),
             child: ClipOval(child: avatar),
           ),
           Positioned(
-            left: 38,
-            top: 33,
+            left: 27,
+            top: 23,
             child: Container(
-              width: 26,
-              height: 26,
+              width: 18,
+              height: 18,
               decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-              child: const Icon(Icons.add_rounded, size: 21, color: Color(0xFFDB2777)),
+              child: const Icon(Icons.add_rounded, size: 15, color: Color(0xFFDB2777)),
             ),
           ),
         ],
