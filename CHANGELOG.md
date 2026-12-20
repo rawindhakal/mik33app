@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.54 (build 54) — 2026-12-20
+
+New: BuzzBeam, Find Nearby Friends (18+): see who is around you, send a Buzz and chat when they accept. Streak, Room vs Room and Game Lounge moved to the side bar for a cleaner feed. Home is now Buzz Feed. Chat bar on every screen, better feed photos, and readable Daily Rewards in night mode.
+
 ## v1.0.0-beta.53 (build 53) — 2026-12-20
 
 10 Country Official Rooms (80 capacity) with local-language gifts and flag badges, new Countries tab; Candy Rush new cluster-pay engine, win popup, scatter flash and one-screen layout

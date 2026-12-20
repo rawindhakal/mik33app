@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.53",
-  "buildNumber": 53,
+  "version": "1.0.0-beta.54",
+  "buildNumber": 54,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-20T07:49:28.732Z",
-  "notes": "10 Country Official Rooms (80 capacity) with local-language gifts and flag badges, new Countries tab; Candy Rush new cluster-pay engine, win popup, scatter flash and one-screen layout",
-  "apkFilename": "mig33-v1.0.0-beta.53.apk",
-  "apkSize": 73145936,
-  "apkSha256": "bacd750f2e28edb6671fe3b4aa9e6660f5020b4144ff5e0837074300b178fe5b"
+  "releasedAt": "2026-12-20T17:24:22.336Z",
+  "notes": "New: BuzzBeam, Find Nearby Friends (18+): see who is around you, send a Buzz and chat when they accept. Streak, Room vs Room and Game Lounge moved to the side bar for a cleaner feed. Home is now Buzz Feed. Chat bar on every screen, better feed photos, and readable Daily Rewards in night mode.",
+  "apkFilename": "mig33-v1.0.0-beta.54.apk",
+  "apkSize": 73408568,
+  "apkSha256": "c0ee5c304a72da23400d459e2fbe33256691ad188c766f458f378646a3d57440"
 }
