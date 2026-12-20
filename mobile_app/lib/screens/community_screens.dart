@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../core/version.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
+import 'me_screen.dart';
 
 /// Shared header for secondary screens.
 class MigCurvedHeader extends StatelessWidget {
@@ -37,11 +38,13 @@ class MigCurvedHeader extends StatelessWidget {
           Row(
             children: [
               headerActionBtn(Icons.arrow_back_rounded, () => Navigator.of(context).pop(), padLeft: 0),
+              if (title != 'Notifications') headerActionBtn(Icons.menu_rounded, () => openSideMenu(context, app)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 18, fontWeight: FontWeight.w900)),
               ),
               ...actions,
+              if (title != 'Notifications') ...shellActions(context, app, menu: false),
             ],
           ),
           if (floatingBar != null) ...[const SizedBox(height: 10), floatingBar!],

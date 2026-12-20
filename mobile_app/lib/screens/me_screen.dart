@@ -19,14 +19,20 @@ import 'tournament_screen.dart';
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
 void _storeScreen(BuildContext context, AppState app, {bool maker = false}) {
-  _push(context, Scaffold(appBar: AppBar(title: Text(maker ? 'Avatar Maker' : 'Store')), body: StoreScreen(app: app, maker: maker)));
+  _push(context, Scaffold(appBar: AppBar(title: Text(maker ? 'Avatar Maker' : 'Store'), actions: shellActions(context, app)), body: StoreScreen(app: app, maker: maker)));
 }
 
 /// Opens the slide-in side bar. Works from any screen (Me, chat, tabs).
+void _goTab(BuildContext context, AppState app, int tab) {
+  Navigator.of(context).popUntil((r) => r.isFirst);
+  app.selectBottomTab(tab);
+}
+
 List<(String, List<_MenuItem>)> _menuSections(BuildContext context, AppState app) {
   return <(String, List<_MenuItem>)>[
     ('Social', [
-      _MenuItem('friends', 'Friends', '', () => app.selectBottomTab(1)),
+      _MenuItem('home', 'Home', '', () => _goTab(context, app, 0)),
+      _MenuItem('friends', 'Friends', '', () => _goTab(context, app, 1)),
       _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
       _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),
       _MenuItem('swords', 'Room tournament', 'Weekly room vs room', () => _push(context, TournamentScreen(app: app))),
@@ -60,6 +66,7 @@ void openSideMenu(BuildContext context, AppState app) {
           app: app,
           sections: menu,
           onEditProfile: () => _push(context, EditProfileScreen(app: app)),
+          onWallet: () => _goTab(context, app, 4),
         ),
         transitionBuilder: (ctx, anim, _, child) => SlideTransition(
           position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
@@ -68,12 +75,30 @@ void openSideMenu(BuildContext context, AppState app) {
       );
 }
 
+/// The notification bell (with its unread count) and the side bar button, for any screen's header.
+List<Widget> shellActions(BuildContext context, AppState app, {bool menu = true, bool bell = true}) {
+  Widget button(IconData icon, String tip, VoidCallback onTap) => IconButton(tooltip: tip, visualDensity: VisualDensity.compact, icon: Icon(icon, size: 22), onPressed: onTap);
+  return [
+    if (bell)
+      AnimatedBuilder(
+        animation: app,
+        builder: (context, _) => Badge(
+          isLabelVisible: app.unreadAlerts > 0,
+          label: Text(app.unreadAlerts > 99 ? '99+' : '${app.unreadAlerts}'),
+          offset: const Offset(-4, 4),
+          child: button(Icons.notifications_none_rounded, 'Notifications', () => _push(context, NotificationsV2Screen(app: app))),
+        ),
+      ),
+    if (menu) button(Icons.menu_rounded, 'Menu', () => openSideMenu(context, app)),
+  ];
+}
+
 /// The "Me" tab: everything about your account, each thing listed once.
 class MeScreen extends StatelessWidget {
   final AppState app;
   const MeScreen({super.key, required this.app});
 
-  static const _moods = [('online', 'Online', Color(0xFF22C55E)), ('away', 'Away', Color(0xFFF59E0B)), ('dnd', 'DND', Color(0xFFEF4444)), ('offline', 'Invisible', Color(0xFF94A3B8))];
+  static const _moods = [('online', 'Online', Color(0xFF22C55E)), ('dnd', 'DND', Color(0xFFEF4444)), ('away', 'Away', Color(0xFFF59E0B)), ('offline', 'Offline', Color(0xFF94A3B8))];
 
   String _compact(int v) {
     if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(v % 1000000 == 0 ? 0 : 1)}M';
@@ -425,7 +450,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit profile')),
+      appBar: AppBar(title: const Text('Edit profile'), actions: shellActions(context, widget.app)),
       body: AnimatedBuilder(
         animation: widget.app,
         builder: (_, _) {
@@ -525,7 +550,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
   Widget build(BuildContext context) {
     final list = _visitors;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile visitors')),
+      appBar: AppBar(title: const Text('Profile visitors'), actions: shellActions(context, widget.app)),
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : list.isEmpty
@@ -592,7 +617,8 @@ class _SideMenu extends StatefulWidget {
   final AppState app;
   final List<(String, List<_MenuItem>)> sections;
   final VoidCallback onEditProfile;
-  const _SideMenu({required this.app, required this.sections, required this.onEditProfile});
+  const _SideMenu({required this.app, required this.sections, required this.onEditProfile, required this.onWallet});
+  final VoidCallback onWallet;
 
   @override
   State<_SideMenu> createState() => _SideMenuState();
@@ -624,7 +650,6 @@ class _SideMenuState extends State<_SideMenu> {
 
     final status = u.status == 'busy' ? 'dnd' : u.status;
     final toGo = (u.neededForNext - u.intoLevel).clamp(0, 999999999);
-    const moods = [('online', 'Online', Color(0xFF22C55E)), ('dnd', 'Busy', Color(0xFFEF4444)), ('away', 'Away', Color(0xFFF59E0B)), ('offline', 'Offline', Color(0xFF94A3B8))];
     final spin = app.rewardsSummary?['spin'] is Map ? app.rewardsSummary!['spin'] as Map : const {};
     final spinDone = spin['claimed'] == true;
 
@@ -679,7 +704,7 @@ class _SideMenuState extends State<_SideMenu> {
         child: Column(
           children: [
             InkWell(
-              onTap: () => _pick(() => app.selectBottomTab(4)),
+              onTap: () => _pick(widget.onWallet),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
                 child: Row(
@@ -711,7 +736,7 @@ class _SideMenuState extends State<_SideMenu> {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () => _pick(() => app.selectBottomTab(4)),
+                      onPressed: () => _pick(widget.onWallet),
                       icon: const Icon(Icons.add_rounded, size: 22),
                       label: const Text('Buy coins', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                       style: FilledButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
@@ -871,7 +896,7 @@ class _SideMenuState extends State<_SideMenu> {
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(99)),
                         child: Row(
                           children: [
-                            for (final m in moods)
+                            for (final m in MeScreen._moods)
                               Expanded(
                                 child: GestureDetector(
                                   onTap: () async { try { await app.updateStatus(m.$1, u.statusMessage); } catch (e) { app.showToast(e.toString(), isError: true); } },
@@ -996,7 +1021,7 @@ class _InviteScreenState extends State<InviteScreen> {
     final link = '${widget.app.api.baseUrl}/?ref=$code';
     final invited = ((d?['invited'] as List?) ?? const []).whereType<Map>().toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Invite & earn')),
+      appBar: AppBar(title: const Text('Invite & earn'), actions: shellActions(context, widget.app)),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(

@@ -180,6 +180,12 @@ class _MainShellState extends State<MainShell> {
                             _roundButton(MigPalette.onAccent, MigIcon('menu', size: 20, color: Colors.white), () => openSideMenu(context, app)),
                             const SizedBox(width: 8),
                             Expanded(child: _roomStrip(app, openRooms, activeChat, MigPalette.onAccent, acc)),
+                            const SizedBox(width: 6),
+                            Badge(
+                              isLabelVisible: app.unreadAlerts > 0,
+                              label: Text(app.unreadAlerts > 99 ? '99+' : '${app.unreadAlerts}'),
+                              child: _roundButton(MigPalette.onAccent, MigIcon('bell', size: 20, color: Colors.white), () => _pushScreen(NotificationsV2Screen(app: app))),
+                            ),
                           ],
                         )
                       else

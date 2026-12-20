@@ -12,7 +12,7 @@ import { chips, coverStyle, profileSections } from '../profile-sections.js';
 import { loadProfilePosts } from '../buzz-card.js';
 
 const GENDER_OPTS = { '': '— select —', male: 'Male', female: 'Female', other: 'Other', prefer_not: 'Prefer not to say' };
-const STATUS_MODES = [['online', 'Online', '#22c55e'], ['away', 'Away', '#f59e0b'], ['dnd', 'DND', '#ef4444'], ['offline', 'Invisible', '#94a3b8']];
+const STATUS_MODES = [['online', 'Online', '#22c55e'], ['dnd', 'DND', '#ef4444'], ['away', 'Away', '#f59e0b'], ['offline', 'Offline', '#94a3b8']];
 const STAFF = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator'];
 
 // Resize & compress any picked gallery/camera image cleanly to a crisp 320x320 JPEG data URL.
@@ -79,7 +79,7 @@ const menuActions = {
 };
 
 const SM_TINTS = ['#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#ef4444', '#06b6d4', '#84cc16'];
-const SM_MOODS = [['online', 'Online', '#22c55e'], ['dnd', 'Busy', '#ef4444'], ['away', 'Away', '#f59e0b'], ['offline', 'Offline', '#94a3b8']];
+const SM_MOODS = STATUS_MODES;
 const smCompact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(n % 1e3 ? 1 : 0)}K` : Number(n).toLocaleString('en-US'));
 
 /** The slide-in side bar (same layout as the Android app): profile header, coin card, then Social / Style / App. */
@@ -91,7 +91,8 @@ export function openSideMenu() {
   const status = u.status === 'busy' ? 'dnd' : (u.status || 'online');
   const toGo = Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0));
   let n = 0;
-  const sections = menuSections(u).map(([title, items]) => `
+  const list = menuSections(u).map(([title, items], i) => [title, i ? items : [['hub', 'home', 'Home'], ...items]]);
+  const sections = list.map(([title, items]) => `
     <h4 class="sx-h">${title}</h4>
     <section class="sx-card">
       ${items.map(([go, ic, label, hint]) => `<button type="button" class="sx-row" data-go="${go}" style="--t:${SM_TINTS[n++ % SM_TINTS.length]}">

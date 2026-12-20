@@ -1,4 +1,4 @@
-import { hydrateIcons } from './icons.js';
+import { hydrateIcons, icon } from './icons.js';
 import { api, auth, collectClientMeta, refreshSession } from './api.js';
 import { mountAuth } from './auth-ui.js';
 import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
@@ -90,6 +90,35 @@ function wireAuth() {
   mountAuth({
     onSession: async (res, keep) => { auth.save(res, keep); await onAuthed(res.user); },
   });
+}
+
+// Pages with their own title bar get the same Menu and Notifications buttons as the main header.
+function mountBarNav() {
+  const area = document.getElementById('tabarea');
+  if (!area || area.dataset.barnav || new URLSearchParams(location.search).has('embed')) return;
+  area.dataset.barnav = '1';
+  const make = (label, ic, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bar-nav';
+    b.setAttribute('aria-label', label);
+    b.innerHTML = icon(ic, 19);
+    b.onclick = onClick;
+    return b;
+  };
+  const add = () => area.querySelectorAll('.ui-bar, .view-head, .v2-sh-row').forEach((bar) => {
+    if (bar.querySelector(':scope > .bar-nav')) return;
+    if (Tabs.active === 'notifications') return; // its title bar is already full
+    const menu = make('Menu', 'menu', () => openSideMenu());
+    const back = bar.querySelector(':scope > [data-back], :scope > .v2-inline-back, :scope > button:first-child');
+    bar.insertBefore(menu, back ? back.nextSibling : bar.firstChild);
+    const bell = make('Notifications', 'bell', () => openTab('notifications'));
+    bell.insertAdjacentHTML('beforeend', '<em data-alert-count class="hidden"></em>');
+    bar.appendChild(bell);
+    renderAlertBadge();
+  });
+  new MutationObserver(add).observe(area, { childList: true, subtree: true });
+  add();
 }
 
 // A small edge tab (and a swipe from the left edge) that opens the side bar from any page, chat included.
@@ -186,6 +215,7 @@ async function onAuthed(user) {
   initBackGuard();
   mountMenuHandle();
   mountSwipeNav();
+  mountBarNav();
   Tabs.renderers = {
     hub: renderHub,
     home: renderHome,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import 'me_screen.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/spin_wheel.dart';
 
@@ -422,7 +423,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
       backgroundColor: pal.bg,
       appBar: AppBar(
         title: const Text('🎁 Daily Rewards'),
-        actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: Text('💳 ${_commas(bal)}', style: const TextStyle(fontWeight: FontWeight.w800))))],
+        actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: Text('💳 ${_commas(bal)}', style: const TextStyle(fontWeight: FontWeight.w800)))), ...shellActions(context, widget.app)],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

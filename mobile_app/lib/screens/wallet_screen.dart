@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import 'me_screen.dart';
 import '../widgets/mig_icons.dart';
 import 'community_screens.dart';
 import 'store_screen.dart';
@@ -87,7 +88,7 @@ class _WalletScreenState extends State<WalletScreen> {
   void _openStore(int tab) {
     widget.app.storeInitialTab = tab;
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store')), body: StoreScreen(app: widget.app)),
+      builder: (_) => Scaffold(appBar: AppBar(title: const Text('Store'), actions: shellActions(context, widget.app)), body: StoreScreen(app: widget.app)),
     ));
   }
 
