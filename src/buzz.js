@@ -294,15 +294,20 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', 
   }
   const cleanTag = String(tag || '').replace(/^#/, '').replace(/[^\p{L}\p{N}_]/gu, '').slice(0, 30);
   if (cleanTag) { where.push("b.detail LIKE ? ESCAPE '\\'"); params.push(`%#${cleanTag}%`); }
+  // Only mig33's newest post is pinned to the top; everything else, older official posts included, is newest first.
+  const top = db.prepare(
+    `SELECT id FROM buzz_feed WHERE kind = 'post' AND audience = 'public' AND (actor_id = ? OR headline LIKE '[Official]%') ORDER BY id DESC LIMIT 1`
+  ).get(officialId)?.id || 0;
+  if (before) { where.push('b.id != ?'); params.push(top); }
   let rows = db.prepare(
     `SELECT b.* FROM buzz_feed b WHERE ${where.join(' AND ')}
-     ORDER BY (CASE WHEN b.headline LIKE '[Official]%' OR b.actor_id = ${officialId} THEN 1 ELSE 0 END) DESC, b.id DESC LIMIT ?`
-  ).all(...params, lim * (cleanTag ? 3 : 1));
+     ORDER BY (b.id = ?) DESC, b.id DESC LIMIT ?`
+  ).all(...params, top, lim * (cleanTag ? 3 : 1));
   if (cleanTag) {
     const re = new RegExp(`#${cleanTag}(?![\\p{L}\\p{N}_])`, 'iu');
     rows = rows.filter((r) => re.test(r.detail || '')).slice(0, lim);
   }
-  return hydrateMany(rows, vid);
+  return hydrateMany(rows, vid).map((it) => (it.id === top ? { ...it, pinned: true } : it));
 }
 
 // One person's posts and reposts (their profile). Pinned first. Respects each post's audience.
