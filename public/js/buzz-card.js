@@ -31,7 +31,8 @@ function summaryHtml(t) {
 }
 
 function photosHtml(it) {
-  const imgs = (it.images?.length ? it.images : it.imageUrl ? [it.imageUrl] : []).filter(isPhotoUrl);
+  const imgs = (it.images?.length ? it.images : it.imageUrl ? [it.imageUrl] : [])
+    .filter((u) => isPhotoUrl(u) || /^\/img\/[\w.-]+\.(png|jpe?g|webp)$/.test(u)); // official posts use built-in graphics
   if (!imgs.length) return '';
   const img = (u) => `<img class="nx-bz-photo" data-photo src="${esc(u)}" alt="Photo by ${esc(it.actorName)}" loading="lazy"/>`;
   const heart = '<span class="bz-heart" aria-hidden="true">❤️</span>';
