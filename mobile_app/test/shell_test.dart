@@ -5,6 +5,7 @@ import 'package:mig33_app/core/models.dart';
 import 'package:mig33_app/core/theme.dart';
 import 'package:mig33_app/screens/main_shell.dart';
 import 'package:mig33_app/screens/me_screen.dart';
+import 'package:mig33_app/widgets/mig_icons.dart';
 
 void main() {
   testWidgets('every section lays out on a small phone and Me lists no option twice', (tester) async {
@@ -29,7 +30,7 @@ void main() {
     expect(find.byType(MeScreen), findsOneWidget);
     // The old option lists now live in the side bar, behind the Menu button.
     expect(find.text('Settings'), findsNothing);
-    await tester.tap(find.text('Menu'));
+    await tester.tap(find.byWidgetPredicate((w) => w is MigIcon && w.name == 'menu').first);
     await tester.pump(const Duration(milliseconds: 400));
     for (final label in ['Friends', 'Discover people', 'Leaderboards', 'Announcements', 'Avatar maker', 'Store', 'Settings', 'Log out']) {
       await tester.scrollUntilVisible(find.text(label), 200, scrollable: find.descendant(of: find.byKey(const ValueKey('side-menu-list')), matching: find.byType(Scrollable)));

@@ -26,7 +26,7 @@ class CustomStickerImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Image.network(
-        '${ApiService.defaultBaseUrl}/api/extras/stickers/$id/img',
+        '${ApiService.currentBaseUrl}/api/extras/stickers/$id/img',
         width: size,
         height: size,
         fit: BoxFit.contain,
@@ -47,7 +47,7 @@ String stickerText(String text) => emojiText(text.replaceAll(_customToken, '🎭
 
 String stickerUrl(String id) {
   final parts = id.split('_');
-  return '${ApiService.defaultBaseUrl}/stickers/${parts[0]}/${parts[1]}.webp';
+  return '${ApiService.currentBaseUrl}/stickers/${parts[0]}/${parts[1]}.webp';
 }
 
 class StickerImage extends StatelessWidget {

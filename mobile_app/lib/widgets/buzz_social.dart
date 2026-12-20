@@ -926,6 +926,8 @@ class _BuzzComposerState extends State<BuzzComposer> {
         const SizedBox(height: 12),
         Row(
           children: [
+            // Wraps to a second line on narrow phones instead of pushing Post off the screen.
+            Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: [
             _tool(
               pal,
               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -935,7 +937,6 @@ class _BuzzComposerState extends State<BuzzComposer> {
               ]),
               onTap: _addPhoto,
             ),
-            const SizedBox(width: 8),
             _tool(
               pal,
               DropdownButtonHideUnderline(
@@ -950,7 +951,8 @@ class _BuzzComposerState extends State<BuzzComposer> {
                 ),
               ),
             ),
-            const Spacer(),
+            ])),
+            const SizedBox(width: 8),
             FilledButton(
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),

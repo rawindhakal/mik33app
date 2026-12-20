@@ -207,13 +207,15 @@ class MeScreen extends StatelessWidget {
                     Text('Level ${u.level}', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w700)),
                     const SizedBox(width: 10),
                     Expanded(
+                      flex: 2,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(99),
                         child: LinearProgressIndicator(value: (u.levelPercent / 100).clamp(0.03, 1.0), minHeight: 8, backgroundColor: pal.raised, color: acc.primary),
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Text('$toGo XP to go', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                    // Shrinks on narrow phones so a long XP figure never pushes past the edge.
+                    Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text('$toGo XP to go', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w700)))),
                   ],
                 ),
                 const SizedBox(height: 14),

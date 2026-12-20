@@ -23,7 +23,10 @@ class ApiService {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
   final http.Client _client = http.Client();
 
-  String _baseUrl = defaultBaseUrl;
+  /// The server in use, for widgets that only have a picture address to build.
+  static String currentBaseUrl = defaultBaseUrl;
+  String get _baseUrl => currentBaseUrl;
+  set _baseUrl(String v) => currentBaseUrl = v;
   String? _token;
   String? _refresh; // remember-me token (auto-login)
   Future<bool>? _refreshing;
