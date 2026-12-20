@@ -1370,3 +1370,11 @@ body[data-chat-theme] .mx-messages .msg, body[data-chat-theme] .mx-messages .msg
 .bar-nav em.hidden { display: none; }
 .v2-sh-row > h2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v2-sh-row > .bar-nav, .view-head > .bar-nav { margin: 0 3px; }
+
+/* A chosen chat background sets its own text colors, whatever the app theme is. */
+#app .room-view[data-cdark="0"] .mx-messages .msg, #app .room-view[data-cdark="0"] .mx-messages .msg .msg-text { color: #111827; }
+#app .room-view[data-cdark="0"] .mx-messages .msg-colon, #app .room-view[data-cdark="0"] .mx-messages .msg-time { color: #4b5563; }
+#app .room-view[data-cdark="0"] .mx-messages .uname.un-user { color: #1269b0; }
+#app .room-view[data-cdark="0"] .mx-messages .uname.un-self { color: #15803d; }
+#app .room-view[data-cdark="1"] .mx-messages .msg, #app .room-view[data-cdark="1"] .mx-messages .msg .msg-text { color: #e6e9ef; }
+#app .room-view[data-cdark="1"] .mx-messages .msg-colon, #app .room-view[data-cdark="1"] .mx-messages .msg-time { color: #aab4c4; }

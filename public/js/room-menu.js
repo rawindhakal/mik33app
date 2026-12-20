@@ -42,8 +42,9 @@ export function applyChatPrefs(root) {
   const r = root.querySelector?.('.room-view') || root;
   const bg = BACKGROUNDS[prefs.bg] || BACKGROUNDS.classic;
   r.dataset.cstyle = prefs.style;
-  r.dataset.cbg = prefs.bg === 'classic' ? '' : prefs.bg;
-  r.dataset.cdark = bg[2] ? '1' : '';
+  // Classic follows the light/dark theme: the attributes must be gone, since even an empty one matches [data-cbg].
+  if (BACKGROUNDS[prefs.bg] && prefs.bg !== 'classic') { r.dataset.cbg = prefs.bg; r.dataset.cdark = bg[2] ? '1' : '0'; }
+  else { delete r.dataset.cbg; delete r.dataset.cdark; }
   r.dataset.cgame = prefs.game;
   r.style.setProperty('--cbg', bg[1]);
 }
