@@ -130,7 +130,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
       case 'mentions':
         return ['mention', 'dm'].contains(a.type);
       case 'social':
-        return ['friend_request', 'friend_accept', 'footprint', 'buzz_like'].contains(a.type);
+        return ['friend_request', 'friend_accept', 'footprint', 'buzz_like', 'buzz_comment', 'buzz_repost'].contains(a.type);
       case 'rewards':
         return ['gift', 'credit', 'level_up', 'achievement'].contains(a.type);
       case 'system':
@@ -174,6 +174,8 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
         return const Color(0xFFEAB308);
       case 'buzz_like':
         return const Color(0xFFEF4444);
+      case 'buzz_repost':
+        return const Color(0xFF22C55E);
       case 'announcement':
         return const Color(0xFF0D9488);
       default:
@@ -201,6 +203,8 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
         return '🏆';
       case 'buzz_like':
         return '❤';
+      case 'buzz_repost':
+        return '🔁';
       case 'announcement':
         return '📣';
       default:
@@ -248,7 +252,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
       widget.app.openRoomById(roomId);
       return;
     }
-    if ((a.type == 'footprint' || a.type == 'friend_accept' || a.type == 'gift' || a.type == 'buzz_like') &&
+    if ((a.type == 'footprint' || a.type == 'friend_accept' || a.type == 'gift' || a.type == 'buzz_like' || a.type == 'buzz_repost') &&
         fromId != null &&
         fromId > 0) {
       showUserProfileSheet(context, widget.app, fromId);

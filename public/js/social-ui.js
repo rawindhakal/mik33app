@@ -160,6 +160,18 @@ export async function openTip(buzzId, onDone) {
   });
 }
 
+/** Who sent gifts on a post. */
+export async function openTippers(buzzId) {
+  let tips;
+  try { tips = (await api.get(`/buzz/${buzzId}/tips`)).tips; } catch (e) { return toast(e.message, 'err'); }
+  sheet(`<h3>Gifts on this post · ${tips.length}</h3>
+    <div class="bz-people">${tips.map((t) => `<div class="tp-row" data-pv="${t.userId}">${avatarHtml(t.avatar, t.username, 'sm', t.activeFrame)}
+      <span><b>@${esc(t.username)}</b><small>sent ${esc(t.gift)}</small></span><i>${giftIconHtml(t.icon, 30)}</i></div>`).join('') || '<div class="muted" style="padding:10px">No gifts yet.</div>'}</div>
+    <div class="row"><button class="btn-ghost" data-close style="flex:1">Close</button></div>`, (bg, close) => {
+    $$('[data-pv]', bg).forEach((r) => (r.onclick = () => { close(); viewUser(Number(r.dataset.pv)); }));
+  });
+}
+
 /** Followers / Following list with follow buttons. */
 export async function openPeople(userId, kind) {
   let users;

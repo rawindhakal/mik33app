@@ -581,6 +581,44 @@ Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, 
   });
 }
 
+/// Who sent gifts on a post.
+Future<void> showTippersSheet(BuildContext context, AppState app, int buzzId) async {
+  List tips;
+  try {
+    tips = ((await app.api.get('/buzz/$buzzId/tips'))['tips'] as List?) ?? const [];
+  } catch (e) {
+    app.showToast(e.toString(), isError: true);
+    return;
+  }
+  if (!context.mounted) return;
+  await _sheet(context, (ctx) {
+    final pal = MigPalette.of(ctx);
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.6),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Gifts on this post · ${tips.length}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              for (final t in tips.whereType<Map>())
+                ListTile(
+                  leading: MigAvatar(avatar: t['avatar'] is Map ? Map<String, dynamic>.from(t['avatar'] as Map) : const {}, name: '${t['username']}', activeFrame: '${t['activeFrame'] ?? ''}', size: 40),
+                  title: Text('@${t['username']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+                  subtitle: Text('sent ${t['gift']}', style: TextStyle(color: pal.muted)),
+                  trailing: GiftIconWidget(icon: '${t['icon']}', size: 30, baseUrl: app.api.baseUrl),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showUserProfileSheet(context, app, (t['userId'] as num).toInt());
+                  },
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  });
+}
+
 Future<void> showPeopleSheet(BuildContext context, AppState app, int userId, String kind) {
   return _sheet(context, (_) => _PeopleSheet(app: app, userId: userId, kind: kind));
 }

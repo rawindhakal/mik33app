@@ -3,7 +3,7 @@ import { authRequired } from '../middleware.js';
 import { writeLimiter } from '../security.js';
 import {
   listBuzz, createPost, toggleBuzzLike, reactToBuzz, listReactors, visibleBuzz, listComments, addComment,
-  listUserPosts, deleteBuzzPost, getPost, editPost, togglePin, repost, undoRepost, tipPost,
+  listUserPosts, deleteBuzzPost, getPost, editPost, togglePin, repost, undoRepost, tipPost, listTips,
   toggleCommentLike, deleteComment, reportContent,
 } from '../buzz.js';
 
@@ -118,6 +118,12 @@ buzzRouter.post('/:id/repost', authRequired, writeLimiter, (req, res) => {
 });
 buzzRouter.delete('/:id/repost', authRequired, writeLimiter, (req, res) => {
   const r = undoRepost(Number(req.params.id), req.user);
+  if (r.error) return fail(res, r);
+  res.json(r);
+});
+
+buzzRouter.get('/:id/tips', authRequired, (req, res) => {
+  const r = listTips(Number(req.params.id), req.user);
   if (r.error) return fail(res, r);
   res.json(r);
 });

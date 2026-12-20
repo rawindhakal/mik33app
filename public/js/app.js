@@ -500,6 +500,7 @@ function connectSocket() {
     State.unread++;
     renderAlertBadge();
     emit('mikAlert', alert);
+    if (alert.type === 'buzz_repost') toast(alert.body?.message || '🔁 Someone reposted your post', 'ok');
     emit('alerts-updated');
   });
 

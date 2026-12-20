@@ -72,7 +72,7 @@ export const dropToken = (token, userId = null) => userId
 
 const TITLES = {
   dm: '✉️ New message', mention: '📣 You were mentioned', gift: '🎁 Gift received', friend_request: '👥 Friend request',
-  friend_accept: '🤝 Friend request accepted', beam_buzz: '⚡ BuzzBeam', beam_accept: '⚡ Buzz accepted', credit: '💳 migCredit', level_up: '🎉 Level up!', announcement: '📢 mig33',
+  friend_accept: '🤝 Friend request accepted', beam_buzz: '⚡ BuzzBeam', beam_accept: '⚡ Buzz accepted', buzz_repost: '🔁 Reposted', credit: '💳 migCredit', level_up: '🎉 Level up!', announcement: '📢 mig33',
   buzz_comment: '💬 New comment', buzz_like: '❤️ New like', tournament: '🏆 Tournament', system: 'mig33',
 };
 

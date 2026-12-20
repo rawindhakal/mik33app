@@ -5,7 +5,8 @@ import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
 import { can } from './perms.js';
 import { REACTIONS, officialId, isFollowing, isBlockedEitherWay } from './social.js';
-import { sendGiftDirect } from './gifts.js';
+import { sendGiftDirect, GIFTS } from './gifts.js';
+import { publicUser } from './auth.js';
 import { ownPhotoUrl } from './uploads.js';
 
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
@@ -570,6 +571,20 @@ export function tipPost(buzzId, user, code) {
   const tips = db.prepare('SELECT COUNT(*) c FROM buzz_tips WHERE buzz_id = ?').get(buzzId).c;
   io?.emit('buzz:tip', { id: buzzId, tips });
   return { ok: true, tips, mikCredit: res.mikCredit };
+}
+
+/** Who sent which gift on a post, newest first. */
+export function listTips(buzzId, user) {
+  if (!visibleBuzz(buzzId, user)) return { error: 'Post not found', status: 404 };
+  const rows = db.prepare(`SELECT t.gift_code, u.* FROM buzz_tips t
+    JOIN users u ON u.id = t.from_id WHERE t.buzz_id = ? ORDER BY t.rowid DESC LIMIT 100`).all(buzzId);
+  return {
+    tips: rows.map((r) => {
+      const p = publicUser(r);
+      const g = GIFTS[r.gift_code] || {};
+      return { userId: p.id, username: p.username, avatar: p.avatar, activeFrame: p.activeFrame, gift: g.name || 'Gift', icon: g.icon || '🎁' };
+    }),
+  };
 }
 
 // ---- reports -------------------------------------------------------------------------------------------

@@ -1416,3 +1416,6 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .tp-tabs button.on { background: var(--accent, #00a6e8); border-color: transparent; color: #fff; }
 .gm-grid.tp-grid { height: 44vh; max-height: 420px; align-content: start; grid-auto-rows: max-content; }
 .tp-none { grid-column: 1 / -1; padding: 16px; text-align: center; }
+.tp-who { border: 0; background: none; padding: 0; font: inherit; color: var(--accent, #00a6e8); font-weight: 700; cursor: pointer; }
+.tp-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; cursor: pointer; text-align: left; }
+.tp-row span { flex: 1; min-width: 0; } .tp-row b, .tp-row small { display: block; } .tp-row small { color: var(--ui-soft); } .tp-row i { font-style: normal; }

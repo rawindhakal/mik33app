@@ -401,7 +401,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
                   ),
                 if (t.comments > 0) Padding(padding: const EdgeInsets.only(left: 12), child: Text('${t.comments} comment${t.comments == 1 ? '' : 's'}', style: TextStyle(color: pal.muted, fontSize: 12.5))),
                 if (t.reposts > 0) Padding(padding: const EdgeInsets.only(left: 12), child: Text('${t.reposts} repost${t.reposts == 1 ? '' : 's'}', style: TextStyle(color: pal.muted, fontSize: 12.5))),
-                if (t.tips > 0) Padding(padding: const EdgeInsets.only(left: 12), child: Text('🎁 ${t.tips}', style: TextStyle(color: pal.muted, fontSize: 12.5))),
+                if (t.tips > 0) InkWell(onTap: () => showTippersSheet(context, app, t.id), child: Padding(padding: const EdgeInsets.fromLTRB(12, 4, 0, 4), child: Text('🎁 ${t.tips} · see who', style: const TextStyle(color: MigColors.brand, fontSize: 12.5, fontWeight: FontWeight.w800)))),
               ]),
             ),
           const SizedBox(height: 8),

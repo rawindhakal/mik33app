@@ -5,7 +5,7 @@ import { bindComments } from './comments.js';
 import { isPhotoUrl } from './photo.js';
 import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast, modal } from './ui.js';
 import { viewUser } from './views/usermodal.js';
-import { REACTIONS, linkify, bindLinks, openReactors, openReport, openTip, loadSocialStrip } from './social-ui.js';
+import { REACTIONS, linkify, bindLinks, openReactors, openReport, openTip, openTippers, loadSocialStrip } from './social-ui.js';
 
 const AUD = { public: ['🌍', 'Public'], followers: ['👥', 'Followers'], friends: ['🤝', 'Friends'], private: ['🔒', 'Only me'] };
 
@@ -26,7 +26,7 @@ function summaryHtml(t) {
   if (total) bits.push(`<button type="button" class="bz-sum-r" data-rx="${t.id}">${entries.slice(0, 3).map(([e]) => e).join('')} <b>${total}</b></button>`);
   if (t.comments) bits.push(`<span data-ccount="${t.id}">${t.comments} comment${t.comments === 1 ? '' : 's'}</span>`);
   if (t.reposts) bits.push(`<span>${t.reposts} repost${t.reposts === 1 ? '' : 's'}</span>`);
-  if (t.tips) bits.push(`<span>🎁 ${t.tips}</span>`);
+  if (t.tips) bits.push(`<button type="button" class="tp-who" data-gifts="${t.id}">🎁 ${t.tips} · see who</button>`);
   return bits.join('');
 }
 
@@ -112,6 +112,7 @@ function applyReaction(host, items, id, r) {
 
 function bindSummary(scope) {
   $$('[data-rx]', scope).forEach((b) => (b.onclick = () => openReactors(Number(b.dataset.rx))));
+  $$('[data-gifts]', scope).forEach((b) => (b.onclick = () => openTippers(Number(b.dataset.gifts))));
 }
 
 async function react(host, items, id, emoji) {

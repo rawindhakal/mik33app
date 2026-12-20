@@ -198,6 +198,8 @@ class NotificationService {
         return fromName.isNotEmpty ? '👁 @$fromName visited your profile' : 'New Profile Visit';
       case 'buzz_like':
         return 'New Like on mig33';
+      case 'buzz_repost':
+        return fromName.isNotEmpty ? '🔁 @$fromName reposted your post' : 'Your post was reposted';
       case 'level_up':
         return 'Level Up!';
       case 'achievement':

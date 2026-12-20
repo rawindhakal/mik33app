@@ -150,14 +150,11 @@ class _MainShellState extends State<MainShell> {
 
   void _showChatPage(int target) {
     _pagerTarget = target;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = _chatPageCtrl;
       if (c == null || !c.hasClients || _pagerTarget != target) return;
-      if (((c.page?.round() ?? target) - target).abs() > 1) {
-        c.jumpToPage(target);
-      } else {
-        await c.animateToPage(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
-      }
+      // Go straight to the chosen chat: sliding there flashes another open chat first.
+      c.jumpToPage(target);
       if (_pagerTarget == target) _pagerTarget = null;
     });
   }
@@ -174,7 +171,7 @@ class _MainShellState extends State<MainShell> {
       // The chat pager is not on screen (user was on a tab). Start it on the
       // right page so it never flashes the previously open chat first.
       _chatPageCtrl?.dispose();
-      _chatPageCtrl = PageController(initialPage: target);
+      _chatPageCtrl = PageController(initialPage: target, keepPage: false);
       _pagerTarget = null;
     } else if (_chatPageCtrl!.page?.round() != target && _pagerTarget != target) {
       _showChatPage(target);
