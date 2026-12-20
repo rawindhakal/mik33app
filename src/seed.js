@@ -3,6 +3,7 @@
 import { db } from './db.js';
 import { config } from './config.js';
 import { hashPassword } from './auth.js';
+import { COUNTRY_ROOMS, COUNTRY_ROOM_CAPACITY, roomSlug } from './country-gifts.js';
 
 export function seed() {
   // Default platform administrator (Super Admin — the top role).
@@ -112,6 +113,14 @@ export function seed() {
     for (const r of doomed) db.prepare('DELETE FROM rooms WHERE id = ?').run(r.id);
     db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('official_only_v1', '1')").run();
     console.log(`[seed] official-rooms cleanup removed ${doomed.length} rooms`);
+  }
+  // One official room per country (added after the one-time cleanup above, which removed the old user-era ones).
+  for (const c of COUNTRY_ROOMS) {
+    if (db.prepare('SELECT 1 FROM rooms WHERE slug = ?').get(roomSlug(c.cc))) continue;
+    db.prepare(
+      `INSERT INTO rooms (name, slug, description, icon, owner_id, is_system, capacity, category, country_code)
+       VALUES (?, ?, ?, ?, ?, 1, ?, 'country', ?)`
+    ).run(`${c.name} Official`, roomSlug(c.cc), c.hello, c.flag, admin.id, COUNTRY_ROOM_CAPACITY, c.cc);
   }
   const mig = db.prepare("SELECT id FROM users WHERE username = 'mig33'").get() || admin;
   db.prepare('UPDATE rooms SET owner_id = ? WHERE is_system = 1').run(mig.id);

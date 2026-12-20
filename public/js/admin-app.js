@@ -1344,7 +1344,7 @@ function openEditGiftModal(g) {
     <div class="field"><label>Name</label><input id="eg-name" value="${esc(g.name)}"/></div>
     <div class="flex"><div class="field" style="flex:1"><label>Price</label><input id="eg-price" type="number" min="1" value="${g.price}"/></div>
       <div class="field" style="flex:1"><label>Bonus</label><input id="eg-rew" type="number" min="0" value="${g.reward || 0}"/></div></div>
-    <div class="field"><label>Category</label><select id="eg-cat">${['Popular', 'Special', 'Event', 'Premium'].map((c) => `<option ${g.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>Category</label><select id="eg-cat">${['Popular', 'Special', 'Event', 'Premium', 'Country'].map((c) => `<option ${g.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
     <div class="flex" style="margin-top:12px"><button class="btn-ghost" id="eg-cancel" style="flex:1">Cancel</button><button class="btn-grad" id="eg-save" style="flex:1">Save Gift</button></div>
   </div>`;
   $('#adm-modal').appendChild(bg);

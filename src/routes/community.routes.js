@@ -146,7 +146,6 @@ communityRouter.get('/rooms/discover', authRequired, (req, res) => {
     const liveBots = isPriv ? 0 : roomBotCount(r.id);
     const live = liveHumans + liveBots;
     const activeGame = activeGameByRoom.get(Number(r.id)) || null;
-    const country = null; // country rooms are gone: only official rooms remain
     const gameTag = detectGameTag(r, activeGame);
     const isOfficial = !!r.is_system;
 
@@ -172,8 +171,8 @@ communityRouter.get('/rooms/discover', authRequired, (req, res) => {
       ownerName: r.owner_username || 'mig33',
       isStarred: starredSet.has(Number(r.id)),
       isOfficial,
-      countryCode: country?.code || '',
-      countryFlag: country?.flag || '',
+      countryCode: r.country_code || '',
+      countryFlag: r.country_code ? r.icon : '',
       gameTag,
       activeGame: activeGame
         ? {

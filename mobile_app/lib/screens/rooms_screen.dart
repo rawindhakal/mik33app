@@ -272,6 +272,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
       ('foryou', 'For you', Icons.auto_awesome_rounded),
       ('games', 'Games', Icons.sports_esports_outlined),
       ('official', 'Official', Icons.verified_user_outlined),
+      ('countries', 'Countries', Icons.public_rounded),
       ('popular', 'Popular', Icons.local_fire_department_outlined),
       ('fav', 'Favourites', Icons.star_rounded),
       ('mine', 'Mine', Icons.person_outline_rounded),

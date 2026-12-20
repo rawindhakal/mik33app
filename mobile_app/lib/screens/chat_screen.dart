@@ -332,6 +332,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       final participants = widget.session.participants.where((p) => p.id != widget.app.me?.id).toList();
       int? selectedRecipient = participants.isNotEmpty ? participants.first.id : null;
       bool toAll = false;
+      // In a country room that country's gifts open first; elsewhere they live under Countries.
+      final cc = RegExp(r'^country-([a-z]{2})$').firstMatch(widget.session.room.slug)?.group(1)?.toUpperCase() ?? '';
+      String giftTab = cc.isNotEmpty ? 'local' : 'all';
+      bool inTab(Map<String, dynamic> g) {
+        final gc = (g['country'] ?? '').toString();
+        if (giftTab == 'local') return gc == cc;
+        return giftTab == 'countries' ? gc.isNotEmpty : gc.isEmpty;
+      }
 
       showModalBottomSheet(
         context: context,
@@ -378,10 +386,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           ),
                       ],
                     ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final t in [if (cc.isNotEmpty) ('local', widget.session.room.name.replaceAll(' Official', '')), ('all', 'Gifts'), ('countries', '🌏 Countries')])
+                        ChoiceChip(label: Text(t.$2), selected: giftTab == t.$1, onSelected: (_) => setS(() => giftTab = t.$1)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   Expanded(
                     child: GridView.builder(
-                      itemCount: gifts.length,
+                      itemCount: gifts.where(inTab).length,
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 3,
                         childAspectRatio: 0.92,
@@ -389,7 +405,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         mainAxisSpacing: 8,
                       ),
                       itemBuilder: (_, i) {
-                        final g = gifts[i];
+                        final g = gifts.where(inTab).elementAt(i);
                         return GiftTile(
                           name: (g['name'] ?? '').toString(),
                           icon: (g['icon'] ?? '🎁').toString(),

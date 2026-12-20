@@ -31,6 +31,7 @@ const SUBTABS = [
   ['foryou',    'For you',   '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2l2.2 6.2L20 10.5l-5.8 2.3L12 19l-2.2-6.2L4 10.5l5.8-2.3L12 2z"/></svg>'],
   ['games',     'Games',     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M8 10.5v4M6 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.8" cy="13.5" r="1"/></svg>'],
   ['official',  'Official',  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>'],
+  ['countries', 'Countries', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>'],
   ['popular',   'Popular',   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3.5 5 5.3 5 9.5a5 5 0 1 1-10 0c0-2 1-3.8 2.2-5 .3 1.4 1.3 2.2 2.3 2.2C11.5 7 11.2 4.8 12 3z"/></svg>'],
   ['fav',       'Favourites', '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/></svg>'],
   ['mine',      'Mine',      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c0-3.8 3.4-6.5 7.5-6.5s7.5 2.7 7.5 6.5"/></svg>'],
@@ -149,7 +150,7 @@ function roomRowHtml(r, { showGameBadge = false } = {}) {
             <span class="v2-cap-txt">${r.live || 0}/${r.capacity || 50}</span>
           </span>
           ${showGameBadge && r.gameTag ? `<span class="v2-chip purple">${r.gameTag.icon} ${esc(r.gameTag.label)}</span>` : ''}
-          ${r.countryCode ? '<span class="v2-chip amber">Lv 1+</span>' : ''}
+          ${r.countryCode ? '<span class="v2-chip amber">🎁 Local gifts</span>' : ''}
         </div>
       </div>
       <button class="v2-star-btn ${r.isStarred ? 'starred' : ''}" data-star="${r.id}" title="${r.isStarred ? 'Unstar room' : 'Star room'}">

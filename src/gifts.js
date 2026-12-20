@@ -8,6 +8,7 @@ import { getCredit, addCredit, awardXp } from './leveling.js';
 import { botSay, botWhisper } from './bot.js';
 import { pushAlert } from './alerts.js';
 import { postBuzz } from './buzz.js';
+import { COUNTRY_ROOMS, giftCode } from './country-gifts.js';
 
 // Built-in default gifts seeded into SQLite `gift_catalog` on startup.
 const DEFAULT_GIFTS = {
@@ -97,7 +98,7 @@ export function giftNameToken(gift) {
   return `[gc:${giftTierColor(gift?.price).slice(1)}|${name}]`;
 }
 
-const VALID_GIFT_CATS = new Set(['Popular', 'Special', 'Event', 'Premium']);
+const VALID_GIFT_CATS = new Set(['Popular', 'Special', 'Event', 'Premium', 'Country']);
 
 // Seed built-in defaults once without overwriting admin edits. The v2 catalog (tiered prices and
 // colours) replaces the old list one time: older gifts are switched off, not deleted, so history stays.
@@ -116,13 +117,26 @@ const VALID_GIFT_CATS = new Set(['Popular', 'Special', 'Event', 'Premium']);
   }
 })();
 
+// Country gifts are added once per code, so admin edits (price, name, off switch) survive restarts.
+(() => {
+  const ins = db.prepare(
+    `INSERT OR IGNORE INTO gift_catalog (code, name, icon, price, category, country) VALUES (?, ?, ?, ?, 'Country', ?)`
+  );
+  for (const c of COUNTRY_ROOMS) {
+    for (const [key, name, price] of c.gifts) {
+      const code = giftCode(c.cc, key);
+      ins.run(code, name, `/uploads/gifts/${code}.png`, price, c.cc);
+    }
+  }
+})();
+
 // Live in-memory active gift catalog mutated in-place so all importers see updates immediately!
 export const GIFTS = {};
 
 export function refreshGiftCache() {
   for (const k of Object.keys(GIFTS)) delete GIFTS[k];
   const rows = db
-    .prepare('SELECT code, name, icon, price, category, reward FROM gift_catalog WHERE is_active = 1 ORDER BY price ASC, name ASC')
+    .prepare("SELECT code, name, icon, price, category, reward, country FROM gift_catalog WHERE is_active = 1 ORDER BY (country != ''), price ASC, name ASC")
     .all();
   for (const r of rows) {
     GIFTS[r.code] = {
@@ -131,6 +145,7 @@ export function refreshGiftCache() {
       price: r.price,
       category: r.category || 'Popular',
       color: giftTierColor(r.price),
+      ...(r.country ? { country: r.country } : {}),
       ...(r.reward ? { reward: r.reward } : {}),
     };
   }

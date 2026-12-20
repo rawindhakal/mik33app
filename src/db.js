@@ -415,6 +415,8 @@ ensureColumn('users', 'last_seen', "last_seen TEXT DEFAULT ''");
 ensureColumn('rooms', 'is_locked', 'is_locked INTEGER DEFAULT 0');
 ensureColumn('rooms', 'announcement', "announcement TEXT DEFAULT ''");
 ensureColumn('rooms', 'category', "category TEXT DEFAULT 'general'");
+ensureColumn('rooms', 'country_code', "country_code TEXT DEFAULT ''");
+ensureColumn('gift_catalog', 'country', "country TEXT DEFAULT ''");
 ensureColumn('rooms', 'silenced_until', "silenced_until TEXT DEFAULT ''");
 ensureColumn('rooms', 'min_level', 'min_level INTEGER DEFAULT 0');
 db.exec(`

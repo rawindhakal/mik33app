@@ -712,8 +712,11 @@ async function openGiftModal(view) {
   catch (e) { return toast(e.message, 'err'); }
 
   const others = view.participants.filter((p) => p.id !== State.me.id);
-  let selectedGift = cat.gifts[0]?.code || 'rose';
-  let gCat = 'All';
+  // In a country room that country's gifts open first; elsewhere they live under the Countries tab.
+  const roomCc = /^country-([a-z]{2})$/.exec(view.room.slug || '')?.[1]?.toUpperCase() || '';
+  let gCat = roomCc ? 'Local' : 'All';
+  const inCat = (g) => (gCat === 'Local' ? g.country === roomCc : gCat === 'Countries' ? !!g.country : !g.country && (gCat === 'All' || g.category === gCat));
+  let selectedGift = cat.gifts.find(inCat)?.code || cat.gifts[0]?.code || 'rose';
 
   const root = $('#modal-root');
   const bg = el(`<div class="modal-bg"><div class="modal" style="max-width:480px">
@@ -725,7 +728,7 @@ async function openGiftModal(view) {
       </select>
     </div>
     <div class="pill-row" id="gm-cats" style="margin-bottom:8px">
-      ${['All', 'Popular', 'Special', 'Event', 'Premium'].map((c) => `<button class="btn-ghost btn-sm ${c === 'All' ? 'active' : ''}" data-gc="${c}">${c}</button>`).join('')}
+      ${[...(roomCc ? ['Local'] : []), 'All', 'Popular', 'Special', 'Event', 'Premium', 'Countries'].map((c) => `<button class="btn-ghost btn-sm ${c === gCat ? 'active' : ''}" data-gc="${c}">${c === 'Local' ? `${esc(view.room.icon || '')} ${esc(String(view.room.name || '').replace(' Official', ''))}` : c === 'Countries' ? '🌏 Countries' : c}</button>`).join('')}
     </div>
     <div class="gm-grid" id="gm-grid"></div>
     <div class="field" style="margin-top:8px"><label>Message (optional)</label><input id="gm-msg" maxlength="120" placeholder="Add a personal note…"/></div>
@@ -740,11 +743,11 @@ async function openGiftModal(view) {
   bg.onclick = (e) => { if (e.target === bg) close(); };
 
   const paintGrid = () => {
-    const list = cat.gifts.filter((g) => gCat === 'All' || g.category === gCat);
+    const list = cat.gifts.filter(inCat);
     const grid = $('#gm-grid', bg);
     grid.innerHTML = list.map((g) => `
       <button class="gm-item gift-tile ${giftTierClass(g.price)} ${g.code === selectedGift ? 'active' : ''}" style="--ga:${esc(g.color || '#dc2626')}" data-gcode="${g.code}">
-        <span style="display:inline-flex;align-items:center;justify-content:center;height:32px">${giftIconHtml(g.icon, 30)}</span>
+        <span style="display:inline-flex;align-items:center;justify-content:center;height:${g.country ? 56 : 32}px">${giftIconHtml(g.icon, g.country ? 54 : 30)}</span>
         <b>${esc(g.name)}</b>
         <small class="gift-cost">💳 ${g.price.toLocaleString('en-US')}</small>
       </button>`).join('');

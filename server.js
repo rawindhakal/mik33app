@@ -118,6 +118,8 @@ app.get(['/admin', '/admin/*'], (_req, res) => {
 });
 
 // --- Static PWA with tuned caching ------------------------------------------
+// Built-in gift art ships with the code but uses the gift-image URL the apps already accept.
+app.use('/uploads/gifts', express.static(join(__dirname, 'public', 'img', 'gifts'), { maxAge: '7d' }));
 app.use(
   express.static(join(__dirname, 'public'), {
     etag: true,
