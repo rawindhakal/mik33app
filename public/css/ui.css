@@ -1398,3 +1398,15 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 
 /* five store tabs on one row */
 #app .st2-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+
+/* Daily Rewards in night mode: the light cards above would hide their light text */
+:root[data-theme="dark"] .rw2-spin { background: linear-gradient(135deg, #3b2a1a, #2a2019); border-color: rgba(251, 146, 60, .55); }
+:root[data-theme="dark"] .rw2-spin.used, :root[data-theme="dark"] .rw2-card { background: var(--ui-card); border-color: var(--ui-line); }
+:root[data-theme="dark"] .rw2-card.ready { background: linear-gradient(135deg, #2f2620, #3b2a1a); border-color: #fb923c; }
+:root[data-theme="dark"] .rw2-mid small, :root[data-theme="dark"] .rw2-node { color: var(--ui-soft); }
+:root[data-theme="dark"] .rw2-ghost { background: var(--ui-fill); border-color: var(--ui-line); color: var(--ui-ink); }
+:root[data-theme="dark"] .rw2-node, :root[data-theme="dark"] .rw2-ic, :root[data-theme="dark"] .rw2-bar { background: var(--ui-fill); }
+:root[data-theme="dark"] .rw2-node span { background: var(--ui-line); }
+:root[data-theme="dark"] .rw2-node b { color: var(--ui-ink); }
+:root[data-theme="dark"] .rw2-node.done { background: rgba(34, 197, 94, .16); } :root[data-theme="dark"] .rw2-node.done span { background: #22c55e; }
+:root[data-theme="dark"] .rw2-node.today { background: rgba(251, 146, 60, .2); } :root[data-theme="dark"] .rw2-node.today span { background: linear-gradient(#fde047, #f59e0b); }

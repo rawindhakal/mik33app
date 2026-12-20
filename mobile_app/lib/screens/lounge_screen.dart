@@ -1,3 +1,4 @@
+import '../widgets/chat_strip.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -60,10 +61,10 @@ class _LoungeScreenState extends State<LoungeScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFF0A0F19),
         body: SafeArea(
-          child: Stack(children: [
+          child: withChatStrip(widget.app, Stack(children: [
             WebViewWidget(controller: _web),
             if (!_ready) Container(color: pal.bg, child: const Center(child: CircularProgressIndicator())),
-          ]),
+          ])),
         ),
       ),
     );

@@ -249,7 +249,7 @@ class _SpinPopupState extends State<_SpinPopup> {
                 const SizedBox(height: 3),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(9),
-                  child: LinearProgressIndicator(value: (_i(m['progress']) / math.max(1, _i(m['target']))).clamp(0.0, 1.0), minHeight: 7, backgroundColor: const Color(0xFFE8EEF5), color: const Color(0xFF22C55E)),
+                  child: LinearProgressIndicator(value: (_i(m['progress']) / math.max(1, _i(m['target']))).clamp(0.0, 1.0), minHeight: 7, backgroundColor: MigPalette.of(context).border, color: const Color(0xFF22C55E)),
                 ),
               ]),
             ),
@@ -355,7 +355,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ready ? const Color(0xFFFFF7ED) : pal.card,
+        color: ready ? Color.alphaBlend(const Color(0xFFFB923C).withValues(alpha: 0.13), pal.card) : pal.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: ready ? const Color(0xFFFB923C) : pal.border, width: 1.5),
         boxShadow: ready ? const [BoxShadow(color: Color(0x33FB923C), blurRadius: 14, offset: Offset(0, 5))] : null,
@@ -367,18 +367,18 @@ class _RewardsScreenState extends State<RewardsScreen> {
             width: 44,
             height: 44,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0xFFEEF6FF), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: pal.raised, borderRadius: BorderRadius.circular(14)),
             child: Text((m['icon'] ?? '⭐').toString(), style: const TextStyle(fontSize: 24)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((m['title'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: ready ? const Color(0xFF1E293B) : pal.ink)),
+              Text((m['title'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
               Text('${m['desc'] ?? ''} · +${_i(m['xp'])} XP', style: TextStyle(color: pal.muted, fontSize: 11.5)),
               const SizedBox(height: 5),
               ClipRRect(
                 borderRadius: BorderRadius.circular(9),
-                child: LinearProgressIndicator(value: (prog / target).clamp(0.0, 1.0), minHeight: 7, backgroundColor: const Color(0xFFE8EEF5), color: const Color(0xFF22C55E)),
+                child: LinearProgressIndicator(value: (prog / target).clamp(0.0, 1.0), minHeight: 7, backgroundColor: MigPalette.of(context).border, color: const Color(0xFF22C55E)),
               ),
               const SizedBox(height: 2),
               Text('$prog / $target', style: TextStyle(color: pal.muted, fontSize: 10.5)),
@@ -465,7 +465,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
-                    color: spinClaimed ? pal.card : const Color(0xFFFFF7ED),
+                    color: spinClaimed ? pal.card : Color.alphaBlend(const Color(0xFFFB923C).withValues(alpha: 0.13), pal.card),
                     border: Border.all(color: spinClaimed ? pal.border : const Color(0xFFFDBA74), width: 1.5),
                   ),
                   child: Row(children: [
@@ -473,7 +473,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Lucky Spin', style: TextStyle(fontWeight: FontWeight.w900, color: spinClaimed ? pal.ink : const Color(0xFF1E293B))),
+                        Text('Lucky Spin', style: TextStyle(fontWeight: FontWeight.w900, color: pal.ink)),
                         Text(spinClaimed ? 'You won ${_commas(_i(spin['lastWin']))} coins today — come back tomorrow' : 'Spin free once a day: 25,000 – 500,000 coins',
                             style: TextStyle(color: pal.muted, fontSize: 12)),
                       ]),
@@ -502,7 +502,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 2.5),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: done ? const Color(0xFFECFDF5) : (today ? const Color(0xFFFFF7ED) : pal.raised),
+                            color: done ? Color.alphaBlend(const Color(0xFF22C55E).withValues(alpha: 0.14), pal.card) : (today ? Color.alphaBlend(const Color(0xFFFB923C).withValues(alpha: 0.18), pal.card) : pal.raised),
                             borderRadius: BorderRadius.circular(14),
                             border: today ? Border.all(color: const Color(0xFFFB923C), width: 2) : null,
                           ),
@@ -515,7 +515,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                               child: Text(done ? '✓' : (d == 7 ? '🏆' : '🪙'), style: TextStyle(fontSize: 14, color: done ? Colors.white : null, fontWeight: FontWeight.w900)),
                             ),
                             const SizedBox(height: 3),
-                            Text(_fmtK(ladder[i]), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: today || done ? const Color(0xFF334155) : pal.ink)),
+                            Text(_fmtK(ladder[i]), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: pal.ink)),
                             Text('D$d', style: TextStyle(fontSize: 9.5, color: pal.muted)),
                           ]),
                         );
