@@ -213,11 +213,11 @@ async function appearance(view) {
     <div class="rm-bgs">${Object.entries(BACKGROUNDS).map(([k, [n, c]]) => `<button class="rm-bg-sw ${prefs.bg === k ? 'on' : ''}" data-bg="${k}"><i style="background:${c}"></i><small>${n}</small></button>`).join('')}</div>
     ${view.room.isDm ? '' : `    <div class="rm-lab">ROOM OPTIONS</div>
     <b class="rm-opt">Game display</b>
-    <div class="rm-seg"><button class="\${prefs.game === 'full' ? 'on' : ''}" data-gd="full">Full panel</button><button class="\${prefs.game === 'text' ? 'on' : ''}" data-gd="text">Text only</button></div>
+    <div class="rm-seg"><button class="${prefs.game === 'full' ? 'on' : ''}" data-gd="full">Full panel</button><button class="${prefs.game === 'text' ? 'on' : ''}" data-gd="text">Text only</button></div>
     <p class="rm-note">Keep the interactive game interface above the message box.</p>
-    <div class="rm-tog"><span><b class="rm-opt">Hide game messages</b><small class="rm-note">Game-bot lines leave the chat — the game panel still shows everything. Applies to every game.</small></span><button class="rm-sw \${prefs.hideGame ? 'on' : ''}" data-hg><i></i></button></div>
+    <div class="rm-tog"><span><b class="rm-opt">Hide game messages</b><small class="rm-note">Game-bot lines leave the chat — the game panel still shows everything. Applies to every game.</small></span><button class="rm-sw ${prefs.hideGame ? 'on' : ''}" data-hg><i></i></button></div>
     <b class="rm-opt">Game feedback</b><p class="rm-note">Your-turn ding, card snap, win fanfare and vibration.</p>
-    <div class="rm-seg three">\${[['sound', 'Sound'], ['vibrate', 'Vibrate'], ['off', 'Off']].map(([k, t]) => \`<button class="\${prefs.feedback === k ? 'on' : ''}" data-fb="\${k}">\${t}</button>\`).join('')}</div>`}`;
+    <div class="rm-seg three">${[['sound', 'Sound'], ['vibrate', 'Vibrate'], ['off', 'Off']].map(([k, t]) => `<button class="${prefs.feedback === k ? 'on' : ''}" data-fb="${k}">${t}</button>`).join('')}</div>`}`;
   sheet(`<div class="rm-pad" data-ap>${draw()}</div>`, (bg) => {
     const host = $('[data-ap]', bg);
     const bind = () => {
