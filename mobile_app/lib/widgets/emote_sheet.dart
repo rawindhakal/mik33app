@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import 'dart:async';
 
+import '../core/api_service.dart';
 import '../core/emoji_store.dart';
+import '../core/emote_packs.dart';
 import '../core/theme.dart';
 import 'emojis.dart';
 import 'stickers.dart';
 
 /// Emoticon and emoji tabs. Picking does not close the sheet.
 class EmoteSheet extends StatelessWidget {
+  final ApiService api;
   final List<String> emotes;
   final ValueChanged<String> onPick;
   final Future<dynamic> catalog;
@@ -17,6 +20,7 @@ class EmoteSheet extends StatelessWidget {
   final VoidCallback onBackspace;
   const EmoteSheet({
     super.key,
+    required this.api,
     required this.emotes,
     required this.onPick,
     required this.catalog,
@@ -63,8 +67,10 @@ class EmoteSheet extends StatelessWidget {
           for (final p in packs)
             (p.$2, ClassicPicker(onPick: onPick, packId: p.$1)),
           ('mig33', EmojiPicker(onPick: onPick)),
+          for (final p in emotePacks)
+            if (p.picks.isNotEmpty) (p.label, _PackPicker(pack: p, catalog: catalog, onPick: onPick)),
           ('Shortcuts', grid(text)),
-          ('Stickers', StickerPicker(catalog: catalog, onSend: onSticker)),
+          ('Stickers', StickerPicker(api: api, catalog: catalog, onSend: onSticker)),
         ];
         // Swipes inside the panel must not slide the chat to another room.
         // Scroll notifications stop here too, so an overscroll never opens the side menu behind.
@@ -112,6 +118,56 @@ class EmoteSheet extends StatelessWidget {
             ),
           ),
         ));
+      },
+    );
+  }
+}
+
+/// One emoticon pack. Store packs stay locked until they are bought.
+class _PackPicker extends StatelessWidget {
+  final EmotePack pack;
+  final Future<dynamic> catalog;
+  final ValueChanged<String> onPick;
+  const _PackPicker({required this.pack, required this.catalog, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    Widget grid() => SingleChildScrollView(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final e in pack.picks)
+            Tooltip(
+              message: '${e.label} ${e.code}',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onPick(e.code),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: e.pill.isEmpty ? Text(e.glyph, style: const TextStyle(fontSize: 28)) : EmotePill(e),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (pack.store.isEmpty) return grid();
+    return FutureBuilder<dynamic>(
+      future: catalog,
+      builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text('Could not load this pack', style: TextStyle(color: pal.muted)));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final owned = ((snap.data as Map)['owned'] as Map?)?['emotePacks'] as List? ?? const [];
+        if (owned.contains(pack.store)) return grid();
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('🔒 Unlock the ${pack.label} pack in Store → Emotes', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontWeight: FontWeight.w700)),
+          ),
+        );
       },
     );
   }

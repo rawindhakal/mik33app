@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/emoji_store.dart';
 import '../core/emoji_index.dart';
+import '../core/emote_packs.dart';
 import '../core/theme.dart';
 
 /// mig33's own small emojis. A message holds `:pack_mood:` and it is drawn inline with the text.
@@ -10,11 +11,12 @@ final emojiToken = RegExp(
 );
 
 final _classicTok = RegExp(r':([a-z]{2}_[a-z]+):');
-final _anyToken = RegExp('${emojiToken.pattern}|${_classicTok.pattern}');
+final _anyToken = RegExp('${emojiToken.pattern}|${_classicTok.pattern}|(\\([A-Za-z0-9_]+\\))');
+Emote? _emoteOf(Match m) => m[4] == null ? null : emoteByCode[m[4]!.toLowerCase()];
 String emojiAsset(String id) => EmojiStore.I.isBundled(id)
     ? 'assets/emojis/c/$id.png'
     : 'assets/emojis/$id.png';
-bool _isMatch(Match m) => m[1] != null || EmojiStore.I.ids.contains(m[3]);
+bool _isMatch(Match m) => m[1] != null || _emoteOf(m) != null || EmojiStore.I.ids.contains(m[3]);
 
 /// One emoji picture: from the app if it shipped with it, otherwise downloaded once from the server.
 class EmojiImg extends StatelessWidget {
@@ -47,7 +49,24 @@ class EmojiImg extends StatelessWidget {
 
 /// For one-line previews: replies, banners and notifications.
 String emojiText(String text) =>
-    text.replaceAllMapped(_anyToken, (m) => _isMatch(m) ? '🙂' : m[0]!);
+    text.replaceAllMapped(_anyToken, (m) {
+      final e = _emoteOf(m);
+      if (e != null) return e.pill.isEmpty ? e.glyph : e.pill;
+      return _isMatch(m) ? '🙂' : m[0]!;
+    });
+
+/// A text badge such as GM or BRB.
+class EmotePill extends StatelessWidget {
+  final Emote emote;
+  const EmotePill(this.emote, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(color: Color(emote.color), borderRadius: BorderRadius.circular(99)),
+    child: Text(emote.pill, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, height: 1.2)),
+  );
+}
 
 /// Swaps the tokens inside already styled text for their pictures.
 List<InlineSpan> withEmojis(List<InlineSpan> spans, {double size = 22}) => [
@@ -77,13 +96,17 @@ List<InlineSpan> _split(InlineSpan span, double size) {
     if (m.start > last) {
       parts.add(TextSpan(text: text.substring(last, m.start)));
     }
-    final id = m[3] ?? '${m[1]}_${m[2]}';
-    parts.add(
-      WidgetSpan(
-        alignment: PlaceholderAlignment.middle,
-        child: EmojiImg(id, size: size),
-      ),
-    );
+    final emote = _emoteOf(m);
+    if (emote != null && emote.pill.isEmpty) {
+      parts.add(TextSpan(text: emote.glyph));
+    } else {
+      parts.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: emote != null ? EmotePill(emote) : EmojiImg(m[3] ?? '${m[1]}_${m[2]}', size: size),
+        ),
+      );
+    }
     last = m.end;
   }
   if (last < text.length) parts.add(TextSpan(text: text.substring(last)));

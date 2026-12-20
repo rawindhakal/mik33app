@@ -297,6 +297,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       height: h,
       decoration: BoxDecoration(color: pal.card, border: Border(top: BorderSide(color: pal.border))),
       child: EmoteSheet(
+        api: widget.app.api,
         emotes: _quickEmotes,
         catalog: _emoteCatalog!,
         onClose: () {

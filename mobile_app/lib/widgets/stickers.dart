@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'emojis.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../core/api_service.dart';
 import '../core/theme.dart';
 
@@ -63,16 +68,18 @@ class StickerImage extends StatelessWidget {
 
 /// Pack strip and stickers for the emoticon sheet. Locked packs can be looked at, not sent.
 class StickerPicker extends StatefulWidget {
+  final ApiService api;
   /// The `/store/catalog` response.
   final Future<dynamic> catalog;
   final ValueChanged<String> onSend;
-  const StickerPicker({super.key, required this.catalog, required this.onSend});
+  const StickerPicker({super.key, required this.api, required this.catalog, required this.onSend});
 
   @override
   State<StickerPicker> createState() => _StickerPickerState();
 }
 
 class _StickerPickerState extends State<StickerPicker> {
+  static const _mine = '__mine';
   String? _selected;
 
   @override
@@ -88,6 +95,7 @@ class _StickerPickerState extends State<StickerPicker> {
         final packs = ((data['stickerPacks'] as List?) ?? const []).cast<Map>().toList()
           ..sort((a, b) => (owned.contains(b['code']) ? 1 : 0) - (owned.contains(a['code']) ? 1 : 0));
         if (packs.isEmpty) return const SizedBox.shrink();
+        final mine = _selected == _mine;
         final pack = packs.firstWhere((p) => p['code'] == _selected, orElse: () => packs.first);
         final locked = !owned.contains(pack['code']);
         final items = (pack['items'] as List).cast<Map>();
@@ -99,6 +107,19 @@ class _StickerPickerState extends State<StickerPicker> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
+                  GestureDetector(
+                    onTap: () => setState(() => _selected = _mine),
+                    child: Container(
+                      width: 50,
+                      margin: const EdgeInsets.all(2),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: mine ? Theme.of(context).colorScheme.primary : pal.border, width: 2),
+                      ),
+                      child: const Text('⭐', style: TextStyle(fontSize: 24)),
+                    ),
+                  ),
                   for (final p in packs)
                     GestureDetector(
                       onTap: () => setState(() => _selected = p['code'] as String),
@@ -106,7 +127,7 @@ class _StickerPickerState extends State<StickerPicker> {
                         margin: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: p['code'] == pack['code'] ? Theme.of(context).colorScheme.primary : pal.border, width: 2),
+                          border: Border.all(color: !mine && p['code'] == pack['code'] ? Theme.of(context).colorScheme.primary : pal.border, width: 2),
                         ),
                         child: Stack(
                           children: [
@@ -121,10 +142,11 @@ class _StickerPickerState extends State<StickerPicker> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(locked ? '${pack['name']} · ${stickerPrice(pack['price'])} cr in Store → Packs & Props' : '${pack['name']}',
+              child: Text(mine ? 'My stickers · tap to send, long-press to delete' : locked ? '${pack['name']} · ${stickerPrice(pack['price'])} cr in Store → Packs & Props' : '${pack['name']}',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: pal.ink)),
             ),
-            Expanded(
+            if (mine) Expanded(child: _MyStickers(api: widget.api, onSend: widget.onSend))
+            else Expanded(
               child: Opacity(
                 opacity: locked ? 0.55 : 1,
                 child: GridView.count(
@@ -145,4 +167,125 @@ class _StickerPickerState extends State<StickerPicker> {
       },
     );
   }
+}
+
+/// Stickers the user made from their own photos.
+class _MyStickers extends StatefulWidget {
+  final ApiService api;
+  final ValueChanged<String> onSend;
+  const _MyStickers({required this.api, required this.onSend});
+
+  @override
+  State<_MyStickers> createState() => _MyStickersState();
+}
+
+class _MyStickersState extends State<_MyStickers> {
+  late Future<Map<String, dynamic>> _list = widget.api.get('/extras/stickers/mine');
+  void _reload() => setState(() {
+    _list = widget.api.get('/extras/stickers/mine');
+  });
+
+  Future<void> _delete(String id) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this sticker?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    try {
+      await widget.api.delete('/extras/stickers/$id');
+    } catch (_) {}
+    if (mounted) _reload();
+  }
+
+  Future<void> _make() async {
+    final shot = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1024, maxHeight: 1024);
+    if (shot == null || !mounted) return;
+    final bytes = await shot.readAsBytes();
+    if (!mounted) return;
+    final caption = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('🎭 Make a sticker'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(borderRadius: BorderRadius.circular(28), child: Image.memory(bytes, width: 160, height: 160, fit: BoxFit.cover)),
+              TextField(controller: caption, maxLength: 16, decoration: const InputDecoration(labelText: 'Caption (optional)')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save sticker')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final png = await _render(bytes, caption.text.trim());
+      await widget.api.post('/extras/stickers', {'image': 'data:image/png;base64,${base64Encode(png)}'});
+      if (mounted) _reload();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  /// The same 256px sticker the web makes: square crop, rounded corners, white edge, caption.
+  Future<Uint8List> _render(Uint8List bytes, String caption) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    final img = (await codec.getNextFrame()).image;
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec);
+    final box = RRect.fromRectAndRadius(const Rect.fromLTWH(8, 8, 240, 240), const Radius.circular(36));
+    final side = img.width < img.height ? img.width.toDouble() : img.height.toDouble();
+    canvas.save();
+    canvas.clipRRect(box);
+    canvas.drawImageRect(img, Rect.fromLTWH((img.width - side) / 2, (img.height - side) / 2, side, side), box.outerRect, Paint()..filterQuality = FilterQuality.high);
+    canvas.restore();
+    canvas.drawRRect(box, Paint()..style = PaintingStyle.stroke..strokeWidth = 8..color = Colors.white);
+    if (caption.isNotEmpty) {
+      for (final paint in [Paint()..style = PaintingStyle.stroke..strokeWidth = 8..strokeJoin = StrokeJoin.round..color = Colors.black, Paint()..color = Colors.white]) {
+        final text = TextPainter(
+          text: TextSpan(text: caption, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, foreground: paint)),
+          textDirection: TextDirection.ltr,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(minWidth: 232, maxWidth: 232);
+        text.paint(canvas, Offset(12, 232 - text.height));
+      }
+    }
+    final out = await rec.endRecording().toImage(256, 256);
+    return (await out.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+    future: _list,
+    builder: (context, snap) {
+      if (!snap.hasData) return Center(child: snap.hasError ? const Text('Could not load your stickers') : const CircularProgressIndicator());
+      final list = ((snap.data!['stickers'] as List?) ?? const []).cast<Map>();
+      return GridView.count(
+        crossAxisCount: 4,
+        padding: const EdgeInsets.all(8),
+        children: [
+          InkWell(onTap: _make, child: const Center(child: Icon(Icons.add_circle_outline, size: 36))),
+          for (final s in list)
+            InkWell(
+              onTap: () => widget.onSend('[cs:${s['id']}]'),
+              onLongPress: () => _delete('${s['id']}'),
+              child: Padding(padding: const EdgeInsets.all(4), child: CustomStickerImage('${s['id']}', size: 72)),
+            ),
+        ],
+      );
+    },
+  );
 }
