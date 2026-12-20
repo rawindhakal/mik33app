@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.52",
-  "buildNumber": 52,
+  "version": "1.0.0-beta.53",
+  "buildNumber": 53,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-19T04:28:54.282Z",
-  "notes": "Challenge any player from their profile on Android (Tic-Tac-Toe, Connect 4, Dice, Rock Paper Scissors, Ludo, Bagh-Chal, with stakes); redesigned Home post box on Android and web; web side menu now matches the Android menu",
-  "apkFilename": "mig33-v1.0.0-beta.52.apk",
+  "releasedAt": "2026-12-20T07:49:28.732Z",
+  "notes": "10 Country Official Rooms (80 capacity) with local-language gifts and flag badges, new Countries tab; Candy Rush new cluster-pay engine, win popup, scatter flash and one-screen layout",
+  "apkFilename": "mig33-v1.0.0-beta.53.apk",
   "apkSize": 73145936,
-  "apkSha256": "2f967decbde90ba2d15873c95b4429e34152eca55653efe3cdffc2b12b7452c6"
+  "apkSha256": "bacd750f2e28edb6671fe3b4aa9e6660f5020b4144ff5e0837074300b178fe5b"
 }

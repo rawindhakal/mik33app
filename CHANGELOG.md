@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.53 (build 53) — 2026-12-20
+
+10 Country Official Rooms (80 capacity) with local-language gifts and flag badges, new Countries tab; Candy Rush new cluster-pay engine, win popup, scatter flash and one-screen layout
+
 ## v1.0.0-beta.52 (build 52) — 2026-12-19
 
 Challenge any player from their profile on Android (Tic-Tac-Toe, Connect 4, Dice, Rock Paper Scissors, Ludo, Bagh-Chal, with stakes); redesigned Home post box on Android and web; web side menu now matches the Android menu
