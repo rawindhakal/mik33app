@@ -21,10 +21,20 @@ function paint() {
   const others = groups.filter((g) => !g.mine);
   const ring = (g) => `<button class="nx-story ${g.unseen ? 'unseen' : ''}" data-story="${g.userId}">
       <span class="nx-story-ring">${avatarHtml(g.avatar, g.username, 'sm')}</span><span class="nx-story-name">${g.mine ? 'Your story' : esc(g.username)}</span></button>`;
+  // Two big cards lead the feed; friends' stories sit in their own row underneath.
+  host.classList.add('nx-hero');
   host.innerHTML = `
-    <button class="nx-story add" data-add><span class="nx-story-ring"><b>${icon('camera', 24)}</b></span><span class="nx-story-name">Add story</span></button>
-    <button class="nx-story add nx-beam" data-radar><span class="nx-story-ring"><b>${icon('radar', 24)}</b></span><span class="nx-story-name">BuzzBeam</span></button>
-    ${mine ? ring(mine) : ''}${others.map(ring).join('')}`;
+    <div class="nx-duo">
+      <button type="button" class="nx-card story" data-add>
+        <span class="nx-card-art"><span class="nx-card-me">${avatarHtml(State.me?.avatar, State.me?.username, 'sm')}</span><i>+</i></span>
+        <span class="nx-card-tx"><b>Add story</b><small>Share your moment</small></span>
+      </button>
+      <button type="button" class="nx-card beam" data-radar>
+        <span class="nx-card-art"><span class="nx-scope"><u></u><u></u><u></u><s></s><em>${icon('radar', 22)}</em></span></span>
+        <span class="nx-card-tx"><b>BuzzBeam</b><small>Who is near you?</small></span>
+      </button>
+    </div>
+    ${mine || others.length ? `<div class="nx-rail">${mine ? ring(mine) : ''}${others.map(ring).join('')}</div>` : ''}`;
   host.querySelector('[data-add]').onclick = compose;
   host.querySelector('[data-radar]').onclick = openBeam;
   host.querySelectorAll('[data-story]').forEach((b) => (b.onclick = () => view(groups.findIndex((g) => g.userId === Number(b.dataset.story)))));
