@@ -18,7 +18,7 @@ const QUICK_FIXES = [
 
 const TOPICS = [
   { ic: '🔐', bg: '#dbeafe', title: 'Account & login', tip: 'Manage password, MPIN, security questions & 2FA in Settings.' },
-  { ic: '🪙', bg: '#fef3c7', title: 'Coins & purchases', tip: 'Claim up to 1M free coins daily in Store → Daily Rewards!' },
+  { ic: '🪙', bg: '#fef3c7', title: 'Coins & purchases', tip: 'Claim free coins every day in Store → Daily Rewards!' },
   { ic: '🎁', bg: '#fce7f3', title: 'Gifts', tip: 'Tap 🎁 inside any chatroom or type /gift @username rose.' },
   { ic: '💬', bg: '#e0f2fe', title: 'Chatrooms & messages', tip: 'Long-press any message to React, Reply, Copy, Tag or Delete.' },
 ];

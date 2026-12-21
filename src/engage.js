@@ -111,9 +111,9 @@ const notBot = (id) => Number(id) > 0;
 // ─────────────────────────── Season Pass ───────────────────────────
 export const PASS_TIERS = 30;
 export const PASS_XP_PER_TIER = 120;
-export const PASS_PREMIUM_PRICE = 25_000;
+export const PASS_PREMIUM_PRICE = 2_500;
 export function passReward(tier, track) {
-  const base = tier * 600;
+  const base = tier * 60;
   if (track === 'f') return { credits: base, label: `${base.toLocaleString()} credits` };
   if (tier % 10 === 0) return { credits: base * 8, label: `${(base * 8).toLocaleString()} credits 🏆`, big: true };
   if (tier % 5 === 0) return { credits: base * 4, label: `${(base * 4).toLocaleString()} credits ⭐`, big: true };
@@ -270,7 +270,7 @@ export function runDrawIfDue() {
 }
 
 // ─────────────────────────── Referrals ───────────────────────────
-export const REFERRAL_BONUS = 15_000;
+export const REFERRAL_BONUS = 1_500;
 function makeCode() { return crypto.randomBytes(4).toString('hex').toUpperCase(); }
 export function referralCodeFor(userId) {
   const u = db.prepare('SELECT referral_code FROM users WHERE id = ?').get(userId);
@@ -387,7 +387,7 @@ export function askQuestion(fromId, toId, text, anonymous) {
 }
 
 // ─────────────────────────── Clans ───────────────────────────
-export const CLAN_PRICE = 20_000;
+export const CLAN_PRICE = 2_000;
 export const CLAN_MAX = 50;
 export function clanOf(userId) {
   return db.prepare('SELECT clan_id FROM clan_members WHERE user_id = ?').get(userId)?.clan_id || null;
@@ -446,7 +446,7 @@ export function leaveClan(userId) {
 }
 
 // ─────────────────────────── Birthday sweep ───────────────────────────
-export const BIRTHDAY_GIFT = 5_000;
+export const BIRTHDAY_GIFT = 500;
 export function birthdaySweep() {
   const md = new Date().toISOString().slice(5, 10);
   const year = String(new Date().getUTCFullYear());
@@ -471,7 +471,7 @@ export const challengeTheme = (dayStr = today()) => {
   const n = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000);
   return THEMES[n % THEMES.length];
 };
-const CHALLENGE_PRIZE = 5_000;
+const CHALLENGE_PRIZE = 500;
 export function challengeState(viewerId) {
   const tag = challengeTheme();
   const items = listBuzz({ filter: 'all', limit: 60, viewer: { id: viewerId }, tag })
@@ -558,14 +558,14 @@ export function reportConfession(userId, id) {
 // ─────────────────────────── Collectibles & marketplace ───────────────────────────
 // Limited-edition items with serial numbers (#12/100). Mint them from the shop, trade them with other players.
 export const SERIES = [
-  { code: 'neon_cat', name: 'Neon Cat', icon: '🐱', rarity: 'Common', supply: 500, price: 1500 },
-  { code: 'momo_king', name: 'Momo King', icon: '🥟', rarity: 'Common', supply: 500, price: 1500 },
-  { code: 'himal_peak', name: 'Himal Peak', icon: '🏔️', rarity: 'Rare', supply: 200, price: 6000 },
-  { code: 'dragon_egg', name: 'Dragon Egg', icon: '🥚', rarity: 'Rare', supply: 200, price: 6000 },
-  { code: 'gold_crown', name: 'Gold Crown', icon: '👑', rarity: 'Epic', supply: 75, price: 25000 },
-  { code: 'galaxy_orb', name: 'Galaxy Orb', icon: '🔮', rarity: 'Epic', supply: 75, price: 25000 },
-  { code: 'phoenix', name: 'Phoenix', icon: '🔥', rarity: 'Legendary', supply: 20, price: 120000 },
-  { code: 'diamond_mig', name: 'Diamond mig', icon: '💎', rarity: 'Legendary', supply: 10, price: 250000 },
+  { code: 'neon_cat', name: 'Neon Cat', icon: '🐱', rarity: 'Common', supply: 500, price: 150 },
+  { code: 'momo_king', name: 'Momo King', icon: '🥟', rarity: 'Common', supply: 500, price: 150 },
+  { code: 'himal_peak', name: 'Himal Peak', icon: '🏔️', rarity: 'Rare', supply: 200, price: 600 },
+  { code: 'dragon_egg', name: 'Dragon Egg', icon: '🥚', rarity: 'Rare', supply: 200, price: 600 },
+  { code: 'gold_crown', name: 'Gold Crown', icon: '👑', rarity: 'Epic', supply: 75, price: 2500 },
+  { code: 'galaxy_orb', name: 'Galaxy Orb', icon: '🔮', rarity: 'Epic', supply: 75, price: 2500 },
+  { code: 'phoenix', name: 'Phoenix', icon: '🔥', rarity: 'Legendary', supply: 20, price: 12000 },
+  { code: 'diamond_mig', name: 'Diamond mig', icon: '💎', rarity: 'Legendary', supply: 10, price: 25000 },
 ];
 const SERIES_BY = Object.fromEntries(SERIES.map((x) => [x.code, x]));
 export const MARKET_FEE = 0.05;

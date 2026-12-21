@@ -118,7 +118,7 @@ export function mountAuth({ onSession, showError }) {
   function renderStep1(dir) {
     const r = S.reg;
     swap(`<form class="au-form" id="au-r1" novalidate>${stepper()}
-      <div class="auth-bonus-pill">Sign up now &amp; get <b>1,000,000 FREE coins</b> + daily rewards!</div>
+      <div class="auth-bonus-pill">Sign up now &amp; get <b>10,000 FREE coins</b> + daily rewards!</div>
       ${field({ name: 'username', icon: '@', ph: 'Username (lowercase, min 6)', ac: 'username', value: r.username, extra: 'maxlength="20" autocapitalize="none" spellcheck="false" required' })}
       <div class="au-hint" id="au-uhint"></div>
       ${field({ name: 'email', type: 'email', icon: '✉️', ph: 'Email address', ac: 'email', value: r.email, extra: 'maxlength="254" required' })}
@@ -245,9 +245,9 @@ export function mountAuth({ onSession, showError }) {
   }
   async function welcome(res, keep) {
     clearTimer(); setErr('');
-    swap(`<div class="au-form au-done"><svg viewBox="0 0 52 52" class="au-check"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><h3>Welcome to mig33!</h3><p class="au-sub">Your account is ready. 🎁 1,000,000 free coins added.</p></div>`, 1);
+    swap(`<div class="au-form au-done"><svg viewBox="0 0 52 52" class="au-check"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><h3>Welcome to mig33!</h3><p class="au-sub">Your account is ready. 🎁 10,000 free coins added.</p></div>`, 1);
     $('.tabs').classList.add('hidden');
-    try { celebrate('jackpot', 'Welcome aboard! 🎉', 'Your 1,000,000 bonus coins are waiting'); } catch {}
+    try { celebrate('jackpot', 'Welcome aboard! 🎉', 'Your 10,000 bonus coins are waiting'); } catch {}
     await new Promise((r) => setTimeout(r, 1500));
     onSession(res, keep);
   }

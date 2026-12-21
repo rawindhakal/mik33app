@@ -614,7 +614,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: const Color(0x6BF59E0B)),
           ),
-          child: const Text('Sign up & get 1,000,000 FREE coins + daily rewards!',
+          child: const Text('Sign up & get 10,000 FREE coins + daily rewards!',
               textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w800)),
         ),
         TextField(
@@ -817,7 +817,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
         const SizedBox(height: 14),
         const Text('Welcome to mig33!', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
-        const Text('Your account is ready. 🎁 1,000,000 free coins added.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF5A7182))),
+        const Text('Your account is ready. 🎁 10,000 free coins added.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF5A7182))),
         const SizedBox(height: 14),
       ]);
 

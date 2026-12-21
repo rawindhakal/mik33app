@@ -51,12 +51,12 @@ const DEFAULT_GIFTS = {
   bestadmin: { name: 'Best Admin', icon: '🛡️', price: 500, category: 'Premium' },
   bestmentor: { name: 'Best Mentor', icon: '🎓', price: 500, category: 'Premium' },
   // Price 10000
-  superbike: { name: 'Super Bike', icon: '🏍️', price: 10000, category: 'Premium' },
-  car: { name: 'Car', icon: '🚗', price: 10000, category: 'Premium' },
-  superking: { name: 'Super King', icon: '👑', price: 10000, category: 'Premium' },
+  superbike: { name: 'Super Bike', icon: '🏍️', price: 1000, category: 'Premium' },
+  car: { name: 'Car', icon: '🚗', price: 1000, category: 'Premium' },
+  superking: { name: 'Super King', icon: '👑', price: 1000, category: 'Premium' },
   // Price 100000
-  mig33: { name: 'Mig33', icon: '🌐', price: 100000, category: 'Premium' },
-  sagarmatha: { name: 'Sagarmatha', icon: '🏔️', price: 100000, category: 'Premium' },
+  mig33: { name: 'Mig33', icon: '🌐', price: 10000, category: 'Premium' },
+  sagarmatha: { name: 'Sagarmatha', icon: '🏔️', price: 10000, category: 'Premium' },
 };
 
 // Gift colour follows the price tier: 5 black, 20 green, 60 pink, everything above red.
@@ -115,6 +115,13 @@ const VALID_GIFT_CATS = new Set(['Popular', 'Special', 'Event', 'Premium', 'Coun
     for (const [code, g] of Object.entries(DEFAULT_GIFTS)) ins.run(code, g.name, g.icon, g.price, g.category || 'Popular');
     db.prepare("INSERT INTO settings (key, value) VALUES ('gift_catalog_v2', '1') ON CONFLICT(key) DO NOTHING").run();
   }
+})();
+
+// Economy rescale (one time): premium gifts of 10,000+ became 10x cheaper to match the smaller daily rewards.
+(() => {
+  if (db.prepare("SELECT 1 FROM settings WHERE key = 'economy_rescale_v1'").get()) return;
+  db.prepare('UPDATE gift_catalog SET price = MAX(1, price / 10) WHERE price >= 10000').run();
+  db.prepare("INSERT INTO settings (key, value) VALUES ('economy_rescale_v1', '1') ON CONFLICT(key) DO NOTHING").run();
 })();
 
 // Country gifts are added once per code, so admin edits (price, name, off switch) survive restarts.

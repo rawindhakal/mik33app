@@ -88,13 +88,13 @@ extrasRouter.get('/stickers/:id/img', (req, res) => {
 export const FX_PACK_USES = 1000;
 const FX_MAX_PACKS = 50;
 export const ENTRY_FX = [
-  { code: 'sparkle', name: 'Sparkle', icon: '✨', price: 110_000 },
-  { code: 'confetti', name: 'Confetti', icon: '🎉', price: 150_000 },
-  { code: 'fire', name: 'Flame Entrance', icon: '🔥', price: 200_000 },
-  { code: 'snow', name: 'Snowfall', icon: '❄️', price: 250_000 },
-  { code: 'royal', name: 'Royal Arrival', icon: '👑', price: 500_000 },
-  { code: 'galaxy', name: 'Galaxy Portal', icon: '🌌', price: 750_000 },
-  { code: 'dragon', name: 'Dragon Roar', icon: '🐉', price: 1_000_000 },
+  { code: 'sparkle', name: 'Sparkle', icon: '✨', price: 1_100 },
+  { code: 'confetti', name: 'Confetti', icon: '🎉', price: 1_500 },
+  { code: 'fire', name: 'Flame Entrance', icon: '🔥', price: 2_000 },
+  { code: 'snow', name: 'Snowfall', icon: '❄️', price: 2_500 },
+  { code: 'royal', name: 'Royal Arrival', icon: '👑', price: 5_000 },
+  { code: 'galaxy', name: 'Galaxy Portal', icon: '🌌', price: 7_500 },
+  { code: 'dragon', name: 'Dragon Roar', icon: '🐉', price: 10_000 },
 ];
 const addUses = db.prepare('INSERT INTO entry_fx_packs (user_id, code, uses) VALUES (?, ?, ?) ON CONFLICT(user_id, code) DO UPDATE SET uses = uses + excluded.uses');
 // Effects paid for before packs existed become one full pack each (runs once).
