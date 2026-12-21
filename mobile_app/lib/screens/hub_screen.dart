@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../widgets/buzz_social.dart';
 import '../widgets/buzz_post_card.dart';
 import '../widgets/stories.dart';
+import 'discover_screen.dart';
 
 /// Home Tab (1st primary pill tab) — Modern social feed + Post composer + Quick shortcuts + Live Buzz stream!
 class HubScreen extends StatefulWidget {
@@ -23,12 +24,27 @@ class HubScreen extends StatefulWidget {
 }
 
 class _HubScreenState extends State<HubScreen> {
-  String _filter = 'all';
+  String _filter = 'foryou';
+  bool _grid = false;
+  List<GridNote> _notes = [];
+  bool _gridLoading = false;
+
+  Future<void> _loadGrid() async {
+    setState(() => _gridLoading = true);
+    try {
+      final r = await widget.app.api.get('/buzz?filter=$_filter&layout=grid&limit=40');
+      if (!mounted) return;
+      setState(() => _notes = ((r['items'] as List?) ?? []).whereType<Map>().map((e) => GridNote.fromJson(Map<String, dynamic>.from(e))).toList());
+    } catch (_) {}
+    if (mounted) setState(() => _gridLoading = false);
+  }
+
+  Future<void> _reload() => _grid ? _loadGrid() : widget.app.refreshBuzz(filter: _filter);
 
   @override
   void initState() {
     super.initState();
-    widget.app.refreshBuzz();
+    widget.app.refreshBuzz(filter: _filter);
   }
 
   @override
@@ -44,12 +60,12 @@ class _HubScreenState extends State<HubScreen> {
     final acc = MigAccent.of(app.accentKey);
     if (u == null) return const SizedBox.shrink();
 
-    final items = const ['all', 'following', 'friends', 'photos'].contains(_filter)
+    final items = const ['all', 'foryou', 'nearby', 'following', 'friends', 'photos'].contains(_filter)
         ? app.buzzItems
         : app.buzzItems.where((b) => b.kind == _filter).toList();
 
     return RefreshIndicator(
-      onRefresh: () => app.refreshBuzz(filter: _filter),
+      onRefresh: _reload,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
         children: [
@@ -73,14 +89,14 @@ class _HubScreenState extends State<HubScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [('all', 'For you'), ('following', 'Following'), ('friends', 'Friends'), ('photos', 'Photos')].map((f) {
+              children: [('foryou', 'For you'), ('following', 'Following'), ('nearby', 'Nearby'), ('friends', 'Friends'), ('photos', 'Photos')].map((f) {
                 final active = _filter == f.$1;
                 return Padding(
                   padding: const EdgeInsets.only(right: 7),
                   child: GestureDetector(
                     onTap: () {
                       setState(() => _filter = f.$1);
-                      app.refreshBuzz(filter: f.$1);
+                      _reload();
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
@@ -97,9 +113,28 @@ class _HubScreenState extends State<HubScreen> {
               }).toList(),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          Row(children: [
+            TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiscoverScreen(app: app))), icon: const Icon(Icons.search_rounded, size: 18), label: const Text('Search')),
+            TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectionsScreen(app: app))), icon: const Icon(Icons.bookmark_border_rounded, size: 18), label: const Text('Saved')),
+            const Spacer(),
+            IconButton(
+              tooltip: _grid ? 'List view' : 'Grid view',
+              icon: Icon(_grid ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
+              onPressed: () {
+                setState(() => _grid = !_grid);
+                if (_grid) _loadGrid();
+              },
+            ),
+          ]),
 
-          if (items.isEmpty)
+          if (_grid)
+            (_gridLoading && _notes.isEmpty)
+                ? const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
+                : _notes.isEmpty
+                    ? Padding(padding: const EdgeInsets.all(26), child: Center(child: Text('Nothing here yet.', style: TextStyle(color: pal.muted))))
+                    : NotesGrid(app: app, notes: _notes)
+          else if (items.isEmpty)
             Container(
               padding: const EdgeInsets.all(26),
               decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),

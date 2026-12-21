@@ -4,22 +4,25 @@ import { writeLimiter } from '../security.js';
 import {
   listBuzz, createPost, toggleBuzzLike, reactToBuzz, listReactors, visibleBuzz, listComments, addComment,
   listUserPosts, deleteBuzzPost, getPost, editPost, togglePin, repost, undoRepost, tipPost, listTips,
-  toggleCommentLike, deleteComment, reportContent,
+  toggleCommentLike, deleteComment, reportContent, pinComment, toGridItem,
 } from '../buzz.js';
+import { savePost, unsavePost, recordView, recordShare } from '../discover.js';
 
 export const buzzRouter = Router();
 const fail = (res, r) => res.status(r.status || 400).json({ error: r.error });
 
 buzzRouter.get('/', authRequired, (req, res) => {
-  res.json({
-    items: listBuzz({
-      filter: String(req.query.filter || 'all'),
-      limit: Number(req.query.limit || 50),
-      viewer: req.user,
-      tag: String(req.query.tag || ''),
-      before: Number(req.query.before || 0),
-    }),
+  const items = listBuzz({
+    filter: String(req.query.filter || 'all'),
+    limit: Number(req.query.limit || 50),
+    viewer: req.user,
+    tag: String(req.query.tag || ''),
+    before: Number(req.query.before || 0),
+    offset: Number(req.query.offset || 0),
+    placeId: Number(req.query.placeId || 0),
   });
+  // layout=grid returns only what a card needs: cover, title, author and counts.
+  res.json({ items: req.query.layout === 'grid' ? items.map(toGridItem) : items });
 });
 
 buzzRouter.get('/user/:id', authRequired, (req, res) => {
@@ -40,6 +43,11 @@ buzzRouter.post('/comments/:cid/like', authRequired, writeLimiter, (req, res) =>
   if (!r) return res.status(404).json({ error: 'Comment not found' });
   res.json(r);
 });
+buzzRouter.post('/comments/:cid/pin', authRequired, writeLimiter, (req, res) => {
+  const r = pinComment(Number(req.params.cid), req.user);
+  if (r.error) return fail(res, r);
+  res.json(r);
+});
 buzzRouter.post('/comments/:cid/report', authRequired, writeLimiter, (req, res) => {
   const r = reportContent('comment', Number(req.params.cid), req.user, req.body || {});
   if (r.error) return fail(res, r);
@@ -54,6 +62,7 @@ buzzRouter.delete('/comments/:cid', authRequired, writeLimiter, (req, res) => {
 buzzRouter.get('/:id', authRequired, (req, res) => {
   const item = getPost(Number(req.params.id), req.user);
   if (!item) return res.status(404).json({ error: 'Post not found' });
+  if (req.query.view === '1') recordView(item.id, req.user.id);
   res.json({ item });
 });
 
@@ -98,7 +107,7 @@ buzzRouter.get('/:id/reactions', authRequired, (req, res) => {
 buzzRouter.get('/:id/comments', authRequired, (req, res) => {
   const row = visibleBuzz(Number(req.params.id), req.user);
   if (!row) return res.status(404).json({ error: 'Buzz item not found' });
-  res.json({ comments: listComments(row.id, req.user.id) });
+  res.json({ comments: listComments(row.id, req.user.id, req.query.sort === 'top' ? 'top' : 'new') });
 });
 
 buzzRouter.post('/:id/comments', authRequired, writeLimiter, (req, res) => {
@@ -138,4 +147,24 @@ buzzRouter.post('/:id/report', authRequired, writeLimiter, (req, res) => {
   const r = reportContent('post', Number(req.params.id), req.user, req.body || {});
   if (r.error) return fail(res, r);
   res.json(r);
+});
+
+// Save to a collection: one tap goes into the default "Saved" collection.
+buzzRouter.post('/:id/save', authRequired, writeLimiter, (req, res) => {
+  const row = visibleBuzz(Number(req.params.id), req.user);
+  if (!row) return res.status(404).json({ error: 'Post not found' });
+  const r = savePost(req.user.id, row.id, Number(req.body?.collectionId || 0));
+  if (r.error) return fail(res, r);
+  res.json(r);
+});
+buzzRouter.delete('/:id/save', authRequired, writeLimiter, (req, res) => {
+  const r = unsavePost(req.user.id, Number(req.params.id), Number(req.query.collectionId || 0));
+  if (r.error) return fail(res, r);
+  res.json(r);
+});
+buzzRouter.post('/:id/share', authRequired, writeLimiter, (req, res) => {
+  const row = visibleBuzz(Number(req.params.id), req.user);
+  if (!row) return res.status(404).json({ error: 'Post not found' });
+  recordShare(row.id, req.user.id);
+  res.json({ ok: true });
 });

@@ -10,7 +10,7 @@ export const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
 export function linkify(text) {
   return esc(text || '')
     .replace(/(^|[^\w&])@([A-Za-z0-9_]{2,24})/g, '$1<a class="bz-mention" data-mention="$2">@$2</a>')
-    .replace(/(^|[^\w&])#([\p{L}\p{N}_]{2,30})/gu, '$1<a class="bz-tag" data-tag="$2">#$2</a>');
+    .replace(/(^|[^\w&])#([\p{L}\p{M}\p{N}_]{2,30})/gu, '$1<a class="bz-tag" data-tag="$2">#$2</a>');
 }
 
 /** Wire up the @mention / #tag links under `host`. `onTag(tag)` shows that hashtag's feed. */

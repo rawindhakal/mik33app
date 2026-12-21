@@ -427,6 +427,14 @@ class MigBuzzItem {
   final int? repostOf;
   final MigBuzzItem? original;
   final bool originalMissing;
+  final String title;
+  final String place;
+  final List<String> tags;
+  final int saves;
+  final bool savedByMe;
+  final int coverIndex;
+  final int? placeId;
+  final String placeIcon;
 
   const MigBuzzItem({
     required this.id,
@@ -461,6 +469,14 @@ class MigBuzzItem {
     this.repostOf,
     this.original,
     this.originalMissing = false,
+    this.title = '',
+    this.place = '',
+    this.tags = const [],
+    this.saves = 0,
+    this.savedByMe = false,
+    this.coverIndex = 0,
+    this.placeId,
+    this.placeIcon = '',
   });
 
   bool get isRepost => repostOf != null;
@@ -511,6 +527,14 @@ class MigBuzzItem {
       repostOf: j['repostOf'] is num ? (j['repostOf'] as num).toInt() : null,
       original: origMap != null && !missing ? MigBuzzItem.fromJson(origMap) : null,
       originalMissing: missing,
+      title: (j['title'] ?? '').toString(),
+      place: (j['place'] ?? '').toString(),
+      tags: j['tags'] is List ? (j['tags'] as List).map((e) => e.toString()).toList() : const [],
+      saves: _toInt(j['saves']),
+      savedByMe: j['savedByMe'] == true,
+      coverIndex: _toInt(j['coverIndex']),
+      placeId: j['placeId'] is num ? (j['placeId'] as num).toInt() : null,
+      placeIcon: j['placeInfo'] is Map && (j['placeInfo'] as Map)['category'] is Map ? (((j['placeInfo'] as Map)['category'] as Map)['icon'] ?? '').toString() : '',
     );
   }
 
@@ -524,6 +548,8 @@ class MigBuzzItem {
     bool? repostedByMe,
     int? tips,
     MigBuzzItem? original,
+    int? saves,
+    bool? savedByMe,
   }) =>
       MigBuzzItem(
         id: id,
@@ -558,6 +584,14 @@ class MigBuzzItem {
         repostOf: repostOf,
         original: original ?? this.original,
         originalMissing: originalMissing,
+        title: title,
+        place: place,
+        tags: tags,
+        saves: saves ?? this.saves,
+        savedByMe: savedByMe ?? this.savedByMe,
+        coverIndex: coverIndex,
+        placeId: placeId,
+        placeIcon: placeIcon,
       );
 }
 

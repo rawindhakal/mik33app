@@ -6,6 +6,7 @@ import { isPhotoUrl } from './photo.js';
 import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast, modal } from './ui.js';
 import { viewUser } from './views/usermodal.js';
 import { openSharePost } from './shared-post.js';
+import { toggleSave, pickCollection } from './discover-ui.js';
 import { REACTIONS, linkify, bindLinks, openReactors, openReport, openTip, openTippers, loadSocialStrip } from './social-ui.js';
 
 const AUD = { public: ['🌍', 'Public'], followers: ['👥', 'Followers'], friends: ['🤝', 'Friends'], private: ['🔒', 'Only me'] };
@@ -78,10 +79,11 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
             <b class="clickable uname ${roleColorClass({ id: it.actorId, role: it.actorRole })}" data-view="${it.actorId || ''}">@${esc(it.actorName)}</b>
             ${it.official ? '<span class="v2-post-tag bz-official">OFFICIAL</span>' : ''}
           </div>` : ''}
-          <div class="v2-post-time">${esc(timeAgo(it.createdAt))} · ${aud[0]} ${aud[1]}${it.editedAt ? ' · edited' : ''}</div>
+          <div class="v2-post-time">${esc(timeAgo(it.createdAt))} · ${aud[0]} ${aud[1]}${it.place ? ` · <a class="bz-place" ${it.placeId ? `data-place="${it.placeId}" href="#"` : ''}>📍 ${it.placeInfo ? esc(it.placeInfo.category.icon) + ' ' : ''}${esc(it.place)}</a>` : ''}${it.editedAt ? ' · edited' : ''}</div>
         </div>
         ${mine ? `<button type="button" class="bz-more" data-more="${it.id}" title="More" aria-label="More options">⋯</button>` : ''}
       </div>
+      ${it.title && !isRepost ? `<h4 class="bz-title">${esc(it.title)}</h4>` : ''}
       ${text ? `<div class="bz-text ${isLongText(text) ? 'long' : ''}" data-text>${linkify(text)}</div>${isLongText(text) ? '<button type="button" class="bz-seemore" data-seemore>See more</button>' : ''}` : ''}
       ${isRepost ? embeddedHtml(it.original || { missing: true }) : (it.videoUrl ? `<video class="bz-video" src="${esc(it.videoUrl)}" controls playsinline preload="metadata" muted loop></video>` : '') + photosHtml(it)}
       <div class="bz-summary" data-rsum="${t.id}">${summaryHtml(t)}</div>
@@ -89,6 +91,7 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
         ${reactBtn}
         <button class="v2-post-act" data-cmt="${t.id}">💬 Comment</button>
         ${t.actorId === State.me?.id || (isRepost && t.missing) ? '' : `<button class="v2-post-act ${t.repostedByMe ? 'liked' : ''}" data-repost="${t.id}" ${t.audience !== 'public' ? 'disabled title="Only public posts can be reposted"' : ''}>🔁 ${t.repostedByMe ? 'Reposted' : 'Repost'}</button>`}
+        ${t.missing ? '' : `<button class="v2-post-act bz-save ${t.savedByMe ? 'liked' : ''}" data-save="${t.id}" title="Save (hold to choose a collection)">${t.savedByMe ? '🔖 Saved' : '🔖 Save'}${t.saves ? ` <span class="muted">${t.saves}</span>` : ''}</button>`}
         ${t.audience === 'public' && !(isRepost && t.missing) ? `<button class="v2-post-act" data-share="${t.id}" title="Share to a chat">↗ Share</button>` : ''}
         ${t.actorId === State.me?.id || t.official ? '' : `<button class="v2-post-act" data-tip="${t.id}" title="Send the author a gift">🎁</button>`}
         <span class="bz-spacer"></span>
@@ -252,6 +255,26 @@ export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {})
     } catch (e) { toast(e.message, 'err'); }
   }));
   $$('[data-share]', host).forEach((b) => (b.onclick = () => openSharePost(Number(b.dataset.share))));
+  // Tap = save to "Saved" (or remove). Hold = pick a collection.
+  $$('[data-save]', host).forEach((b) => {
+    const id = Number(b.dataset.save);
+    let timer = null, held = false;
+    const paint = (t) => { b.classList.toggle('liked', !!t.savedByMe); b.innerHTML = `${t.savedByMe ? '🔖 Saved' : '🔖 Save'}${t.saves ? ` <span class="muted">${t.saves}</span>` : ''}`; };
+    b.addEventListener('pointerdown', () => { held = false; timer = setTimeout(async () => { held = true; const r = await pickCollection(id); if (r) { const t = findData(items, id); if (t) { t.savedByMe = r.saved; paint(t); } } }, 480); });
+    for (const ev of ['pointerup', 'pointerleave']) b.addEventListener(ev, () => clearTimeout(timer));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.onclick = async () => {
+      if (held) { held = false; return; }
+      const t = findData(items, id);
+      if (!t) return;
+      try {
+        const r = await toggleSave(id, !!t.savedByMe);
+        t.savedByMe = r.saved; t.saves = Math.max(0, (t.saves || 0) + (r.saved ? 1 : -1));
+        paint(t);
+        toast(r.saved ? 'Saved 🔖' : 'Removed from saved', 'ok');
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  });
   $$('[data-report]', host).forEach((b) => (b.onclick = () => openReport('post', Number(b.dataset.report))));
   $$('[data-tip]', host).forEach((b) => (b.onclick = () => openTip(Number(b.dataset.tip), (tips) => {
     const t = findData(items, Number(b.dataset.tip));

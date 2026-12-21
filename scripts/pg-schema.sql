@@ -233,4 +233,54 @@ CREATE TABLE IF NOT EXISTS daily_claims (
   UNIQUE(user_id, claim_date, reward_type)
 );
 
+-- ---- Discovery: tags, saves, search (mirrors src/discover.js) ----------------------------------------
+-- buzz_feed is not in this file yet; buzz_id columns below reference it once it is ported.
+-- buzz_feed gets: title TEXT, cover_index INT, images_meta JSONB, place TEXT; buzz_comments gets: pinned BOOLEAN.
+CREATE TABLE IF NOT EXISTS tags (
+  id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE, display TEXT NOT NULL,
+  is_banned BOOLEAN NOT NULL DEFAULT FALSE, room_id BIGINT REFERENCES rooms(id) ON DELETE SET NULL,
+  created_by BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS post_tags (
+  buzz_id BIGINT NOT NULL, tag_id BIGINT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (buzz_id, tag_id)
+);
+CREATE INDEX IF NOT EXISTS idx_post_tags_tag ON post_tags(tag_id, buzz_id DESC);
+CREATE TABLE IF NOT EXISTS tag_follows (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, tag_id BIGINT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, tag_id)
+);
+CREATE TABLE IF NOT EXISTS collections (
+  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL,
+  is_private BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (user_id, name)
+);
+CREATE TABLE IF NOT EXISTS collection_items (
+  collection_id BIGINT NOT NULL REFERENCES collections(id) ON DELETE CASCADE, buzz_id BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (collection_id, buzz_id)
+);
+CREATE INDEX IF NOT EXISTS idx_collection_items_buzz ON collection_items(buzz_id);
+CREATE TABLE IF NOT EXISTS buzz_views (
+  buzz_id BIGINT NOT NULL, user_id BIGINT NOT NULL, day DATE NOT NULL, PRIMARY KEY (buzz_id, user_id, day)
+);
+CREATE TABLE IF NOT EXISTS buzz_shares (
+  id BIGSERIAL PRIMARY KEY, buzz_id BIGINT NOT NULL, user_id BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS search_log (
+  id BIGSERIAL PRIMARY KEY, user_id BIGINT, q TEXT NOT NULL, results INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Full-text search replaces SQLite FTS5: add a generated column + GIN index on buzz_feed once ported:
+--   ALTER TABLE buzz_feed ADD COLUMN search tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(detail,''))) STORED;
+--   CREATE INDEX idx_buzz_search ON buzz_feed USING GIN (search);
+
+-- Places (OpenStreetMap business data) for check-ins
+CREATE TABLE IF NOT EXISTS places (
+  id BIGSERIAL PRIMARY KEY, osm_type TEXT NOT NULL, osm_id BIGINT NOT NULL,
+  name TEXT NOT NULL, category TEXT, lat DOUBLE PRECISION NOT NULL, lon DOUBLE PRECISION NOT NULL,
+  address TEXT, city TEXT, phone TEXT, website TEXT, hours TEXT, updated_at BIGINT,
+  UNIQUE (osm_type, osm_id)
+);
+CREATE INDEX IF NOT EXISTS idx_places_lat_lon ON places(lat, lon);
+CREATE TABLE IF NOT EXISTS place_tiles (tile TEXT PRIMARY KEY, fetched_at BIGINT NOT NULL);
+ALTER TABLE IF EXISTS buzz_feed ADD COLUMN IF NOT EXISTS place_id BIGINT;
+
 COMMIT;

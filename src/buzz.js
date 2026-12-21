@@ -1,4 +1,5 @@
 // Buzz: the mig33 social feed — posts, reactions, threaded comments, reposts, pins, edits, tips, reports.
+import { rawPlace, placesByIds, brief as placeBrief } from './places.js';
 import { ownVideoUrl } from './videos.js';
 import { db } from './db.js';
 import { io } from './realtime.js';
@@ -8,6 +9,7 @@ import { REACTIONS, officialId, isFollowing, isBlockedEitherWay } from './social
 import { sendGiftDirect, GIFTS } from './gifts.js';
 import { publicUser } from './auth.js';
 import { ownPhotoUrl } from './uploads.js';
+import { syncTags, tagsForPosts, savedCounts, savedByMe, cleanTagName, ftsQuery, recordView } from './discover.js';
 
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
 export const AUDIENCES = ['public', 'followers', 'friends', 'private'];
@@ -22,6 +24,13 @@ export function friendIds(userId) {
 
 function followerIds(userId) {
   return db.prepare('SELECT follower_id AS id FROM follows WHERE followee_id = ?').all(userId).map((r) => r.id);
+}
+
+function parseMeta(raw) {
+  try {
+    const a = JSON.parse(raw || '[]');
+    return Array.isArray(a) ? a.filter((m) => m && m.w > 0 && m.h > 0).map((m) => ({ w: Math.round(m.w), h: Math.round(m.h) })) : [];
+  } catch { return []; }
 }
 
 function parseImages(row) {
@@ -62,6 +71,12 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
       ? db.prepare(`SELECT repost_of FROM buzz_feed WHERE actor_id = ? AND repost_of IN (${marks(ids)})`).all(viewerId, ...ids).map((r) => r.repost_of)
       : []
   );
+
+  const tagMap = tagsForPosts(ids);
+  const placeMap = placesByIds(rows.map((r) => r.place_id));
+  const saveCount = savedCounts(ids);
+  const mySaves = savedByMe(viewerId, ids);
+  const viewCount = count('SELECT buzz_id AS k, COUNT(*) c FROM buzz_views WHERE buzz_id IN (%IDS%) GROUP BY buzz_id');
 
   let originals = new Map();
   if (withOriginal) {
@@ -109,6 +124,16 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
       repostedByMe: myReposts.has(row.id),
       tips: tips.get(row.id) || 0,
       pinned: !!row.pinned,
+      title: row.title || '',
+      coverIndex: Math.min(Math.max(0, row.cover_index || 0), Math.max(0, images.length - 1)),
+      imagesMeta: parseMeta(row.images_meta),
+      place: row.place || '',
+      placeId: row.place_id || null,
+      placeInfo: row.place_id ? placeMap.get(row.place_id) || null : null,
+      tags: tagMap.get(row.id) || [],
+      saves: saveCount.get(row.id) || 0,
+      savedByMe: mySaves.has(row.id),
+      views: viewCount.get(row.id) || 0,
       editedAt: row.edited_at || null,
       createdAt: row.created_at,
       repostOf: row.repost_of || null,
@@ -190,6 +215,11 @@ export function postBuzz({
   videoUrl = '',
   audience = 'public',
   repostOf = null,
+  title = '',
+  coverIndex = 0,
+  imagesMeta = null,
+  place = '',
+  placeId = 0,
 }) {
   try {
     // Buzz is a social feed: only real posts. Gift, game, level-up and credit events never appear here.
@@ -230,6 +260,20 @@ export function postBuzz({
         pics.length > 1 ? JSON.stringify(pics) : ''
       );
     if (videoUrl) db.prepare('UPDATE buzz_feed SET video_url = ? WHERE id = ?').run(videoUrl, info.lastInsertRowid);
+    const meta = Array.isArray(imagesMeta)
+      ? imagesMeta.slice(0, pics.length).map((m) => ({ w: Math.max(0, Math.min(10000, Math.round(Number(m?.w) || 0))), h: Math.max(0, Math.min(10000, Math.round(Number(m?.h) || 0))) }))
+      : [];
+    db.prepare('UPDATE buzz_feed SET title = ?, cover_index = ?, images_meta = ?, place = ? WHERE id = ?').run(
+      String(title || '').trim().slice(0, TITLE_MAX),
+      Math.min(Math.max(0, Math.floor(Number(coverIndex) || 0)), Math.max(0, pics.length - 1)),
+      meta.length ? JSON.stringify(meta) : '',
+      String(place || '').trim().slice(0, 40),
+      info.lastInsertRowid
+    );
+    // Check-in: a real place from the map data. Its name is kept on the post so the label survives edits to the map.
+    const pl = !repostOf && Number(placeId) > 0 ? rawPlace(placeId) : null;
+    if (pl) db.prepare('UPDATE buzz_feed SET place_id = ?, place = ? WHERE id = ?').run(pl.id, pl.name.slice(0, 40), info.lastInsertRowid);
+    if (!repostOf) syncTags(Number(info.lastInsertRowid), detail, Number(u.id) > 0 ? u.id : 0);
 
     // Keep the table bounded; pinned posts and the newest 5000 stay.
     if (info.lastInsertRowid % 50 === 0) {
@@ -251,13 +295,15 @@ export function postBuzz({
 // Feed posts can be long; the feed folds anything past a few lines behind "See more".
 const POST_MAX = 20000;
 const MAX_PHOTOS = 10;
+const TITLE_MAX = 40;
 
 export function createPost(user, body = {}) {
   const text = String(body.text || '').trim().slice(0, POST_MAX);
   const rawImages = Array.isArray(body.images) ? body.images : body.imageUrl ? [body.imageUrl] : [];
   const images = rawImages.map((u) => ownPhotoUrl(u, user.id)).filter(Boolean).slice(0, MAX_PHOTOS);
   const videoUrl = ''; // video sharing is switched off
-  if (!images.length && !videoUrl && text.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
+  const title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
+  if (!images.length && !videoUrl && text.length < 2 && title.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
   const audience = AUDIENCES.includes(body.audience) ? body.audience : 'public';
   const item = postBuzz({
     kind: 'post',
@@ -268,13 +314,22 @@ export function createPost(user, body = {}) {
     detail: text,
     images,
     audience,
+    title,
+    coverIndex: body.coverIndex,
+    imagesMeta: body.imagesMeta,
+    place: body.place,
+    placeId: body.placeId,
   });
   return item ? { item } : { error: 'Could not post right now.' };
 }
 
 // ---- feeds ---------------------------------------------------------------------------------------------
-export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', before = 0 } = {}) {
+export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', before = 0, offset = 0, placeId = 0 } = {}) {
   const lim = Math.min(80, Math.max(5, Number(limit) || 50));
+  // A tag page is always newest-first; ranked and nearby feeds only apply without a tag.
+  const tagged = !!cleanTagName(tag) || Number(placeId) > 0;
+  if (!tagged && (filter === 'foryou' || filter === 'explore')) return listForYou({ viewer, limit: lim, offset });
+  if (!tagged && filter === 'nearby') return listNearby({ viewer, limit: lim, before });
   const vid = viewer?.id || 0;
   const v = visibilitySql(viewer);
   const where = [v.sql, "b.kind = 'post'"];
@@ -284,6 +339,10 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', 
   where.push('b.actor_id NOT IN (SELECT muted_user_id FROM user_mutes WHERE user_id = ?)');
   params.push(vid);
   if (filter === 'photos') where.push("b.image_url != ''");
+  if (filter === 'tags') {
+    where.push('b.id IN (SELECT pt.buzz_id FROM post_tags pt JOIN tag_follows tf ON tf.tag_id = pt.tag_id WHERE tf.user_id = ?)');
+    params.push(vid);
+  }
   if (filter === 'following') {
     where.push('(b.actor_id = ? OR b.actor_id IN (SELECT followee_id FROM follows WHERE follower_id = ?))');
     params.push(vid, vid);
@@ -293,21 +352,21 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', 
                  FROM friendships WHERE status = 'accepted' AND (requester_id = ? OR addressee_id = ?)))`);
     params.push(vid, vid, vid, vid);
   }
-  const cleanTag = String(tag || '').replace(/^#/, '').replace(/[^\p{L}\p{N}_]/gu, '').slice(0, 30);
-  if (cleanTag) { where.push("b.detail LIKE ? ESCAPE '\\'"); params.push(`%#${cleanTag}%`); }
+  if (Number(placeId) > 0) { where.push('b.place_id = ?'); params.push(Number(placeId)); }
+  const cleanTagLc = cleanTagName(tag);
+  if (cleanTagLc) {
+    where.push('b.id IN (SELECT pt.buzz_id FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE t.name = ? AND t.is_banned = 0)');
+    params.push(cleanTagLc);
+  }
   // Only mig33's newest post is pinned to the top; everything else, older official posts included, is newest first.
   const top = db.prepare(
     `SELECT id FROM buzz_feed WHERE kind = 'post' AND audience = 'public' AND (actor_id = ? OR headline LIKE '[Official]%') ORDER BY id DESC LIMIT 1`
   ).get(officialId)?.id || 0;
   if (before) { where.push('b.id != ?'); params.push(top); }
-  let rows = db.prepare(
+  const rows = db.prepare(
     `SELECT b.* FROM buzz_feed b WHERE ${where.join(' AND ')}
      ORDER BY (b.id = ?) DESC, b.id DESC LIMIT ?`
-  ).all(...params, top, lim * (cleanTag ? 3 : 1));
-  if (cleanTag) {
-    const re = new RegExp(`#${cleanTag}(?![\\p{L}\\p{N}_])`, 'iu');
-    rows = rows.filter((r) => re.test(r.detail || '')).slice(0, lim);
-  }
+  ).all(...params, top, lim);
   return hydrateMany(rows, vid).map((it) => (it.id === top ? { ...it, pinned: true } : it));
 }
 
@@ -349,6 +408,7 @@ export function editPost(buzzId, user, body = {}) {
   if (!row || row.actor_id !== user.id) return { error: 'You can only edit your own posts', status: 403 };
   const sets = [];
   const vals = [];
+  let textChanged = null;
   if (body.text !== undefined) {
     const age = Date.now() - new Date(`${row.created_at}Z`).getTime();
     if (age > EDIT_WINDOW_MS) return { error: 'Posts can only be edited within 15 minutes.', status: 400 };
@@ -356,6 +416,11 @@ export function editPost(buzzId, user, body = {}) {
     if (!text && !row.image_url && !row.repost_of) return { error: 'A post needs some text or a photo.', status: 400 };
     sets.push('detail = ?', "edited_at = datetime('now')");
     vals.push(text);
+    textChanged = text;
+  }
+  if (body.title !== undefined) {
+    sets.push('title = ?');
+    vals.push(String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX));
   }
   if (body.audience !== undefined) {
     if (!AUDIENCES.includes(body.audience)) return { error: 'Unknown audience', status: 400 };
@@ -364,6 +429,7 @@ export function editPost(buzzId, user, body = {}) {
   }
   if (!sets.length) return { error: 'Nothing to change', status: 400 };
   db.prepare(`UPDATE buzz_feed SET ${sets.join(', ')} WHERE id = ?`).run(...vals, buzzId);
+  if (textChanged !== null && !row.repost_of) syncTags(buzzId, textChanged, user.id);
   const item = hydrateMany([db.prepare('SELECT * FROM buzz_feed WHERE id = ?').get(buzzId)], user.id)[0];
   io?.emit('buzz:edit', { id: buzzId, text: item.text, editedAt: item.editedAt, audience: item.audience });
   return { ok: true, item };
@@ -444,19 +510,40 @@ export function listReactors(buzzId) {
 }
 
 // ---- comments (one level of replies) -------------------------------------------------------------------
-export function listComments(buzzId, viewerId = 0) {
+export function listComments(buzzId, viewerId = 0, sort = 'new') {
   const rows = db.prepare(
     `SELECT c.id, c.content, c.created_at AS createdAt, c.parent_id AS parentId,
             u.id AS userId, u.username, u.role, u.avatar, u.active_frame AS activeFrame,
             (SELECT COUNT(*) FROM buzz_comment_likes l WHERE l.comment_id = c.id) AS likes,
-            EXISTS (SELECT 1 FROM buzz_comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?) AS likedByMe
-     FROM buzz_comments c JOIN users u ON u.id = c.user_id WHERE c.buzz_id = ? ORDER BY c.id ASC LIMIT 400`
+            EXISTS (SELECT 1 FROM buzz_comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?) AS likedByMe,
+            c.pinned AS pinned, (c.user_id = b.actor_id) AS isAuthor
+     FROM buzz_comments c JOIN users u ON u.id = c.user_id JOIN buzz_feed b ON b.id = c.buzz_id
+     WHERE c.buzz_id = ? ORDER BY c.id ASC LIMIT 400`
   ).all(viewerId, buzzId);
-  return rows.map((r) => {
+  const list = rows.map((r) => {
     let avatar = {};
     try { avatar = JSON.parse(r.avatar || '{}'); } catch {}
-    return { ...r, avatar, likedByMe: !!r.likedByMe };
+    return { ...r, avatar, likedByMe: !!r.likedByMe, pinned: !!r.pinned, isAuthor: !!r.isAuthor };
   });
+  // The pinned comment always leads; "top" then orders top-level comments by likes. Replies keep their order after them.
+  const topLevel = list.filter((c) => !c.parentId)
+    .sort((x, y) => (y.pinned - x.pinned) || (sort === 'top' ? (y.likes - x.likes) : 0) || (x.id - y.id));
+  return [...topLevel, ...list.filter((c) => c.parentId)];
+}
+
+/** Only the post's author can pin, and only one top-level comment at a time. */
+export function pinComment(commentId, user) {
+  const c = db.prepare('SELECT c.*, b.actor_id AS post_author FROM buzz_comments c JOIN buzz_feed b ON b.id = c.buzz_id WHERE c.id = ?').get(commentId);
+  if (!c) return { error: 'Comment not found', status: 404 };
+  if (c.post_author !== user.id) return { error: 'Only the post author can pin a comment', status: 403 };
+  if (c.parent_id) return { error: 'Only a top-level comment can be pinned', status: 400 };
+  if (c.pinned) {
+    db.prepare('UPDATE buzz_comments SET pinned = 0 WHERE id = ?').run(commentId);
+    return { ok: true, pinned: false };
+  }
+  db.prepare('UPDATE buzz_comments SET pinned = 0 WHERE buzz_id = ?').run(c.buzz_id);
+  db.prepare('UPDATE buzz_comments SET pinned = 1 WHERE id = ?').run(commentId);
+  return { ok: true, pinned: true };
 }
 
 export function addComment(buzzRow, user, content, parentId = null) {
@@ -643,3 +730,143 @@ export function resolveReport(reportId, action, admin) {
   }
   return { ok: true };
 }
+
+
+// ---- discovery feeds ---------------------------------------------------------------------------------
+function feedBase(viewer) {
+  const v = visibilitySql(viewer);
+  return {
+    where: [v.sql, "b.kind = 'post'", 'b.actor_id NOT IN (SELECT muted_user_id FROM user_mutes WHERE user_id = ?)'],
+    params: [...v.params, viewer?.id || 0],
+  };
+}
+
+/** "For You": recency decay + reactions + comments x2 + saves x3 + shares x3, with a small boost for tags and authors the viewer engages with. */
+export function listForYou({ viewer = null, limit = 30, offset = 0 } = {}) {
+  const vid = viewer?.id || 0;
+  const base = feedBase(viewer);
+  const rows = db.prepare(
+    `SELECT b.*,
+       (SELECT COUNT(*) FROM buzz_reactions r WHERE r.buzz_id = b.id) AS n_r,
+       (SELECT COUNT(*) FROM buzz_comments c WHERE c.buzz_id = b.id) AS n_c,
+       (SELECT COUNT(*) FROM collection_items ci WHERE ci.buzz_id = b.id) AS n_s,
+       (SELECT COUNT(*) FROM buzz_shares sh WHERE sh.buzz_id = b.id) AS n_sh
+     FROM buzz_feed b WHERE ${base.where.join(' AND ')} AND b.repost_of IS NULL AND b.actor_id != ?
+       AND b.audience IN ('public', '') AND b.created_at >= datetime('now', '-14 days')
+     ORDER BY b.id DESC LIMIT 400`
+  ).all(...base.params, vid);
+  const mine = new Set(
+    vid
+      ? db.prepare(
+        `SELECT DISTINCT pt.tag_id FROM post_tags pt WHERE pt.buzz_id IN (
+           SELECT buzz_id FROM buzz_reactions WHERE user_id = ?
+           UNION SELECT i.buzz_id FROM collection_items i JOIN collections c ON c.id = i.collection_id WHERE c.user_id = ?)`
+      ).all(vid, vid).map((r) => r.tag_id)
+      : []
+  );
+  const follows = new Set(vid ? db.prepare('SELECT followee_id FROM follows WHERE follower_id = ?').all(vid).map((r) => r.followee_id) : []);
+  const tagIdsByPost = new Map();
+  if (mine.size && rows.length) {
+    const ids = rows.map((r) => r.id);
+    for (const r of db.prepare(`SELECT buzz_id, tag_id FROM post_tags WHERE buzz_id IN (${marks(ids)})`).all(...ids)) {
+      if (!tagIdsByPost.has(r.buzz_id)) tagIdsByPost.set(r.buzz_id, []);
+      tagIdsByPost.get(r.buzz_id).push(r.tag_id);
+    }
+  }
+  const now = Date.now();
+  const scored = rows.map((r) => {
+    const ageH = Math.max(0, (now - new Date(`${r.created_at}Z`).getTime()) / 3600000);
+    const engage = 1 + r.n_r + r.n_c * 2 + r.n_s * 3 + r.n_sh * 3;
+    const matches = (tagIdsByPost.get(r.id) || []).filter((t) => mine.has(t)).length;
+    const boost = (1 + 0.25 * Math.min(3, matches)) * (follows.has(r.actor_id) ? 1.3 : 1);
+    return { r, score: engage * Math.pow(0.5, ageH / 36) * boost };
+  });
+  scored.sort((a, b) => b.score - a.score || b.r.id - a.r.id);
+  const page = scored.slice(Math.max(0, Number(offset) || 0), Math.max(0, Number(offset) || 0) + limit).map((x) => x.r);
+  return hydrateMany(page, vid);
+}
+
+/** Nearby: posts by people in the viewer's city (or country when no city), or tagged with that place. Never exact coordinates. */
+export function listNearby({ viewer = null, limit = 30, before = 0 } = {}) {
+  const vid = viewer?.id || 0;
+  const me = db.prepare('SELECT geo_city, geo_country_code FROM users WHERE id = ?').get(vid) || {};
+  const city = String(me.geo_city || '').trim();
+  const cc = String(me.geo_country_code || '').trim();
+  if (!city && !cc) return [];
+  const base = feedBase(viewer);
+  const where = [...base.where, "b.audience IN ('public', '')"];
+  const params = [...base.params];
+  if (city) {
+    where.push("(lower(u.geo_city) = lower(?) OR lower(b.place) LIKE '%' || lower(?) || '%')");
+    params.push(city, city);
+  } else {
+    where.push('u.geo_country_code = ?');
+    params.push(cc);
+  }
+  if (before) { where.push('b.id < ?'); params.push(Number(before)); }
+  const rows = db.prepare(
+    `SELECT b.* FROM buzz_feed b JOIN users u ON u.id = b.actor_id WHERE ${where.join(' AND ')} AND b.repost_of IS NULL
+     ORDER BY b.id DESC LIMIT ?`
+  ).all(...params, limit);
+  return hydrateMany(rows, vid);
+}
+
+/** Posts matching a search, passing the same visibility rules as the feed. */
+export function searchPosts(q, viewer, { before = 0, limit = 20 } = {}) {
+  const query = String(q || '').trim();
+  if (!query) return [];
+  const base = feedBase(viewer);
+  const lim = Math.min(50, Math.max(1, Number(limit) || 20));
+  const extra = before ? ' AND b.id < ?' : '';
+  const ep = before ? [Number(before)] : [];
+  let rows = [];
+  const fts = ftsQuery(query);
+  if (fts) {
+    try {
+      rows = db.prepare(
+        `SELECT b.* FROM buzz_fts f JOIN buzz_feed b ON b.id = f.rowid
+         WHERE buzz_fts MATCH ? AND ${base.where.join(' AND ')}${extra} ORDER BY b.id DESC LIMIT ?`
+      ).all(fts, ...base.params, ...ep, lim);
+    } catch { rows = []; }
+  }
+  // Scripts the tokenizer splits badly (Devanagari, CJK) still match with a plain substring search.
+  if (!rows.length) {
+    const like = `%${query.replace(/[%_\\]/g, '\\$&')}%`;
+    rows = db.prepare(
+      `SELECT b.* FROM buzz_feed b WHERE ${base.where.join(' AND ')}${extra} AND (b.detail LIKE ? ESCAPE '\\' OR b.title LIKE ? ESCAPE '\\')
+       ORDER BY b.id DESC LIMIT ?`
+    ).all(...base.params, ...ep, like, like, lim);
+  }
+  return hydrateMany(rows, viewer?.id || 0);
+}
+
+/** Posts in a collection. A private collection is only the owner's; items the viewer can no longer see are skipped. */
+export function listCollectionPosts(collectionId, viewer, { before = 0, limit = 30 } = {}) {
+  const c = db.prepare('SELECT * FROM collections WHERE id = ?').get(collectionId);
+  if (!c || (c.user_id !== viewer.id && c.is_private)) return null;
+  const v = visibilitySql(viewer);
+  const rows = db.prepare(
+    `SELECT b.*, i.created_at AS saved_at FROM collection_items i JOIN buzz_feed b ON b.id = i.buzz_id
+     WHERE i.collection_id = ? AND ${v.sql}${before ? ' AND b.id < ?' : ''} ORDER BY b.id DESC LIMIT ?`
+  ).all(collectionId, ...v.params, ...(before ? [Number(before)] : []), Math.min(60, limit));
+  return { collection: { id: c.id, name: c.name, isPrivate: !!c.is_private, mine: c.user_id === viewer.id }, items: hydrateMany(rows, viewer.id) };
+}
+
+/** Lean items for the two-column grid: cover, title, author and counts. */
+export function toGridItem(it) {
+  const meta = it.imagesMeta?.[it.coverIndex] || it.imagesMeta?.[0];
+  const ratio = meta ? Math.min(4 / 3, Math.max(3 / 4, meta.w / meta.h)) : it.images.length ? 1 : 0;
+  const firstLine = String(it.text || '').split('\n').find((l) => l.trim()) || '';
+  return {
+    id: it.id,
+    title: it.title || firstLine.slice(0, 60),
+    cover: it.images[it.coverIndex] || it.images[0] || '',
+    ratio: Math.round(ratio * 1000) / 1000,
+    imageCount: it.images.length,
+    text: it.images.length ? '' : String(it.text || '').slice(0, 140),
+    actorId: it.actorId, actorName: it.actorName, actorAvatar: it.actorAvatar, actorFrame: it.actorFrame,
+    likes: it.likes, saves: it.saves, comments: it.comments, likedByMe: it.likedByMe, savedByMe: it.savedByMe,
+    createdAt: it.createdAt, place: it.place,
+  };
+}
+export { recordView };

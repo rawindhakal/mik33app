@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/countries.dart';
@@ -7,6 +9,7 @@ import '../core/theme.dart';
 import 'buzz_post_card.dart' show buzzAgo;
 import 'mig_widgets.dart';
 import 'photo_tools.dart';
+import 'place_picker.dart';
 import 'user_profile_sheet.dart';
 
 const kBuzzReactions = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
@@ -34,7 +37,7 @@ class LinkedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final re = RegExp(r'(@[A-Za-z0-9_.]{2,24}|#[A-Za-z0-9_]{2,30})');
+    final re = RegExp(r'(@[A-Za-z0-9_.]{2,24}|#[\p{L}\p{M}\p{N}_]{2,30})', unicode: true);
     final spans = <InlineSpan>[];
     var last = 0;
     for (final m in re.allMatches(text)) {
@@ -43,6 +46,7 @@ class LinkedText extends StatelessWidget {
       spans.add(TextSpan(
         text: tok,
         style: const TextStyle(color: Color(0xFF0EA5E9), fontWeight: FontWeight.w800),
+        recognizer: tok.startsWith('#') && onTag != null ? (TapGestureRecognizer()..onTap = () => onTag!(tok.substring(1))) : null,
       ));
       last = m.end;
     }
@@ -797,11 +801,40 @@ class BuzzComposer extends StatefulWidget {
 class _BuzzComposerState extends State<BuzzComposer> {
   final _ctrl = TextEditingController();
   final List<PhotoUpload> _photos = [];
+  final _titleCtrl = TextEditingController();
+  PlaceChoice? _place; // a real place from the map data, or a typed name
+  PlaceChoice? _suggested; // nearest business, offered with one tap; nothing is attached until tapped
+  final _focus = FocusNode();
   String _audience = 'public';
   bool _posting = false;
 
   @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (mounted) setState(() {});
+      if (_focus.hasFocus && _place == null && _suggested == null) _suggest();
+    });
+  }
+
+  /// The composer stays small until you use it.
+  bool get _open => _focus.hasFocus || _ctrl.text.isNotEmpty || _titleCtrl.text.isNotEmpty || _photos.isNotEmpty || _place != null;
+
+  Future<void> _suggest() async {
+    // Only when location permission was already given: no pop-up out of nowhere.
+    try {
+      if (await Geolocator.checkPermission() != LocationPermission.whileInUse && await Geolocator.checkPermission() != LocationPermission.always) return;
+    } catch (_) {
+      return;
+    }
+    final p = await suggestNearbyPlace(widget.app);
+    if (mounted && p != null && _place == null) setState(() => _suggested = p);
+  }
+
+  @override
   void dispose() {
+    _titleCtrl.dispose();
+    _focus.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -816,14 +849,23 @@ class _BuzzComposerState extends State<BuzzComposer> {
       widget.app.showToast('Wait for the photo to finish uploading…', isError: true);
       return;
     }
-    if (_photos.isEmpty && text.length < 2) {
+    if (_photos.isEmpty && text.length < 2 && _titleCtrl.text.trim().length < 2) {
       widget.app.showToast('Write something or add a photo', isError: true);
       return;
     }
     setState(() => _posting = true);
     try {
-      await widget.app.api.post('/buzz', {'text': text, 'images': [for (final p in _photos) p.url], 'audience': _audience});
+      await widget.app.api.post('/buzz', {
+        'text': text,
+        'images': [for (final p in _photos) p.url],
+        'audience': _audience,
+        if (_titleCtrl.text.trim().isNotEmpty) 'title': _titleCtrl.text.trim(),
+        if (_place?.id != null) 'placeId': _place!.id else if (_place != null) 'place': _place!.name,
+      });
       _ctrl.clear();
+      _titleCtrl.clear();
+      _place = null;
+      _suggested = null;
       _photos.clear();
       widget.app.showToast('Posted!');
       await widget.app.refreshBuzz();
@@ -833,7 +875,7 @@ class _BuzzComposerState extends State<BuzzComposer> {
     if (mounted) setState(() => _posting = false);
   }
 
-  bool get _ready => _ctrl.text.trim().length >= 2 || _photos.isNotEmpty;
+  bool get _ready => _ctrl.text.trim().length >= 2 || _photos.isNotEmpty || _titleCtrl.text.trim().length >= 2;
 
   Future<void> _addPhoto() async {
     if (_photos.length >= 10) {
@@ -875,6 +917,7 @@ class _BuzzComposerState extends State<BuzzComposer> {
             Expanded(
               child: TextField(
                 controller: _ctrl,
+                focusNode: _focus,
                 maxLength: 20000,
                 minLines: 2,
                 maxLines: 8,
@@ -897,6 +940,26 @@ class _BuzzComposerState extends State<BuzzComposer> {
             ),
           ],
         ),
+        if (_open) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _titleCtrl,
+            maxLength: 40,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            decoration: InputDecoration(counterText: '', hintText: 'Title (optional, shown on your note)', hintStyle: TextStyle(color: pal.muted, fontWeight: FontWeight.w400), isDense: true, filled: true, fillColor: pal.muted.withValues(alpha: .08), contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+          ),
+          if (_place != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: InputChip(label: Text('📍 ${_place!.id != null ? '${_place!.icon} ' : ''}${_place!.name}'), onDeleted: () => setState(() => _place = null)),
+            )
+          else if (_suggested != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: ActionChip(label: Text('📍 Check in at ${_suggested!.icon} ${_suggested!.name}?'), onPressed: () => setState(() { _place = _suggested; _suggested = null; })),
+            ),
+        ],
         if (_photos.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -950,6 +1013,18 @@ class _BuzzComposerState extends State<BuzzComposer> {
                   onChanged: (v) => setState(() => _audience = v ?? 'public'),
                 ),
               ),
+            ),
+            _tool(
+              pal,
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Text('📍', style: TextStyle(fontSize: 15)),
+                const SizedBox(width: 6),
+                Text('Check in', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              ]),
+              onTap: () async {
+                final r = await pickPlace(context, widget.app);
+                if (r != null && mounted) setState(() { _place = r; _suggested = null; });
+              },
             ),
             ])),
             const SizedBox(width: 8),

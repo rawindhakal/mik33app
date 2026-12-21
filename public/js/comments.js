@@ -6,6 +6,7 @@ import { linkify, bindLinks, openReport } from './social-ui.js';
 import { viewUser } from './views/usermodal.js';
 
 const open = new Set();
+let sortMode = 'new'; // 'new' | 'top'
 
 function commentHtml(c, { reply = false, postAuthorId = 0 } = {}) {
   const mine = c.userId === State.me?.id;
@@ -13,11 +14,12 @@ function commentHtml(c, { reply = false, postAuthorId = 0 } = {}) {
     <div class="bz-c ${reply ? 'is-reply' : ''}" data-c="${c.id}">
       <span class="bz-c-ava" data-vu="${c.userId}">${avatarHtml(c.avatar, c.username, 'sm', c.activeFrame)}</span>
       <div class="bz-c-main">
-        <div class="bz-c-bubble"><b class="uname ${roleColorClass({ id: c.userId, role: c.role })}" data-vu="${c.userId}">${esc(c.username)}</b> ${linkify(c.content)}</div>
+        <div class="bz-c-bubble"><b class="uname ${roleColorClass({ id: c.userId, role: c.role })}" data-vu="${c.userId}">${esc(c.username)}</b>${c.isAuthor ? ' <span class="bz-author">Author</span>' : ''} ${linkify(c.content)}${c.pinned ? ' <span class="bz-pinned">📌 Pinned</span>' : ''}</div>
         <div class="bz-c-meta">
           <span>${esc(timeAgo(c.createdAt))}</span>
           <button type="button" data-clike="${c.id}" class="${c.likedByMe ? 'on' : ''}">${c.likedByMe ? '❤️' : '🤍'} ${c.likes || ''}</button>
           <button type="button" data-creply="${c.id}" data-cname="${esc(c.username)}">Reply</button>
+          ${!reply && postAuthorId === State.me?.id ? `<button type="button" data-cpin="${c.id}">${c.pinned ? 'Unpin' : 'Pin'}</button>` : ''}
           ${mine ? '' : `<button type="button" data-creport="${c.id}">Report</button>`}
           ${mine || postAuthorId === State.me?.id ? `<button type="button" data-cdel="${c.id}">Delete</button>` : ''}
         </div>
@@ -35,12 +37,17 @@ function render(root, id, list, postAuthorId) {
   const kids = new Map();
   list.filter((c) => c.parentId).forEach((c) => { if (!kids.has(c.parentId)) kids.set(c.parentId, []); kids.get(c.parentId).push(c); });
   box.innerHTML = `
+    ${top.length > 1 ? `<div class="bz-sort"><button type="button" data-sort="top" class="${sortMode === 'top' ? 'on' : ''}">Top</button><button type="button" data-sort="new" class="${sortMode === 'new' ? 'on' : ''}">Newest</button></div>` : ''}
     ${top.map((c) => commentHtml(c, { postAuthorId }) + (kids.get(c.id) || []).map((r) => commentHtml(r, { reply: true, postAuthorId })).join('')).join('') || '<div class="muted">No comments yet — be the first.</div>'}
     <form class="nx-comment-form" data-main><input data-main-in maxlength="220" placeholder="Add a comment…" aria-label="Add a comment"/><button class="btn-primary btn-sm">Send</button></form>`;
   box.querySelector('[data-main-in]').value = draft;
   bindLinks(box);
 
-  const refresh = async () => render(root, id, (await api.get(`/buzz/${id}/comments`)).comments, postAuthorId);
+  const refresh = async () => render(root, id, (await api.get(`/buzz/${id}/comments?sort=${sortMode}`)).comments, postAuthorId);
+  box.querySelectorAll('[data-sort]').forEach((b) => (b.onclick = () => { sortMode = b.dataset.sort; refresh(); }));
+  box.querySelectorAll('[data-cpin]').forEach((b) => (b.onclick = async () => {
+    try { await api.post(`/buzz/comments/${b.dataset.cpin}/pin`); await refresh(); } catch (err) { toast(err.message, 'err'); }
+  }));
   const send = async (text, parentId) => {
     try {
       const r = await api.post(`/buzz/${id}/comments`, { text, parentId });
@@ -81,7 +88,7 @@ async function show(root, id) {
   try {
     const card = root.querySelector(`[data-cbox="${id}"]`)?.closest('[data-post]');
     const authorId = Number(card?.querySelector('[data-view]')?.dataset.view) || 0;
-    render(root, id, (await api.get(`/buzz/${id}/comments`)).comments, authorId);
+    render(root, id, (await api.get(`/buzz/${id}/comments?sort=${sortMode}`)).comments, authorId);
   } catch (e) { toast(e.message, 'err'); }
 }
 

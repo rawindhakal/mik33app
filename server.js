@@ -32,6 +32,8 @@ import { creditsRouter } from './src/routes/credits.routes.js';
 import { storeRouter } from './src/routes/store.routes.js';
 import { buzzRouter } from './src/routes/buzz.routes.js';
 import { socialRouter } from './src/routes/social.routes.js';
+import { discoverRouter } from './src/routes/discover.routes.js';
+import { placesRouter } from './src/routes/places.routes.js';
 import { syncOfficialFollows } from './src/social.js';
 import { engageRouter } from './src/routes/engage.routes.js';
 import { brainRouter } from './src/routes/brain.routes.js';
@@ -104,6 +106,8 @@ app.use('/api/credits', creditsRouter);
 app.use('/api/store', storeRouter);
 app.use('/api/buzz', buzzRouter);
 app.use('/api/social', socialRouter);
+app.use('/api/discover', discoverRouter);
+app.use('/api/places', placesRouter);
 app.use('/api/community', communityRouter);
 app.use('/api/engage', engageRouter);
 app.use('/api/extras', extrasRouter);
@@ -117,6 +121,13 @@ app.use('/api/push', pushRouter);
 app.get(['/admin', '/admin/*'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(join(__dirname, 'public', 'admin.html'));
+});
+
+// --- Public post pages: /p/:id has Open Graph tags so a shared link previews well, then opens the app on that post.
+import { publicPostPage } from './src/discover.js';
+app.get('/p/:id', (req, res) => {
+  const html = publicPostPage(Number(req.params.id), `${req.protocol}://${req.get('host')}`);
+  res.status(html ? 200 : 404).setHeader('Cache-Control', 'public, max-age=300').type('html').send(html || '<!doctype html><meta charset="utf-8"><title>mig33</title><p>This post is not available. <a href="/">Open mig33</a></p>');
 });
 
 // --- Static PWA with tuned caching ------------------------------------------

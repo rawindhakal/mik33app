@@ -11,11 +11,17 @@ Future<(double, double)?> myPosition({bool exact = false}) async {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
     if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return null;
+    // A recent fix is quicker and easier on the battery than asking the GPS again (BuzzBeam wants a fresh one).
+    if (!exact) {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null && DateTime.now().difference(last.timestamp).inMinutes < 10) return (last.latitude, last.longitude);
+    }
     final p = await Geolocator.getCurrentPosition(
       locationSettings: LocationSettings(accuracy: exact ? LocationAccuracy.high : LocationAccuracy.low, timeLimit: const Duration(seconds: 12)),
     );
     return (p.latitude, p.longitude);
-  } catch (_) {
+  } catch (e) {
+    debugPrint('myPosition failed: $e');
     return null;
   }
 }

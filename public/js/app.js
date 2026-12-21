@@ -210,6 +210,11 @@ async function onAuthed(user) {
   }
   $('#auth').classList.add('hidden');
   $('#app').classList.remove('hidden');
+  // /p/:id links land here as /?post=:id and open that post.
+  try {
+    const pid = Number(new URLSearchParams(location.search).get('post'));
+    if (pid) { history.replaceState(null, '', location.pathname); import('./discover-ui.js').then((m) => m.openPostDetail(pid)); }
+  } catch {}
 
   api.get('/role-styles').then((r) => applyRoleStyles(r.styles)).catch(() => {});
   connectSocket();

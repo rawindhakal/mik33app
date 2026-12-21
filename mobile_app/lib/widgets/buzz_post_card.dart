@@ -12,6 +12,8 @@ import 'mig_widgets.dart';
 import 'photo_tools.dart';
 import 'shared_post.dart';
 import 'user_profile_sheet.dart';
+import '../screens/discover_screen.dart';
+import 'place_picker.dart';
 
 /// "5m ago" style label from the server's UTC timestamp.
 String buzzAgo(String raw) {
@@ -66,6 +68,19 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
       final rx = <String, int>{};
       ((r['reactions'] as Map?) ?? const {}).forEach((k, v) => rx['$k'] = (v as num).toInt());
       _setTarget((t) => t.copyWith(likes: (r['likes'] as num).toInt(), reactions: rx, myReaction: (r['myReaction'] ?? '').toString(), likedByMe: (r['myReaction'] ?? '') != ''));
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _save() async {
+    HapticFeedback.selectionClick();
+    final saved = _t.savedByMe;
+    try {
+      final r = saved ? await widget.app.api.delete('/buzz/${_t.id}/save') : await widget.app.api.post('/buzz/${_t.id}/save', {});
+      if (!mounted) return;
+      _setTarget((t) => t.copyWith(savedByMe: r['saved'] == true || (!saved && r['saved'] != false), saves: (r['saves'] as num?)?.toInt() ?? t.saves + (saved ? -1 : 1)));
+      widget.app.showToast(saved ? 'Removed from saved' : 'Saved 🔖');
     } catch (e) {
       widget.app.showToast(e.toString(), isError: true);
     }
@@ -348,6 +363,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
                 ),
             ],
           ),
+          if (!_it.isRepost && _it.title.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_it.title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink, height: 1.3))),
           if (text.isNotEmpty) ...[
             const SizedBox(height: 10),
             GestureDetector(
@@ -355,6 +371,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
               child: LinkedText(
                 app: app,
                 text: text,
+                onTag: (tag) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TagScreen(app: app, tag: tag))),
                 maxLines: long && !_expanded ? 4 : null,
                 style: TextStyle(fontSize: 15.5, height: 1.45, color: pal.ink),
               ),
@@ -385,6 +402,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
               ),
             ),
           ],
+          if (!_it.isRepost && _it.place.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: GestureDetector(onTap: _it.placeId == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlaceScreen(app: app, placeId: _it.placeId!))), child: Text('📍 ${_it.placeIcon.isNotEmpty ? '${_it.placeIcon} ' : ''}${_it.place}', style: TextStyle(fontSize: 12.5, color: _it.placeId != null ? const Color(0xFF0EA5E9) : pal.muted, fontWeight: FontWeight.w700)))),
           if (_it.isRepost)
             _embedded(_it.original, pal)
           else if (_it.allImages.isNotEmpty) ...[
@@ -415,6 +433,8 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
               BuzzCommentButton(app: app, item: t),
               if (!mineTarget && !(_it.isRepost && _it.original == null))
                 footBtn(t.repostedByMe ? '🔁 Reposted' : '🔁 Repost', t.audience == 'public' ? _repost : null, on: t.repostedByMe),
+              if (t.audience == 'public' && !(_it.isRepost && _it.original == null))
+                footBtn(t.savedByMe ? '🔖 Saved${t.saves > 0 ? ' ${t.saves}' : ''}' : '🔖 Save${t.saves > 0 ? ' ${t.saves}' : ''}', _save, on: t.savedByMe),
               if (t.audience == 'public' && !(_it.isRepost && _it.original == null))
                 footBtn('↗ Share', () => showSharePostSheet(context, app, t.id)),
               if (!mineTarget && !t.official && !(_it.isRepost && _it.original == null))
