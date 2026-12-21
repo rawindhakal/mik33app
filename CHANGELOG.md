@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.56 (build 56) — 2026-12-21
+
+New: migCredit now lives on a tamper-proof ledger with a fixed supply and fair daily rewards, and the Wallet says clearly it has no monetary value. Levels now climb slowly (about a year to level 100 if you play fully every day) and chat, gift and game XP have daily caps. Add Story and BuzzBeam are now compact cards at the top of the feed
+
 ## v1.0.0-beta.55 (build 55) — 2026-12-20
 
 New: all web emoticon packs in the app (ABC, Devil, Love, Bot tags, Festive, Spooky) and My stickers made from your own photos. Candy Rush: slower bouncy candies and a new scatter show. Search all gifts on a feed post and see who sent them, repost notifications, chat opening fix, and better fit on small phones
