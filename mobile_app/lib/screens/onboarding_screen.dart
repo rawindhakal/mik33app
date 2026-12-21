@@ -253,12 +253,15 @@ class _MascotHeroState extends State<_MascotHero> with SingleTickerProviderState
               child: Transform.rotate(angle: wobble, child: _mascot(widget.mascots[stage], 170)),
             ));
           } else {
-            // a growing family: small to large, each with its own bob phase
+            // a growing family: small to large, overlapping and centred, each with its own bob phase
+            final sizes = [for (var k = 0; k < n; k++) 62.0 + k * 16];
+            const overlap = 22.0;
+            final total = sizes.reduce((a, b) => a + b) - overlap * (n - 1);
+            var x = 140 - total / 2;
             for (var k = 0; k < n; k++) {
-              final size = 82.0 + k * 22;
-              final dx = (k - (n - 1) / 2) * 62.0;
               final phase = math.sin((t + k / n) * 2 * math.pi) * 7;
-              kids.add(Positioned(left: 140 + dx - size / 2, bottom: 36 + phase, child: _mascot(widget.mascots[k], size)));
+              kids.add(Positioned(left: x, bottom: 40 + phase, child: _mascot(widget.mascots[k], sizes[k])));
+              x += sizes[k] - overlap;
             }
           }
           // orbiting chips
