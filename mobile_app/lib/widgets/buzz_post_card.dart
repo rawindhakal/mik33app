@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import 'buzz_social.dart';
 import 'mig_widgets.dart';
 import 'photo_tools.dart';
+import 'shared_post.dart';
 import 'user_profile_sheet.dart';
 
 /// "5m ago" style label from the server's UTC timestamp.
@@ -414,6 +415,8 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
               BuzzCommentButton(app: app, item: t),
               if (!mineTarget && !(_it.isRepost && _it.original == null))
                 footBtn(t.repostedByMe ? '🔁 Reposted' : '🔁 Repost', t.audience == 'public' ? _repost : null, on: t.repostedByMe),
+              if (t.audience == 'public' && !(_it.isRepost && _it.original == null))
+                footBtn('↗ Share', () => showSharePostSheet(context, app, t.id)),
               if (!mineTarget && !t.official && !(_it.isRepost && _it.original == null))
                 footBtn('🎁', () => showTipSheet(context, app, t, (n) => _setTarget((x) => x.copyWith(tips: n)))),
               if (!mineTarget && !(_it.isRepost && _it.original == null)) footBtn('⚑ Report', () => showReportSheet(context, app, 'post', t.id)),

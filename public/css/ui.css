@@ -1452,3 +1452,23 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 
 /* Wallet: migCredit has no monetary value */
 .ui-balance-note { display:block; margin:8px 0 2px; font-size:11px; line-height:1.35; opacity:.8; }
+
+/* Chat opens instantly with a loading pane while the room join finishes */
+.room-loading { display:flex; align-items:center; justify-content:center; gap:10px; height:60vh; color:var(--muted,#94a3b8); font-size:14px; }
+.room-loading-dot { width:10px; height:10px; border-radius:50%; background:currentColor; animation: roomLoadPulse 1s ease-in-out infinite; }
+@keyframes roomLoadPulse { 0%,100% { opacity:.25; transform:scale(.8); } 50% { opacity:1; transform:scale(1.2); } }
+
+/* Shared post inside a chat + the share dialog */
+.sp-card { display:block; max-width:240px; margin:4px 0; border-radius:14px; overflow:hidden; background:rgba(148,163,184,.16); border:1px solid rgba(148,163,184,.3); cursor:pointer; font-size:13px; padding:8px 10px; }
+.sp-card.gone { opacity:.6; cursor:default; }
+.sp-card .sp-img { display:block; width:calc(100% + 20px); margin:-8px -10px 8px; height:120px; object-fit:cover; }
+.sp-card .sp-body { display:flex; flex-direction:column; gap:3px; line-height:1.35; }
+.sp-card small { opacity:.65; font-size:11px; }
+.sp-list { max-height:46vh; overflow:auto; display:flex; flex-direction:column; gap:4px; }
+.sp-sec { font-size:11px; font-weight:800; letter-spacing:.08em; opacity:.6; margin:8px 2px 2px; }
+.sp-row { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border:0; border-radius:12px; background:rgba(148,163,184,.12); color:inherit; text-align:left; cursor:pointer; }
+.sp-row:hover { background:rgba(148,163,184,.22); }
+.sp-ic { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:rgba(148,163,184,.25); }
+.sp-nm { flex:1; display:flex; flex-direction:column; min-width:0; }
+.sp-nm b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sp-nm small { opacity:.65; font-size:12px; }

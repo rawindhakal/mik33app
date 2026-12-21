@@ -96,7 +96,9 @@ export const Tabs = {
     this.blinking.delete(id);
     for (const t of this.list) t._el.style.display = t.id === id ? '' : 'none';
 
-    if (tab.type !== 'room' || !tab.mounted) {
+    if (tab.loading) {
+      tab._el.innerHTML = '<div class="room-loading"><span class="room-loading-dot"></span>Opening chat…</div>';
+    } else if (tab.type !== 'room' || !tab.mounted) {
       this.renderers[tab.type]?.(tab._el, tab);
       tab.mounted = true;
     }

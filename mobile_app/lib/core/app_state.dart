@@ -1269,11 +1269,11 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<bool> openDmWith(int userId) async {
+  Future<bool> openDmWith(int userId, {bool activate = true}) async {
     try {
       final res = await api.post('/rooms/dm', {'userId': userId});
       final room = MigRoom.fromJson(Map<String, dynamic>.from(res['room'] as Map));
-      return await openRoom(room);
+      return await openRoom(room, activate: activate);
     } catch (e) {
       showToast(e.toString(), isError: true);
       return false;

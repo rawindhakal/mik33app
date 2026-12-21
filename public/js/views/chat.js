@@ -156,8 +156,26 @@ export function openRoomTab(room, { activate = true, opened } = {}) {
     if (activate) Tabs.activate(tabId);
     return;
   }
+  const roomIsDm = !!(room.isDm || String(room.slug || '').startsWith('dm-'));
+  // Opened by the user: switch to the chat at once (with a loading pane) so they never sit on the
+  // room they were in while the join round-trip finishes. Background opens (incoming DMs) stay quiet.
+  const optimistic = activate;
+  if (optimistic) {
+    Tabs.open({
+      id: tabId,
+      type: 'room',
+      title: roomIsDm ? `@${String(room.name || '').replace(/^@/, '')}` : (room.name || 'Chatroom'),
+      icon: roomIsDm ? '✉️' : (room.icon || '💬'),
+      roomId: room.id,
+      room,
+      loading: true,
+    }, { activate: true });
+  }
   State.socket.emit('room:join', { roomId: room.id }, (ack) => {
-    if (ack?.error) return toast(ack.error, 'err');
+    if (ack?.error) {
+      if (optimistic) Tabs.close(tabId);
+      return toast(ack.error, 'err');
+    }
     const info = ack.roomInfo || {};
     const isDm = !!(room.isDm || info.isDm || String(room.slug || '').startsWith('dm-'));
     const cleanName = isDm ? String(info.name || room.name || '').replace(/^@/, '') : (room.name || info.name || 'Chatroom');
@@ -177,11 +195,20 @@ export function openRoomTab(room, { activate = true, opened } = {}) {
       initialCount: ack.count,
       roomInfo: ack.roomInfo || null,
     };
-    if (Tabs.has(tabId)) { if (activate) Tabs.activate(tabId); return; }
+    const title = isDm ? `@${cleanName}` : cleanName;
+    const existing = Tabs.list.find((t) => t.id === tabId);
+    if (existing) {
+      // the loading pane the user is already looking at: fill it in
+      Object.assign(existing, { title, icon: resolvedRoom.icon, room: resolvedRoom, loading: false, mounted: false });
+      if (Tabs.active === tabId) Tabs.activate(tabId, { fromBack: true });
+      else { Tabs.renderers.room?.(existing._el, existing); existing.mounted = true; Tabs.renderBar(); }
+      opened?.();
+      return;
+    }
     Tabs.open({
       id: tabId,
       type: 'room',
-      title: isDm ? `@${cleanName}` : cleanName,
+      title,
       icon: resolvedRoom.icon,
       roomId: room.id,
       room: resolvedRoom,

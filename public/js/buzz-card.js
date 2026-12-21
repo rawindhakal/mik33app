@@ -5,6 +5,7 @@ import { bindComments } from './comments.js';
 import { isPhotoUrl } from './photo.js';
 import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast, modal } from './ui.js';
 import { viewUser } from './views/usermodal.js';
+import { openSharePost } from './shared-post.js';
 import { REACTIONS, linkify, bindLinks, openReactors, openReport, openTip, openTippers, loadSocialStrip } from './social-ui.js';
 
 const AUD = { public: ['🌍', 'Public'], followers: ['👥', 'Followers'], friends: ['🤝', 'Friends'], private: ['🔒', 'Only me'] };
@@ -88,6 +89,7 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
         ${reactBtn}
         <button class="v2-post-act" data-cmt="${t.id}">💬 Comment</button>
         ${t.actorId === State.me?.id || (isRepost && t.missing) ? '' : `<button class="v2-post-act ${t.repostedByMe ? 'liked' : ''}" data-repost="${t.id}" ${t.audience !== 'public' ? 'disabled title="Only public posts can be reposted"' : ''}>🔁 ${t.repostedByMe ? 'Reposted' : 'Repost'}</button>`}
+        ${t.audience === 'public' && !(isRepost && t.missing) ? `<button class="v2-post-act" data-share="${t.id}" title="Share to a chat">↗ Share</button>` : ''}
         ${t.actorId === State.me?.id || t.official ? '' : `<button class="v2-post-act" data-tip="${t.id}" title="Send the author a gift">🎁</button>`}
         <span class="bz-spacer"></span>
         ${t.actorId === State.me?.id ? '' : `<button class="v2-post-act" data-report="${t.id}" title="Report this post">⚑ Report</button>`}
@@ -249,6 +251,7 @@ export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {})
       onChanged?.();
     } catch (e) { toast(e.message, 'err'); }
   }));
+  $$('[data-share]', host).forEach((b) => (b.onclick = () => openSharePost(Number(b.dataset.share))));
   $$('[data-report]', host).forEach((b) => (b.onclick = () => openReport('post', Number(b.dataset.report))));
   $$('[data-tip]', host).forEach((b) => (b.onclick = () => openTip(Number(b.dataset.tip), (tips) => {
     const t = findData(items, Number(b.dataset.tip));

@@ -3,6 +3,7 @@ import { api, auth, collectClientMeta, refreshSession } from './api.js';
 import { mountAuth } from './auth-ui.js';
 import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
 import { initPush } from './push.js';
+import './shared-post.js';
 import { initTheme, themeSwitcherHtml, bindThemeSwitcher } from './theme.js';
 import { gateEmail } from './verify-gate.js';
 import { Tabs } from './tabs.js';

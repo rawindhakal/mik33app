@@ -3,6 +3,7 @@ import '../widgets/how_to.dart';
 import '../widgets/room_game_launcher.dart';
 import '../widgets/buzz_social.dart';
 import '../widgets/stickers.dart';
+import '../widgets/shared_post.dart';
 import '../widgets/photo_tools.dart';
 import '../widgets/emote_sheet.dart';
 import '../widgets/emojis.dart';
@@ -2016,6 +2017,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     WidgetSpan(child: StickerImage(stickerId(m.content)!))
                   else if (customStickerId(m.content) != null)
                     WidgetSpan(child: CustomStickerImage(customStickerId(m.content)!))
+                  else if (sharedPostId(m.content) != null) ...[
+                    if (sharedPostNote(m.content).isNotEmpty) TextSpan(text: '${sharedPostNote(m.content)}\n'),
+                    WidgetSpan(child: SharedPostCard(app: widget.app, postId: sharedPostId(m.content)!)),
+                  ]
                   else if (isBetTable)
                     TextSpan(
                       text: _formatEmotes(m.content),
