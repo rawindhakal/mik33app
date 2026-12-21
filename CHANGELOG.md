@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.57 (build 57) — 2026-12-21
+
+New: share any public post into a chatroom or a direct message with the new Share button, and shared posts show as a card in the chat. Opening a direct message now goes straight to it. A brand new welcome tour with your own mig33 buddy that hatches and evolves. Includes the compact Add Story and BuzzBeam cards on the feed
+
 ## v1.0.0-beta.56 (build 56) — 2026-12-21
 
 New: migCredit now lives on a tamper-proof ledger with a fixed supply and fair daily rewards, and the Wallet says clearly it has no monetary value. Levels now climb slowly (about a year to level 100 if you play fully every day) and chat, gift and game XP have daily caps. Add Story and BuzzBeam are now compact cards at the top of the feed

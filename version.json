@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.56",
-  "buildNumber": 56,
+  "version": "1.0.0-beta.57",
+  "buildNumber": 57,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-21T07:20:55.476Z",
-  "notes": "New: migCredit now lives on a tamper-proof ledger with a fixed supply and fair daily rewards, and the Wallet says clearly it has no monetary value. Levels now climb slowly (about a year to level 100 if you play fully every day) and chat, gift and game XP have daily caps. Add Story and BuzzBeam are now compact cards at the top of the feed",
-  "apkFilename": "mig33-v1.0.0-beta.56.apk",
-  "apkSize": 73539644,
-  "apkSha256": "e742e062177f14941e32bcff18a0c837dc296bd96e2142f83cd4bc25f129410e"
+  "releasedAt": "2026-12-21T08:41:13.948Z",
+  "notes": "New: share any public post into a chatroom or a direct message with the new Share button, and shared posts show as a card in the chat. Opening a direct message now goes straight to it. A brand new welcome tour with your own mig33 buddy that hatches and evolves. Includes the compact Add Story and BuzzBeam cards on the feed",
+  "apkFilename": "mig33-v1.0.0-beta.57.apk",
+  "apkSize": 73654248,
+  "apkSha256": "e16d2c5b742c98b8eae02086e315c38008af3a4638a1b2fc63b9f8f81176b955"
 }
