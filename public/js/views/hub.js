@@ -11,7 +11,7 @@ import { openDiscover, openCollections, openInsights, renderGrid, skeletonGrid, 
 
 let container = null;
 let feedFilter = 'foryou';
-let feedView = (() => { try { return localStorage.getItem('mig33_feed_view') === 'grid' ? 'grid' : 'list'; } catch { return 'list'; } })();
+let feedView = (() => { try { return localStorage.getItem('mig33_feed_view') === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } })();
 let tagInfo = null;
 let trending = [];
 let gridAdd = null;

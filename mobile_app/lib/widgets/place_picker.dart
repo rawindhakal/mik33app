@@ -127,6 +127,65 @@ class _PlacePickerState extends State<_PlacePicker> {
     });
   }
 
+  /// A business the map data does not have: saved where the member is standing, then checked in.
+  Future<void> _addPlace() async {
+    var cats = <Map<String, dynamic>>[];
+    try {
+      final r = await widget.app.api.get('/places/categories');
+      cats = ((r['items'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    } catch (_) {}
+    if (!mounted) return;
+    final name = TextEditingController(text: _q.text.trim());
+    final city = TextEditingController();
+    final phone = TextEditingController();
+    var cat = 'place';
+    String error = '';
+    var busy = false;
+    final saved = await showModalBottomSheet<PlaceChoice>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        Future<void> save() async {
+          if (name.text.trim().length < 2) return setS(() => error = 'Give the place a name (at least 2 letters).');
+          setS(() { busy = true; error = ''; });
+          final here = await myPosition();
+          if (here == null) return setS(() { busy = false; error = 'We could not get your location. Turn on location and try again at the business.'; });
+          try {
+            final r = await widget.app.api.post('/places', {'name': name.text.trim(), 'category': cat, 'city': city.text.trim(), 'phone': phone.text.trim(), 'lat': here.$1, 'lon': here.$2});
+            if (ctx.mounted) Navigator.pop(ctx, PlaceChoice.fromJson(Map<String, dynamic>.from(r['place'] as Map)));
+          } catch (e) {
+            setS(() { busy = false; error = e.toString().replaceFirst('Exception: ', ''); });
+          }
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Add a place', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              TextField(controller: name, maxLength: 80, decoration: const InputDecoration(labelText: 'Name', counterText: '')),
+              DropdownButtonFormField<String>(
+                initialValue: cat,
+                decoration: const InputDecoration(labelText: 'Type'),
+                items: [for (final c in cats) DropdownMenuItem(value: c['key'] as String, child: Text('${c['icon']} ${c['label']}'))],
+                onChanged: (v) => setS(() => cat = v ?? 'place'),
+              ),
+              TextField(controller: city, maxLength: 60, decoration: const InputDecoration(labelText: 'Area / city (optional)', counterText: '')),
+              TextField(controller: phone, maxLength: 40, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (optional)', counterText: '')),
+              const SizedBox(height: 6),
+              const Text('📍 The place is saved at your current location, so be at the business when you add it. Your name is not shown on it.', style: TextStyle(fontSize: 12.5)),
+              if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error, style: const TextStyle(color: Colors.red, fontSize: 13))),
+              const SizedBox(height: 10),
+              SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving…' : 'Save and check in'))),
+            ]),
+          ),
+        );
+      }),
+    );
+    if (saved != null && mounted) Navigator.pop(context, saved);
+  }
+
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
@@ -170,6 +229,12 @@ class _PlacePickerState extends State<_PlacePicker> {
                       title: Text('Use “$typed”', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
                       subtitle: const Text('Just write the place name'),
                     ),
+                  ListTile(
+                    onTap: _addPlace,
+                    leading: const Text('➕', style: TextStyle(fontSize: 20)),
+                    title: Text('Can’t find it? Add this place', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+                    subtitle: const Text('Save it here so everyone can check in'),
+                  ),
                   if (!_loading && _items.isEmpty && typed.length < 2 && _note.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text('No places found nearby.', style: TextStyle(color: pal.muted)))),
                 ]),
         ),

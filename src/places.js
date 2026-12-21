@@ -48,6 +48,10 @@ CREATE TRIGGER IF NOT EXISTS places_fts_au AFTER UPDATE OF name, address, city O
 END;
 `);
 
+// Only a count per member per day is kept for the daily limit: the place itself is never tied to who added it.
+db.exec('CREATE TABLE IF NOT EXISTS place_adds (user_id INTEGER NOT NULL, at TEXT NOT NULL DEFAULT (datetime(\'now\')))');
+db.exec("DELETE FROM place_adds WHERE at < datetime('now', '-2 day')");
+
 // ---- categories -----------------------------------------------------------------------------------------
 const CATS = {
   restaurant: ['Restaurant', '🍽️'], cafe: ['Cafe', '☕'], fast_food: ['Fast food', '🍔'], bar: ['Bar', '🍸'], pub: ['Pub', '🍺'],
@@ -267,3 +271,34 @@ export function placeStats() {
 /** Marks a box as fully imported (used by the bulk importer). */
 export const markImported = (key, n) => markTile.run(key, n);
 export { tileKey, tileBox };
+
+// ---- adding a place that the map data does not have ------------------------------------------------------------
+const norm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const PLACES_PER_DAY = 5;
+export const placeCategories = () => Object.entries(CATS).map(([key, [label, icon]]) => ({ key, label, icon }));
+
+/**
+ * A member adds a business that is missing. It is saved where the member is standing (lat/lon), so it shows in
+ * nearby lists and search for everyone. The same name within 150 m is treated as the same place. Max 5 a day per member.
+ * Returns { place, existing } or { error }.
+ */
+export function addPlace(userId, body = {}) {
+  const name = clip(body.name, 80);
+  const lat = Number(body.lat), lon = Number(body.lon);
+  if (name.length < 2) return { error: 'Give the place a name (at least 2 letters).' };
+  if (!validCoords(lat, lon)) return { error: 'We need your location to save where this place is.' };
+  const category = CATS[body.category] ? body.category : 'place';
+  const n = norm(name);
+  const dLa = 150 / 111_000, dLo = 150 / (111_000 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const close = db.prepare('SELECT * FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 400').all(lat - dLa, lat + dLa, lon - dLo, lon + dLo);
+  const same = close.find((p) => norm(p.name) === n && distanceM(lat, lon, p.lat, p.lon) <= 150);
+  if (same) return { place: shape(same), existing: true };
+  const today = db.prepare("SELECT COUNT(*) c FROM place_adds WHERE user_id = ? AND at > datetime('now', '-1 day')").get(userId).c;
+  if (today >= PLACES_PER_DAY) return { error: `You can add ${PLACES_PER_DAY} new places a day. Try again tomorrow.` };
+  const nextId = (db.prepare("SELECT COALESCE(MAX(osm_id), 0) m FROM places WHERE osm_type = 'user'").get().m || 0) + 1;
+  const phone = clip(body.phone, 40);
+  const info = db.prepare(`INSERT INTO places (osm_type, osm_id, name, category, lat, lon, address, city, phone)
+    VALUES ('user', ?, ?, ?, ?, ?, ?, ?, ?)`).run(nextId, name, category, lat, lon, clip(body.address, 120), clip(body.city, 60), /^[+\d][\d\s()-]{5,}$/.test(phone) ? phone : '');
+  db.prepare('INSERT INTO place_adds (user_id) VALUES (?)').run(userId);
+  return { place: getPlace(info.lastInsertRowid), existing: false };
+}

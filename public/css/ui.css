@@ -1615,3 +1615,9 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .pl-head { display: flex; gap: 14px; align-items: center; padding: 14px; } .pl-head h3 { margin: 0 0 2px; }
 .pl-links { display: flex; gap: 10px; padding: 0 14px 6px; } .pl-links a { padding: 7px 12px; border-radius: 999px; background: rgba(100,116,139,.14); color: inherit; text-decoration: none; font-weight: 700; font-size: 13px; }
 .pl-credit { padding: 14px; font-size: 11px; color: var(--ui-soft, #64748b); text-align: center; }
+
+/* add a missing place */
+.pl-add { display: grid; gap: 10px; padding: 14px; }
+.pl-add h4 { margin: 0; font-size: 17px; }
+.pl-add label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted, #6b7a8c); }
+.pl-add input, .pl-add select { font: inherit; font-weight: 500; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(128, 140, 160, .35); background: transparent; color: inherit; }

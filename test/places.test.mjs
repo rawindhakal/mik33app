@@ -117,4 +117,23 @@ await t('what is stored about the user position: nothing', () => {
   assert.equal(db.prepare("SELECT COUNT(*) c FROM sqlite_master WHERE name LIKE '%checkin%' OR name LIKE '%location_log%'").get().c, 0);
 });
 
+await t('a member can add a missing place; duplicates, bad input and the daily limit are handled', () => {
+  const r = P.addPlace(bob.id, { name: 'Sherpa Trek Shop', category: 'shop', lat: 27.9, lon: 85.1, city: 'Dhunche' });
+  assert.ok(r.place.id); assert.equal(r.existing, false); assert.equal(r.place.category.key, 'shop');
+  const again = P.addPlace(ann.id, { name: ' sherpa  TREK shop ', lat: 27.9001, lon: 85.1001 });
+  assert.equal(again.existing, true); assert.equal(again.place.id, r.place.id);
+  assert.ok(P.addPlace(bob.id, { name: 'x', lat: 27.9, lon: 85.1 }).error);
+  assert.ok(P.addPlace(bob.id, { name: 'No Position' }).error);
+  assert.equal(P.addPlace(bob.id, { name: 'Odd', category: 'nonsense', lat: 10.5, lon: 10.5 }).place.category.key, 'place');
+  for (let i = 0; i < 5; i++) P.addPlace(ann.id, { name: 'Shop number ' + i + ' abc', lat: 20 + i, lon: 20 });
+  assert.match(P.addPlace(ann.id, { name: 'One too many', lat: 30, lon: 30 }).error, /a day/);
+  const cols = db.prepare('PRAGMA table_info(places)').all().map((c) => c.name);
+  assert.ok(!cols.includes('created_by'), 'a place is not tied to the member who added it');
+});
+await t('an added place shows up in search and nearby', async () => {
+  assert.ok((await P.search('Sherpa Trek', { remote: false })).some((p) => p.name === 'Sherpa Trek Shop'));
+  const n = await P.nearby(27.9, 85.1, { radius: 300, waitMs: 50, opts: { fetchImpl: async () => { throw new Error('down'); }, retries: 0 } });
+  assert.ok(n.items.some((p) => p.name === 'Sherpa Trek Shop'));
+});
+
 console.log(`\n${pass} places tests passed`);

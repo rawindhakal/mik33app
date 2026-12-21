@@ -24,6 +24,8 @@ export async function locationAlreadyAllowed() {
 
 export const placeApi = {
   nearby: (pos, radius = 500) => api.get(`/places/nearby?lat=${pos.lat}&lon=${pos.lon}&radius=${radius}&limit=25`),
+  categories: () => api.get('/places/categories'),
+  add: (body) => api.post('/places', body),
   search: (q, pos) => api.get(`/places/search?q=${encodeURIComponent(q)}${pos ? `&lat=${pos.lat}&lon=${pos.lon}` : ''}`),
 };
 
@@ -49,7 +51,8 @@ export function pickPlace({ typed = '' } = {}) {
       const t = q.value.trim();
       list.innerHTML = `${note ? `<p class="pl-note">${esc(note)}</p>` : ''}${arr.map(rowHtml).join('')}
         ${t.length >= 2 ? `<button type="button" class="pl-row pl-own" data-own><span class="pl-ic">✏️</span><span class="pl-tx"><b>Use “${esc(t)}”</b><small>Just write the place name</small></span></button>` : ''}
-        ${!arr.length && !note ? '<p class="pl-note">No places found. Try another name.</p>' : ''}`;
+        ${!arr.length && !note ? '<p class="pl-note">No places found. Try another name.</p>' : ''}
+        <button type="button" class="pl-row pl-own" data-add><span class="pl-ic">➕</span><span class="pl-tx"><b>Can’t find it? Add this place</b><small>Save it here so everyone can check in</small></span></button>`;
     };
     let retryTimer;
     const near = async (tries = 0) => {
@@ -80,10 +83,39 @@ export function pickPlace({ typed = '' } = {}) {
     });
     $('#pl-gps', bg).onclick = () => { pos = null; q.value = ''; near(); };
     list.addEventListener('click', (e) => {
+      if (e.target.closest('[data-add]')) return addForm();
       if (e.target.closest('[data-own]')) return finish({ text: q.value.trim().slice(0, 40) });
       const b = e.target.closest('[data-pid]');
       if (b) finish(items.find((p) => String(p.id) === b.dataset.pid) || null);
     });
+    /** Form for a business the map data does not have. It is saved where the member is standing. */
+    const addForm = async () => {
+      clearTimeout(retryTimer); seq++;
+      let cats = [];
+      try { cats = (await placeApi.categories()).items; } catch {}
+      list.innerHTML = `<form class="pl-add" id="pl-form">
+        <h4>Add a place</h4>
+        <label>Name<input name="name" maxlength="80" required value="${esc(q.value.trim().slice(0, 80))}" placeholder="e.g. Sherpa Trek Shop"/></label>
+        <label>Type<select name="category">${cats.map((c) => `<option value="${esc(c.key)}">${c.icon} ${esc(c.label)}</option>`).join('')}</select></label>
+        <label>Area / city (optional)<input name="city" maxlength="60" placeholder="e.g. Thamel"/></label>
+        <label>Phone (optional)<input name="phone" maxlength="40" inputmode="tel"/></label>
+        <p class="pl-note">📍 The place is saved at <b>your current location</b>, so be at the business when you add it. Your name is not shown on it.</p>
+        <p class="pl-note pl-err" id="pl-err" role="alert" hidden></p>
+        <button class="btn" type="submit">Save and check in</button> <button class="btn-ghost" type="button" id="pl-cancel">Cancel</button></form>`;
+      $('#pl-cancel', list).onclick = () => near();
+      $('#pl-form', list).onsubmit = async (ev) => {
+        ev.preventDefault();
+        const f = new FormData(ev.target), btn = ev.target.querySelector('button[type=submit]');
+        const err = $('#pl-err', list), say = (m) => { err.textContent = m; err.hidden = !m; };
+        say(''); btn.disabled = true;
+        const here = await getPosition({ quiet: true });
+        if (!here) { say('We could not get your location. Turn on location for this site and try again at the business.'); btn.disabled = false; return; }
+        try {
+          const r = await placeApi.add({ name: f.get('name'), category: f.get('category'), city: f.get('city'), phone: f.get('phone'), lat: here.lat, lon: here.lon });
+          finish(r.place);
+        } catch (e) { say(e.message || 'Could not add the place'); btn.disabled = false; }
+      };
+    };
     $$('[data-back]', bg).forEach((b) => (b.onclick = () => finish(null)));
     bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') finish(null); });
     if (typed) q.value = typed;
