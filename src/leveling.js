@@ -9,19 +9,24 @@ export const MAX_LEVEL = 1000;
 // XP needed to climb from `level` to `level + 1`. It grows with every level, so the higher you
 // are the more XP the next level costs: L1→2 = 86, L10→11 ≈ 370, L50→51 ≈ 2.8k, L100→101 ≈ 8.6k,
 // L500→501 ≈ 162k, L999→1000 ≈ 620k.
-export function xpCostOfLevel(level) {
+// Level pace: 1.25x slower than the first curve. A fully active player (all daily missions, streak,
+// spin, login and capped chat/gift/game XP, about 1,100 XP a day) reaches level 100 in roughly one
+// year; someone who only drops in now and then climbs much more slowly.
+export const LEVEL_PACE = 1.25;
+
+// XP needed to climb from `level` to `level + 1` (grows with the level).
+export function xpCostOfLevel(level, pace = LEVEL_PACE) {
   const k = Math.max(1, level);
-  return Math.round(60 + 25 * k + 0.6 * k * k);
+  return Math.round(pace * (60 + 25 * k + 0.6 * k * k));
 }
 
 // Total XP needed to *reach* a given level (sum of the per-level costs below it).
-export function xpForLevel(level) {
+export function xpForLevel(level, pace = LEVEL_PACE) {
   if (level <= 1) return 0;
   const n = level - 1;
-  return Math.floor(60 * n + (25 * n * (n + 1)) / 2 + (0.6 * n * (n + 1) * (2 * n + 1)) / 6);
+  return Math.floor(pace * (60 * n + (25 * n * (n + 1)) / 2 + (0.6 * n * (n + 1) * (2 * n + 1)) / 6));
 }
 
-// Old gentle curve, only used once to carry existing players over to the new one.
 function oldXpForLevel(level) {
   if (level <= 1) return 0;
   return Math.floor(40 * Math.pow(level - 1, 2) + 60 * (level - 1));
@@ -38,10 +43,26 @@ export function migrateXpCurve() {
       const lvl = Math.max(1, u.level || 1);
       const oldSpan = Math.max(1, oldXpForLevel(lvl + 1) - oldXpForLevel(lvl));
       const frac = Math.min(0.999, Math.max(0, ((u.xp || 0) - oldXpForLevel(lvl)) / oldSpan));
-      upd.run(xpForLevel(lvl) + Math.floor(frac * xpCostOfLevel(lvl)), u.id);
+      upd.run(xpForLevel(lvl, 1) + Math.floor(frac * xpCostOfLevel(lvl, 1)), u.id);
     }
   })();
   setSetting('xp_curve_v2', '1');
+}
+
+// v3: the curve got slower. Everybody keeps their level and their progress inside that level.
+export function migrateXpPace() {
+  if (getSetting('xp_curve_v3', '') === '1') return;
+  const users = db.prepare('SELECT id, xp, level FROM users').all();
+  const upd = db.prepare('UPDATE users SET xp = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const u of users) {
+      const lvl = Math.max(1, u.level || 1);
+      const oldBase = xpForLevel(lvl, 1);
+      const frac = Math.min(0.999, Math.max(0, ((u.xp || 0) - oldBase) / Math.max(1, xpCostOfLevel(lvl, 1))));
+      upd.run(xpForLevel(lvl) + Math.floor(frac * xpCostOfLevel(lvl)), u.id);
+    }
+  })();
+  setSetting('xp_curve_v3', '1');
 }
 
 // Resolve a level from a total XP amount (capped at MAX_LEVEL).
@@ -142,8 +163,38 @@ export function grantAchievement(userId, code) {
 }
 
 // Award XP (and optionally coins), recompute level, fire events on level-up.
+// Activity XP that can be farmed (chat, reactions, gift showers, game wins) has a daily cap, so
+// levels come from showing up every day (missions, streak, spin) and not from spamming.
+const XP_DAILY_CAPS = { chat: 150, reaction: 20, gift: 100, game: 100 };
+function xpKind(reason) {
+  if (reason === 'message') return 'chat';
+  if (reason === 'reaction received') return 'reaction';
+  if (/^(sent|received) gift/.test(reason)) return 'gift';
+  if (/ win$/.test(reason) && !/^daily|^admin/.test(reason)) return 'game';
+  return null;
+}
+db.exec('CREATE TABLE IF NOT EXISTS xp_daily (user_id INTEGER NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day, kind))');
+function capActivityXp(userId, amount, reason) {
+  const kind = amount > 0 ? xpKind(reason) : null;
+  if (!kind) return amount;
+  const day = new Date().toISOString().slice(0, 10);
+  const row = db.prepare('SELECT used FROM xp_daily WHERE user_id = ? AND day = ? AND kind = ?').get(userId, day, kind);
+  const left = Math.max(0, XP_DAILY_CAPS[kind] - (row?.used || 0));
+  const give = Math.min(amount, left);
+  if (give > 0) {
+    db.prepare(`INSERT INTO xp_daily (user_id, day, kind, used) VALUES (?, ?, ?, ?)
+                ON CONFLICT(user_id, day, kind) DO UPDATE SET used = used + excluded.used`).run(userId, day, kind, give);
+  }
+  return give;
+}
+
 export function awardXp(userId, amount, reason = '') {
   if (Number(userId) <= 0) return null;
+  amount = capActivityXp(userId, amount, String(reason));
+  if (amount === 0) {
+    const cur = db.prepare('SELECT xp FROM users WHERE id = ?').get(userId);
+    return cur ? { ...levelProgress(cur.xp), leveledUp: false } : null;
+  }
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!user) return null;
 
