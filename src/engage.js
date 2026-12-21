@@ -113,7 +113,7 @@ export const PASS_TIERS = 30;
 export const PASS_XP_PER_TIER = 120;
 export const PASS_PREMIUM_PRICE = 2_500;
 export function passReward(tier, track) {
-  const base = tier * 300;
+  const base = tier * 120;
   if (track === 'f') return { credits: base, label: `${base.toLocaleString()} credits` };
   if (tier % 10 === 0) return { credits: base * 8, label: `${(base * 8).toLocaleString()} credits 🏆`, big: true };
   if (tier % 5 === 0) return { credits: base * 4, label: `${(base * 4).toLocaleString()} credits ⭐`, big: true };
@@ -270,7 +270,7 @@ export function runDrawIfDue() {
 }
 
 // ─────────────────────────── Referrals ───────────────────────────
-export const REFERRAL_BONUS = 7_500;
+export const REFERRAL_BONUS = 3_000;
 function makeCode() { return crypto.randomBytes(4).toString('hex').toUpperCase(); }
 export function referralCodeFor(userId) {
   const u = db.prepare('SELECT referral_code FROM users WHERE id = ?').get(userId);
@@ -446,7 +446,7 @@ export function leaveClan(userId) {
 }
 
 // ─────────────────────────── Birthday sweep ───────────────────────────
-export const BIRTHDAY_GIFT = 2_500;
+export const BIRTHDAY_GIFT = 1_000;
 export function birthdaySweep() {
   const md = new Date().toISOString().slice(5, 10);
   const year = String(new Date().getUTCFullYear());
@@ -471,7 +471,7 @@ export const challengeTheme = (dayStr = today()) => {
   const n = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000);
   return THEMES[n % THEMES.length];
 };
-const CHALLENGE_PRIZE = 2_500;
+const CHALLENGE_PRIZE = 1_000;
 export function challengeState(viewerId) {
   const tag = challengeTheme();
   const items = listBuzz({ filter: 'all', limit: 60, viewer: { id: viewerId }, tag })

@@ -177,7 +177,7 @@ class _SpinPopupState extends State<_SpinPopup> {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       const Text('🎡 Daily Lucky Spin', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF0A5E9A))),
       const SizedBox(height: 4),
-      Text('One free spin every day — win up to 25,000 coins!', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 13)),
+      Text('One free spin every day — win up to 10,000 coins!', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 13)),
       const SizedBox(height: 10),
       SpinWheel(key: _wheelKey, labels: prizes.map((p) => (p['label'] ?? '').toString()).toList()),
       const SizedBox(height: 12),
@@ -474,7 +474,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('Lucky Spin', style: TextStyle(fontWeight: FontWeight.w900, color: pal.ink)),
-                        Text(spinClaimed ? 'You won ${_commas(_i(spin['lastWin']))} coins today — come back tomorrow' : 'Spin free once a day: 1,250 – 25,000 coins',
+                        Text(spinClaimed ? 'You won ${_commas(_i(spin['lastWin']))} coins today — come back tomorrow' : 'Spin free once a day: 500 – 10,000 coins',
                             style: TextStyle(color: pal.muted, fontSize: 12)),
                       ]),
                     ),

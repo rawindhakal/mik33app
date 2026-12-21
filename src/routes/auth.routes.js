@@ -32,7 +32,7 @@ const USERNAME_RE = /^[a-z0-9_]{6,20}$/;
 const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/;
 const RESERVED = new Set(['admin', 'administrator', 'support', 'official', 'mig33', 'mik33', 'moderator', 'staff', 'system', 'root', 'helpdesk', 'security', 'billing', 'superadmin']);
 const COUNTRY_CODES = new Set(COUNTRIES.map(([c]) => c));
-const SIGNUP_BONUS_COINS = 50_000;
+const SIGNUP_BONUS_COINS = 20_000;
 const REMEMBER_DAYS = 30;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;

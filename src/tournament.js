@@ -6,7 +6,7 @@ import { pushAlert } from './alerts.js';
 const PLAY_POINTS = 1;
 const WIN_POINTS = 2;             // on top of the play point
 const DAILY_CAP = 60;             // per player per room, so no one can grind a room alone
-export const PRIZES = [50000, 25000, 12500];
+export const PRIZES = [20000, 10000, 5000];
 export const MIN_POINTS = 10;     // a player needs this many to share a room's prize
 
 const day = (d = new Date()) => d.toISOString().slice(0, 10);
