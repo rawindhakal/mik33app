@@ -450,7 +450,9 @@ export function mountRoomView(root, room) {
   view.messagesEl.addEventListener('click', (e) => {
     if (e.target.closest('a, button, .reaction, .msg-img, img')) return;
     const pop = root.querySelector('.emote-pop') || document.querySelector('.emote-pop');
-    if (pop) { pop.remove(); root.classList.remove('emote-open'); }
+    if (pop) pop.remove();
+    roomEl.classList.remove('emote-open');
+    root.classList.remove('emote-open');
     const a = document.activeElement;
     if (a && a.matches?.('input, textarea') && root.contains(a)) a.blur();
   });
