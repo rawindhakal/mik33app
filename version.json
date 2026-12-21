@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.57",
-  "buildNumber": 57,
+  "version": "1.0.0-beta.58",
+  "buildNumber": 58,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-21T08:41:13.948Z",
-  "notes": "New: share any public post into a chatroom or a direct message with the new Share button, and shared posts show as a card in the chat. Opening a direct message now goes straight to it. A brand new welcome tour with your own mig33 buddy that hatches and evolves. Includes the compact Add Story and BuzzBeam cards on the feed",
-  "apkFilename": "mig33-v1.0.0-beta.57.apk",
-  "apkSize": 73654248,
-  "apkSha256": "e16d2c5b742c98b8eae02086e315c38008af3a4638a1b2fc63b9f8f81176b955"
+  "releasedAt": "2026-12-21T18:07:59.572Z",
+  "notes": "New: tag your post at a real business or place (Check in), with Nepal's businesses built in. Can't find yours? Add it on the spot. Posts now show the place and open a place page, plus Discover: search, #tags, Save, collections and For you / Nearby feeds. The web feed now opens in the new card layout",
+  "apkFilename": "mig33-v1.0.0-beta.58.apk",
+  "apkSize": 74047684,
+  "apkSha256": "9f4f4d3e660a7edef77bec29effdab40670d7af55cb7ee142d2037e7ca7f69b1"
 }

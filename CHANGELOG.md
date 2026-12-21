@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.58 (build 58) — 2026-12-21
+
+New: tag your post at a real business or place (Check in), with Nepal's businesses built in. Can't find yours? Add it on the spot. Posts now show the place and open a place page, plus Discover: search, #tags, Save, collections and For you / Nearby feeds. The web feed now opens in the new card layout
+
 ## v1.0.0-beta.57 (build 57) — 2026-12-21
 
 New: share any public post into a chatroom or a direct message with the new Share button, and shared posts show as a card in the chat. Opening a direct message now goes straight to it. A brand new welcome tour with your own mig33 buddy that hatches and evolves. Includes the compact Add Story and BuzzBeam cards on the feed
