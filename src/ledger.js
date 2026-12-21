@@ -151,9 +151,15 @@ export function initLedger() {
     if (db.prepare('SELECT 1 FROM ledger LIMIT 1').get()) return;
     const holders = db.prepare('SELECT id, mik_credit FROM users WHERE mik_credit > 0 ORDER BY id').all();
     const held = holders.reduce((s, u) => s + u.mik_credit, 0);
-    if (held > TOTAL_SUPPLY) throw new LedgerError(`Existing balances (${held}) exceed the fixed supply`, 'OVER_SUPPLY');
     appendRow(MINT, TREASURY, TOTAL_SUPPLY, 'genesis_mint', 'fixed supply');
-    for (const u of holders) appendRow(TREASURY, u.id, u.mik_credit, 'beta_migration', 'opening balance');
+    if (held <= TOTAL_SUPPLY) {
+      for (const u of holders) appendRow(TREASURY, u.id, u.mik_credit, 'beta_migration', 'opening balance');
+    } else {
+      // Beta balances created before the fixed supply existed add up to more than the supply.
+      // They are recorded openly as legacy mint rows (the treasury keeps its full 10B) and are all
+      // wiped by resetForProduction(). verifyLedger() expects TOTAL_SUPPLY + these legacy rows.
+      for (const u of holders) appendRow(MINT, u.id, u.mik_credit, 'beta_legacy_mint', 'pre-ledger beta balance');
+    }
   })();
 }
 
@@ -167,6 +173,7 @@ export function verifyLedger() {
   };
   const bal = new Map();
   let prev = null;
+  let legacy = 0; // beta-only balances that pre-date the fixed supply (0 after the production reset)
   for (const row of db.prepare('SELECT * FROM ledger ORDER BY seq ASC').iterate()) {
     if (prev === null) {
       if (row.seq !== 1 || row.prev_hash !== GENESIS_HASH) return (fail(row, 'first record is not a valid genesis'), result);
@@ -175,6 +182,11 @@ export function verifyLedger() {
       if (row.prev_hash !== prev.current_hash) return (fail(row, 'prev_hash does not match the previous record'), result);
     }
     if (computeHash(row) !== row.current_hash) return (fail(row, 'current_hash does not match the record contents'), result);
+    if (row.sender_id === MINT) {
+      const okMint = (row.seq === 1 && row.type === 'genesis_mint') || row.type === 'beta_legacy_mint';
+      if (!okMint) return (fail(row, 'unauthorised mint'), result);
+      if (row.type === 'beta_legacy_mint') legacy += row.amount;
+    }
     if (row.sender_id !== MINT) bal.set(row.sender_id, (bal.get(row.sender_id) || 0) - row.amount);
     bal.set(row.receiver_id, (bal.get(row.receiver_id) || 0) + row.amount);
     if (row.sender_id !== MINT && bal.get(row.sender_id) < 0) return (fail(row, 'sender balance went negative'), result);
@@ -183,9 +195,10 @@ export function verifyLedger() {
   }
   for (const [id, b] of bal) result.supply += b;
   if (prev) {
-    if (result.supply !== TOTAL_SUPPLY) {
+    result.legacyMint = legacy;
+    if (result.supply !== TOTAL_SUPPLY + legacy) {
       result.ok = false;
-      result.brokenAt = { id: prev.id, seq: prev.seq, reason: `supply is ${result.supply}, expected ${TOTAL_SUPPLY}` };
+      result.brokenAt = { id: prev.id, seq: prev.seq, reason: `supply is ${result.supply}, expected ${TOTAL_SUPPLY + legacy}` };
     }
     const st = getState();
     if (!st || st.seq !== prev.seq || st.hash !== prev.current_hash || st.treasury !== (bal.get(TREASURY) || 0)) {
