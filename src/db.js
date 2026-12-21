@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
   last_login    TEXT,
   status        TEXT DEFAULT 'online',       -- online | busy | away | dnd
   status_message TEXT DEFAULT '',
-  mik_credit    INTEGER DEFAULT 100,         -- gambling currency (LowCard, etc.)
+  mik_credit    INTEGER DEFAULT 0,           -- migCredit balance cache; the source of truth is the ledger table
   is_bot        INTEGER DEFAULT 0,
   created_at    TEXT DEFAULT (datetime('now'))
 );

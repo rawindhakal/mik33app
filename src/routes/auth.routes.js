@@ -144,10 +144,10 @@ function createUser(d, passwordHash, emailVerified, req) {
     `INSERT INTO users (username, email, password_hash, display_name, avatar, mik_credit, last_login, login_streak,
                         dob, gender, country, phone, email_verified)
      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
-  ).run(d.username, d.email, passwordHash, d.username, defaultAvatar(d.username), SIGNUP_BONUS_COINS, today,
+  ).run(d.username, d.email, passwordHash, d.username, defaultAvatar(d.username), 0, today,
     d.dob, d.gender, d.country, d.phone, emailVerified ? 1 : 0);
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-  db.prepare('INSERT INTO credit_log (user_id, amount, reason) VALUES (?, ?, ?)').run(user.id, SIGNUP_BONUS_COINS, 'welcome signup bonus');
+  addCredit(user.id, SIGNUP_BONUS_COINS, 'welcome signup bonus');
   try { applyReferral(user.id, d.ref); } catch {}
   pushAlert(user.id, 'system', {
     message: `🎉 Welcome to mig33! You received ${SIGNUP_BONUS_COINS.toLocaleString()} FREE bonus coins! Claim up to 1,000,000 more every day in Daily Rewards.`,

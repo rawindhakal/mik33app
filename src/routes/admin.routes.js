@@ -12,6 +12,7 @@ import {
 } from '../perms.js';
 import { publicUser, hashPassword, ageFromDob, checkPassword } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
+import { verifyLedger, treasuryBalance, TOTAL_SUPPLY } from '../ledger.js';
 import { io, isOnline, onlineUserIds, roomCount, kickUserOtherSessions } from '../realtime.js';
 import { ageBracket, computeAdSegments } from '../telemetry.js';
 import { pushAlert } from '../alerts.js';
@@ -82,6 +83,11 @@ function logAudit(adminUser, action, target = '', detail = '') {
 }
 
 // Platform-wide statistics + 7-day analytics + role breakdown for the Super Admin dashboard.
+// Hash-chain integrity check of the migCredit ledger (reports the exact broken record id).
+adminRouter.get('/ledger/verify', authRequired, requirePerm('settings.edit'), (req, res) => {
+  res.json({ ...verifyLedger(), totalSupply: TOTAL_SUPPLY, treasury: treasuryBalance() });
+});
+
 adminRouter.get('/stats', authRequired, requirePerm('panel.view'), (req, res) => {
   const count = (sql, ...params) => db.prepare(sql).get(...params)?.c || 0;
   const users = count('SELECT COUNT(*) c FROM users WHERE is_bot = 0');
@@ -380,9 +386,10 @@ adminRouter.post('/users', authRequired, requirePerm('users.manage'), (req, res)
       `INSERT INTO users (username, email, password_hash, display_name, role, level, xp, mik_credit, avatar)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(username, email, hashPassword(password), displayName, role, level, xp, mikCredit, avatar);
+    .run(username, email, hashPassword(password), displayName, role, level, xp, 0, avatar);
 
   const newId = Number(info.lastInsertRowid);
+  if (mikCredit > 0) addCredit(newId, mikCredit, 'admin: opening balance');
   const guide = db.prepare("SELECT id FROM users WHERE username = 'mikguide'").get();
   if (guide) {
     db.prepare("INSERT OR IGNORE INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')").run(guide.id, newId);

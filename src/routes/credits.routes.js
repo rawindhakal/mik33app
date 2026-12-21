@@ -3,7 +3,7 @@ import { db, getSetting } from '../db.js';
 import { can } from '../perms.js';
 import { authRequired } from '../middleware.js';
 import { hashPassword, verifyPassword } from '../auth.js';
-import { addCredit, getCredit } from '../leveling.js';
+import { sendCredit, getCredit, LedgerError } from '../leveling.js';
 import { pushAlert } from '../alerts.js';
 import { writeLimiter } from '../security.js';
 
@@ -106,15 +106,16 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
   }
 
   const from = req.user.username;
-  const txn = db.transaction(() => {
-    addCredit(req.user.id, -amount, `sent to ${target.username}`);
-    addCredit(target.id, amount, `received from ${req.user.username}`);
+  try {
+    sendCredit(req.user.id, target.id, amount, from, target.username);
     db.prepare(
       `INSERT INTO transactions (buyer_id, seller_id, item_id, title, amount)
        VALUES (?, ?, NULL, ?, ?)`
     ).run(req.user.id, target.id, 'mikCredit transfer', amount);
-  });
-  txn();
+  } catch (e) {
+    if (e instanceof LedgerError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
 
   pushAlert(target.id, 'credit', {
     fromId: req.user.id,

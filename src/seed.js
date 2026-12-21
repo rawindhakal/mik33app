@@ -1,6 +1,7 @@
 // Idempotent bootstrap: ensures the default admin, system lobby, and a couple
 // of starter rooms exist. Safe to call on every server start.
 import { db } from './db.js';
+import { addCredit } from './leveling.js';
 import { config } from './config.js';
 import { hashPassword } from './auth.js';
 import { COUNTRY_ROOMS, COUNTRY_ROOM_CAPACITY, roomSlug } from './country-gifts.js';
@@ -13,7 +14,7 @@ export function seed() {
     const info = db
       .prepare(
         `INSERT INTO users (username, email, password_hash, display_name, role, level, xp, coins, mik_credit, avatar)
-         VALUES (?, ?, ?, ?, 'super_admin', 1000, 99999999, 0, 1000000, ?)`
+         VALUES (?, ?, ?, ?, 'super_admin', 1000, 99999999, 0, 0, ?)`
       )
       .run(
         a.username,
@@ -23,6 +24,7 @@ export function seed() {
         JSON.stringify({ type: 'initials', value: 'AD', bg: '#ef4444' })
       );
     admin = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+    addCredit(admin.id, 1000000, 'seed: admin opening balance');
     console.log(`[seed] created admin user "${a.username}" (set ADMIN_PASS env to change the default)`);
   }
 

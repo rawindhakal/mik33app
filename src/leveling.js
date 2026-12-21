@@ -2,6 +2,7 @@ import { db, getSetting, setSetting } from './db.js';
 import { io } from './realtime.js';
 import { postBuzz } from './buzz.js';
 import { pushAlert } from './alerts.js';
+import { applyDelta, transfer, LedgerError } from './ledger.js';
 
 export const MAX_LEVEL = 1000;
 
@@ -195,12 +196,30 @@ export function addCoins(userId, amount, _reason = '') {
 // mikCredit — the gambling currency (LowCard pots, merchant credit sales).
 export function addCredit(userId, amount, reason = '') {
   if (Number(userId) <= 0) return 5000000;
-  db.prepare('UPDATE users SET mik_credit = MAX(0, mik_credit + ?) WHERE id = ?').run(amount, userId);
-  db.prepare('INSERT INTO credit_log (user_id, amount, reason) VALUES (?, ?, ?)').run(userId, amount, reason);
+  // Every change goes through the hash-chained ledger (treasury <-> user); the balance column is a cache.
+  db.transaction(() => {
+    const moved = applyDelta(userId, amount, reason);
+    if (moved) db.prepare('INSERT INTO credit_log (user_id, amount, reason) VALUES (?, ?, ?)').run(userId, moved, reason);
+  })();
   const row = db.prepare('SELECT mik_credit FROM users WHERE id = ?').get(userId);
   io?.to(`user:${userId}`).emit('credit', { mikCredit: row?.mik_credit ?? 0 });
   return row?.mik_credit ?? 0;
 }
+
+// User -> user transfer in ONE ledger row (balance check + hash chain + cache, all atomic).
+// Throws LedgerError for invalid amounts, self-transfers or insufficient balance.
+export function sendCredit(fromId, toId, amount, fromName, toName, type = 'p2p_transfer') {
+  db.transaction(() => {
+    transfer({ from: fromId, to: toId, amount, type, ref: `${fromName} -> ${toName}` });
+    const log = db.prepare('INSERT INTO credit_log (user_id, amount, reason) VALUES (?, ?, ?)');
+    log.run(fromId, -amount, `sent to ${toName}`);
+    log.run(toId, amount, `received from ${fromName}`);
+  })();
+  for (const id of [fromId, toId]) {
+    io?.to(`user:${id}`).emit('credit', { mikCredit: getCredit(id) });
+  }
+}
+export { LedgerError };
 
 export function getCredit(userId) {
   if (Number(userId) <= 0) return 5000000;

@@ -1449,3 +1449,6 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .cr-show-title em { font-style: normal; color: #fff; font-size: clamp(80px, 26vw, 150px); font-weight: 900; line-height: 1; text-shadow: 0 6px 0 #db2777, 0 0 40px #f0abfc; }
 @keyframes crSlam { from { transform: scale(3.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cr-show s, .cr-show u, .cr-wave, .cr-show .cr-rays, .cr-cell.tease { display: none; } .cr-sym.drop { animation-duration: 1ms; } }
+
+/* Wallet: migCredit has no monetary value */
+.ui-balance-note { display:block; margin:8px 0 2px; font-size:11px; line-height:1.35; opacity:.8; }

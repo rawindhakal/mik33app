@@ -28,6 +28,7 @@ export function renderWallet(root) {
         <span>migCredit balance</span>
         <b data-balance>${(State.me.mikCredit ?? 0).toLocaleString()}</b>
         <div class="ui-balance-month"><span data-in></span><span data-out></span></div>
+        <small class="ui-balance-note">migCredit is an in-app currency for games, gifts and the store. It has no monetary value and cannot be bought, sold or exchanged for money.</small>
         <div class="ui-balance-actions">
           <button type="button" data-go="transfer">${icon('send', 20)}<span>Send</span></button>
           <button type="button" data-go="rewards">${icon('star', 20)}<span>Earn</span></button>

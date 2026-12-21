@@ -1,0 +1,228 @@
+// migCredit ledger — append-only, SHA-256 hash-chained, fixed supply.
+//
+// migCredit is an in-app currency with NO monetary value. The ledger is the single source of
+// truth; users.mik_credit is only a fast cache of each user's balance and is updated in the very
+// same transaction as the ledger row.
+//
+//   * Supply is fixed: TOTAL_SUPPLY is minted once (genesis) into the treasury and never again.
+//   * Rewards move treasury → user, spending/losses move user → treasury, gifts/P2P move user → user.
+//   * Every row stores prev_hash and current_hash = SHA-256 over
+//       seq|sender|receiver|amount|type|ref|ts|prev_hash
+//   * UPDATE and DELETE on the table are blocked by triggers.
+import { createHash } from 'node:crypto';
+import { db } from './db.js';
+
+export const TOTAL_SUPPLY = 10_000_000_000;
+export const GENESIS_HASH = 'GENESIS_0000000000';
+export const TREASURY = 0; // account id of the platform treasury
+export const MINT = -1; // pseudo-account that only ever appears as the sender of the genesis row
+
+export class LedgerError extends Error {
+  constructor(message, code = 'LEDGER') {
+    super(message);
+    this.code = code;
+  }
+}
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS ledger (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  seq          INTEGER NOT NULL UNIQUE,
+  sender_id    INTEGER NOT NULL,
+  receiver_id  INTEGER NOT NULL,
+  amount       INTEGER NOT NULL CHECK (amount > 0),
+  type         TEXT NOT NULL,
+  ref          TEXT NOT NULL DEFAULT '',
+  ts           TEXT NOT NULL,
+  prev_hash    TEXT NOT NULL,
+  current_hash TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_sender ON ledger(sender_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_receiver ON ledger(receiver_id);
+
+-- Mutable bookkeeping only (chain tip + treasury cache). verifyLedger() cross-checks it.
+CREATE TABLE IF NOT EXISTS ledger_state (
+  id       INTEGER PRIMARY KEY CHECK (id = 1),
+  seq      INTEGER NOT NULL,
+  hash     TEXT NOT NULL,
+  treasury INTEGER NOT NULL
+);
+
+-- Balances may only come from the ledger: a new user always starts at 0 (signup/admin/seed bonuses
+-- are granted afterwards through addCredit -> treasury transfer).
+CREATE TRIGGER IF NOT EXISTS users_zero_balance_on_insert AFTER INSERT ON users WHEN NEW.mik_credit <> 0
+BEGIN UPDATE users SET mik_credit = 0 WHERE id = NEW.id; END;
+
+CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON ledger
+BEGIN SELECT RAISE(ABORT, 'ledger is append-only: UPDATE is not allowed'); END;
+CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger
+BEGIN SELECT RAISE(ABORT, 'ledger is append-only: DELETE is not allowed'); END;
+`);
+
+export function computeHash({ seq, sender_id, receiver_id, amount, type, ref, ts, prev_hash }) {
+  const s = [seq, sender_id, receiver_id, amount, type, ref, ts, prev_hash].join('|');
+  return createHash('sha256').update(s).digest('hex');
+}
+
+const getState = () => db.prepare('SELECT seq, hash, treasury FROM ledger_state WHERE id = 1').get();
+
+// Appends one row and moves the chain tip. Must be called inside a transaction.
+function appendRow(sender_id, receiver_id, amount, type, ref) {
+  const st = getState() || { seq: 0, hash: GENESIS_HASH, treasury: 0 };
+  const row = {
+    seq: st.seq + 1,
+    sender_id,
+    receiver_id,
+    amount,
+    type: String(type).slice(0, 40),
+    ref: String(ref || '').slice(0, 200),
+    ts: new Date().toISOString(),
+    prev_hash: st.hash,
+  };
+  row.current_hash = computeHash(row);
+  const info = db
+    .prepare(
+      `INSERT INTO ledger (seq, sender_id, receiver_id, amount, type, ref, ts, prev_hash, current_hash)
+       VALUES (@seq, @sender_id, @receiver_id, @amount, @type, @ref, @ts, @prev_hash, @current_hash)`
+    )
+    .run(row);
+  let treasury = st.treasury;
+  if (receiver_id === TREASURY) treasury += amount;
+  if (sender_id === TREASURY) treasury -= amount;
+  db.prepare(
+    `INSERT INTO ledger_state (id, seq, hash, treasury) VALUES (1, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET seq = excluded.seq, hash = excluded.hash, treasury = excluded.treasury`
+  ).run(row.seq, row.current_hash, treasury);
+  return { ...row, id: Number(info.lastInsertRowid) };
+}
+
+const userBalance = (id) => db.prepare('SELECT mik_credit AS b FROM users WHERE id = ?').get(id)?.b;
+
+export function treasuryBalance() {
+  return getState()?.treasury ?? 0;
+}
+
+// Atomic, validated credit transfer. Runs in its own IMMEDIATE transaction (or a savepoint when
+// the caller is already inside one), so the balance check, the hash-chain append and the cache
+// update can never interleave with another transfer.
+export const transfer = db.transaction(({ from, to, amount, type = 'transfer', ref = '' }) => {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new LedgerError('Amount must be a positive whole number', 'BAD_AMOUNT');
+  if (from === to) throw new LedgerError("You can't send to yourself", 'SELF_TRANSFER');
+  if (from === MINT) throw new LedgerError('Minting is only allowed at genesis', 'NO_MINT');
+
+  if (from === TREASURY) {
+    if (treasuryBalance() < amount) throw new LedgerError('Treasury has not enough migCredit', 'TREASURY_EMPTY');
+  } else {
+    const bal = userBalance(from);
+    if (bal === undefined) throw new LedgerError('Sender not found', 'NO_SENDER');
+    if (bal < amount) throw new LedgerError('Not enough migCredit', 'INSUFFICIENT');
+  }
+  if (to !== TREASURY && userBalance(to) === undefined) throw new LedgerError('Recipient not found', 'NO_RECEIVER');
+
+  const row = appendRow(from, to, amount, type, ref);
+  if (from !== TREASURY) db.prepare('UPDATE users SET mik_credit = mik_credit - ? WHERE id = ?').run(amount, from);
+  if (to !== TREASURY) db.prepare('UPDATE users SET mik_credit = mik_credit + ? WHERE id = ?').run(amount, to);
+  return row;
+}).immediate;
+
+// Legacy-shaped helper used by addCredit(): positive = reward from treasury, negative = spend to
+// treasury. Amounts are clamped to what is available (same as the old MAX(0, …) behaviour).
+// Returns the amount actually moved (signed), or 0.
+export function applyDelta(userId, delta, reason = '') {
+  const want = Math.trunc(Number(delta) || 0);
+  if (!want) return 0;
+  const ref = reason;
+  if (want > 0) {
+    const amt = Math.min(want, treasuryBalance());
+    if (amt <= 0) return 0;
+    transfer({ from: TREASURY, to: userId, amount: amt, type: 'reward', ref });
+    return amt;
+  }
+  const amt = Math.min(-want, userBalance(userId) ?? 0);
+  if (amt <= 0) return 0;
+  transfer({ from: userId, to: TREASURY, amount: amt, type: 'spend', ref });
+  return -amt;
+}
+
+// First start: mint the whole supply into the treasury, then record every existing balance as a
+// 'beta_migration' transfer so the ledger matches the cache from day one. Idempotent.
+export function initLedger() {
+  db.transaction(() => {
+    if (db.prepare('SELECT 1 FROM ledger LIMIT 1').get()) return;
+    const holders = db.prepare('SELECT id, mik_credit FROM users WHERE mik_credit > 0 ORDER BY id').all();
+    const held = holders.reduce((s, u) => s + u.mik_credit, 0);
+    if (held > TOTAL_SUPPLY) throw new LedgerError(`Existing balances (${held}) exceed the fixed supply`, 'OVER_SUPPLY');
+    appendRow(MINT, TREASURY, TOTAL_SUPPLY, 'genesis_mint', 'fixed supply');
+    for (const u of holders) appendRow(TREASURY, u.id, u.mik_credit, 'beta_migration', 'opening balance');
+  })();
+}
+
+// Integrity check. Scans in chronological order, recomputes each hash, checks the prev_hash link
+// and reports the exact record that is broken. Also checks supply and the balance caches.
+export function verifyLedger() {
+  const result = { ok: true, checked: 0, brokenAt: null, supply: 0, drift: [] };
+  const fail = (row, reason) => {
+    result.ok = false;
+    result.brokenAt = { id: row.id, seq: row.seq, reason };
+  };
+  const bal = new Map();
+  let prev = null;
+  for (const row of db.prepare('SELECT * FROM ledger ORDER BY seq ASC').iterate()) {
+    if (prev === null) {
+      if (row.seq !== 1 || row.prev_hash !== GENESIS_HASH) return (fail(row, 'first record is not a valid genesis'), result);
+    } else {
+      if (row.seq !== prev.seq + 1) return (fail(row, `sequence gap after seq ${prev.seq}`), result);
+      if (row.prev_hash !== prev.current_hash) return (fail(row, 'prev_hash does not match the previous record'), result);
+    }
+    if (computeHash(row) !== row.current_hash) return (fail(row, 'current_hash does not match the record contents'), result);
+    if (row.sender_id !== MINT) bal.set(row.sender_id, (bal.get(row.sender_id) || 0) - row.amount);
+    bal.set(row.receiver_id, (bal.get(row.receiver_id) || 0) + row.amount);
+    if (row.sender_id !== MINT && bal.get(row.sender_id) < 0) return (fail(row, 'sender balance went negative'), result);
+    prev = row;
+    result.checked++;
+  }
+  for (const [id, b] of bal) result.supply += b;
+  if (prev) {
+    if (result.supply !== TOTAL_SUPPLY) {
+      result.ok = false;
+      result.brokenAt = { id: prev.id, seq: prev.seq, reason: `supply is ${result.supply}, expected ${TOTAL_SUPPLY}` };
+    }
+    const st = getState();
+    if (!st || st.seq !== prev.seq || st.hash !== prev.current_hash || st.treasury !== (bal.get(TREASURY) || 0)) {
+      result.ok = false;
+      result.brokenAt ||= { id: prev.id, seq: prev.seq, reason: 'ledger_state does not match the chain tip' };
+    }
+  }
+  for (const u of db.prepare('SELECT id, mik_credit FROM users').all()) {
+    const l = bal.get(u.id) || 0;
+    if (l !== u.mik_credit) result.drift.push({ userId: u.id, cache: u.mik_credit, ledger: l });
+  }
+  if (result.drift.length) result.ok = false;
+  return result;
+}
+
+// PRODUCTION RESET (run once at the production launch, never in beta): archives the beta ledger,
+// zeroes every balance and starts a brand-new chain with a fresh 10B treasury.
+export function resetForProduction() {
+  const tag = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  db.transaction(() => {
+    db.exec('DROP TRIGGER IF EXISTS ledger_no_update; DROP TRIGGER IF EXISTS ledger_no_delete;');
+    db.exec(`ALTER TABLE ledger RENAME TO ledger_archive_${tag}`);
+    db.exec('DELETE FROM ledger_state');
+    db.exec('UPDATE users SET mik_credit = 0');
+  })();
+  // Recreate table + triggers, then mint a new genesis (all balances are 0 so no backfill).
+  db.exec(`
+CREATE TABLE ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, seq INTEGER NOT NULL UNIQUE, sender_id INTEGER NOT NULL,
+  receiver_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0), type TEXT NOT NULL,
+  ref TEXT NOT NULL DEFAULT '', ts TEXT NOT NULL, prev_hash TEXT NOT NULL, current_hash TEXT NOT NULL UNIQUE);
+CREATE INDEX idx_ledger_sender_${tag} ON ledger(sender_id);
+CREATE INDEX idx_ledger_receiver_${tag} ON ledger(receiver_id);
+CREATE TRIGGER ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only: UPDATE is not allowed'); END;
+CREATE TRIGGER ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only: DELETE is not allowed'); END;`);
+  initLedger();
+  return { archivedAs: `ledger_archive_${tag}` };
+}
+
+initLedger();

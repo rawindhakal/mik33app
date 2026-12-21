@@ -158,6 +158,11 @@ class _WalletScreenState extends State<WalletScreen> {
                 child: Text('  ${_group(balance)}', style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: -1)),
               ),
               Text('    +${_group(_received)} in 30 days   −${_group(_spent)} spent', style: const TextStyle(color: Colors.white, fontSize: 12)),
+              const SizedBox(height: 8),
+              const Text(
+                'migCredit is an in-app currency for games, gifts and the store. It has no monetary value and cannot be bought, sold or exchanged for money.',
+                style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
+              ),
               const SizedBox(height: 14),
               Row(
                 children: [
