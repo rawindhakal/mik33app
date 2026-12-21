@@ -10,9 +10,9 @@
 //       seq|sender|receiver|amount|type|ref|ts|prev_hash
 //   * UPDATE and DELETE on the table are blocked by triggers.
 import { createHash } from 'node:crypto';
-import { db } from './db.js';
+import { db, getSetting } from './db.js';
 
-export const TOTAL_SUPPLY = 10_000_000_000;
+export const TOTAL_SUPPLY = 100_000_000_000;
 export const GENESIS_HASH = 'GENESIS_0000000000';
 export const TREASURY = 0; // account id of the platform treasury
 export const MINT = -1; // pseudo-account that only ever appears as the sender of the genesis row
@@ -50,6 +50,13 @@ CREATE TABLE IF NOT EXISTS ledger_state (
 
 -- Balances may only come from the ledger: a new user always starts at 0 (signup/admin/seed bonuses
 -- are granted afterwards through addCredit -> treasury transfer).
+-- Daily emission governor bookkeeping (budget + what free rewards already used today).
+CREATE TABLE IF NOT EXISTS emission_day (
+  day    TEXT PRIMARY KEY,
+  budget INTEGER NOT NULL,
+  used   INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TRIGGER IF NOT EXISTS users_zero_balance_on_insert AFTER INSERT ON users WHEN NEW.mik_credit <> 0
 BEGIN UPDATE users SET mik_credit = 0 WHERE id = NEW.id; END;
 
@@ -125,6 +132,32 @@ export const transfer = db.transaction(({ from, to, amount, type = 'transfer', r
   return row;
 }).immediate;
 
+// ── Emission governor ──────────────────────────────────────────────────────────────────────────
+// Free rewards (daily missions, streaks, spins, bonuses…) are paid out of the treasury, but never
+// faster than treasury / EMISSION_DIVISOR per day. Because every day's budget is a fixed fraction of
+// what is *left*, the treasury can never reach zero: with the default 1/2500 per day, at least
+// ~23% of it is still there after 10 years even if nothing flowed back (game losses, store and gift
+// spending all flow back into the treasury and raise the budget again).
+const FREE_RE = /^(daily |milestone:|level \d+ bonus|birthday|photo challenge|tournament prize|season pass|friend streak|gift bonus|wordle|trivia|reaction race|word chain|room quiz)/i;
+const PRIORITY_RE = /^(welcome signup|referral|seed:|admin)/i; // always paid, but counted in today's usage
+const emissionDivisor = () => Math.max(1, Math.floor(Number(getSetting('emission_divisor', '2500'))) || 2500);
+const utcDay = () => new Date().toISOString().slice(0, 10);
+
+function todayEmission() {
+  const day = utcDay();
+  let row = db.prepare('SELECT * FROM emission_day WHERE day = ?').get(day);
+  if (!row) {
+    const budget = Math.floor(treasuryBalance() / emissionDivisor());
+    db.prepare('INSERT INTO emission_day (day, budget, used) VALUES (?, ?, 0)').run(day, budget);
+    row = { day, budget, used: 0 };
+  }
+  return row;
+}
+export function emissionStatus() {
+  const r = todayEmission();
+  return { day: r.day, budget: r.budget, used: r.used, left: Math.max(0, r.budget - r.used), divisor: emissionDivisor() };
+}
+
 // Legacy-shaped helper used by addCredit(): positive = reward from treasury, negative = spend to
 // treasury. Amounts are clamped to what is available (same as the old MAX(0, …) behaviour).
 // Returns the amount actually moved (signed), or 0.
@@ -133,9 +166,17 @@ export function applyDelta(userId, delta, reason = '') {
   if (!want) return 0;
   const ref = reason;
   if (want > 0) {
-    const amt = Math.min(want, treasuryBalance());
+    let amt = Math.min(want, treasuryBalance());
+    let type = 'reward'; // game payouts / refunds / sales: returns of credit that players put in
+    if (PRIORITY_RE.test(reason)) type = 'grant';
+    else if (FREE_RE.test(reason)) type = 'emission';
+    if (type !== 'reward') {
+      const e = todayEmission();
+      if (type === 'emission') amt = Math.min(amt, Math.max(0, e.budget - e.used));
+      if (amt > 0) db.prepare('UPDATE emission_day SET used = used + ? WHERE day = ?').run(amt, e.day);
+    }
     if (amt <= 0) return 0;
-    transfer({ from: TREASURY, to: userId, amount: amt, type: 'reward', ref });
+    transfer({ from: TREASURY, to: userId, amount: amt, type, ref });
     return amt;
   }
   const amt = Math.min(-want, userBalance(userId) ?? 0);
@@ -148,7 +189,12 @@ export function applyDelta(userId, delta, reason = '') {
 // 'beta_migration' transfer so the ledger matches the cache from day one. Idempotent.
 export function initLedger() {
   db.transaction(() => {
-    if (db.prepare('SELECT 1 FROM ledger LIMIT 1').get()) return;
+    if (db.prepare('SELECT 1 FROM ledger LIMIT 1').get()) {
+      // Supply raised before the production launch: record the extra mint openly (never edit history).
+      const minted = db.prepare("SELECT COALESCE(SUM(amount),0) a FROM ledger WHERE sender_id = ? AND type IN ('genesis_mint','supply_expansion')").get(MINT).a;
+      if (minted < TOTAL_SUPPLY) appendRow(MINT, TREASURY, TOTAL_SUPPLY - minted, 'supply_expansion', 'supply raised to 100B');
+      return;
+    }
     const holders = db.prepare('SELECT id, mik_credit FROM users WHERE mik_credit > 0 ORDER BY id').all();
     const held = holders.reduce((s, u) => s + u.mik_credit, 0);
     appendRow(MINT, TREASURY, TOTAL_SUPPLY, 'genesis_mint', 'fixed supply');
@@ -173,6 +219,7 @@ export function verifyLedger() {
   };
   const bal = new Map();
   let prev = null;
+  let fixedMint = 0; // genesis + supply expansions, must equal TOTAL_SUPPLY
   let legacy = 0; // beta-only balances that pre-date the fixed supply (0 after the production reset)
   for (const row of db.prepare('SELECT * FROM ledger ORDER BY seq ASC').iterate()) {
     if (prev === null) {
@@ -183,9 +230,10 @@ export function verifyLedger() {
     }
     if (computeHash(row) !== row.current_hash) return (fail(row, 'current_hash does not match the record contents'), result);
     if (row.sender_id === MINT) {
-      const okMint = (row.seq === 1 && row.type === 'genesis_mint') || row.type === 'beta_legacy_mint';
+      const okMint = (row.seq === 1 && row.type === 'genesis_mint') || row.type === 'beta_legacy_mint' || row.type === 'supply_expansion';
       if (!okMint) return (fail(row, 'unauthorised mint'), result);
       if (row.type === 'beta_legacy_mint') legacy += row.amount;
+      else fixedMint += row.amount;
     }
     if (row.sender_id !== MINT) bal.set(row.sender_id, (bal.get(row.sender_id) || 0) - row.amount);
     bal.set(row.receiver_id, (bal.get(row.receiver_id) || 0) + row.amount);
@@ -196,6 +244,10 @@ export function verifyLedger() {
   for (const [id, b] of bal) result.supply += b;
   if (prev) {
     result.legacyMint = legacy;
+    if (fixedMint !== TOTAL_SUPPLY) {
+      result.ok = false;
+      result.brokenAt = { id: prev.id, seq: prev.seq, reason: `fixed mint is ${fixedMint}, expected ${TOTAL_SUPPLY}` };
+    }
     if (result.supply !== TOTAL_SUPPLY + legacy) {
       result.ok = false;
       result.brokenAt = { id: prev.id, seq: prev.seq, reason: `supply is ${result.supply}, expected ${TOTAL_SUPPLY + legacy}` };

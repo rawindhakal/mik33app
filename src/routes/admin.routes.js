@@ -12,7 +12,7 @@ import {
 } from '../perms.js';
 import { publicUser, hashPassword, ageFromDob, checkPassword } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
-import { verifyLedger, treasuryBalance, TOTAL_SUPPLY } from '../ledger.js';
+import { verifyLedger, treasuryBalance, emissionStatus, TOTAL_SUPPLY } from '../ledger.js';
 import { io, isOnline, onlineUserIds, roomCount, kickUserOtherSessions } from '../realtime.js';
 import { ageBracket, computeAdSegments } from '../telemetry.js';
 import { pushAlert } from '../alerts.js';
@@ -85,7 +85,7 @@ function logAudit(adminUser, action, target = '', detail = '') {
 // Platform-wide statistics + 7-day analytics + role breakdown for the Super Admin dashboard.
 // Hash-chain integrity check of the migCredit ledger (reports the exact broken record id).
 adminRouter.get('/ledger/verify', authRequired, requirePerm('settings.edit'), (req, res) => {
-  res.json({ ...verifyLedger(), totalSupply: TOTAL_SUPPLY, treasury: treasuryBalance() });
+  res.json({ ...verifyLedger(), totalSupply: TOTAL_SUPPLY, treasury: treasuryBalance(), emission: emissionStatus() });
 });
 
 adminRouter.get('/stats', authRequired, requirePerm('panel.view'), (req, res) => {

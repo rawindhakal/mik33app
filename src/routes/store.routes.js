@@ -154,36 +154,36 @@ storeRouter.post('/gift', authRequired, writeLimiter, (req, res) => {
 
 // --- Daily Activity Rewards (about 1.1M coins/day) + Streak + Spin + Milestones ---
 const DAILY_MISSIONS = [
-  { code: 'checkin',      title: 'Daily Check-In',     desc: 'Open mig33 and claim your daily coin drop',     target: 1,  reward: 500,  xp: 30,  icon: '☀️' },
-  { code: 'messages_5',   title: 'Chat Starter',       desc: 'Send 5 messages in chatrooms today',            target: 5,  reward: 750,  xp: 40,  icon: '💬' },
-  { code: 'messages_25',  title: 'Active Chatter',     desc: 'Send 25 messages in chatrooms today',           target: 25, reward: 1250, xp: 80,  icon: '🔥' },
-  { code: 'games_3',      title: 'Royale Player',      desc: 'Place 3 bets or play 3 room games today',       target: 3,  reward: 1000, xp: 60,  icon: '⚔️' },
-  { code: 'games_10',     title: 'High Roller',        desc: 'Play 10 Royale Battle or room game rounds',     target: 10, reward: 1500, xp: 100, icon: '🏆' },
-  { code: 'gifts_1',      title: 'Gift Giver',         desc: 'Send 1 virtual gift in any room today',         target: 1,  reward: 1000, xp: 50,  icon: '🎁' },
-  { code: 'buzz_1',       title: 'Buzz & Social',      desc: 'Post a Buzz or like 3 Buzz posts today',        target: 1,  reward: 1000, xp: 50,  icon: '⚡' },
-  { code: 'story_1',      title: 'Share a Story',      desc: 'Post a 24-hour story for your friends',         target: 1,  reward: 500,  xp: 30,  icon: '📸' },
-  { code: 'tourney_3',    title: 'Play for Your Room', desc: 'Score 3 weekly tournament points today',        target: 3,  reward: 500,  xp: 30,  icon: '🏟️' },
-  { code: 'grand_chest',  title: 'Daily Grand Chest',  desc: 'Complete 5 daily activity missions today',      target: 5,  reward: 3000, xp: 200, icon: '👑' },
+  { code: 'checkin',      title: 'Daily Check-In',     desc: 'Open mig33 and claim your daily coin drop',     target: 1,  reward: 2500,  xp: 30,  icon: '☀️' },
+  { code: 'messages_5',   title: 'Chat Starter',       desc: 'Send 5 messages in chatrooms today',            target: 5,  reward: 3750,  xp: 40,  icon: '💬' },
+  { code: 'messages_25',  title: 'Active Chatter',     desc: 'Send 25 messages in chatrooms today',           target: 25, reward: 6250, xp: 80,  icon: '🔥' },
+  { code: 'games_3',      title: 'Royale Player',      desc: 'Place 3 bets or play 3 room games today',       target: 3,  reward: 5000, xp: 60,  icon: '⚔️' },
+  { code: 'games_10',     title: 'High Roller',        desc: 'Play 10 Royale Battle or room game rounds',     target: 10, reward: 7500, xp: 100, icon: '🏆' },
+  { code: 'gifts_1',      title: 'Gift Giver',         desc: 'Send 1 virtual gift in any room today',         target: 1,  reward: 5000, xp: 50,  icon: '🎁' },
+  { code: 'buzz_1',       title: 'Buzz & Social',      desc: 'Post a Buzz or like 3 Buzz posts today',        target: 1,  reward: 5000, xp: 50,  icon: '⚡' },
+  { code: 'story_1',      title: 'Share a Story',      desc: 'Post a 24-hour story for your friends',         target: 1,  reward: 2500,  xp: 30,  icon: '📸' },
+  { code: 'tourney_3',    title: 'Play for Your Room', desc: 'Score 3 weekly tournament points today',        target: 3,  reward: 2500,  xp: 30,  icon: '🏟️' },
+  { code: 'grand_chest',  title: 'Daily Grand Chest',  desc: 'Complete 5 daily activity missions today',      target: 5,  reward: 15000, xp: 200, icon: '👑' },
 ];
 
-const STREAK_LADDER = [250, 500, 1000, 1500, 2000, 3000, 5000];
+const STREAK_LADDER = [1250, 2500, 5000, 7500, 10000, 15000, 25000];
 
 const SPIN_PRIZES = [
-  { amount: 250,  label: '250',         weight: 28 },
-  { amount: 500,  label: '500',         weight: 26 },
-  { amount: 750,  label: '750',         weight: 18 },
-  { amount: 1000, label: '1k',          weight: 13 },
-  { amount: 1500, label: '1.5k',        weight: 8 },
-  { amount: 2500, label: '2.5k 🔥',     weight: 5 },
-  { amount: 5000, label: '5k 👑',       weight: 2 },
+  { amount: 1250,  label: '1.25k',       weight: 28 },
+  { amount: 2500,  label: '2.5k',        weight: 26 },
+  { amount: 3750,  label: '3.75k',       weight: 18 },
+  { amount: 5000,  label: '5k',          weight: 13 },
+  { amount: 7500,  label: '7.5k',        weight: 8 },
+  { amount: 12500, label: '12.5k 🔥',    weight: 5 },
+  { amount: 25000, label: '25k 👑',      weight: 2 },
 ];
 
 const MILESTONES = [
-  { code: 'ms_profile',   title: 'Complete Profile',  desc: 'Set your gender & birthday or upload a photo', target: 1,  reward: 1000, xp: 60,  icon: '📸' },
-  { code: 'ms_friends3',  title: 'Social Butterfly',  desc: 'Have 3 accepted friends on mig33',             target: 3,  reward: 1500, xp: 80,  icon: '👥' },
-  { code: 'ms_first_win', title: 'First Victory',     desc: 'Win at least 1 chatroom game',                 target: 1,  reward: 2000, xp: 100, icon: '🥇' },
-  { code: 'ms_lvl5',      title: 'Rising Star',       desc: 'Reach mig33 Level 5',                          target: 5,  reward: 2500, xp: 120, icon: '⭐' },
-  { code: 'ms_lvl10',     title: 'mig33 VIP',         desc: 'Reach mig33 Level 10',                         target: 10, reward: 5000, xp: 250, icon: '💎' },
+  { code: 'ms_profile',   title: 'Complete Profile',  desc: 'Set your gender & birthday or upload a photo', target: 1,  reward: 5000, xp: 60,  icon: '📸' },
+  { code: 'ms_friends3',  title: 'Social Butterfly',  desc: 'Have 3 accepted friends on mig33',             target: 3,  reward: 7500, xp: 80,  icon: '👥' },
+  { code: 'ms_first_win', title: 'First Victory',     desc: 'Win at least 1 chatroom game',                 target: 1,  reward: 10000, xp: 100, icon: '🥇' },
+  { code: 'ms_lvl5',      title: 'Rising Star',       desc: 'Reach mig33 Level 5',                          target: 5,  reward: 12500, xp: 120, icon: '⭐' },
+  { code: 'ms_lvl10',     title: 'mig33 VIP',         desc: 'Reach mig33 Level 10',                         target: 10, reward: 25000, xp: 250, icon: '💎' },
 ];
 
 function ensureDailyStreakTouch(userId) {
@@ -279,7 +279,7 @@ function todayProgress(userId) {
     return { ...m, progress, ready, done: ready, claimed };
   });
 
-  const dailyMax = DAILY_MISSIONS.reduce((s, m) => s + m.reward, 0); // 11,000
+  const dailyMax = DAILY_MISSIONS.reduce((s, m) => s + m.reward, 0); // 55,000
   const dailyClaimed = missions.filter((m) => m.claimed).reduce((s, m) => s + m.reward, 0);
   const readyCount = missions.filter((m) => m.ready).length
     + (streakClaimed ? 0 : 1)

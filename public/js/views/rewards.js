@@ -74,7 +74,7 @@ async function paintPage(body) {
 
     <section class="rw2-spin ${sp.claimed ? 'used' : ''}">
       <div class="rw2-wheelico">🎡</div>
-      <div class="rw2-mid"><b>Lucky Spin</b><small>${sp.claimed ? `You won ${num(sp.lastWin)} coins today — come back tomorrow` : 'Spin free once a day: 250 – 5,000 coins'}</small></div>
+      <div class="rw2-mid"><b>Lucky Spin</b><small>${sp.claimed ? `You won ${num(sp.lastWin)} coins today — come back tomorrow` : 'Spin free once a day: 1,250 – 25,000 coins'}</small></div>
       <button class="${sp.claimed ? 'rw2-ghost' : 'rw2-claim big'}" id="rw-spin">${sp.claimed ? 'View' : 'Spin now'}</button>
     </section>
 
@@ -149,7 +149,7 @@ export async function openSpinPopup({ data, onDone } = {}) {
 
   if (d.spin?.claimed) return progressView(0, d);
   root.innerHTML = `<div class="spp-card"><button class="spp-x" aria-label="Close">✕</button>
-    <div class="spp-title">🎡 Daily Lucky Spin</div><div class="spp-sub">One free spin every day — win up to 5,000 coins!</div>
+    <div class="spp-title">🎡 Daily Lucky Spin</div><div class="spp-sub">One free spin every day — win up to 25,000 coins!</div>
     <div id="sp-wheel">${wheelHtml(prizes)}</div>
     <button class="rw2-claim big rw2-wide" id="sp-go">SPIN NOW — FREE</button></div>`;
   $('.spp-x', root).onclick = close;

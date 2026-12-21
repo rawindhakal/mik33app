@@ -163,7 +163,7 @@ export function awardXp(userId, amount, reason = '') {
     for (const milestone of [10, 50, 100, 500, 1000]) {
       if (oldLevel < milestone && newLevel >= milestone) grantAchievement(userId, `level_${milestone}`);
     }
-    const bonusCoins = Math.min(5_000, newLevel * 100);
+    const bonusCoins = Math.min(25_000, newLevel * 500);
     addCredit(userId, bonusCoins, `level ${newLevel} bonus`);
     io?.to(`user:${userId}`).emit('levelup', { level: newLevel, bonusCoins });
     pushAlert(userId, 'level_up', {
