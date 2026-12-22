@@ -1,0 +1,14 @@
+# WhatsApp gateway for free phone verification. Setup: docs/WHATSAPP_VERIFY.md
+services:
+  waha:
+    image: devlikeapro/waha
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000" # reach it over an SSH tunnel; never expose it publicly
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:?set WAHA_API_KEY}
+      WHATSAPP_HOOK_URL: ${WHATSAPP_HOOK_URL:-https://mig33app.com/api/whatsapp/webhook}
+      WHATSAPP_HOOK_EVENTS: message
+      WHATSAPP_HOOK_HMAC_KEY: ${WHATSAPP_HOOK_HMAC_KEY:?set WHATSAPP_HOOK_HMAC_KEY}
+    volumes:
+      - ./sessions:/app/.sessions

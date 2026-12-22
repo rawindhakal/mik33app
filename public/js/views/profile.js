@@ -11,6 +11,7 @@ import { openCamera } from '../camera.js';
 import { viewUser } from './usermodal.js';
 import { chips, coverStyle, profileSections } from '../profile-sections.js';
 import { loadProfilePosts } from '../buzz-card.js';
+import { mountWhatsappVerify } from '../whatsapp-verify.js';
 
 const GENDER_OPTS = { '': '— select —', male: 'Male', female: 'Female', other: 'Other', prefer_not: 'Prefer not to say' };
 const STATUS_MODES = [['online', 'Online', '#22c55e'], ['dnd', 'DND', '#ef4444'], ['away', 'Away', '#f59e0b'], ['offline', 'Offline', '#94a3b8']];
@@ -306,6 +307,7 @@ export function renderEditProfile(root) {
         <div class="field"><label>Country ${u.country ? '🔒' : ''}</label><select id="p-country" ${u.country ? 'disabled' : ''}>${countryOptions(u.country || '')}</select>
           <small class="muted">${u.country ? 'Your country is locked and cannot be changed.' : 'Choose carefully — once saved, your country cannot be changed.'}</small></div>
         ${u.phone ? `<div class="field"><label>Phone 🔒</label><input value="${esc(u.phone)}" disabled/></div>` : ''}
+        <div data-wa></div>
         <button type="button" class="ui-primary" id="p-save">Save changes</button>
       </div>
       <h3 class="ui-label">Badges</h3>
@@ -314,6 +316,7 @@ export function renderEditProfile(root) {
 
   $('[data-back]', root).onclick = () => Tabs.goBack();
   $('[data-maker]', root).onclick = () => openTab('avatar_maker');
+  mountWhatsappVerify($('[data-wa]', root));
 
   const upload = async (blob) => {
     if (!blob) return;

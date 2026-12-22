@@ -34,6 +34,7 @@ import { buzzRouter } from './src/routes/buzz.routes.js';
 import { socialRouter } from './src/routes/social.routes.js';
 import { discoverRouter } from './src/routes/discover.routes.js';
 import { placesRouter } from './src/routes/places.routes.js';
+import { whatsappRouter } from './src/routes/whatsapp.routes.js';
 import { syncOfficialFollows } from './src/social.js';
 import { engageRouter } from './src/routes/engage.routes.js';
 import { brainRouter } from './src/routes/brain.routes.js';
@@ -61,6 +62,7 @@ app.use('/api/uploads', express.json({ limit: '3mb' }));
 app.use('/api/extras/stickers', express.json({ limit: '3mb' }));
 app.use('/api/extras/video', express.raw({ type: () => true, limit: '10mb' }));
 app.use('/api/admin/role-styles', express.json({ limit: '1mb' }));
+app.use('/api/whatsapp/webhook', express.raw({ type: () => true, limit: '256kb' }));
 app.use(express.json({ limit: '256kb' }));
 
 // --- REST API ---------------------------------------------------------------
@@ -108,6 +110,7 @@ app.use('/api/buzz', buzzRouter);
 app.use('/api/social', socialRouter);
 app.use('/api/discover', discoverRouter);
 app.use('/api/places', placesRouter);
+app.use('/api/whatsapp', whatsappRouter);
 app.use('/api/community', communityRouter);
 app.use('/api/engage', engageRouter);
 app.use('/api/extras', extrasRouter);

@@ -17,6 +17,7 @@ import 'community_screens.dart';
 import 'rewards_screen.dart';
 import 'store_screen.dart';
 import 'tournament_screen.dart';
+import '../widgets/whatsapp_verify.dart';
 
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
@@ -515,6 +516,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     onChanged: (v) => _country.text = v ?? '',
                   ),
                 ),
+              WhatsappVerify(app: widget.app),
               FilledButton(onPressed: _busy ? null : _save, child: const Text('Save changes')),
               const SizedBox(height: 20),
               Text('BADGES', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1)),
