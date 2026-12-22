@@ -210,7 +210,7 @@ function ftsQuery(q) {
 }
 
 let lastNominatim = 0;
-const askedRemote = new Map(); // phrase -> time, so the same search never goes out twice in a day
+const askedRemote = new Map(); // phrase -> { at, found }, so the same search never goes out twice in a day
 /** OpenStreetMap's public search, used rarely and politely (one request a second at most). */
 export async function nominatimSearch(q, { fetchImpl = fetch } = {}) {
   const wait = lastNominatim + 1100 - Date.now();
@@ -240,10 +240,15 @@ export async function search(q, { lat = NaN, lon = NaN, limit = 20, remote = tru
   const from = validCoords(lat, lon) ? { lat, lon } : null;
   let rows = db.prepare('SELECT p.* FROM places_fts f JOIN places p ON p.id = f.rowid WHERE places_fts MATCH ? ORDER BY rank LIMIT 80').all(fq);
   const qkey = String(q).trim().toLowerCase();
-  if (remote && rows.length < 3 && qkey.length >= 3 && Date.now() - (askedRemote.get(qkey) || 0) > 24 * 3600_000) {
-    if (askedRemote.size > 500) askedRemote.clear();
-    askedRemote.set(qkey, Date.now());
-    const more = await nominatimSearch(String(q).trim().slice(0, 80), opts);
+  if (remote && rows.length < 3 && qkey.length >= 3) {
+    let asked = askedRemote.get(qkey);
+    if (!asked || Date.now() - asked.at > 24 * 3600_000) {
+      if (askedRemote.size > 500) askedRemote.clear();
+      asked = { at: Date.now(), found: nominatimSearch(String(q).trim().slice(0, 80), opts) };
+      askedRemote.set(qkey, asked);
+    }
+    // Asking again gets the same answer: its names may not match these words in the local index.
+    const more = await asked.found;
     const seen = new Set(rows.map((r) => r.id));
     rows = rows.concat(more.filter((m) => !seen.has(m.id)));
   }

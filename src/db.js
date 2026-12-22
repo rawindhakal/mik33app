@@ -505,6 +505,28 @@ CREATE TABLE IF NOT EXISTS event_ratings (
   stars    INTEGER NOT NULL,
   PRIMARY KEY (event_id, user_id)
 );
+-- Ticket types (General, Fan Pit, VIP …), each with its own price and seats.
+CREATE TABLE IF NOT EXISTS event_tiers (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id    INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  price       INTEGER NOT NULL DEFAULT 0,
+  capacity    INTEGER NOT NULL,
+  position    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_event_tiers ON event_tiers(event_id);
+`);
+
+ensureColumn('events', 'lat', 'lat REAL');
+ensureColumn('events', 'lon', 'lon REAL');
+ensureColumn('events', 'photos', "photos TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('tickets', 'tier_id', 'tier_id INTEGER');
+ensureColumn('tickets', 'tier_name', "tier_name TEXT NOT NULL DEFAULT 'General'");
+// Events made before ticket types existed get one "General" type.
+db.exec(`
+INSERT INTO event_tiers (event_id, name, price, capacity) SELECT id, 'General', price, capacity FROM events WHERE id NOT IN (SELECT event_id FROM event_tiers);
+UPDATE tickets SET tier_id = (SELECT MIN(id) FROM event_tiers WHERE event_tiers.event_id = tickets.event_id) WHERE tier_id IS NULL;
 `);
 
 // Closing a chat hides what came before for that person only; nothing is deleted for others.

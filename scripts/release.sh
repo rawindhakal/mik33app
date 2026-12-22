@@ -120,7 +120,7 @@ fs.writeFileSync('version.json', JSON.stringify({
 
 # 2. Verify backend & frontend JS syntax
 echo "🔍 Checking JS syntax..."
-node --check server.js src/db.js src/events.js src/routes/events.routes.js public/js/views/events.js src/routes/releases.routes.js public/js/app.js public/js/views/hub.js public/js/admin-app.js public/sw.js
+node --check server.js src/db.js src/events.js public/js/mapview.js src/routes/events.routes.js public/js/views/events.js src/routes/releases.routes.js public/js/app.js public/js/views/hub.js public/js/admin-app.js public/sw.js
 
 # 3. Analyze & Build Release Android APK
 echo "📱 Building Flutter Android Release APK (v${NEW_VER}+${NEW_BUILD})..."

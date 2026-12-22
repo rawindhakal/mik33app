@@ -109,5 +109,50 @@ await t('cancelling refunds everyone and closes the room', () => {
   assert.throws(() => E.buyTicket(cat, next.id), /cancelled/);
 });
 await t('the ledger still adds up', () => { assert.ok(verifyLedger().ok); });
+// ── Ticket types, photos, map location ───────────────────────────────────────
+const photo = `/uploads/photos/1-${'a'.repeat(32)}.jpg`;
+const fest = make(other, { title: 'Rock Night', lat: 26.6455, lon: 87.9942, photos: [{ url: photo, caption: 'Seat map' }], tiers: [{ name: 'General', price: 50, capacity: 5 }, { name: 'VIP', price: 300, capacity: 1 }] });
+const [general, vip] = E.eventView(fest, ana).tiers;
+await t('each ticket type has its own price and seats', () => {
+  const v = E.eventView(fest, ana);
+  assert.equal(v.price, 50);
+  assert.equal(v.capacity, 6);
+  assert.deepEqual(v.photos, [{ url: photo, caption: 'Seat map' }]);
+  assert.throws(() => E.buyTicket(ana, fest.id), /Choose a ticket type/);
+  const before = getCredit(ana.id);
+  E.buyTicket(ana, fest.id, vip.id);
+  assert.equal(getCredit(ana.id), before - 300);
+  assert.throws(() => E.buyTicket(ben, fest.id, vip.id), /VIP is sold out/);
+  assert.throws(() => E.buyTicket(ana, fest.id, general.id), /already have a ticket/);
+  E.buyTicket(ben, fest.id, general.id);
+});
+await t('the door and dashboard show the ticket type', async () => {
+  const mine = (await E.myTickets(ana.id)).find((x) => x.eventId === fest.id);
+  assert.equal(mine.tierName, 'VIP');
+  assert.match(E.checkIn(other, fest.id, mine.code).message, /VIP/);
+  const d = E.dashboard(other, fest.id);
+  assert.deepEqual(d.tiers.map((r) => [r.name, r.sold, r.checkedIn, r.revenue]), [['General', 1, 0, 50], ['VIP', 1, 1, 300]]);
+});
+await t('a type with tickets taken can be renamed, not removed or shrunk', () => {
+  assert.throws(() => E.updateEvent(other, fest.id, { tiers: [{ ...general }] }), /can't be removed/);
+  assert.throws(() => E.updateEvent(other, fest.id, { tiers: [{ ...general }, { ...vip, capacity: 0 }] }), E.EventError);
+  E.updateEvent(other, fest.id, { tiers: [{ ...general }, { ...vip, name: 'VVIP', capacity: 3 }, { name: 'Fan Pit', price: 120, capacity: 10 }] });
+  assert.deepEqual(E.eventView(E.getEvent(fest.id), ana).tiers.map((r) => r.name), ['General', 'VVIP', 'Fan Pit']);
+  assert.equal(E.eventView(E.getEvent(fest.id), ana).myTicket.tierName, 'VVIP');
+  E.updateEvent(other, fest.id, { title: 'Rock Night 2', price: 1, capacity: 1 }); // an older app
+  assert.equal(E.getEvent(fest.id).capacity, 18);
+});
+await t('nearby lists events by distance, and only close ones', () => {
+  const at = (lat, lon, radius) => E.listEvents(ana, { scope: 'nearby', lat, lon, radius }).map((e) => [e.id, e.distanceKm]);
+  assert.equal(at(26.65, 87.99)[0][0], fest.id);
+  assert.ok(at(26.65, 87.99)[0][1] < 1);
+  assert.equal(at(27.7172, 85.324, 50).length, 0);
+  assert.equal(E.listEvents(ana, { scope: 'nearby' }).length, 0);
+});
+await t('bad types, photos and locations are refused', () => {
+  for (const bad of [{ tiers: [] }, { tiers: [{ name: 'A', price: 1, capacity: 1 }] }, { tiers: [{ name: 'VIP', price: 1, capacity: 1 }, { name: 'vip', price: 2, capacity: 1 }] },
+    { photos: [{ url: 'https://evil.example/x.png' }] }, { lat: 200, lon: 1 }, { lat: 26 }]) assert.throws(() => make(org, bad), E.EventError);
+});
+
 console.log(`${pass} events tests passed`);
 process.exit(0);

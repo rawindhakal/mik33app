@@ -2,11 +2,14 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../core/api_service.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../widgets/beam_screen.dart' show myPosition;
 import '../widgets/chat_strip.dart';
+import '../widgets/map_view.dart';
 import '../widgets/photo_tools.dart';
 import 'me_screen.dart';
 
@@ -26,6 +29,18 @@ String _when(Object? iso) {
 
 int _n(Object? v) => (v as num?)?.toInt() ?? 0;
 String _money(Object? v) => _n(v) == 0 ? 'Free' : '${_n(v)} 💳';
+const _typeNames = ['General', 'Fan Pit', 'VIP', 'VVIP'];
+String _km(Object? v) => v is! num ? '' : (v < 1 ? '${(v * 1000).round()} m' : '$v km');
+String _priceRange(Map e) => _maps(e['tiers']).any((t) => _n(t['price']) != _n(e['price'])) ? 'From ${_money(e['price'])}' : _money(e['price']);
+/// The position only when the person already allowed it, so browsing never pops up a question.
+Future<(double, double)?> _quietPosition() async {
+  try {
+    final p = await Geolocator.checkPermission();
+    return p == LocationPermission.whileInUse || p == LocationPermission.always ? await myPosition() : null;
+  } catch (_) {
+    return null;
+  }
+}
 String _place(Map e) => [e['venue'], e['city']].where((x) => '${x ?? ''}'.isNotEmpty).join(', ');
 List<Map<String, dynamic>> _maps(Object? v) => ((v as List?) ?? []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
 
@@ -100,6 +115,8 @@ class EventsScreen extends StatefulWidget {
 class _EventsScreenState extends State<EventsScreen> {
   String _scope = 'upcoming';
   String _category = '';
+  int _radius = 50;
+  (double, double)? _here;
   final _search = TextEditingController();
   List<Map<String, dynamic>>? _events;
   String _error = '';
@@ -108,6 +125,15 @@ class _EventsScreenState extends State<EventsScreen> {
   @override
   void initState() {
     super.initState();
+    _load();
+    _locate();
+  }
+
+  /// Distances are added once a position arrives, if the person already allowed location.
+  Future<void> _locate() async {
+    final p = await _quietPosition();
+    if (p == null || !mounted || _here != null) return;
+    _here = p;
     _load();
   }
 
@@ -120,7 +146,13 @@ class _EventsScreenState extends State<EventsScreen> {
   Future<void> _load() async {
     final mine = ++_request;
     try {
-      final q = Uri(queryParameters: {'scope': _scope, 'category': _category, 'q': _search.text.trim()}).query;
+      if (_scope == 'nearby') _here ??= await myPosition() ?? await myPosition(exact: true); // other lists never wait for a fix
+      if (!mounted || mine != _request) return;
+      if (_scope == 'nearby' && _here == null) return setState(() { _events = []; _error = ''; });
+      final q = Uri(queryParameters: {
+        'scope': _scope, 'category': _category, 'q': _search.text.trim(),
+        if (_here != null) ...{'lat': _here!.$1.toStringAsFixed(3), 'lon': _here!.$2.toStringAsFixed(3), 'radius': '$_radius'},
+      }).query;
       final res = await widget.app.api.get('/events?$q');
       // A slower, older answer must not replace a newer one.
       if (mounted && mine == _request) setState(() { _events = _maps(res['events']); _error = ''; });
@@ -153,7 +185,11 @@ class _EventsScreenState extends State<EventsScreen> {
           const SizedBox(height: 10),
           SegmentedButton<String>(
             showSelectedIcon: false,
-            segments: const [ButtonSegment(value: 'upcoming', label: Text('Upcoming')), ButtonSegment(value: 'past', label: Text('Past')), ButtonSegment(value: 'organizing', label: Text('Organizing'))],
+            style: const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 2))),
+            segments: [
+              for (final s in const [('upcoming', 'Upcoming'), ('nearby', 'Nearby'), ('past', 'Past'), ('organizing', 'Mine')])
+                ButtonSegment(value: s.$1, label: Text(s.$2, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: 12.5))),
+            ],
             selected: {_scope},
             onSelectionChanged: (s) { setState(() { _scope = s.first; _events = null; }); _load(); },
           ),
@@ -169,10 +205,23 @@ class _EventsScreenState extends State<EventsScreen> {
                 ),
             ]),
           ),
+          if (_scope == 'nearby')
+            Row(children: [
+              Text('Within  ', style: TextStyle(color: pal.muted)),
+              DropdownButton<int>(
+                value: _radius,
+                items: [for (final r in const [5, 20, 50, 200]) DropdownMenuItem(value: r, child: Text('$r km'))],
+                onChanged: (v) { setState(() { _radius = v ?? 50; _events = null; }); _load(); },
+              ),
+            ]),
           if (_error.isNotEmpty) _card(context, Text(_error, style: TextStyle(color: pal.muted))),
           if (events == null && _error.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
           if (events != null && events.isEmpty)
-            _card(context, Text(_scope == 'organizing' ? 'You are not organizing anything yet.' : 'No events found. Why not create one?', style: TextStyle(color: pal.muted))),
+            _card(context, Text(
+              _scope == 'organizing' ? 'You are not organizing anything yet.'
+                  : _scope != 'nearby' ? 'No events found. Why not create one?'
+                  : _here == null ? 'Turn on location to see events near you, then pull down to refresh.' : 'Nothing within this distance. Try a wider one.',
+              style: TextStyle(color: pal.muted))),
           for (final e in events ?? const <Map<String, dynamic>>[])
             _card(
               context,
@@ -183,10 +232,10 @@ class _EventsScreenState extends State<EventsScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(_when(e['startsAt']), style: const TextStyle(color: MigColors.brand, fontWeight: FontWeight.w800, fontSize: 12)),
                     Text('${e['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 15)),
-                    Text('📍 ${_place(e)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12.5)),
+                    Text('📍 ${e['distanceKm'] == null ? '' : '${_km(e['distanceKm'])} · '}${_place(e)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12.5)),
                     const SizedBox(height: 4),
                     Text(
-                      '${_money(e['price'])} · ${e['status'] == 'cancelled' ? 'Cancelled' : e['myTicket'] != null ? '✓ Going' : e['isOrganizer'] == true ? 'Your event' : _n(e['seatsLeft']) == 0 ? 'Sold out' : '${_n(e['seatsLeft'])} seats left'}',
+                      '${_priceRange(e)} · ${e['status'] == 'cancelled' ? 'Cancelled' : e['myTicket'] != null ? '✓ Going' : e['isOrganizer'] == true ? 'Your event' : _n(e['seatsLeft']) == 0 ? 'Sold out' : '${_n(e['seatsLeft'])} seats left'}',
                       style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ]),
@@ -235,11 +284,11 @@ class _EventScreenState extends State<EventScreen> {
     if (mounted) _load();
   }
 
-  Future<void> _buy(Map e) async {
-    final price = _n(e['price']);
-    if (!await _confirm(context, price > 0 ? 'Buy ticket' : 'Get ticket', '${e['title']}\n${_when(e['startsAt'])}\n${_money(price)}', price > 0 ? 'Pay ${_money(price)}' : 'Get ticket')) return;
+  Future<void> _buy(Map e, Map type) async {
+    final price = _n(type['price']);
+    if (!await _confirm(context, price > 0 ? 'Buy ticket' : 'Get ticket', '${e['title']}\n${_when(e['startsAt'])}\n${type['name']} · ${_money(price)}', price > 0 ? 'Pay ${_money(price)}' : 'Get ticket')) return;
     setState(() => _busy = true);
-    final ok = await _try(widget.app, () async => await widget.app.api.post('/events/${widget.eventId}/tickets'));
+    final ok = await _try(widget.app, () async => await widget.app.api.post('/events/${widget.eventId}/tickets', {'tierId': type['id']}));
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
@@ -247,6 +296,14 @@ class _EventScreenState extends State<EventScreen> {
       await _open(MyTicketsScreen(app: widget.app, focusEvent: widget.eventId));
     }
   }
+
+  Widget _photoDialog(BuildContext c, Map p) => Dialog(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: InteractiveViewer(child: Image.network('${widget.app.api.baseUrl}${p['url']}'))),
+          if ('${p['caption']}'.isNotEmpty) Padding(padding: const EdgeInsets.all(10), child: Text('${p['caption']}', textAlign: TextAlign.center)),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+        ]),
+      );
 
   void _chat(Map e) {
     final roomId = _n(e['roomId']);
@@ -280,20 +337,42 @@ class _EventScreenState extends State<EventScreen> {
             line('🗓️ ${_when(e['startsAt'])} – ${_when(e['endsAt'])}'),
             line('📍 ${_place(e)}'),
             line('👤 Organized by ${(e['organizer'] as Map)['username']}'),
-            line('🎟️ ${_money(e['price'])} · ${_n(e['sold'])}/${_n(e['capacity'])} taken${rating == null ? '' : ' · ★ ${rating['average']} (${rating['count']})'}'),
+            line('🎟️ ${_priceRange(e)} · ${_n(e['sold'])}/${_n(e['capacity'])} taken${rating == null ? '' : ' · ★ ${rating['average']} (${rating['count']})'}'),
           ])),
           if (mine != null)
-            FilledButton.icon(onPressed: () => _open(MyTicketsScreen(app: widget.app, focusEvent: widget.eventId)), icon: const Icon(Icons.qr_code_2_rounded), label: const Text('Show my ticket'))
-          else if (live && e['isOrganizer'] != true) ...[
-            FilledButton(
-              onPressed: _busy || _n(e['seatsLeft']) == 0 ? null : () => _buy(e),
-              child: Text(_n(e['seatsLeft']) == 0 ? 'Sold out' : _n(e['price']) > 0 ? 'Buy ticket · ${_money(e['price'])}' : 'Get free ticket'),
-            ),
             Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('One ticket per person. The organizer will see your name, username and email.', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12)),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: FilledButton.icon(onPressed: () => _open(MyTicketsScreen(app: widget.app, focusEvent: widget.eventId)), icon: const Icon(Icons.qr_code_2_rounded), label: Text('Show my ticket · ${mine['tierName']}')),
             ),
-          ],
+          _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Tickets', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
+            for (final t in _maps(e['tiers']))
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${t['name']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+                      Text(
+                        '${_money(t['price'])} · ${_n(t['seatsLeft']) == 0 ? 'Sold out' : '${_n(t['seatsLeft'])} left'}${'${t['description']}'.isEmpty ? '' : ' · ${t['description']}'}',
+                        style: TextStyle(color: pal.muted, fontSize: 12.5),
+                      ),
+                    ]),
+                  ),
+                  if (mine == null && live && e['isOrganizer'] != true)
+                    FilledButton(
+                      style: FilledButton.styleFrom(minimumSize: const Size(84, 40)),
+                      onPressed: _busy || _n(t['seatsLeft']) == 0 ? null : () => _buy(e, t),
+                      child: Text(_n(t['seatsLeft']) == 0 ? 'Full' : _n(t['price']) > 0 ? 'Buy' : 'Get free'),
+                    ),
+                ]),
+              ),
+            if (mine == null && live && e['isOrganizer'] != true)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text('One ticket per person. The organizer will see your name, username and email.', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12)),
+              ),
+          ])),
           const SizedBox(height: 8),
           OutlinedButton.icon(onPressed: () => _chat(e), icon: const Icon(Icons.forum_outlined), label: const Text('Event chatroom')),
           if (e['isStaff'] == true || e['canManage'] == true)
@@ -304,6 +383,37 @@ class _EventScreenState extends State<EventScreen> {
             ]),
           const SizedBox(height: 10),
           if ('${e['description']}'.isNotEmpty) _card(context, SizedBox(width: double.infinity, child: Text('${e['description']}', style: TextStyle(color: pal.ink)))),
+          if (_maps(e['photos']).isNotEmpty)
+            _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Photos & info', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 190,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final p in _maps(e['photos']))
+                    GestureDetector(
+                      onTap: () => showDialog(context: context, builder: (c) => _photoDialog(c, p)),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: SizedBox(
+                          width: 150,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            _cover(widget.app, {'coverUrl': p['url']}, width: 150, height: 150),
+                            Text('${p['caption']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 12)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ])),
+          if (e['lat'] != null)
+            _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Location', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              SizedBox(height: 200, child: MapView(lat: (e['lat'] as num).toDouble(), lon: (e['lon'] as num).toDouble())),
+              TextButton.icon(onPressed: () => openDirections(e['lat'] as num, e['lon'] as num), icon: const Icon(Icons.directions_rounded), label: const Text('Get directions')),
+            ])),
           if (_updates.isNotEmpty)
             _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Updates from the organizer', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
@@ -389,6 +499,12 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
     return _card(context, Column(children: [
       Text('${t['title']}', textAlign: TextAlign.center, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 16)),
       Text('${_when(t['startsAt'])} · ${_place(t)}', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12.5)),
+      const SizedBox(height: 6),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        decoration: BoxDecoration(color: MigColors.brand, borderRadius: BorderRadius.circular(999)),
+        child: Text('${t['tierName']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+      ),
       const SizedBox(height: 10),
       if (qr.isNotEmpty)
         Opacity(
@@ -412,6 +528,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
           },
         ),
         TextButton(onPressed: () => _push(context, EventScreen(app: widget.app, eventId: eventId)), child: const Text('Event page')),
+        if (t['lat'] != null) TextButton(onPressed: () => openDirections(t['lat'] as num, t['lon'] as num), child: const Text('Directions')),
         if (!used && upcoming)
           TextButton(
             onPressed: () async {
@@ -440,8 +557,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late final _title = TextEditingController(text: '${_e['title'] ?? ''}');
   late final _venue = TextEditingController(text: '${_e['venue'] ?? ''}');
   late final _city = TextEditingController(text: '${_e['city'] ?? ''}');
-  late final _price = TextEditingController(text: '${_e['price'] ?? 0}');
-  late final _capacity = TextEditingController(text: '${_e['capacity'] ?? 50}');
+  late final List<_Type> _types = widget.event == null ? [_Type(name: 'General')] : [for (final t in _maps(_e['tiers'])) _Type.of(t)];
+  late final List<(String, TextEditingController)> _photos = [for (final p in _maps(_e['photos'])) ('${p['url']}', TextEditingController(text: '${p['caption']}'))];
+  late double? _lat = (_e['lat'] as num?)?.toDouble(), _lon = (_e['lon'] as num?)?.toDouble();
   late final _about = TextEditingController(text: '${_e['description'] ?? ''}');
   late String _category = '${_e['category'] ?? 'meetup'}';
   late String _coverUrl = '${_e['coverUrl'] ?? ''}';
@@ -451,7 +569,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _venue, _city, _price, _capacity, _about]) {
+    for (final c in [_title, _venue, _city, _about, for (final t in _types) ...t.all, for (final p in _photos) p.$2]) {
       c.dispose();
     }
     super.dispose();
@@ -475,8 +593,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
       'city': _city.text,
       'startsAt': _starts?.toUtc().toIso8601String() ?? '',
       'endsAt': _ends?.toUtc().toIso8601String() ?? '',
-      'price': int.tryParse(_price.text.trim()) ?? -1,
-      'capacity': int.tryParse(_capacity.text.trim()) ?? 0,
+      'tiers': [for (final t in _types) t.toJson()],
+      'photos': [for (final p in _photos) {'url': p.$1, 'caption': p.$2.text}],
+      'lat': _lat,
+      'lon': _lon,
       'description': _about.text,
       'coverUrl': _coverUrl,
     };
@@ -541,13 +661,63 @@ class _EventFormScreenState extends State<EventFormScreen> {
         const SizedBox(height: 10),
         field(_venue, 'Venue (hall, café, ground or online link)', max: 120),
         field(_city, 'City', max: 60),
+        if (_lat != null) ...[
+          SizedBox(height: 170, child: MapView(lat: _lat!, lon: _lon!)),
+          const SizedBox(height: 6),
+        ],
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.map_outlined),
+              label: Text(_lat == null ? 'Add location on map' : 'Change location'),
+              onPressed: () async {
+                final picked = await Navigator.of(context).push<_Spot>(MaterialPageRoute(builder: (_) => _MapPicker(app: widget.app, lat: _lat, lon: _lon)));
+                if (picked == null || !mounted) return;
+                setState(() {
+                  _lat = picked.lat;
+                  _lon = picked.lon;
+                  if (_venue.text.trim().isEmpty) _venue.text = picked.name;
+                  if (_city.text.trim().isEmpty) _city.text = picked.city;
+                });
+              },
+            ),
+          ),
+          if (_lat != null) IconButton(tooltip: 'Remove location', icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _lat = _lon = null)),
+        ]),
+        const SizedBox(height: 10),
         date('Starts', _starts, (d) {
           _starts = d;
           if (_ends == null || !_ends!.isAfter(d)) _ends = d.add(const Duration(hours: 3));
         }),
         date('Ends', _ends, (d) => _ends = d),
-        field(_price, 'Ticket price in migCredit (0 = free)', number: true),
-        field(_capacity, 'Number of seats', number: true),
+        Text('Ticket types (price in migCredit, 0 = free)', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        for (final t in _types)
+          _card(context, Column(key: ObjectKey(t), children: [
+            Row(children: [
+              Expanded(child: TextField(controller: t.name, maxLength: 30, decoration: const InputDecoration(labelText: 'Type name', counterText: ''))),
+              if (_types.length > 1) IconButton(tooltip: 'Remove type', icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _types.remove(t))),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: field(t.price, 'Price', number: true)),
+              const SizedBox(width: 8),
+              Expanded(child: field(t.capacity, 'Seats', number: true)),
+            ]),
+            TextField(controller: t.note, maxLength: 120, decoration: const InputDecoration(labelText: 'What it includes (optional)', counterText: '')),
+          ])),
+        Wrap(spacing: 6, children: [
+          for (final n in [..._typeNames, 'Other'])
+            ActionChip(
+              label: Text('+ $n'),
+              onPressed: () {
+                if (_types.length >= 8) return widget.app.showToast('8 ticket types at most', isError: true);
+                if (n != 'Other' && _types.any((t) => t.name.text.trim().toLowerCase() == n.toLowerCase())) return widget.app.showToast('$n is already there', isError: true);
+                setState(() => _types.add(_Type(name: n == 'Other' ? '' : n)));
+              },
+            ),
+        ]),
+        const SizedBox(height: 10),
         field(_about, 'About the event', lines: 5, max: 4000),
         if (_coverUrl.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: _cover(widget.app, {'coverUrl': _coverUrl})),
         OutlinedButton.icon(
@@ -558,6 +728,28 @@ class _EventFormScreenState extends State<EventFormScreen> {
             if (url != null && mounted) setState(() => _coverUrl = url);
           },
         ),
+        const SizedBox(height: 14),
+        Text('More photos: line-up, seat map, menu, rules… (up to 8)', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+        for (final p in _photos)
+          Padding(
+            key: ObjectKey(p.$2),
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              _cover(widget.app, {'coverUrl': p.$1}, width: 52, height: 52),
+              const SizedBox(width: 8),
+              Expanded(child: TextField(controller: p.$2, maxLength: 140, decoration: const InputDecoration(hintText: 'What does this photo show?', counterText: ''))),
+              IconButton(tooltip: 'Remove photo', icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _photos.remove(p))),
+            ]),
+          ),
+        if (_photos.length < 8)
+          TextButton.icon(
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: const Text('Add photo'),
+            onPressed: () async {
+              final url = await pickAndUploadPhoto(context, widget.app);
+              if (url != null && mounted) setState(() => _photos.add((url, TextEditingController())));
+            },
+          ),
         const SizedBox(height: 10),
         FilledButton(onPressed: _busy ? null : _save, child: Text(widget.event == null ? 'Publish event' : 'Save changes')),
         if (widget.event == null)
@@ -566,6 +758,137 @@ class _EventFormScreenState extends State<EventFormScreen> {
             child: Text('A public chatroom is made for your event. Ticket money reaches your wallet a day after it ends.', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12)),
           ),
       ]),
+    );
+  }
+}
+
+/// One ticket type while it is being typed.
+class _Type {
+  final int? id;
+  final TextEditingController name, price, capacity, note;
+  _Type({this.id, String name = '', int price = 0, int capacity = 50, String note = ''})
+      : name = TextEditingController(text: name),
+        price = TextEditingController(text: '$price'),
+        capacity = TextEditingController(text: '$capacity'),
+        note = TextEditingController(text: note);
+  factory _Type.of(Map t) => _Type(id: _n(t['id']), name: '${t['name']}', price: _n(t['price']), capacity: _n(t['capacity']), note: '${t['description']}');
+  List<TextEditingController> get all => [name, price, capacity, note];
+  Map<String, dynamic> toJson() => {
+        if (id != null) 'id': id,
+        'name': name.text,
+        'price': int.tryParse(price.text.trim()) ?? -1,
+        'capacity': int.tryParse(capacity.text.trim()) ?? 0,
+        'description': note.text,
+      };
+}
+
+typedef _Spot = ({double lat, double lon, String name, String city});
+
+/// Full screen: search or drag the map until the pin is on the venue.
+class _MapPicker extends StatefulWidget {
+  final AppState app;
+  final double? lat, lon;
+  const _MapPicker({required this.app, this.lat, this.lon});
+  @override
+  State<_MapPicker> createState() => _MapPickerState();
+}
+
+class _MapPickerState extends State<_MapPicker> {
+  final _q = TextEditingController();
+  // With nothing to start from, show Nepal and let the organizer zoom in.
+  late double _lat = widget.lat ?? 28.2, _lon = widget.lon ?? 84.0;
+  late int _zoom = widget.lat == null ? 7 : 16;
+  late bool _chosen = widget.lat != null;
+  List<Map<String, dynamic>> _hits = [];
+  String _name = '', _city = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.lat == null) _start();
+  }
+
+  Future<void> _start() async {
+    final p = await _quietPosition();
+    if (p != null && mounted && !_chosen) _go(p.$1, p.$2, 16);
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  void _go(double lat, double lon, int zoom) => setState(() {
+        _lat = lat;
+        _lon = lon;
+        _zoom = zoom;
+        _chosen = true;
+      });
+
+  Future<void> _search() async {
+    final q = _q.text.trim();
+    if (q.length < 3) return widget.app.showToast('Type at least 3 letters', isError: true);
+    await _try(widget.app, () async {
+      final r = await widget.app.api.get('/places/search?q=${Uri.encodeQueryComponent(q)}');
+      final items = _maps(r['items']).take(6).toList();
+      if (!mounted) return;
+      setState(() => _hits = items);
+      if (items.isEmpty) widget.app.showToast('Not found. Try another name, or drag the map.', isError: true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    return Scaffold(
+      backgroundColor: pal.bg,
+      resizeToAvoidBottomInset: false,
+      appBar: AppBar(title: const Text('Event location')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            TextField(
+              controller: _q,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _search(),
+              decoration: InputDecoration(hintText: 'Search a place', suffixIcon: IconButton(icon: const Icon(Icons.search_rounded), tooltip: 'Search', onPressed: _search)),
+            ),
+            for (final h in _hits.take(4))
+              ListTile(
+                dense: true,
+                title: Text('${h['name']}', style: TextStyle(color: pal.ink)),
+                subtitle: Text([h['address'], h['city']].where((x) => '${x ?? ''}'.isNotEmpty).join(', '), maxLines: 1, style: TextStyle(color: pal.muted)),
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  _name = '${h['name'] ?? ''}';
+                  _city = '${h['city'] ?? ''}';
+                  _hits = [];
+                  _go((h['lat'] as num).toDouble(), (h['lon'] as num).toDouble(), 17);
+                },
+              ),
+            const SizedBox(height: 8),
+            Expanded(child: MapView(lat: _lat, lon: _lon, zoom: _zoom, onChanged: (a, b) { _lat = a; _lon = b; if (!_chosen) setState(() => _chosen = true); })),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.my_location_rounded),
+                  label: const Text('My location'),
+                  onPressed: () async {
+                    final p = await myPosition(exact: true);
+                    if (!mounted) return;
+                    p == null ? widget.app.showToast('Could not get your location', isError: true) : _go(p.$1, p.$2, 17);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton(onPressed: _chosen ? () => Navigator.pop<_Spot>(context, (lat: _lat, lon: _lon, name: _name, city: _city)) : null, child: const Text('Use this spot'))),
+            ]),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -626,8 +949,8 @@ class _EventDashboardScreenState extends State<EventDashboardScreen> {
       return '"${s.replaceAll('"', '""')}"';
     }
     final rows = [
-      ['Ticket code', 'Username', 'Name', 'Email', 'Status', 'Paid', 'Bought at', 'Checked in at'],
-      for (final a in _maps(_d?['attendees'])) [a['code'], a['username'], a['displayName'], a['email'], a['status'], a['pricePaid'], a['boughtAt'], a['checkedInAt']],
+      ['Ticket code', 'Username', 'Name', 'Email', 'Type', 'Status', 'Paid', 'Bought at', 'Checked in at'],
+      for (final a in _maps(_d?['attendees'])) [a['code'], a['username'], a['displayName'], a['email'], a['tierName'], a['status'], a['pricePaid'], a['boughtAt'], a['checkedInAt']],
     ];
     await Clipboard.setData(ClipboardData(text: rows.map((r) => r.map(cell).join(',')).join('\n')));
     widget.app.showToast('Attendee list copied (CSV)');
@@ -647,7 +970,7 @@ class _EventDashboardScreenState extends State<EventDashboardScreen> {
     final organizer = e['isOrganizer'] == true;
     final q = _find.text.trim().toLowerCase();
     final all = _maps(d['attendees']);
-    final shown = q.isEmpty ? all : all.where((a) => '${a['username']} ${a['displayName']} ${a['email']} ${a['code']}'.toLowerCase().contains(q)).toList();
+    final shown = q.isEmpty ? all : all.where((a) => '${a['username']} ${a['displayName']} ${a['email']} ${a['code']} ${a['tierName']}'.toLowerCase().contains(q)).toList();
     final sales = _maps(d['salesByDay']);
     final most = sales.fold<int>(1, (m, s) => _n(s['sold']) > m ? _n(s['sold']) : m);
     Widget stat(String value, String label) => SizedBox(
@@ -681,6 +1004,18 @@ class _EventDashboardScreenState extends State<EventDashboardScreen> {
               if (mounted) _load();
             },
           ),
+          const SizedBox(height: 10),
+          _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            head('By ticket type'),
+            for (final t in _maps(d['tiers']))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(children: [
+                  Expanded(child: Text('${t['name']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700))),
+                  Text('${_n(t['sold'])}/${_n(t['capacity'])} · ${_n(t['checkedIn'])} in${full ? ' · ${_n(t['revenue'])} 💳' : ''}', style: TextStyle(color: pal.muted, fontSize: 12.5)),
+                ]),
+              ),
+          ])),
           if (full) ...[
             Row(children: [
               if (live)
@@ -761,7 +1096,7 @@ class _EventDashboardScreenState extends State<EventDashboardScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${a['displayName'] ?? a['username']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
                       Text('@${a['username']} · ${a['email']}', style: TextStyle(color: pal.muted, fontSize: 11.5)),
-                      Text('${a['code']} · ${_money(a['pricePaid'])} · ${_when(a['boughtAt'])}', style: TextStyle(color: pal.muted, fontSize: 11.5)),
+                      Text('${a['code']} · ${a['tierName']} · ${_money(a['pricePaid'])} · ${_when(a['boughtAt'])}', style: TextStyle(color: pal.muted, fontSize: 11.5)),
                     ]),
                   ),
                   if (a['status'] == 'used') ...[

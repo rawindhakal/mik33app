@@ -14,6 +14,9 @@ const MAX_UPCOMING_PER_ORGANIZER = 5;
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // no 0/O or 1/I: codes are also typed by hand
 export const QR_PREFIX = 'mig33-ticket:';
 const DAY = 86400000;
+const MAX_TIERS = 8;
+const MAX_PHOTOS = 8;
+const UPLOADED = /^\/uploads\/photos\/\d+-[a-f0-9]{32}\.(jpg|png|webp|gif)$/; // only photos sent through the app
 
 export class EventError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -33,7 +36,20 @@ const canManage = (ev, user) => isOrganizer(ev, user) || can(user, 'content.mode
 const soldCount = (id) => db.prepare("SELECT COUNT(*) c FROM tickets WHERE event_id = ? AND status != 'cancelled'").get(id).c;
 const myTicket = (eventId, userId) => db.prepare("SELECT * FROM tickets WHERE event_id = ? AND user_id = ? AND status != 'cancelled'").get(eventId, userId);
 
-export function eventView(ev, user) {
+const tiersOf = (eventId) => db.prepare(
+  `SELECT r.id, r.name, r.description, r.price, r.capacity,
+          (SELECT COUNT(*) FROM tickets t WHERE t.tier_id = r.id AND t.status != 'cancelled') AS sold
+   FROM event_tiers r WHERE r.event_id = ? ORDER BY r.position, r.id`
+).all(eventId);
+
+const validPoint = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+function distanceKm(a, b) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return Math.round(12742 * Math.asin(Math.min(1, Math.sqrt(h))) * 10) / 10;
+}
+
+export function eventView(ev, user, from = null) {
   const org = db.prepare('SELECT username FROM users WHERE id = ?').get(ev.organizer_id);
   const sold = soldCount(ev.id);
   const mine = myTicket(ev.id, user.id);
@@ -48,8 +64,13 @@ export function eventView(ev, user) {
     coverUrl: ev.cover_url,
     startsAt: ev.starts_at,
     endsAt: ev.ends_at,
-    price: ev.price,
+    price: ev.price, // the cheapest type
     capacity: ev.capacity,
+    tiers: tiersOf(ev.id).map((r) => ({ ...r, seatsLeft: Math.max(0, r.capacity - r.sold) })),
+    photos: JSON.parse(ev.photos || '[]'),
+    lat: ev.lat,
+    lon: ev.lon,
+    distanceKm: from && ev.lat != null ? distanceKm(from, ev) : null,
     sold,
     seatsLeft: Math.max(0, ev.capacity - sold),
     status: ev.status,
@@ -60,15 +81,20 @@ export function eventView(ev, user) {
     isOrganizer: isOrganizer(ev, user),
     isStaff: isDoorStaff(ev, user),
     canManage: canManage(ev, user),
-    myTicket: mine ? { id: mine.id, status: mine.status } : null,
+    myTicket: mine ? { id: mine.id, status: mine.status, tierName: mine.tier_name } : null,
     rating: rating.n ? { average: rating.avg, count: rating.n } : null,
     myRating: db.prepare('SELECT stars FROM event_ratings WHERE event_id = ? AND user_id = ?').get(ev.id, user.id)?.stars || 0,
   };
 }
 
-export function listEvents(user, { q = '', category = '', scope = 'upcoming' } = {}) {
+export function listEvents(user, { q = '', category = '', scope = 'upcoming', lat, lon, radius } = {}) {
   const where = [];
   const args = [];
+  // The reader's position is used for this answer only, never stored.
+  const point = { lat: Number(lat || NaN), lon: Number(lon || NaN) };
+  const from = validPoint(point.lat, point.lon) ? point : null;
+  const near = scope === 'nearby';
+  if (near && !from) return [];
   if (scope === 'organizing') {
     where.push('(organizer_id = ? OR id IN (SELECT event_id FROM event_staff WHERE user_id = ?))');
     args.push(user.id, user.id);
@@ -85,8 +111,14 @@ export function listEvents(user, { q = '', category = '', scope = 'upcoming' } =
     where.push("(title || ' ' || venue || ' ' || city) LIKE ? ESCAPE '\\'");
     args.push(`%${term.replace(/[\\%_]/g, '\\$&')}%`);
   }
-  const order = scope === 'upcoming' ? 'starts_at ASC' : 'starts_at DESC';
-  return db.prepare(`SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT 100`).all(...args).map((ev) => eventView(ev, user));
+  if (near) where.push('lat IS NOT NULL');
+  const order = scope === 'upcoming' || near ? 'starts_at ASC' : 'starts_at DESC';
+  let rows = db.prepare(`SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${near ? 2000 : 100}`).all(...args);
+  if (near) {
+    const within = Math.min(500, Math.max(1, Number(radius) || 50));
+    rows = rows.map((ev) => [distanceKm(from, ev), ev]).filter(([km]) => km <= within).sort((a, b) => a[0] - b[0]).slice(0, 100).map(([, ev]) => ev);
+  }
+  return rows.map((ev) => eventView(ev, user, from));
 }
 
 // ── Create and edit ──────────────────────────────────────────────────────────────────────────
@@ -113,18 +145,79 @@ function readFields(input, current) {
   if (f.ends_at <= f.starts_at) fail('The event must end after it starts');
   if (Date.parse(f.ends_at) - Date.parse(f.starts_at) > 30 * DAY) fail('An event can last 30 days at most');
   if ((!current || f.ends_at !== current.ends_at) && f.ends_at <= iso()) fail('The event must end in the future');
-  const num = (key, min, max, label) => {
-    const v = input[key] === undefined && current ? current[key] : Number(input[key] ?? (key === 'price' ? 0 : NaN));
-    if (!Number.isInteger(v) || v < min || v > max) fail(`${label} must be a whole number from ${min.toLocaleString()} to ${max.toLocaleString()}`);
-    return v;
-  };
-  f.price = num('price', 0, 1000000, 'Ticket price');
-  f.capacity = num('capacity', 1, 100000, 'Number of seats');
-  // Only photos uploaded through the app are accepted as covers.
+  f.tiers = readTiers(input, current);
+  f.price = Math.min(...f.tiers.map((r) => r.price));
+  f.capacity = f.tiers.reduce((n, r) => n + r.capacity, 0);
   const cover = input.coverUrl === undefined && current ? current.cover_url : String(input.coverUrl || '');
-  if (cover && cover !== current?.cover_url && !/^\/uploads\/photos\/\d+-[a-f0-9]{32}\.(jpg|png|webp|gif)$/.test(cover)) fail('Upload the cover photo again');
+  if (cover && cover !== current?.cover_url && !UPLOADED.test(cover)) fail('Upload the cover photo again');
   f.cover_url = cover;
+
+  const had = JSON.parse(current?.photos || '[]');
+  const photos = input.photos === undefined ? had : input.photos;
+  if (!Array.isArray(photos) || photos.length > MAX_PHOTOS) fail(`Add ${MAX_PHOTOS} photos at most`);
+  f.photos = JSON.stringify(photos.map((p) => {
+    const url = String(p?.url || '');
+    if (!had.some((o) => o.url === url) && !UPLOADED.test(url)) fail('Upload that photo again');
+    return { url, caption: String(p?.caption || '').trim().slice(0, 140) };
+  }));
+
+  if (input.lat === undefined && input.lon === undefined && current) {
+    f.lat = current.lat;
+    f.lon = current.lon;
+  } else if (input.lat == null || input.lat === '') {
+    f.lat = f.lon = null;
+  } else {
+    const lat = Number(input.lat), lon = Number(input.lon);
+    if (input.lon == null || input.lon === '' || !validPoint(lat, lon)) fail('Set the location on the map again');
+    f.lat = Math.round(lat * 1e6) / 1e6;
+    f.lon = Math.round(lon * 1e6) / 1e6;
+  }
   return f;
+}
+
+/** The ticket types in a request. Older app versions send just `price` and `capacity`: that is one type. */
+function readTiers(input, current) {
+  const had = current ? tiersOf(current.id) : [];
+  let list = input.tiers;
+  if (list === undefined) {
+    if (had.length > 1) return had;
+    const one = had[0] || { name: 'General', description: '', price: 0 };
+    list = [{ ...one, price: input.price ?? one.price, capacity: input.capacity ?? one.capacity }];
+  }
+  if (!Array.isArray(list) || !list.length || list.length > MAX_TIERS) fail(`Add 1 to ${MAX_TIERS} ticket types`);
+  const names = new Set();
+  const used = new Set();
+  const out = list.map((raw) => {
+    const name = String(raw?.name || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (name.length < 2) fail('Give every ticket type a name');
+    if (names.has(name.toLowerCase())) fail(`Two ticket types are called ${name}`);
+    names.add(name.toLowerCase());
+    const whole = (v, min, max, label) => {
+      const n = v === '' || v == null ? NaN : Number(v);
+      if (!Number.isInteger(n) || n < min || n > max) fail(`${name}: ${label} must be a whole number from ${min.toLocaleString()} to ${max.toLocaleString()}`);
+      return n;
+    };
+    const old = raw.id ? had.find((r) => r.id === Number(raw.id)) : null;
+    if (old) used.add(old.id);
+    const capacity = whole(raw.capacity, 1, 100000, 'Number of seats');
+    if (old && capacity < old.sold) fail(`${name}: ${old.sold} tickets are already taken; seats can't go below that`);
+    return { id: old?.id, name, description: String(raw.description || '').trim().slice(0, 120), price: whole(raw.price, 0, 1000000, 'Ticket price'), capacity };
+  });
+  for (const r of had) if (r.sold && !used.has(r.id)) fail(`${r.name} has tickets taken, so it can't be removed`);
+  return out;
+}
+
+function saveTiers(eventId, tiers) {
+  const keep = tiers.filter((r) => r.id).map((r) => r.id);
+  db.prepare(`DELETE FROM event_tiers WHERE event_id = ?${keep.length ? ` AND id NOT IN (${keep.map(() => '?').join(',')})` : ''}`).run(eventId, ...keep);
+  tiers.forEach((r, i) => {
+    if (r.id) {
+      db.prepare('UPDATE event_tiers SET name = ?, description = ?, price = ?, capacity = ?, position = ? WHERE id = ?').run(r.name, r.description, r.price, r.capacity, i, r.id);
+      db.prepare('UPDATE tickets SET tier_name = ? WHERE tier_id = ?').run(r.name, r.id);
+    } else {
+      db.prepare('INSERT INTO event_tiers (event_id, name, description, price, capacity, position) VALUES (?, ?, ?, ?, ?, ?)').run(eventId, r.name, r.description, r.price, r.capacity, i);
+    }
+  });
 }
 
 export function createEvent(user, input) {
@@ -134,9 +227,10 @@ export function createEvent(user, input) {
   if (running >= MAX_UPCOMING_PER_ORGANIZER && !can(user, 'content.moderate')) fail(`You can have ${MAX_UPCOMING_PER_ORGANIZER} upcoming events at a time`);
   return db.transaction(() => {
     const id = Number(db.prepare(
-      `INSERT INTO events (organizer_id, title, description, category, venue, city, cover_url, starts_at, ends_at, price, capacity, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(user.id, f.title, f.description, f.category, f.venue, f.city, f.cover_url, f.starts_at, f.ends_at, f.price, f.capacity, iso()).lastInsertRowid);
+      `INSERT INTO events (organizer_id, title, description, category, venue, city, cover_url, starts_at, ends_at, price, capacity, created_at, lat, lon, photos)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(user.id, f.title, f.description, f.category, f.venue, f.city, f.cover_url, f.starts_at, f.ends_at, f.price, f.capacity, iso(), f.lat, f.lon, f.photos).lastInsertRowid);
+    saveTiers(id, f.tiers);
     const roomId = Number(db.prepare(
       "INSERT INTO rooms (name, slug, description, icon, owner_id, is_private, capacity) VALUES (?, ?, ?, '🎫', ?, 0, 500)"
     ).run(f.title.slice(0, 40), `event-${id}-${crypto.randomBytes(3).toString('hex')}`, `Talk about ${f.title}`.slice(0, 200), user.id).lastInsertRowid);
@@ -154,13 +248,15 @@ export function updateEvent(user, id, input) {
   if (!canManage(ev, user)) fail('Only the organizer can change this event', 403);
   if (ev.status !== 'published' || ev.ends_at < iso()) fail('This event can no longer be changed');
   const f = readFields(input, ev);
-  if (f.capacity < soldCount(ev.id)) fail(`${soldCount(ev.id)} tickets are already taken; seats can't go below that`);
+  db.transaction(() => {
+  saveTiers(ev.id, f.tiers);
   db.prepare(
     `UPDATE events SET title=?, description=?, category=?, venue=?, city=?, cover_url=?, starts_at=?, ends_at=?, price=?, capacity=?,
-       reminded_at = CASE WHEN starts_at != ? THEN NULL ELSE reminded_at END WHERE id=?`
-  ).run(f.title, f.description, f.category, f.venue, f.city, f.cover_url, f.starts_at, f.ends_at, f.price, f.capacity, f.starts_at, ev.id);
+       lat=?, lon=?, photos=?, reminded_at = CASE WHEN starts_at != ? THEN NULL ELSE reminded_at END WHERE id=?`
+  ).run(f.title, f.description, f.category, f.venue, f.city, f.cover_url, f.starts_at, f.ends_at, f.price, f.capacity, f.lat, f.lon, f.photos, f.starts_at, ev.id);
+  })();
   db.prepare('UPDATE rooms SET name = ?, description = ? WHERE id = ?').run(f.title.slice(0, 40), `Talk about ${f.title}`.slice(0, 200), ev.room_id);
-  if (f.starts_at !== ev.starts_at || f.venue !== ev.venue) tell(holders(ev.id), ev.id, `📅 ${f.title}: the time or venue changed. Please check before you go.`);
+  if (f.starts_at !== ev.starts_at || f.venue !== ev.venue || f.lat !== ev.lat || f.lon !== ev.lon) tell(holders(ev.id), ev.id, `📅 ${f.title}: the time or venue changed. Please check before you go.`);
   return getEvent(ev.id);
 }
 
@@ -186,20 +282,23 @@ export function cancelEvent(user, id) {
 }
 
 // ── Tickets ──────────────────────────────────────────────────────────────────────────────────
-export function buyTicket(user, eventId) {
+export function buyTicket(user, eventId, tierId) {
   const ticketId = db.transaction(() => {
     const ev = mustEvent(eventId);
     if (ev.status !== 'published') fail('This event was cancelled');
     if (ev.ends_at < iso()) fail('This event has finished');
     if (ev.organizer_id === user.id) fail('You are the organizer — you do not need a ticket');
     if (myTicket(ev.id, user.id)) fail('You already have a ticket for this event', 409);
-    if (soldCount(ev.id) >= ev.capacity) fail('Sold out', 409);
-    if (ev.price > 0) {
-      if (getCredit(user.id) < ev.price) fail(`Not enough migCredit — this ticket costs ${ev.price.toLocaleString()}`, 402);
-      addCredit(user.id, -ev.price, `event ticket: #${ev.id}`);
+    const tiers = tiersOf(ev.id);
+    const tier = tierId ? tiers.find((r) => r.id === Number(tierId)) : tiers.length === 1 ? tiers[0] : null;
+    if (!tier) fail(tierId ? 'That ticket type is no longer offered' : 'Choose a ticket type (update the app if you can\'t see them)');
+    if (tier.sold >= tier.capacity) fail(tiers.length > 1 ? `${tier.name} is sold out` : 'Sold out', 409);
+    if (tier.price > 0) {
+      if (getCredit(user.id) < tier.price) fail(`Not enough migCredit — this ticket costs ${tier.price.toLocaleString()}`, 402);
+      addCredit(user.id, -tier.price, `event ticket: #${ev.id}`);
     }
-    return Number(db.prepare('INSERT INTO tickets (event_id, user_id, code, price_paid, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(ev.id, user.id, newCode(), ev.price, iso()).lastInsertRowid);
+    return Number(db.prepare('INSERT INTO tickets (event_id, user_id, code, price_paid, created_at, tier_id, tier_name) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(ev.id, user.id, newCode(), tier.price, iso(), tier.id, tier.name).lastInsertRowid);
   }).immediate();
   const ev = getEvent(eventId);
   pushAlert(ev.organizer_id, 'event', { message: `🎟️ ${user.username} got a ticket for ${ev.title}`, eventId: ev.id });
@@ -215,6 +314,9 @@ export async function ticketView(t) {
     qr: t.status === 'cancelled' ? '' : await qrDataUrl(t.code),
     status: t.status,
     pricePaid: t.price_paid,
+    tierName: t.tier_name,
+    lat: ev.lat,
+    lon: ev.lon,
     checkedInAt: t.checked_in_at,
     emailedAt: t.emailed_at,
     emailError: t.email_error ? 'We could not send the email. Use "Email my ticket" to try again.' : '',
@@ -277,7 +379,7 @@ export function cancelMyTicket(user, eventId) {
 
 // ── Door ─────────────────────────────────────────────────────────────────────────────────────
 const attendee = (ticketId) => db.prepare(
-  `SELECT t.id AS ticketId, t.code, t.status, t.price_paid AS pricePaid, t.created_at AS boughtAt, t.checked_in_at AS checkedInAt,
+  `SELECT t.id AS ticketId, t.code, t.status, t.price_paid AS pricePaid, t.tier_name AS tierName, t.created_at AS boughtAt, t.checked_in_at AS checkedInAt,
           u.id AS userId, u.username, u.display_name AS displayName, d.username AS checkedInBy
    FROM tickets t JOIN users u ON u.id = t.user_id LEFT JOIN users d ON d.id = t.checked_in_by WHERE t.id = ?`
 ).get(ticketId);
@@ -294,9 +396,9 @@ export function checkIn(user, eventId, rawCode) {
   if (t.status === 'cancelled') return { ok: false, result: 'returned', message: 'This ticket was returned or cancelled' };
   const changed = db.prepare("UPDATE tickets SET status = 'used', checked_in_at = ?, checked_in_by = ? WHERE id = ? AND status = 'valid'").run(iso(), user.id, t.id).changes;
   const who = attendee(t.id);
-  const person = { ticketId: who.ticketId, username: who.username, displayName: who.displayName, checkedInAt: who.checkedInAt, checkedInBy: who.checkedInBy };
+  const person = { ticketId: who.ticketId, username: who.username, displayName: who.displayName, tierName: who.tierName, checkedInAt: who.checkedInAt, checkedInBy: who.checkedInBy };
   if (!changed) return { ok: false, result: 'already_used', message: `Already checked in: ${who.username}`, attendee: person };
-  return { ok: true, result: 'admitted', message: `Welcome, ${who.displayName || who.username}!`, attendee: person };
+  return { ok: true, result: 'admitted', message: `Welcome, ${who.displayName || who.username}! · ${who.tierName}`, attendee: person };
 }
 
 export function undoCheckIn(user, eventId, ticketId) {
@@ -318,9 +420,16 @@ export function dashboard(user, eventId) {
      FROM tickets WHERE event_id = ?`
   ).get(ev.id);
   const base = { sold: count.sold, checkedIn: count.checkedIn, capacity: ev.capacity };
-  if (!full) return { stats: base, full: false, attendees: [], salesByDay: [], staff: [] };
+  const tiers = db.prepare(
+    `SELECT r.id, r.name, r.price, r.capacity,
+            COALESCE(SUM(t.status != 'cancelled'), 0) sold, COALESCE(SUM(t.status = 'used'), 0) checkedIn,
+            COALESCE(SUM(CASE WHEN t.status != 'cancelled' THEN t.price_paid ELSE 0 END), 0) revenue
+     FROM event_tiers r LEFT JOIN tickets t ON t.tier_id = r.id WHERE r.event_id = ? GROUP BY r.id ORDER BY r.position, r.id`
+  ).all(ev.id);
+  if (!full) return { stats: base, full: false, tiers: tiers.map(({ revenue, ...r }) => r), attendees: [], salesByDay: [], staff: [] };
   return {
     full: true,
+    tiers,
     stats: { ...base, returned: count.returned, revenue: count.revenue, paidOutAt: ev.paid_out_at },
     attendees: db.prepare("SELECT id FROM tickets WHERE event_id = ? ORDER BY status = 'cancelled', id DESC LIMIT 2000").all(ev.id)
       .map((r) => { const a = attendee(r.id); a.email = db.prepare('SELECT email FROM users WHERE id = ?').get(a.userId).email; return a; }),
@@ -334,8 +443,8 @@ export function attendeesCsv(user, eventId) {
   if (!d.full) fail('Only the organizer can export the list', 403);
   // A leading = + - @ would run as a formula in a spreadsheet.
   const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
-  const rows = [['Ticket code', 'Username', 'Name', 'Email', 'Status', 'Paid', 'Bought at', 'Checked in at', 'Checked in by']];
-  for (const a of d.attendees) rows.push([a.code, a.username, a.displayName, a.email, a.status, a.pricePaid, a.boughtAt, a.checkedInAt, a.checkedInBy]);
+  const rows = [['Ticket code', 'Username', 'Name', 'Email', 'Type', 'Status', 'Paid', 'Bought at', 'Checked in at', 'Checked in by']];
+  for (const a of d.attendees) rows.push([a.code, a.username, a.displayName, a.email, a.tierName, a.status, a.pricePaid, a.boughtAt, a.checkedInAt, a.checkedInBy]);
   return rows.map((r) => r.map(cell).join(',')).join('\r\n');
 }
 

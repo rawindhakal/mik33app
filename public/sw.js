@@ -1,5 +1,5 @@
 // mig33 service worker — app-shell caching for offline launch.
-const CACHE = 'mig33-v205';
+const CACHE = 'mig33-v206';
 const SHELL = [
   '/',
   '/index.html',
@@ -39,6 +39,7 @@ const SHELL = [
   '/js/banner.js',
   '/js/stories.js',
   '/js/views/events.js',
+  '/js/mapview.js',
   '/js/comments.js',
   '/js/views/peoples.js',
   '/js/app.js',
@@ -92,6 +93,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // Never cache API or socket traffic — always go to the network.
+  // Other sites (map tiles) load directly: fetching them from here would be blocked by the page's security policy.
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/socket.io')) return;
   if (e.request.method !== 'GET') return;
 

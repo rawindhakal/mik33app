@@ -4,12 +4,18 @@ import { api, auth } from '../api.js';
 import { openRoomTab, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { pickPhoto } from '../photo.js';
+import { getPosition, locationAlreadyAllowed, placeApi } from '../places-ui.js';
+import { mapView, directionsUrl } from '../mapview.js';
 import { $, $$, esc, toast, modal } from '../ui.js';
 
 const CATS = { music: '🎵 Music', sports: '⚽ Sports', tech: '💻 Tech', education: '🎓 Education', business: '💼 Business', gaming: '🎮 Gaming', food: '🍜 Food', culture: '🪔 Culture', meetup: '🤝 Meetup', other: '✨ Other' };
 let root = null;
 let stack = [{ page: 'list' }];
 let filter = { scope: 'upcoming', category: '', q: '' };
+let radius = 50;
+let here = null; // the reader's position, kept in memory only
+const TYPE_NAMES = ['General', 'Fan Pit', 'VIP', 'VVIP'];
+const km = (d) => (d == null ? '' : d < 1 ? `${Math.round(d * 1000)} m` : `${d} km`);
 let scanStop = null;
 
 export function renderEvents(el) { root = el; paint(); }
@@ -26,6 +32,7 @@ const back = () => { if (stack.length > 1) { stack.pop(); paint(); } else Tabs.g
 
 const fmt = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const money = (n) => (n ? `${Number(n).toLocaleString()} 💳` : 'Free');
+const priceRange = (e) => (e.tiers.some((t) => t.price !== e.price) ? `From ${money(e.price)}` : money(e.price));
 const place = (e) => [e.venue, e.city].filter(Boolean).join(', ');
 
 function shell(title, body, action = '') {
@@ -55,18 +62,21 @@ const stale = (s) => stack[stack.length - 1] !== s || !root?.isConnected;
 // ── Browse ───────────────────────────────────────────────────────────────────
 const card = (e) => `<button type="button" class="v2-card ev-card" data-ev="${e.id}">
   ${e.coverUrl ? `<img src="${esc(e.coverUrl)}" alt="" loading="lazy">` : `<span class="ev-ph">${(CATS[e.category] || CATS.other).split(' ')[0]}</span>`}
-  <span class="ev-info"><small class="ev-when">${esc(fmt(e.startsAt))}</small><b>${esc(e.title)}</b><small>📍 ${esc(place(e))}</small>
-    <span class="ev-tags"><em>${esc(money(e.price))}</em>
+  <span class="ev-info"><small class="ev-when">${esc(fmt(e.startsAt))}</small><b>${esc(e.title)}</b><small>📍 ${e.distanceKm != null ? `<b>${km(e.distanceKm)}</b> · ` : ''}${esc(place(e))}</small>
+    <span class="ev-tags"><em>${esc(priceRange(e))}</em>
       ${e.status === 'cancelled' ? '<em class="bad">Cancelled</em>' : e.myTicket ? '<em class="ok">✓ Going</em>' : e.isOrganizer ? '<em class="ok">Your event</em>' : e.seatsLeft === 0 ? '<em class="bad">Sold out</em>' : `<em>${e.seatsLeft} seats left</em>`}
       ${e.rating ? `<em>★ ${e.rating.average}</em>` : ''}</span></span></button>`;
 
 async function paintList(s) {
   shell('Events', `
     <div class="ev-actions"><button type="button" class="btn-primary" data-new>＋ Create event</button><button type="button" class="btn-ghost" data-tickets>🎟️ My tickets</button></div>
-    <div class="ev-seg">${[['upcoming', 'Upcoming'], ['past', 'Past'], ['organizing', 'Organizing']].map(([k, l]) => `<button type="button" data-scope="${k}" class="${filter.scope === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="ev-seg">${[['upcoming', 'Upcoming'], ['nearby', 'Nearby'], ['past', 'Past'], ['organizing', 'Mine']].map(([k, l]) => `<button type="button" data-scope="${k}" class="${filter.scope === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <input class="ev-in" data-q type="search" placeholder="Search events, places…" value="${esc(filter.q)}" autocomplete="off">
     <div class="ev-chips">${[['', 'All'], ...Object.entries(CATS)].map(([k, l]) => `<button type="button" data-cat="${k}" class="${filter.category === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${filter.scope === 'nearby' ? `<label class="ev-radius">Within <select class="ev-in" data-radius>${[5, 20, 50, 200].map((n) => `<option value="${n}" ${n === radius ? 'selected' : ''}>${n} km</option>`).join('')}</select></label>` : ''}
     <div data-list><div class="v2-empty">Loading…</div></div>`);
+  const radiusBox = $('[data-radius]', root);
+  if (radiusBox) radiusBox.onchange = () => { radius = Number(radiusBox.value); paintList(s); };
   $('[data-new]', root).onclick = () => go({ page: 'form' });
   $('[data-tickets]', root).onclick = () => go({ page: 'tickets' });
   $$('[data-scope]', root).forEach((b) => (b.onclick = () => { filter.scope = b.dataset.scope; paintList(s); }));
@@ -75,9 +85,19 @@ async function paintList(s) {
   const fill = async () => {
     const host = $('[data-list]', root);
     try {
-      const { events } = await api.get(`/events?${new URLSearchParams(filter)}`);
+      // Distances show on their own when location is already allowed; only "Nearby" asks for it.
+      if (!here && (filter.scope === 'nearby' || (await locationAlreadyAllowed()))) here = await getPosition({ quiet: true });
       if (stale(s) || !host.isConnected) return;
-      host.innerHTML = events.map(card).join('') || `<div class="v2-card v2-empty">${filter.scope === 'organizing' ? 'You are not organizing anything yet.' : 'No events found. Why not create one?'}</div>`;
+      if (filter.scope === 'nearby' && !here) {
+        host.innerHTML = '<div class="v2-card v2-empty">Turn on location to see events near you.<br><button type="button" class="btn-primary" data-locate>📍 Use my location</button></div>';
+        $('[data-locate]', host).onclick = async () => { here = await getPosition(); if (here) fill(); };
+        return;
+      }
+      const query = new URLSearchParams(filter);
+      if (here) { query.set('lat', here.lat.toFixed(3)); query.set('lon', here.lon.toFixed(3)); query.set('radius', radius); }
+      const { events } = await api.get(`/events?${query}`);
+      if (stale(s) || !host.isConnected) return;
+      host.innerHTML = events.map(card).join('') || `<div class="v2-card v2-empty">${filter.scope === 'organizing' ? 'You are not organizing anything yet.' : filter.scope === 'nearby' ? 'Nothing within this distance. Try a wider one.' : 'No events found. Why not create one?'}</div>`;
       $$('[data-ev]', host).forEach((b) => (b.onclick = () => go({ page: 'event', id: Number(b.dataset.ev) })));
     } catch (e) { host.innerHTML = `<div class="v2-card v2-empty">${esc(e.message)}</div>`; }
   };
@@ -96,7 +116,12 @@ async function paintEvent(s) {
   const stars = e.myTicket?.status === 'used' && e.started ? `<div class="v2-card ev-rate"><b>Rate this event</b><div>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${n} stars">${n <= e.myRating ? '★' : '☆'}</button>`).join('')}</div></div>` : '';
   let buy = '';
   if (e.myTicket) buy = '<button type="button" class="btn-primary ev-wide" data-myticket>🎟️ Show my ticket</button>';
-  else if (live && !e.isOrganizer) buy = e.seatsLeft ? `<button type="button" class="btn-primary ev-wide" data-buy>${e.price ? `Buy ticket · ${money(e.price)}` : 'Get free ticket'}</button><p class="ev-note">One ticket per person. The organizer will see your name, username and email.</p>` : '<button type="button" class="btn-primary ev-wide" disabled>Sold out</button>';
+  const many = e.tiers.length > 1;
+  const canBuy = live && !e.isOrganizer && !e.myTicket;
+  const types = `<div class="v2-card ev-types"><b>${many ? 'Ticket types' : 'Ticket'}</b>${e.tiers.map((t) => `<div class="ev-type">
+      <span><b>${esc(t.name)}</b><small>${esc(money(t.price))} · ${t.seatsLeft ? `${t.seatsLeft} left` : 'Sold out'}${t.description ? ` · ${esc(t.description)}` : ''}</small></span>
+      ${canBuy ? (t.seatsLeft ? `<button type="button" class="btn-primary" data-buy="${t.id}">${t.price ? 'Buy' : 'Get free'}</button>` : '<em class="bad">Full</em>') : ''}</div>`).join('')}
+    ${canBuy ? '<p class="ev-note">One ticket per person. The organizer will see your name, username and email.</p>' : ''}</div>`;
   shell(e.title, `
     ${e.coverUrl ? `<img class="ev-cover" src="${esc(e.coverUrl)}" alt="">` : ''}
     <div class="v2-card ev-head">
@@ -105,20 +130,25 @@ async function paintEvent(s) {
       <div>🗓️ ${esc(fmt(e.startsAt))} – ${esc(fmt(e.endsAt))}</div>
       <div>📍 ${esc(place(e))}</div>
       <div>👤 Organized by <b>${esc(e.organizer.username)}</b></div>
-      <div>🎟️ ${esc(money(e.price))} · ${e.sold}/${e.capacity} taken${e.rating ? ` · ★ ${e.rating.average} (${e.rating.count})` : ''}</div>
+      <div>🎟️ ${esc(priceRange(e))} · ${e.sold}/${e.capacity} taken${e.rating ? ` · ★ ${e.rating.average} (${e.rating.count})` : ''}</div>
     </div>
-    ${buy}
+    ${buy}${types}
     <div class="ev-actions">
       <button type="button" class="btn-ghost" data-chat>💬 Event chatroom</button>
       ${e.isStaff || e.canManage ? '<button type="button" class="btn-ghost" data-scan>📷 Scan tickets</button><button type="button" class="btn-ghost" data-manage>📊 Dashboard</button>' : ''}
     </div>
     ${e.description ? `<div class="v2-card ev-desc">${esc(e.description)}</div>` : ''}
+    ${e.photos.length ? `<div class="v2-card"><b>Photos &amp; info</b><div class="ev-gallery">${e.photos.map((p, i) => `<button type="button" data-photo="${i}"><img src="${esc(p.url)}" alt="${esc(p.caption)}" loading="lazy">${p.caption ? `<small>${esc(p.caption)}</small>` : ''}</button>`).join('')}</div></div>` : ''}
+    ${e.lat != null ? `<div class="v2-card"><b>Location</b><div data-map></div><a class="btn-ghost ev-directions" href="${directionsUrl(e.lat, e.lon)}" target="_blank" rel="noopener">🧭 Get directions</a></div>` : ''}
     ${data.updates.length ? `<div class="v2-card"><b>Updates from the organizer</b>${data.updates.map((u) => `<p class="ev-update">${esc(u.message)}<small>${esc(fmt(u.createdAt))}</small></p>`).join('')}</div>` : ''}
     ${stars}`);
-  act('[data-buy]', async () => {
-    const ok = await modal(e.price ? 'Buy ticket' : 'Get ticket', `<p>${esc(e.title)}<br>${esc(fmt(e.startsAt))}<br><b>${esc(money(e.price))}</b></p>`, { okText: e.price ? `Pay ${money(e.price)}` : 'Get ticket' });
+  if (e.lat != null) mapView($('[data-map]', root), { lat: e.lat, lon: e.lon });
+  act('[data-photo]', async (b) => { const p = e.photos[Number(b.dataset.photo)]; await modal(p.caption || 'Photo', `<img class="ev-full" src="${esc(p.url)}" alt=""><button type="button" class="btn-primary ev-wide" data-close>Close</button>`); });
+  act('[data-buy]', async (b) => {
+    const t = e.tiers.find((x) => x.id === Number(b.dataset.buy));
+    const ok = await modal(t.price ? 'Buy ticket' : 'Get ticket', `<p>${esc(e.title)}<br>${esc(fmt(e.startsAt))}<br><b>${esc(t.name)} · ${esc(money(t.price))}</b></p>`, { okText: t.price ? `Pay ${money(t.price)}` : 'Get ticket' });
     if (!ok) return;
-    await api.post(`/events/${e.id}/tickets`);
+    await api.post(`/events/${e.id}/tickets`, { tierId: t.id });
     toast('You are in! Your ticket is on its way by email.', 'ok');
     replace({ page: 'event', id: e.id });
     go({ page: 'tickets', focus: e.id });
@@ -154,6 +184,7 @@ async function paintTickets(s) {
   shell('My tickets', tickets.map((t) => `
     <div class="v2-card ev-ticket ${t.status === 'used' ? 'used' : ''}">
       <b>${esc(t.title)}</b><small>${esc(fmt(t.startsAt))} · ${esc(place(t))}</small>
+      <em class="ev-badge">${esc(t.tierName)}</em>
       <img src="${t.qr}" alt="Ticket QR code">
       <code>${esc(t.code)}</code>
       <span class="ev-state">${t.status === 'used' ? `✓ Checked in ${esc(fmt(t.checkedInAt))}` : 'Show this at the entrance · admits one'}</span>
@@ -162,6 +193,7 @@ async function paintTickets(s) {
         <button type="button" class="btn-ghost" data-mail="${t.eventId}">✉️ Email my ticket</button>
         <button type="button" class="btn-ghost" data-ics="${t.id}">🗓️ Add to calendar</button>
         <button type="button" class="btn-ghost" data-open="${t.eventId}">Event page</button>
+        ${t.lat != null ? `<a class="btn-ghost ev-directions" href="${directionsUrl(t.lat, t.lon)}" target="_blank" rel="noopener">🧭 Directions</a>` : ''}
         ${t.status === 'valid' && new Date(t.startsAt) > new Date() ? `<button type="button" class="btn-ghost ev-bad" data-return="${t.eventId}" data-paid="${t.pricePaid}">Return ticket</button>` : ''}
       </div>
     </div>`).join('') || '<div class="v2-card v2-empty">No tickets yet. Find an event and get one.</div>');
@@ -183,22 +215,69 @@ const localInput = (iso) => { if (!iso) return ''; const d = new Date(iso); retu
 function paintForm(s) {
   const e = s.event || {};
   let cover = e.coverUrl || '';
+  const photos = (e.photos || []).map((p) => ({ ...p }));
+  let point = e.lat != null ? { lat: e.lat, lon: e.lon } : null;
+  const types = (e.tiers || [{ name: 'General', price: 0, capacity: 50 }]).map((t) => ({ ...t }));
   const field = (label, input) => `<label class="ev-field"><span>${label}</span>${input}</label>`;
   shell(s.event ? 'Edit event' : 'Create event', `<form class="ev-form v2-card" novalidate>
     ${field('Title', `<input class="ev-in" name="title" maxlength="80" value="${esc(e.title || '')}" placeholder="Name of your event">`)}
     ${field('Category', `<select class="ev-in" name="category">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${e.category === k || (!e.category && k === 'meetup') ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
     ${field('Venue', `<input class="ev-in" name="venue" maxlength="120" value="${esc(e.venue || '')}" placeholder="Hall, café, ground or online link">`)}
     ${field('City', `<input class="ev-in" name="city" maxlength="60" value="${esc(e.city || '')}">`)}
+    <div class="ev-field"><span>Map location (so people nearby can find it)</span>
+      <div class="ev-row"><input class="ev-in" data-where placeholder="Search a place on the map" autocomplete="off"><button type="button" class="btn-ghost" data-search>Search</button></div>
+      <div data-hits></div>
+      <div class="ev-actions"><button type="button" class="btn-ghost" data-mine>📡 Use my location</button><button type="button" class="btn-ghost" data-onmap>🗺️ Pick on map</button></div>
+      <div data-picker class="hidden"></div>
+      <p class="ev-note" data-pointnote></p>
+    </div>
     ${field('Starts', `<input class="ev-in" type="datetime-local" name="startsAt" value="${localInput(e.startsAt)}">`)}
     ${field('Ends', `<input class="ev-in" type="datetime-local" name="endsAt" value="${localInput(e.endsAt)}">`)}
-    ${field('Ticket price (migCredit, 0 = free)', `<input class="ev-in" type="number" min="0" name="price" inputmode="numeric" value="${e.price ?? 0}">`)}
-    ${field('Number of seats', `<input class="ev-in" type="number" min="1" name="capacity" inputmode="numeric" value="${e.capacity ?? 50}">`)}
+    <div class="ev-field"><span>Ticket types (price in migCredit, 0 = free)</span><div data-types></div>
+      <div class="ev-chips">${[...TYPE_NAMES, 'Other'].map((n) => `<button type="button" data-addtype="${n}">＋ ${n}</button>`).join('')}</div></div>
     ${field('About', `<textarea class="ev-in" name="description" rows="5" maxlength="4000" placeholder="What will happen, who should come…">${esc(e.description || '')}</textarea>`)}
     <button type="button" class="btn-ghost" data-cover>${cover ? '🖼️ Change cover photo' : '🖼️ Add cover photo'}</button>
     <img class="ev-cover ${cover ? '' : 'hidden'}" data-preview src="${esc(cover)}" alt="">
+    <div class="ev-field"><span>More photos: line-up, seat map, menu, rules… (up to 8)</span><div data-photos></div>
+      <button type="button" class="btn-ghost ev-wide" data-addphoto>＋ Add photo</button></div>
     <button type="submit" class="btn-primary ev-wide">${s.event ? 'Save changes' : 'Publish event'}</button>
     ${s.event ? '' : '<p class="ev-note">A public chatroom is made for your event. Ticket money reaches your wallet a day after it ends.</p>'}
   </form>`);
+
+  // Ticket types and photos keep what was typed in their arrays, so repainting a list loses nothing.
+  const bind = (host, list, repaint) => {
+    $$('[data-key]', host).forEach((input) => (input.oninput = () => { list[Number(input.dataset.i)][input.dataset.key] = input.value; }));
+    $$('[data-drop]', host).forEach((b) => (b.onclick = () => { list.splice(Number(b.dataset.drop), 1); repaint(); }));
+  };
+  const paintTypes = () => {
+    const host = $('[data-types]', root);
+    host.innerHTML = types.map((t, i) => `<div class="ev-typeedit">
+      <div class="ev-row"><input class="ev-in" data-i="${i}" data-key="name" maxlength="30" value="${esc(t.name)}" placeholder="Type name">
+        ${types.length > 1 ? `<button type="button" class="btn-ghost ev-bad" data-drop="${i}" aria-label="Remove">✕</button>` : ''}</div>
+      <div class="ev-row"><label>Price<input class="ev-in" type="number" min="0" inputmode="numeric" data-i="${i}" data-key="price" value="${t.price}"></label>
+        <label>Seats<input class="ev-in" type="number" min="1" inputmode="numeric" data-i="${i}" data-key="capacity" value="${t.capacity}"></label></div>
+      <input class="ev-in" data-i="${i}" data-key="description" maxlength="120" value="${esc(t.description || '')}" placeholder="What this ticket includes (optional)">
+    </div>`).join('');
+    bind(host, types, paintTypes);
+  };
+  const paintPhotos = () => {
+    const host = $('[data-photos]', root);
+    host.innerHTML = photos.map((p, i) => `<div class="ev-row ev-photoedit"><img src="${esc(p.url)}" alt="">
+      <input class="ev-in" data-i="${i}" data-key="caption" maxlength="140" value="${esc(p.caption || '')}" placeholder="What does this photo show?">
+      <button type="button" class="btn-ghost ev-bad" data-drop="${i}" aria-label="Remove photo">✕</button></div>`).join('');
+    bind(host, photos, paintPhotos);
+    $('[data-addphoto]', root).classList.toggle('hidden', photos.length >= 8);
+  };
+  paintTypes();
+  paintPhotos();
+  $$('[data-addtype]', root).forEach((b) => (b.onclick = () => {
+    if (types.length >= 8) return toast('8 ticket types at most', 'err');
+    const name = b.dataset.addtype === 'Other' ? '' : b.dataset.addtype;
+    if (name && types.some((t) => t.name.toLowerCase() === name.toLowerCase())) return toast(`${name} is already there`, 'err');
+    types.push({ name, price: 0, capacity: 50 });
+    paintTypes();
+  }));
+  act('[data-addphoto]', async () => { const url = await pickPhoto(); if (url) { photos.push({ url, caption: '' }); paintPhotos(); } });
   act('[data-cover]', async () => {
     const url = await pickPhoto();
     if (!url) return;
@@ -206,11 +285,52 @@ function paintForm(s) {
     const img = $('[data-preview]', root);
     img.src = url; img.classList.remove('hidden');
   });
+
+  // Map location
+  const picker = $('[data-picker]', root);
+  let map = null;
+  const note = () => {
+    $('[data-pointnote]', root).innerHTML = point ? '📍 Location set. Drag the map to adjust. <button type="button" class="ev-link" data-clear>Remove</button>' : 'No map location yet.';
+    const clear = $('[data-clear]', root);
+    if (clear) clear.onclick = () => { point = null; map = null; picker.classList.add('hidden'); picker.innerHTML = ''; note(); };
+  };
+  const show = (lat, lon, zoom = 16) => {
+    point = { lat, lon };
+    picker.classList.remove('hidden');
+    if (map) map.set(lat, lon, zoom);
+    else map = mapView(picker, { lat, lon, zoom, pick: true, onChange: (a, b) => { point = { lat: a, lon: b }; note(); } });
+    note();
+  };
+  note();
+  if (point) show(point.lat, point.lon);
+  act('[data-mine]', async () => { const p = await getPosition(); if (p) show(p.lat, p.lon, 17); });
+  act('[data-onmap]', async () => {
+    const start = point || here || ((await locationAlreadyAllowed()) ? await getPosition({ quiet: true }) : null);
+    // With nothing to start from, show Nepal and let the organizer zoom in.
+    if (start) show(start.lat, start.lon); else show(28.2, 84.0, 7);
+  });
+  act('[data-search]', async () => {
+    const q = $('[data-where]', root).value.trim();
+    if (q.length < 3) return toast('Type at least 3 letters', 'err');
+    const { items } = await placeApi.search(q, here);
+    const hits = $('[data-hits]', root);
+    hits.innerHTML = items.slice(0, 6).map((p, i) => `<button type="button" class="ev-hit" data-hit="${i}"><b>${esc(p.name)}</b><small>${esc([p.address, p.city].filter(Boolean).join(', '))}</small></button>`).join('') || '<p class="ev-note">Not found. Try another name, or pick on the map.</p>';
+    $$('[data-hit]', hits).forEach((b) => (b.onclick = () => {
+      const p = items[Number(b.dataset.hit)];
+      const venue = $('[name=venue]', root);
+      if (!venue.value.trim()) venue.value = p.name;
+      if (p.city && !$('[name=city]', root).value.trim()) $('[name=city]', root).value = p.city;
+      hits.innerHTML = '';
+      show(p.lat, p.lon, 17);
+    }));
+  });
+  $('[data-where]', root).onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); $('[data-search]', root).click(); } };
+
   const form = $('form', root);
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const f = Object.fromEntries(new FormData(form));
-    const body = { ...f, price: Number(f.price || 0), capacity: Number(f.capacity), coverUrl: cover, startsAt: f.startsAt ? new Date(f.startsAt).toISOString() : '', endsAt: f.endsAt ? new Date(f.endsAt).toISOString() : '' };
+    const body = { ...f, tiers: types, photos, lat: point?.lat ?? null, lon: point?.lon ?? null, coverUrl: cover, startsAt: f.startsAt ? new Date(f.startsAt).toISOString() : '', endsAt: f.endsAt ? new Date(f.endsAt).toISOString() : '' };
     const button = $('[type=submit]', form);
     button.disabled = true;
     try {
@@ -241,6 +361,7 @@ async function paintManage(s) {
     <div class="ev-actions"><button type="button" class="btn-primary" data-scan>📷 Scan tickets</button>
       ${d.full && live ? '<button type="button" class="btn-ghost" data-edit>✏️ Edit</button>' : ''}
       ${d.full ? '<button type="button" class="btn-ghost" data-csv>⬇️ Export CSV</button>' : ''}</div>
+    <div class="v2-card"><b>By ticket type</b>${d.tiers.map((t) => `<div class="ev-row"><span><b>${esc(t.name)}</b></span><small>${t.sold}/${t.capacity} taken · ${t.checkedIn} in${d.full ? ` · ${Number(t.revenue).toLocaleString()} 💳` : ''}</small></div>`).join('')}</div>
     ${d.full ? `
     ${d.salesByDay.length ? `<div class="v2-card"><b>Sales by day</b>${d.salesByDay.map((x) => `<div class="ev-bar"><span>${esc(x.day.slice(5))}</span><i style="width:${Math.round((x.sold / most) * 100)}%"></i><em>${x.sold}</em></div>`).join('')}</div>` : ''}
     ${live ? `<div class="v2-card"><b>Send an update to ticket holders</b><textarea class="ev-in" data-update maxlength="300" rows="2" placeholder="Gates open at 5 pm…"></textarea><button type="button" class="btn-ghost" data-send>📣 Send</button></div>` : ''}
@@ -249,8 +370,8 @@ async function paintManage(s) {
       ${e.isOrganizer ? '<div class="ev-row"><input class="ev-in" data-staffname placeholder="Username" autocomplete="off"><button type="button" class="btn-ghost" data-addstaff>Add</button></div>' : ''}</div>
     <div class="v2-card"><b>Attendees (${d.attendees.length})</b>
       <input class="ev-in" data-find type="search" placeholder="Search name, username, email or code">
-      ${d.attendees.map((a) => `<div class="ev-att" data-text="${esc(`${a.username} ${a.displayName || ''} ${a.email} ${a.code}`.toLowerCase())}">
-        <span><b>${esc(a.displayName || a.username)}</b><small>@${esc(a.username)} · ${esc(a.email)}</small><small>${esc(a.code)} · ${esc(money(a.pricePaid))} · ${esc(fmt(a.boughtAt))}</small></span>
+      ${d.attendees.map((a) => `<div class="ev-att" data-text="${esc(`${a.username} ${a.displayName || ''} ${a.email} ${a.code} ${a.tierName}`.toLowerCase())}">
+        <span><b>${esc(a.displayName || a.username)}</b><small>@${esc(a.username)} · ${esc(a.email)}</small><small>${esc(a.code)} · ${esc(a.tierName)} · ${esc(money(a.pricePaid))} · ${esc(fmt(a.boughtAt))}</small></span>
         ${a.status === 'used' ? `<span class="ev-side"><em class="ok">✓ In</em>${e.isOrganizer ? `<button type="button" class="btn-ghost" data-undo="${a.ticketId}">Undo</button>` : ''}</span>`
           : a.status === 'cancelled' ? '<em class="bad">Returned</em>' : `<button type="button" class="btn-ghost" data-checkin="${a.code}">Check in</button>`}
       </div>`).join('') || '<p class="ev-note">Nobody yet.</p>'}

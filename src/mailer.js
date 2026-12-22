@@ -234,12 +234,12 @@ export function ticketEmail({ event, ticket, username, png, name = 'mig33' }) {
   const when = nepalTime(event.starts_at);
   const where = [event.venue, event.city].filter(Boolean).join(', ');
   const paid = ticket.price_paid ? `${ticket.price_paid.toLocaleString('en-US')} migCredit` : 'Free';
-  const text = `Your ticket for ${event.title}\n\nName: ${username}\nWhen: ${when}\nWhere: ${where}\nPrice: ${paid}\nTicket code: ${ticket.code}\n\nShow the QR code (or the ticket code) at the entrance. It admits one person, once. You can also open it in the ${name} app under Events > My tickets.`;
+  const text = `Your ticket for ${event.title}\n\nName: ${username}\nWhen: ${when}\nWhere: ${where}\nType: ${ticket.tier_name || 'General'}\nPrice: ${paid}\nTicket code: ${ticket.code}\n\nShow the QR code (or the ticket code) at the entrance. It admits one person, once. You can also open it in the ${name} app under Events > My tickets.`;
   const row = (k, v) => `<tr><td style="padding:4px 0;color:#64748b;width:84px;vertical-align:top">${k}</td><td style="padding:4px 0;font-weight:700">${esc(v)}</td></tr>`;
   const bodyHtml = `<p style="margin:0 0 14px">Hi ${esc(username)}, you are in! Show this QR code at the entrance.</p>
 <div style="text-align:center;margin:0 0 6px"><img src="cid:ticketqr" width="220" height="220" alt="Ticket QR code" style="border:1px solid #e6eef6;border-radius:14px"></div>
 <div style="text-align:center;font:800 22px 'Courier New',monospace;letter-spacing:3px;margin-bottom:16px">${esc(ticket.code)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('Event', event.title)}${row('When', when)}${row('Where', where)}${row('Price', paid)}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('Event', event.title)}${row('When', when)}${row('Where', where)}${row('Type', ticket.tier_name || 'General')}${row('Price', paid)}</table>${event.lat != null ? `<p style="margin:12px 0 0"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=${Number(event.lat)},${Number(event.lon)}">📍 Get directions</a></p>` : ''}
 <p style="margin:16px 0 0;color:#94a3b8;font-size:12.5px">This ticket admits one person, once. Do not share it.</p>`;
   const html = shell({ preheader: `Your ticket for ${event.title}: ${ticket.code}`, heading: 'Your event ticket', bodyHtml, name, footer: 'Do not forward this email: anyone with the code can use your ticket.' });
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mig33//Events//EN', 'BEGIN:VEVENT', `UID:ticket-${ticket.id}@mig33app.com`, `DTSTAMP:${icsDate(ticket.created_at)}`,

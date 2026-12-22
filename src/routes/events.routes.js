@@ -31,7 +31,7 @@ eventsRouter.patch('/:id', writeLimiter, handle((req) => view(E.updateEvent(req.
 eventsRouter.post('/:id/cancel', writeLimiter, handle((req) => view(E.cancelEvent(req.user, req.params.id), req.user)));
 
 eventsRouter.post('/:id/tickets', writeLimiter, handle(async (req) => {
-  const ticketId = E.buyTicket(req.user, req.params.id);
+  const ticketId = E.buyTicket(req.user, req.params.id, req.body?.tierId);
   E.sendTicketEmail(ticketId); // the ticket is theirs even if the mail server is slow
   const [ticket] = (await E.myTickets(req.user.id)).filter((t) => t.id === ticketId);
   return { ticket };
