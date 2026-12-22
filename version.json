@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.58",
-  "buildNumber": 58,
+  "version": "1.0.0-beta.59",
+  "buildNumber": 59,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-21T18:07:59.572Z",
-  "notes": "New: tag your post at a real business or place (Check in), with Nepal's businesses built in. Can't find yours? Add it on the spot. Posts now show the place and open a place page, plus Discover: search, #tags, Save, collections and For you / Nearby feeds. The web feed now opens in the new card layout",
-  "apkFilename": "mig33-v1.0.0-beta.58.apk",
-  "apkSize": 74047684,
-  "apkSha256": "9f4f4d3e660a7edef77bec29effdab40670d7af55cb7ee142d2037e7ca7f69b1"
+  "releasedAt": "2026-12-22T07:36:41.212Z",
+  "notes": "New: Follow and Follow back replace friend requests (follow each other to chat). Profiles are now full pages with a posts grid. Double tap a post to like it. New gift and share screens, clear confirmation after repost and report, and a cleaner feed with a new post composer",
+  "apkFilename": "mig33-v1.0.0-beta.59.apk",
+  "apkSize": 74294452,
+  "apkSha256": "815c5bdd2a4ce89f4dab47e62e33e9b79a74113c1bb4b1e32afb9d6c3c0feb4f"
 }

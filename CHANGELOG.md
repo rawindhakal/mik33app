@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.59 (build 59) — 2026-12-22
+
+New: Follow and Follow back replace friend requests (follow each other to chat). Profiles are now full pages with a posts grid. Double tap a post to like it. New gift and share screens, clear confirmation after repost and report, and a cleaner feed with a new post composer
+
 ## v1.0.0-beta.58 (build 58) — 2026-12-21
 
 New: tag your post at a real business or place (Check in), with Nepal's businesses built in. Can't find yours? Add it on the spot. Posts now show the place and open a place page, plus Discover: search, #tags, Save, collections and For you / Nearby feeds. The web feed now opens in the new card layout
