@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.61",
-  "buildNumber": 61,
+  "version": "1.0.0-beta.62",
+  "buildNumber": 62,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-22T09:45:08.389Z",
-  "notes": "New look: fresh colours, fonts and buttons on web and Android, dark theme by default (light is still available), and a redesigned sign-in page",
-  "apkFilename": "mig33-v1.0.0-beta.61.apk",
-  "apkSize": 74840143,
-  "apkSha256": "1e37d81d10e43ced0c161e26bcd21af1a3cfda6ba27b8efb9a7d54ecb64503f4"
+  "releasedAt": "2026-12-22T15:51:17.236Z",
+  "notes": "New: Events. Create events, get one QR ticket (free or migCredit) by email, scan tickets at the door, track sales and attendees, and chat in each event's own room. Events replaces the Room tournament",
+  "apkFilename": "mig33-v1.0.0-beta.62.apk",
+  "apkSize": 91137977,
+  "apkSha256": "ebd548f5799b0852c4b465cd203830e7406dc008fdad10183a4e30c2da2c7f06"
 }

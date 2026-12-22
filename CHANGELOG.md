@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.62 (build 62) — 2026-12-22
+
+New: Events. Create events, get one QR ticket (free or migCredit) by email, scan tickets at the door, track sales and attendees, and chat in each event's own room. Events replaces the Room tournament
+
 ## v1.0.0-beta.61 (build 61) — 2026-12-22
 
 New look: fresh colours, fonts and buttons on web and Android, dark theme by default (light is still available), and a redesigned sign-in page
