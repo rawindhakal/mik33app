@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.61 (build 61) — 2026-12-22
+
+New look: fresh colours, fonts and buttons on web and Android, dark theme by default (light is still available), and a redesigned sign-in page
+
 ## v1.0.0-beta.60 (build 60) — 2026-12-22
 
 New: Find friends from your phone contacts (with your permission), and choose whether people can find you by your number (off by default). Fresh welcome screens with location, contacts and analytics choices. Cleaner notifications in one grouped list. Use several devices at once, and stay in chatrooms even when quiet

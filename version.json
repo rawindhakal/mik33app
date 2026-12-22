@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.60",
-  "buildNumber": 60,
+  "version": "1.0.0-beta.61",
+  "buildNumber": 61,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-22T08:43:41.151Z",
-  "notes": "New: Find friends from your phone contacts (with your permission), and choose whether people can find you by your number (off by default). Fresh welcome screens with location, contacts and analytics choices. Cleaner notifications in one grouped list. Use several devices at once, and stay in chatrooms even when quiet",
-  "apkFilename": "mig33-v1.0.0-beta.60.apk",
-  "apkSize": 74589208,
-  "apkSha256": "051ec98380c65a17deea47efd9fd47c62da97adb3b708e2c8fbeffecb35a5a9c"
+  "releasedAt": "2026-12-22T09:45:08.389Z",
+  "notes": "New look: fresh colours, fonts and buttons on web and Android, dark theme by default (light is still available), and a redesigned sign-in page",
+  "apkFilename": "mig33-v1.0.0-beta.61.apk",
+  "apkSize": 74840143,
+  "apkSha256": "1e37d81d10e43ced0c161e26bcd21af1a3cfda6ba27b8efb9a7d54ecb64503f4"
 }
