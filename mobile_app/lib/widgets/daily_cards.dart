@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
-import '../screens/tournament_screen.dart';
+import '../screens/events_screen.dart';
 import '../screens/lounge_screen.dart';
 
-/// Streak, Room vs Room and Game Lounge, shown in the side bar.
+/// Streak, Events and Game Lounge, shown in the side bar.
 class DailyCards extends StatefulWidget {
   final AppState app;
   final VoidCallback onOpenRewards;
 
-  /// Called to open the tournament or lounge; the side bar closes itself first.
+  /// Called to open events or the lounge; the side bar closes itself first.
   final void Function(Widget screen) onOpen;
   const DailyCards({super.key, required this.app, required this.onOpenRewards, required this.onOpen});
 
@@ -20,8 +20,6 @@ class DailyCards extends StatefulWidget {
 class _DailyCardsState extends State<DailyCards> {
   String _streakTitle = 'Daily streak';
   String _streakSub = 'Loading…';
-  String _tourSub = 'Loading…';
-  String _tourMeta = '';
   double _progress = 0;
   int _ready = 0;
 
@@ -43,17 +41,6 @@ class _DailyCardsState extends State<DailyCards> {
           _streakSub = '$done of ${missions.length} missions done';
           _progress = missions.isEmpty ? 0 : done / missions.length;
           _ready = ready.toInt();
-        });
-      }
-    } catch (_) {}
-    try {
-      final t = await widget.app.api.get('/community/tournament');
-      final rooms = (t['rooms'] as List?) ?? [];
-      final top = rooms.isEmpty ? null : rooms.first as Map;
-      if (mounted) {
-        setState(() {
-          _tourSub = top == null ? 'No leader yet' : '🥇 ${top['name']}';
-          _tourMeta = '${top == null ? '' : '${top['points']} pts · '}${tournamentTimeLeft(t['endsAt']?.toString())}';
         });
       }
     } catch (_) {}
@@ -118,8 +105,8 @@ class _DailyCardsState extends State<DailyCards> {
       const SizedBox(height: 8),
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          tile(Icons.emoji_events_rounded, const [Color(0xFFFBBF24), Color(0xFFD97706)], 'Room vs Room', [_tourSub, if (_tourMeta.isNotEmpty) _tourMeta],
-              () => TournamentScreen(app: widget.app)),
+          tile(Icons.confirmation_number_rounded, const [Color(0xFFFBBF24), Color(0xFFD97706)], 'Events', const ['Tickets · Organize', 'Event chatrooms'],
+              () => EventsScreen(app: widget.app)),
           const SizedBox(width: 8),
           tile(Icons.sports_esports_rounded, const [Color(0xFFA78BFA), Color(0xFF6D28D9)], 'Game Lounge', const ['Crash · Duels', 'Season Pass · Clans'],
               () => LoungeScreen(app: widget.app)),

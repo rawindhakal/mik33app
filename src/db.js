@@ -452,14 +452,58 @@ CREATE TABLE IF NOT EXISTS story_views (
   user_id  INTEGER NOT NULL,
   PRIMARY KEY (story_id, user_id)
 );
-CREATE TABLE IF NOT EXISTS room_points (
-  day     TEXT NOT NULL,
-  room_id INTEGER NOT NULL,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  points  INTEGER NOT NULL DEFAULT 0,
-  wins    INTEGER NOT NULL DEFAULT 0,
-  plays   INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (day, room_id, user_id)
+CREATE TABLE IF NOT EXISTS events (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  organizer_id INTEGER NOT NULL,            -- no foreign key: tickets must survive for refunds
+  title        TEXT NOT NULL,
+  description  TEXT NOT NULL DEFAULT '',
+  category     TEXT NOT NULL DEFAULT 'other',
+  venue        TEXT NOT NULL,
+  city         TEXT NOT NULL DEFAULT '',
+  cover_url    TEXT NOT NULL DEFAULT '',
+  starts_at    TEXT NOT NULL,               -- ISO 8601, UTC
+  ends_at      TEXT NOT NULL,
+  price        INTEGER NOT NULL DEFAULT 0,  -- migCredit; 0 = free
+  capacity     INTEGER NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'published', -- published | cancelled
+  room_id      INTEGER,
+  reminded_at  TEXT,
+  paid_out_at  TEXT,
+  created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_events_time ON events(status, starts_at);
+CREATE TABLE IF NOT EXISTS tickets (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id      INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code          TEXT NOT NULL UNIQUE,
+  status        TEXT NOT NULL DEFAULT 'valid',  -- valid | used | cancelled
+  price_paid    INTEGER NOT NULL DEFAULT 0,
+  checked_in_at TEXT,
+  checked_in_by INTEGER,
+  emailed_at    TEXT,
+  email_error   TEXT NOT NULL DEFAULT '',
+  cancelled_at  TEXT,
+  created_at    TEXT NOT NULL
+);
+-- One live ticket per person per event; a returned ticket frees the slot.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ticket_one_per_user ON tickets(event_id, user_id) WHERE status != 'cancelled';
+CREATE TABLE IF NOT EXISTS event_staff (
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS event_updates (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  message    TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS event_ratings (
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars    INTEGER NOT NULL,
+  PRIMARY KEY (event_id, user_id)
 );
 `);
 

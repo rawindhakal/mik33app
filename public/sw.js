@@ -38,7 +38,7 @@ const SHELL = [
   '/js/photo.js',
   '/js/banner.js',
   '/js/stories.js',
-  '/js/views/tournament.js',
+  '/js/views/events.js',
   '/js/comments.js',
   '/js/views/peoples.js',
   '/js/app.js',

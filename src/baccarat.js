@@ -11,7 +11,6 @@ import crypto from 'node:crypto';
 import { db } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { botSay } from './bot.js';
-import { addRoomPoints } from './tournament.js';
 
 export const BAC_MIN_BET = 100;
 export const BAC_MAX_TOTAL = 500_000;
@@ -238,7 +237,6 @@ export function baccaratDeal({ roomId, user, bets: rawBets }) {
   writeRoad.run(user.id, JSON.stringify(p.hist), p.hand);
 
   recordStat(user.id, net > 0, Math.max(0, net));
-  if (roomId) addRoomPoints(roomId, user.id, net > 0);
 
   // Current run of the same non-tie winner (ties do not break a run).
   let count = 0;

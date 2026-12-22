@@ -1,4 +1,3 @@
-import { pointsToday } from '../tournament.js';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -162,7 +161,6 @@ const DAILY_MISSIONS = [
   { code: 'gifts_1',      title: 'Gift Giver',         desc: 'Send 1 virtual gift in any room today',         target: 1,  reward: 2000, xp: 50,  icon: '🎁' },
   { code: 'buzz_1',       title: 'Buzz & Social',      desc: 'Post a Buzz or like 3 Buzz posts today',        target: 1,  reward: 2000, xp: 50,  icon: '⚡' },
   { code: 'story_1',      title: 'Share a Story',      desc: 'Post a 24-hour story for your friends',         target: 1,  reward: 1000,  xp: 30,  icon: '📸' },
-  { code: 'tourney_3',    title: 'Play for Your Room', desc: 'Score 3 weekly tournament points today',        target: 3,  reward: 1000,  xp: 30,  icon: '🏟️' },
   { code: 'grand_chest',  title: 'Daily Grand Chest',  desc: 'Complete 5 daily activity missions today',      target: 5,  reward: 6000, xp: 200, icon: '👑' },
 ];
 
@@ -234,7 +232,6 @@ function todayProgress(userId) {
     gifts_1: gifts,
     buzz_1: buzzDone,
     story_1: db.prepare("SELECT COUNT(*) c FROM stories WHERE user_id = ? AND date(created_at) = date('now')").get(userId).c,
-    tourney_3: pointsToday(userId),
   };
   const completedBaseCount = DAILY_MISSIONS
     .filter((m) => m.code !== 'grand_chest')

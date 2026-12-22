@@ -254,15 +254,6 @@
 .nx-viewer-foot button { color: #fca5a5; }
 
 /* Streak + tournament */
-.nx-tour-hero { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
-.nx-tour-hero p { width: 100%; margin: 0; font-size: 12.5px; color: var(--nx-soft); }
-.nx-tour-row { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; color: var(--nx-ink); }
-.nx-tour-row.mine { border-color: #3b8fd4; }
-.nx-tour-rank { font-size: 18px; width: 28px; flex: none; }
-.nx-tour-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.nx-tour-info small { color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nx-tour-pts { font-weight: 900; font-size: 18px; color: #f97316; }
-.v2-card.nx-tour-row, .v2-card.nx-tour-hero { padding: 12px; }
 .nx-daily b { font-size: 14px; }
 
 .emote-head { display: flex; align-items: center; }

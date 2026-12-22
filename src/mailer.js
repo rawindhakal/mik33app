@@ -68,7 +68,7 @@ export function smtpReady() {
 }
 
 // ---- Minimal SMTP client ---------------------------------------------------
-function smtpSend({ host, port, secure, user, pass, from, to, subject, text, html }, timeoutMs = 20000) {
+function smtpSend({ host, port, secure, user, pass, from, to, subject, text, html, attachments = [] }, timeoutMs = 20000) {
   return new Promise((resolve, reject) => {
     let sock; let buf = ''; let waiter = null; let done = false;
     const fail = (e) => { if (done) return; done = true; clearTimeout(timer); try { sock?.destroy(); } catch {} reject(e instanceof Error ? e : new Error(String(e))); };
@@ -132,13 +132,29 @@ function smtpSend({ host, port, secure, user, pass, from, to, subject, text, htm
       const enc = (s) => `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`;
       const b64 = (s) => (Buffer.from(s, 'utf8').toString('base64').match(/.{1,76}/g) || []).join('\r\n');
       const domain = from.email.split('@')[1] || 'localhost';
-      const msg = [
-        `From: ${enc(from.name)} <${from.email}>`, `To: <${to}>`, `Subject: ${enc(subject)}`,
-        `Date: ${new Date().toUTCString()}`, `Message-ID: <${crypto.randomBytes(12).toString('hex')}@${domain}>`,
-        'MIME-Version: 1.0', `Content-Type: multipart/alternative; boundary="${boundary}"`, '',
+      const body = [
         `--${boundary}`, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(text),
         `--${boundary}`, 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(html),
         `--${boundary}--`, '',
+      ];
+      const alternative = `Content-Type: multipart/alternative; boundary="${boundary}"`;
+      let content = [alternative, '', ...body];
+      if (attachments.length) {
+        // multipart/related so the HTML can show an attached image by its Content-ID.
+        const outer = `r_${crypto.randomBytes(8).toString('hex')}`;
+        content = [`Content-Type: multipart/related; boundary="${outer}"`, '', `--${outer}`, alternative, '', ...body];
+        for (const a of attachments) {
+          content.push(`--${outer}`, `Content-Type: ${a.contentType}; name="${a.filename}"`, 'Content-Transfer-Encoding: base64',
+            `Content-Disposition: ${a.cid ? 'inline' : 'attachment'}; filename="${a.filename}"`);
+          if (a.cid) content.push(`Content-ID: <${a.cid}>`);
+          content.push('', (a.content.toString('base64').match(/.{1,76}/g) || []).join('\r\n'));
+        }
+        content.push(`--${outer}--`, '');
+      }
+      const msg = [
+        `From: ${enc(from.name)} <${from.email}>`, `To: <${to}>`, `Subject: ${enc(subject)}`,
+        `Date: ${new Date().toUTCString()}`, `Message-ID: <${crypto.randomBytes(12).toString('hex')}@${domain}>`,
+        'MIME-Version: 1.0', ...content,
       ].join('\r\n');
       sock.write(`${msg}\r\n.\r\n`);
       const reply = await read();
@@ -155,14 +171,14 @@ function smtpSend({ host, port, secure, user, pass, from, to, subject, text, htm
   });
 }
 
-export async function sendMail({ to, subject, text, html }) {
+export async function sendMail({ to, subject, text, html, attachments }) {
   const s = authSettings();
   if (!smtpReady()) throw new Error('Email is not configured. An admin must set up SMTP first.');
   const pass = unseal(getSetting('smtp_pass_enc', ''));
   const email = s.smtp_from_email || s.smtp_user;
   await smtpSend({
     host: s.smtp_host, port: Number(s.smtp_port) || 587, secure: s.smtp_secure,
-    user: s.smtp_user, pass, from: { name: s.smtp_from_name || 'mig33', email }, to, subject, text, html,
+    user: s.smtp_user, pass, from: { name: s.smtp_from_name || 'mig33', email }, to, subject, text, html, attachments,
   });
 }
 
@@ -172,7 +188,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const SITE = 'https://mig33app.com';
 
 // Branded, table-based HTML (works in Gmail/Outlook/Apple Mail). Colours follow the app's Aurora theme.
-function shell({ preheader, heading, bodyHtml, name }) {
+function shell({ preheader, heading, bodyHtml, name, footer = 'Never share this code with anyone &mdash; NAME staff will never ask for it.' }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#e8f2fb;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
@@ -189,7 +205,7 @@ function shell({ preheader, heading, bodyHtml, name }) {
 <span style="color:#64748b;font-size:13px;vertical-align:middle">&nbsp;Chat, play and make friends on ${esc(name)}</span></td></tr>
 <tr><td align="center" style="padding:6px 28px 26px"><a href="${SITE}" style="display:inline-block;background:#f4f8fc;border:1px solid #d5e4f2;color:#0a6fb8;text-decoration:none;font-weight:700;font-size:13px;padding:9px 20px;border-radius:999px">Open ${esc(name)}</a></td></tr>
 </table>
-<div style="max-width:520px;color:#8a9bb0;font-size:11.5px;line-height:1.6;padding:16px 18px;text-align:center">Never share this code with anyone &mdash; ${esc(name)} staff will never ask for it.<br>Sent by ${esc(name)} &middot; <a href="${SITE}" style="color:#8a9bb0">mig33app.com</a></div>
+<div style="max-width:520px;color:#8a9bb0;font-size:11.5px;line-height:1.6;padding:16px 18px;text-align:center">${footer.replace('NAME', esc(name))}<br>Sent by ${esc(name)} &middot; <a href="${SITE}" style="color:#8a9bb0">mig33app.com</a></div>
 </td></tr></table></body></html>`;
 }
 
@@ -208,4 +224,33 @@ export function otpEmail({ code, purpose, minutes, name = 'mig33' }) {
 <p style="margin:18px 0 0;color:#94a3b8;font-size:12.5px;text-align:center">Didn&rsquo;t ask for this? You can safely ignore this email.</p>`;
   const html = shell({ preheader: `${code} is your ${name} ${k.word} code`, heading: k.title, bodyHtml, name });
   return { subject: `${code} is your ${name} ${k.word} code`, text, html };
+}
+
+const nepalTime = (iso) => `${new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kathmandu' }).format(new Date(iso))} (Nepal time)`;
+const icsText = (v) => String(v).replace(/\\/g, '\\\\').replace(/[,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
+const icsDate = (iso) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, '');
+
+export function ticketEmail({ event, ticket, username, png, name = 'mig33' }) {
+  const when = nepalTime(event.starts_at);
+  const where = [event.venue, event.city].filter(Boolean).join(', ');
+  const paid = ticket.price_paid ? `${ticket.price_paid.toLocaleString('en-US')} migCredit` : 'Free';
+  const text = `Your ticket for ${event.title}\n\nName: ${username}\nWhen: ${when}\nWhere: ${where}\nPrice: ${paid}\nTicket code: ${ticket.code}\n\nShow the QR code (or the ticket code) at the entrance. It admits one person, once. You can also open it in the ${name} app under Events > My tickets.`;
+  const row = (k, v) => `<tr><td style="padding:4px 0;color:#64748b;width:84px;vertical-align:top">${k}</td><td style="padding:4px 0;font-weight:700">${esc(v)}</td></tr>`;
+  const bodyHtml = `<p style="margin:0 0 14px">Hi ${esc(username)}, you are in! Show this QR code at the entrance.</p>
+<div style="text-align:center;margin:0 0 6px"><img src="cid:ticketqr" width="220" height="220" alt="Ticket QR code" style="border:1px solid #e6eef6;border-radius:14px"></div>
+<div style="text-align:center;font:800 22px 'Courier New',monospace;letter-spacing:3px;margin-bottom:16px">${esc(ticket.code)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('Event', event.title)}${row('When', when)}${row('Where', where)}${row('Price', paid)}</table>
+<p style="margin:16px 0 0;color:#94a3b8;font-size:12.5px">This ticket admits one person, once. Do not share it.</p>`;
+  const html = shell({ preheader: `Your ticket for ${event.title}: ${ticket.code}`, heading: 'Your event ticket', bodyHtml, name, footer: 'Do not forward this email: anyone with the code can use your ticket.' });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mig33//Events//EN', 'BEGIN:VEVENT', `UID:ticket-${ticket.id}@mig33app.com`, `DTSTAMP:${icsDate(ticket.created_at)}`,
+    `DTSTART:${icsDate(event.starts_at)}`, `DTEND:${icsDate(event.ends_at)}`, `SUMMARY:${icsText(event.title)}`, `LOCATION:${icsText(where)}`, `DESCRIPTION:${icsText(`Ticket code ${ticket.code}`)}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  return {
+    subject: `Your ticket: ${event.title}`.slice(0, 150),
+    text,
+    html,
+    attachments: [
+      { cid: 'ticketqr', filename: 'ticket-qr.png', contentType: 'image/png', content: png },
+      { filename: 'event.ics', contentType: 'text/calendar; charset=utf-8', content: Buffer.from(ics, 'utf8') },
+    ],
+  };
 }

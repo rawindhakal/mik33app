@@ -19,7 +19,8 @@ import { securityHeaders, apiLimiter, writeLimiter, isAllowedOrigin } from './sr
 import { authRequired } from './src/middleware.js';
 import { saveImage, removePhoto } from './src/uploads.js';
 import { storiesRouter, pruneStories } from './src/routes/stories.routes.js';
-import { settleTournament } from './src/tournament.js';
+import { eventJobs } from './src/events.js';
+import { eventsRouter } from './src/routes/events.routes.js';
 
 import { authRouter } from './src/routes/auth.routes.js';
 import { beamRouter } from './src/routes/beam.routes.js';
@@ -119,6 +120,7 @@ app.use('/api/funzone', funzoneRouter);
 app.use('/api/stories', storiesRouter);
 app.use('/api/beam', beamRouter);
 app.use('/api/push', pushRouter);
+app.use('/api/events', eventsRouter);
 
 // --- Separated Standalone Super Admin Panel (/admin) ------------------------
 app.get(['/admin', '/admin/*'], (_req, res) => {
@@ -204,9 +206,9 @@ function pruneRoomHistory() {
 pruneRoomHistory();
 setInterval(pruneRoomHistory, 6 * 3600 * 1000).unref();
 
-// Expired stories and last week's tournament prizes.
+// Expired stories, event reminders and ticket-sale payouts.
 function hourlyJobs() {
-  try { pruneStories(); settleTournament(); hourlyEngageJobs(); } catch (e) { console.error('[jobs]', e.message); }
+  try { pruneStories(); eventJobs(); hourlyEngageJobs(); } catch (e) { console.error('[jobs]', e.message); }
 }
 hourlyJobs();
 setInterval(hourlyJobs, 3600 * 1000).unref();

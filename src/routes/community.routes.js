@@ -13,7 +13,6 @@ import { io, isOnline, onlineUserIds, roomCount, roomParticipants } from '../rea
 import { roomBotCount, totalActiveBotsCount } from '../chatbots.js';
 import { getActiveGamesSummary } from '../games.js';
 import { friendIdsOf } from './friends.routes.js';
-import { tournament } from '../tournament.js';
 
 export const communityRouter = Router();
 
@@ -324,7 +323,6 @@ communityRouter.get('/announcements', authRequired, (_req, res) => {
 });
 
 // --- 5. Unified Leaderboards (Daily / Weekly / Monthly + Categories) ---
-communityRouter.get('/tournament', authRequired, (req, res) => res.json(tournament(req.user.id)));
 
 communityRouter.get('/leaderboards', authRequired, (req, res) => {
   const period = ['daily', 'weekly', 'monthly'].includes(req.query.period) ? req.query.period : 'daily';

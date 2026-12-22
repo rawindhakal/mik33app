@@ -1,3 +1,4 @@
+import 'events_screen.dart';
 import '../widgets/beam_screen.dart';
 import '../widgets/leave_room_dialog.dart';
 import 'dart:async';
@@ -73,7 +74,10 @@ class _MainShellState extends State<MainShell> {
     if (!mounted) return;
     final type = (payload['type'] ?? '').toString();
     final fromId = payload['fromId'] is num ? (payload['fromId'] as num).toInt() : null;
-    if (type == 'beam_buzz') {
+    final eventId = int.tryParse('${payload['eventId'] ?? ''}');
+    if (eventId != null) {
+      _pushScreen(EventScreen(app: widget.app, eventId: eventId));
+    } else if (type == 'beam_buzz') {
       _pushScreen(BeamScreen(app: widget.app));
     } else if (type == 'announcement') {
       _pushScreen(AnnouncementsScreen(app: widget.app));

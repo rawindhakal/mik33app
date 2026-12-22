@@ -405,6 +405,7 @@ function getPublicRooms() {
     SELECT id, name, slug, icon, is_locked
     FROM rooms
     WHERE is_private = 0 AND slug NOT LIKE 'dm-%'
+      AND id NOT IN (SELECT room_id FROM events WHERE room_id IS NOT NULL)
     ORDER BY is_system DESC, id ASC
   `).all();
 }

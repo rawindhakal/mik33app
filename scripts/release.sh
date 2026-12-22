@@ -120,7 +120,7 @@ fs.writeFileSync('version.json', JSON.stringify({
 
 # 2. Verify backend & frontend JS syntax
 echo "🔍 Checking JS syntax..."
-node --check server.js src/db.js src/routes/releases.routes.js public/js/app.js public/js/views/hub.js public/js/admin-app.js public/sw.js
+node --check server.js src/db.js src/events.js src/routes/events.routes.js public/js/views/events.js src/routes/releases.routes.js public/js/app.js public/js/views/hub.js public/js/admin-app.js public/sw.js
 
 # 3. Analyze & Build Release Android APK
 echo "📱 Building Flutter Android Release APK (v${NEW_VER}+${NEW_BUILD})..."
@@ -197,7 +197,7 @@ rsync -az --delete \
   "${ROOT_DIR}/" "${REMOTE_HOST}:${REMOTE_DIR}/"
 
 ssh $SSH_OPTS "$REMOTE_HOST" \
-  "cp -f ${REMOTE_APK} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && pm2 restart mig33 --update-env && sleep 2 && pm2 logs mig33 --err --lines 5 --nostream"
+  "cp -f ${REMOTE_APK} ${REMOTE_DIR}/public/downloads/mig33-latest-beta.apk && (cd ${REMOTE_DIR} && npm install --omit=dev --no-audit --no-fund) && pm2 restart mig33 --update-env && sleep 2 && pm2 logs mig33 --err --lines 5 --nostream"
 
 # 6. Verify live version & download endpoint
 echo "🔎 Verifying live release at ${PUBLIC_URL}..."

@@ -339,6 +339,7 @@ ThemeData buildMigLightTheme() {
     elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
     bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
     switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null)),
+    timePickerTheme: const TimePickerThemeData(dayPeriodColor: Color(0x4DFF2E63)),
   );
 }
 
@@ -391,6 +392,7 @@ ThemeData buildMigDarkTheme() {
     elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
     bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
     switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null)),
+    timePickerTheme: const TimePickerThemeData(dayPeriodColor: Color(0x4DFF2E63)),
   );
 }
 

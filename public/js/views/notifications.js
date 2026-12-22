@@ -1,4 +1,5 @@
 // Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mig33 theme.
+import { openEvent } from './events.js';
 import { openBeam } from '../beam.js';
 import { api } from '../api.js';
 import { State, loadAlerts, markAlertRead, clearAllAlerts, markAllAlertsRead, deleteAlert, archiveAlert, unarchiveAlert, openTab, openRoomTab } from '../app.js';
@@ -18,7 +19,7 @@ const FILTERS = [
   ['likes', 'Likes', ['buzz_like']],
   ['comments', 'Comments', ['buzz_comment', 'mention', 'buzz_repost']],
   ['follows', 'Follows', ['follow', 'friend_request', 'friend_accept', 'footprint']],
-  ['rewards', 'Rewards', ['gift', 'credit', 'level_up', 'achievement', 'tournament']],
+  ['rewards', 'Rewards', ['gift', 'credit', 'level_up', 'achievement', 'tournament', 'event']],
   ['system', 'System', ['system', 'announcement']],
 ];
 
@@ -59,7 +60,7 @@ const BADGE = {
   buzz_like: ['❤️', '#ef4444'], buzz_comment: ['💬', '#6366f1'], buzz_repost: ['🔁', '#10b981'], mention: ['@', '#8b5cf6'],
   gift: ['🎁', '#ec4899'], dm: ['✉️', '#0284c7'], beam_buzz: ['⚡', '#14b8a6'], beam_accept: ['⚡', '#14b8a6'], credit: ['💳', '#f59e0b'],
 };
-const ICON = { level_up: '🎉', achievement: '🏆', credit: '💳', announcement: '📣', tournament: '🏆', gift: '🎁' };
+const ICON = { level_up: '🎉', achievement: '🏆', credit: '💳', announcement: '📣', tournament: '🏆', gift: '🎁', event: '🎟️' };
 const LEAD = /^[^\p{L}\p{N}@#"“]+/u; // the emoji a message starts with: the picture beside it says the same
 
 function createdAt(ts) {
@@ -224,6 +225,7 @@ function openAlert(a) {
   const b = a.body || {};
   const room = (isDm) => openRoomTab({ id: Number(b.roomId), name: (isDm ? b.fromName : b.roomName) || 'Chat', icon: isDm ? '✉️' : '💬', isDm, peerId: b.fromId || null });
   if (b.buzzId) return openPostDetail(Number(b.buzzId));
+  if (b.eventId) return openEvent(b.eventId);
   if (a.type === 'announcement') return openTab('announcements');
   if (a.type === 'beam_buzz') return openBeam();
   if (b.roomId) return room(a.type === 'dm' || a.type === 'beam_accept' || !!b.isDm);

@@ -1,4 +1,5 @@
 import 'discover_screen.dart';
+import 'events_screen.dart';
 import '../widgets/done_card.dart';
 import '../widgets/beam_screen.dart';
 import '../widgets/chat_strip.dart';
@@ -126,7 +127,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
     ('likes', 'Likes', ['buzz_like']),
     ('comments', 'Comments', ['buzz_comment', 'mention', 'buzz_repost']),
     ('follows', 'Follows', ['follow', 'friend_request', 'friend_accept', 'footprint']),
-    ('rewards', 'Rewards', ['gift', 'credit', 'level_up', 'achievement', 'tournament']),
+    ('rewards', 'Rewards', ['gift', 'credit', 'level_up', 'achievement', 'tournament', 'event']),
     ('system', 'System', ['system', 'announcement']),
   ];
   static const _badges = <String, (String, Color)>{
@@ -144,7 +145,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
     'beam_accept': ('⚡', Color(0xFF14B8A6)),
     'credit': ('💳', Color(0xFFF59E0B)),
   };
-  static const _icons = {'level_up': '🎉', 'achievement': '🏆', 'credit': '💳', 'announcement': '📣', 'tournament': '🏆', 'gift': '🎁'};
+  static const _icons = {'level_up': '🎉', 'achievement': '🏆', 'credit': '💳', 'announcement': '📣', 'tournament': '🏆', 'gift': '🎁', 'event': '🎟️'};
   static final _lead = RegExp(r'^[^\p{L}\p{N}@#"“]+', unicode: true);
   static final _mention = RegExp(r'@[A-Za-z0-9_]{2,24}');
 
@@ -237,8 +238,11 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
     final fromId = _int(a.body['fromId']);
     final roomId = _int(a.body['roomId']);
     final buzzId = _int(a.body['buzzId']);
+    final eventId = _int(a.body['eventId']);
     final nav = Navigator.of(context);
-    if (buzzId != null) {
+    if (eventId != null) {
+      nav.push(MaterialPageRoute(builder: (_) => EventScreen(app: widget.app, eventId: eventId)));
+    } else if (buzzId != null) {
       nav.push(MaterialPageRoute(builder: (_) => PostDetailScreen(app: widget.app, postId: buzzId)));
     } else if (a.type == 'announcement') {
       nav.push(MaterialPageRoute(builder: (_) => AnnouncementsScreen(app: widget.app)));

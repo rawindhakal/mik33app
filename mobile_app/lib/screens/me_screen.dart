@@ -16,7 +16,7 @@ import 'camera_screen.dart';
 import 'community_screens.dart';
 import 'rewards_screen.dart';
 import 'store_screen.dart';
-import 'tournament_screen.dart';
+import 'events_screen.dart';
 import '../widgets/whatsapp_verify.dart';
 
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -38,7 +38,7 @@ List<(String, List<_MenuItem>)> _menuSections(BuildContext context, AppState app
       _MenuItem('friends', 'Friends', '', () => _goTab(context, app, 1)),
       _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
       _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),
-      _MenuItem('swords', 'Room tournament', 'Weekly room vs room', () => _push(context, TournamentScreen(app: app))),
+      _MenuItem('ticket', 'Events', 'Tickets, organizers and event chats', () => _push(context, EventsScreen(app: app))),
       _MenuItem('megaphone', 'Announcements', '', () => _push(context, AnnouncementsScreen(app: app))),
       _MenuItem('bell', 'Notifications', app.unreadAlerts > 0 ? '${app.unreadAlerts} unread' : '', () => _push(context, NotificationsV2Screen(app: app))),
     ]),
@@ -778,9 +778,9 @@ class _SideMenuState extends State<_SideMenu> {
       ),
       DailyCards(app: app, onOpenRewards: () => _pick(widget.onRewards), onOpen: (screen) => _pick(() => widget.onOpen(screen))),
     ];
-    // Rewards and the room tournament are in the cards above, so their rows are left out here.
+    // Rewards and Events are in the cards above, so their rows are left out here.
     for (final sec in widget.sections) {
-      final rows = sec.$2.where((i) => i.label != 'Daily rewards' && i.label != 'Room tournament').toList();
+      final rows = sec.$2.where((i) => i.label != 'Daily rewards' && i.label != 'Events').toList();
       if (rows.isEmpty) continue;
       children.add(Padding(
         padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),

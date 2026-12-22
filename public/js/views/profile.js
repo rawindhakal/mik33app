@@ -1,5 +1,4 @@
 // The "Me" tab (everything about your account, each thing listed once), plus Edit profile and Visitors.
-import { timeLeft } from './tournament.js';
 import { mascotHtml } from '../level-mascot.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
@@ -48,7 +47,7 @@ const menuSections = (u) => [
     ['home', 'friends', 'Friends'],
     ['peoples', 'globe', 'Discover people', 'Most active right now'],
     ['leaderboard', 'trophy', 'Leaderboards'],
-    ['tournament', 'swords', 'Room tournament', 'Weekly room vs room'],
+    ['events', 'ticket', 'Events', 'Tickets, organizers and event chats'],
     ['announcements', 'megaphone', 'Announcements'],
     ['notifications', 'bell', 'Notifications', State.unread ? `${State.unread} unread` : ''],
   ]],
@@ -92,8 +91,8 @@ export function openSideMenu() {
   const status = u.status === 'busy' ? 'dnd' : (u.status || 'online');
   const toGo = Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0));
   let n = 0;
-  // Rewards, Room vs Room and the Game Lounge live in the "Play & earn" block above the lists.
-  const inPlay = new Set(['rewards', 'tournament', 'lounge']);
+  // Rewards, Events and the Game Lounge live in the "Play & earn" block above the lists.
+  const inPlay = new Set(['rewards', 'events', 'lounge']);
   const list = menuSections(u).map(([title, items], i) => [title, (i ? items : [['hub', 'home', 'Buzz Feed'], ...items]).filter(([go]) => !inPlay.has(go))]);
   const sections = list.map(([title, items]) => `
     <h4 class="sx-h">${title}</h4>
@@ -127,7 +126,7 @@ export function openSideMenu() {
         <h4 class="sx-h">Play &amp; earn</h4>
         <section class="sx-play">
           <button type="button" class="sx-streak" data-go="rewards"><span class="sx-pic fire">${icon('flame', 20)}</span><span class="sx-tx"><b data-streak>Daily streak</b><small data-missions>Missions and bonuses</small></span><em data-claim></em><i class="sx-bar"><u data-bar></u></i></button>
-          <button type="button" class="sx-tile gold" data-go="tournament"><span class="sx-pic">${icon('trophy', 20)}</span><b>Room vs Room</b><small data-tour>Weekly room battle</small></button>
+          <button type="button" class="sx-tile gold" data-go="events"><span class="sx-pic">${icon('ticket', 20)}</span><b>Events</b><small>Tickets · Organize · Chat</small></button>
           <button type="button" class="sx-tile violet" data-go="lounge"><span class="sx-pic">${icon('game', 20)}</span><b>Game Lounge</b><small>Crash · Duels · Clans</small></button>
         </section>
         ${sections}
@@ -147,7 +146,7 @@ export function openSideMenu() {
   $$('[data-sm-close]', root).forEach((b) => (b.onclick = () => close()));
   $$('[data-go]', root).forEach((b) => (b.onclick = () => close(() => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))())));
 
-  // streak and tournament state
+  // streak state
   api.get('/store/rewards').then((d) => {
     const set = (sel, text) => { const n = $(sel, root); if (n) n.textContent = text; };
     const done = d.missions.filter((m) => m.claimed || m.ready).length;
@@ -156,10 +155,6 @@ export function openSideMenu() {
     set('[data-claim]', d.readyCount ? `Claim ${d.readyCount}` : '');
     const bar = $('[data-bar]', root);
     if (bar) bar.style.width = `${d.missions.length ? (done / d.missions.length) * 100 : 0}%`;
-  }).catch(() => {});
-  api.get('/community/tournament').then((t) => {
-    const n = $('[data-tour]', root);
-    if (n) n.textContent = t.rooms[0] ? `🥇 ${t.rooms[0].name} · ${timeLeft(t.endsAt)}` : timeLeft(t.endsAt);
   }).catch(() => {});
 
   $('[data-status-msg]', root).onclick = async () => {
@@ -186,7 +181,7 @@ export function openSideMenu() {
 }
 
 const TILE_COLORS = {
-  home: '#3b82f6', peoples: '#06b6d4', leaderboard: '#f59e0b', tournament: '#ef4444', announcements: '#ec4899', notifications: '#8b5cf6',
+  home: '#3b82f6', peoples: '#06b6d4', leaderboard: '#f59e0b', events: '#ef4444', announcements: '#ec4899', notifications: '#8b5cf6',
   avatar_maker: '#d946ef', rewards: '#f97316', market: '#10b981', settings: '#64748b', help: '#0ea5e9', about: '#6366f1',
   apk: '#22c55e', invite: '#14b8a6', admin: '#dc2626',
 };

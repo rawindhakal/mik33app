@@ -1,7 +1,6 @@
 // Focused 4-Game Suite Backend: Teen Patti & Royale Battle (alongside LowCard & Dice).
 // Emits rich live GUI state (`room:game` & private `room:game:hand`) so chatroom
 // players can play entirely via visual buttons & cards without typing commands.
-import { addRoomPoints } from './tournament.js';
 import { onGameResult } from './engage.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit, awardXp } from './leveling.js';
@@ -642,7 +641,6 @@ function resolveRoyale(g, expectedToken) {
       });
       addCredit(w.userId, w.payout, `royalebattle win (${optList})`);
       recordGameStat(w.userId, 'royalebattle', true, w.payout);
-      addRoomPoints(g.roomId, w.userId, true);
       awardXp(w.userId, 10, 'royalebattle win');
       return { userId: w.userId, name: w.name, payout: w.payout, opt: optList, breakdownText: parts.join(', ') };
     });
@@ -650,7 +648,6 @@ function resolveRoyale(g, expectedToken) {
   for (const uid of losersSet) {
     if (!winnersMap.has(uid)) {
       recordGameStat(uid, 'royalebattle', false, 0);
-      addRoomPoints(g.roomId, uid, false);
     }
   }
 
@@ -868,7 +865,6 @@ function finishTeenPatti(g) {
   awardXp(winner.id, 18, 'Teen Patti win');
   for (const p of g.players) {
     recordGameStat(p.id, 'teenpatti', p.id === winner.id, p.id === winner.id ? take : 0);
-    addRoomPoints(g.roomId, p.id, p.id === winner.id);
   }
   const hands = evaluated.map((x) => `${x.p.name}: ${x.p.cards.map((c) => c.label).join(' ')} (${x.ev.name})`).join('\n');
   botSay(g.roomId, `👑 *Teen Patti Showdown*\n${hands}\n🏆 *${winner.name}* wins *${take} 💳*!${fee ? ` (house: ${fee})` : ''}`);
@@ -1045,7 +1041,6 @@ function finishFlappy(g) {
   awardXp(top.id, 15, 'Flappy Run win');
   for (const p of g.players) {
     recordGameStat(p.id, 'flappyrun', p.id === top.id, p.id === top.id ? take : 0);
-    addRoomPoints(g.roomId, p.id, p.id === top.id);
   }
   g.state = 'result';
   g.result = { winnerId: top.id, winnerName: top.name, score: top.score, won: take };

@@ -16,7 +16,7 @@ import { renderChats } from './views/chats.js';
 import { renderMarket } from './views/market.js';
 import { renderRewards, maybeSpinPopup } from './views/rewards.js';
 import { renderLeaderboard } from './views/leaderboard.js';
-import { renderTournament } from './views/tournament.js';
+import { renderEvents } from './views/events.js';
 import { renderLounge } from './views/lounge.js';
 import { initDuels } from './lounge-games.js';
 import { renderProfile, renderEditProfile, renderVisitors, promptCompleteProfile, openSideMenu } from './views/profile.js';
@@ -250,7 +250,7 @@ async function onAuthed(user) {
     legal_terms: renderTerms,
     legal_privacy: renderPrivacy,
     transfer: renderTransfer,
-    tournament: renderTournament,
+    events: renderEvents,
     lounge: renderLounge,
     room: (elm, tab) => mountRoomView(elm, tab.room),
   };
@@ -313,7 +313,7 @@ const TAB_META = {
   legal_terms: ['legal_terms', '📜', 'Terms of Use', false],
   legal_privacy: ['legal_privacy', '🛡️', 'Privacy Policy', false],
   transfer: ['transfer', '💳', 'Transfer Credits', false],
-  tournament: ['tournament', '🏟️', 'Tournament', false],
+  events: ['events', '🎟️', 'Events', false],
   lounge: ['lounge', '🎮', 'Game Lounge', false],
 };
 
