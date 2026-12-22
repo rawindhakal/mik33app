@@ -5,6 +5,7 @@ import { pushForAlert } from './push.js';
 const ALERT_PREF_KEY = {
   gift: 'gifts_received',
   friend_request: 'friend_requests',
+  follow: 'new_followers',
   friend_accept: 'friend_requests_accepted',
   footprint: 'profile_visits',
   mention: 'mentions',

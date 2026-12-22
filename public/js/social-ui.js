@@ -95,67 +95,130 @@ export async function openMessageReactors(msg, roomId, emoji) {
 
 const REASONS = [['spam', 'Spam or fake'], ['abuse', 'Harassment or hate'], ['adult', 'Adult or violent content'], ['scam', 'Scam or fraud'], ['other', 'Something else']];
 
-/** Report a post or a comment. */
+/** A bottom sheet. `close()` removes it. */
+export function bottomSheet(html, onMount) {
+  const bg = el(`<div class="modal-bg xs-bg"><div class="modal xs"><i class="xs-grip"></i>${html}</div></div>`);
+  $('#modal-root').appendChild(bg);
+  const close = () => bg.remove();
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+  $$('[data-close]', bg).forEach((b) => (b.onclick = close));
+  onMount?.(bg, close);
+  return close;
+}
+
+/** Swap a sheet's content for a big "it worked" tick, then close it. */
+export function sheetDone(bg, close, icon, title, sub = '') {
+  const box = bg.querySelector('.modal');
+  box.innerHTML = `<div class="xs-done"><div class="xs-burst">${icon}</div><h3>${esc(title)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
+  setTimeout(close, 1500);
+}
+
+/** Report a post or a comment: one tap on a reason, then a clear confirmation. */
 export function openReport(kind, id) {
-  sheet(`<h3>Report ${kind === 'comment' ? 'comment' : 'post'}</h3>
-    <div class="bz-reasons">${REASONS.map(([k, l], i) => `<label class="bz-reason"><input type="radio" name="rr" value="${k}" ${i === 0 ? 'checked' : ''}/> ${l}</label>`).join('')}</div>
-    <div class="field"><label>Details (optional)</label><input id="rr-note" maxlength="200" placeholder="Tell the moderators more"/></div>
-    <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="rr-go" style="flex:1">Send report</button></div>`, (bg, close) => {
-    $('#rr-go', bg).onclick = async () => {
-      const reason = bg.querySelector('input[name="rr"]:checked')?.value;
+  const what = kind === 'comment' ? 'comment' : 'post';
+  bottomSheet(`<h3 class="xs-title">Report this ${what}</h3><p class="xs-sub">Why? The author won’t know it was you.</p>
+    ${REASONS.map(([k, l]) => `<button type="button" class="xs-row" data-reason="${k}">${l}<em>›</em></button>`).join('')}
+    <input class="xs-input" id="rr-note" maxlength="200" placeholder="Add details (optional)"/>
+    <p class="xs-err" data-err></p>`, (bg, close) => {
+    $$('[data-reason]', bg).forEach((b) => (b.onclick = async () => {
+      $$('[data-reason]', bg).forEach((x) => (x.disabled = true));
       try {
-        const r = await api.post(kind === 'comment' ? `/buzz/comments/${id}/report` : `/buzz/${id}/report`, { reason, note: $('#rr-note', bg).value });
-        toast(r.already ? 'You already reported this.' : 'Thanks — our moderators will take a look.', 'ok');
-        close();
-      } catch (e) { toast(e.message, 'err'); }
+        const r = await api.post(kind === 'comment' ? `/buzz/comments/${id}/report` : `/buzz/${id}/report`, { reason: b.dataset.reason, note: $('#rr-note', bg).value });
+        sheetDone(bg, close, '✓', r.already ? 'Already reported' : 'Report sent', r.already ? 'Our moderators have it.' : 'Thanks — our moderators will take a look.');
+      } catch (e) {
+        $('[data-err]', bg).textContent = e.message;
+        $$('[data-reason]', bg).forEach((x) => (x.disabled = false));
+      }
+    }));
+  });
+}
+
+/** Repost with an optional comment, or undo one. `onDone(reposted)` updates the card. */
+export function openRepost(post, onDone) {
+  const id = post.id;
+  if (post.repostedByMe) {
+    return bottomSheet(`<h3 class="xs-title">You reposted this</h3><p class="xs-sub">It shows on your profile.</p>
+      <button type="button" class="xs-row danger" data-undo>Remove repost</button><button type="button" class="xs-row" data-close>Cancel</button><p class="xs-err" data-err></p>`, (bg, close) => {
+      $('[data-undo]', bg).onclick = async () => {
+        try { await api.del(`/buzz/${id}/repost`); close(); toast('Repost removed', 'ok'); onDone?.(false); }
+        catch (e) { $('[data-err]', bg).textContent = e.message; }
+      };
+    });
+  }
+  return bottomSheet(`<h3 class="xs-title">Repost</h3><p class="xs-sub">Your followers will see it on your profile and in their feed.</p>
+    <textarea class="xs-input" id="rp-text" rows="3" maxlength="500" placeholder="Add your thoughts (optional)"></textarea>
+    <button type="button" class="xs-cta" data-go>🔁 Repost now</button><p class="xs-err" data-err></p>`, (bg, close) => {
+    const go = $('[data-go]', bg);
+    go.onclick = async () => {
+      go.disabled = true;
+      try {
+        await api.post(`/buzz/${id}/repost`, { text: $('#rp-text', bg).value });
+        sheetDone(bg, close, '🔁', 'Reposted!', 'It’s on your profile now.');
+        onDone?.(true);
+      } catch (e) { $('[data-err]', bg).textContent = e.message; go.disabled = false; }
     };
   });
 }
 
-/** Tip the author of a post with a gift. */
-export async function openTip(buzzId, onDone) {
+/** Send the author of a post a gift. */
+export async function openTip(post, onDone) {
+  const buzzId = post.id;
   let cat;
   try { cat = await api.get('/store/catalog'); } catch (e) { return toast(e.message, 'err'); }
   const regions = new Intl.DisplayNames(['en'], { type: 'region' });
   const cats = ['All', ...new Set(cat.gifts.map((g) => g.category).filter(Boolean))];
+  const name = post.actorName || 'the author';
   let sel = cat.gifts[0]?.code;
   let tab = 'All';
   let query = '';
+  let balance = cat.mikCredit;
   // Search matches the gift name, its category and, for country gifts, the country.
   const haystack = new Map(cat.gifts.map((g) => [g.code, `${g.name} ${g.category || ''} ${g.country ? regions.of(g.country) : ''}`.toLowerCase()]));
-  sheet(`<h3>Send a gift to the author (💳 ${cat.mikCredit.toLocaleString()})</h3>
-    <input type="search" class="tp-search" id="tp-q" placeholder="Search ${cat.gifts.length} gifts" autocomplete="off"/>
-    <div class="tp-tabs" id="tp-tabs"></div>
-    <div class="gm-grid tp-grid" id="tp-grid"></div>
-    <div class="row"><button class="btn-ghost" data-close style="flex:1">Cancel</button><button class="btn-primary" id="tp-go" style="flex:1">Send gift</button></div>`, (bg, close) => {
+  const money = (n) => n.toLocaleString('en-US');
+  bottomSheet(`
+    <div class="gf-head">${avatarHtml(post.actorAvatar, name, 'sm', post.actorFrame)}<div><b>Send a gift</b><small>to @${esc(name)}</small></div><span class="gf-bal">💳 <b data-bal>${money(balance)}</b></span></div>
+    <input type="search" class="xs-input" id="tp-q" placeholder="🔍 Search ${cat.gifts.length} gifts" autocomplete="off"/>
+    <div class="gf-tabs" data-tabs></div>
+    <div class="gf-grid" data-grid></div>
+    <div class="gf-bar"><span class="gf-pick" data-pick></span><button type="button" class="xs-cta" data-send>Send</button></div>
+    <p class="xs-err" data-err></p>`, (bg, close) => {
+    const chosen = () => cat.gifts.find((g) => g.code === sel);
+    const bar = () => {
+      const g = chosen();
+      const short = g && g.price > balance;
+      $('[data-pick]', bg).innerHTML = g ? `${giftIconHtml(g.icon, 34)}<span><b>${esc(g.name)}</b><small>💳 ${money(g.price)}</small></span>` : '';
+      const send = $('[data-send]', bg);
+      send.disabled = !g || short;
+      send.textContent = short ? 'Not enough credit' : 'Send 🎁';
+    };
     const paint = () => {
       const list = cat.gifts.filter((g) => (query ? haystack.get(g.code).includes(query) : tab === 'All' || g.category === tab));
-      $('#tp-tabs', bg).innerHTML = cats.map((c) => `<button type="button" class="${!query && c === tab ? 'on' : ''}" data-tab="${esc(c)}">${esc(c)}</button>`).join('');
-      $('#tp-grid', bg).innerHTML = list.map((g) => `
-        <button class="gm-item gift-tile ${g.code === sel ? 'active' : ''}" style="--ga:${esc(g.color || '#dc2626')}" data-gc="${g.code}">
-          <span style="display:inline-flex;align-items:center;justify-content:center;height:32px">${giftIconHtml(g.icon, 30)}</span>
-          <b>${esc(g.name)}</b><small class="gift-cost">💳 ${g.price.toLocaleString('en-US')}</small></button>`).join('')
-        || '<div class="muted tp-none">No gift matches that.</div>';
-      const chosen = cat.gifts.find((g) => g.code === sel);
-      $('#tp-go', bg).textContent = chosen ? `Send ${chosen.name} · ${chosen.price.toLocaleString('en-US')}` : 'Send gift';
+      $('[data-tabs]', bg).innerHTML = cats.map((c) => `<button type="button" class="${!query && c === tab ? 'on' : ''}" data-tab="${esc(c)}">${esc(c)}</button>`).join('');
+      $('[data-grid]', bg).innerHTML = list.map((g) => `
+        <button type="button" class="gf-item ${g.code === sel ? 'on' : ''}" style="--ga:${esc(g.color || '#dc2626')}" data-gc="${g.code}">
+          <i>${giftIconHtml(g.icon, 38)}</i><b>${esc(g.name)}</b><small>💳 ${money(g.price)}</small></button>`).join('')
+        || '<div class="muted gf-none">No gift matches that.</div>';
       $$('[data-tab]', bg).forEach((b) => (b.onclick = () => { tab = b.dataset.tab; query = ''; $('#tp-q', bg).value = ''; paint(); }));
       $$('[data-gc]', bg).forEach((b) => (b.onclick = () => {
         sel = b.dataset.gc;
-        const top = $('#tp-grid', bg).scrollTop;
-        paint();
-        $('#tp-grid', bg).scrollTop = top;
+        $$('[data-gc]', bg).forEach((x) => x.classList.toggle('on', x === b));
+        bar();
       }));
+      bar();
     };
     $('#tp-q', bg).oninput = (e) => { query = e.target.value.trim().toLowerCase(); paint(); };
     paint();
-    $('#tp-go', bg).onclick = async () => {
+    const send = $('[data-send]', bg);
+    send.onclick = async () => {
+      const g = chosen();
+      send.disabled = true;
       try {
         const r = await api.post(`/buzz/${buzzId}/tip`, { code: sel });
         State.me.mikCredit = r.mikCredit;
-        toast('Gift sent! 🎁', 'ok');
-        close();
+        balance = r.mikCredit;
+        sheetDone(bg, close, giftIconHtml(g.icon, 72), 'Gift sent!', `${g.name} → @${name}`);
         onDone?.(r.tips);
-      } catch (e) { toast(e.message, 'err'); }
+      } catch (e) { $('[data-err]', bg).textContent = e.message; send.disabled = false; }
     };
   });
 }
@@ -180,7 +243,7 @@ export async function openPeople(userId, kind) {
     <div class="bz-people" id="pp-list"></div>
     <div class="row"><button class="btn-ghost" data-close style="flex:1">Close</button></div>`, (bg, close) => {
     const paint = () => {
-      $('#pp-list', bg).innerHTML = users.map((u) => personRow(u, u.isMe ? '' : `<button class="v2-pill-btn ${u.following ? '' : 'primary'}" data-fw="${u.id}">${u.following ? 'Following' : 'Follow'}</button>`)).join('')
+      $('#pp-list', bg).innerHTML = users.map((u) => personRow(u, u.isMe ? '' : `<button class="v2-pill-btn ${u.following ? '' : 'primary'}" data-fw="${u.id}">${u.following ? 'Following' : kind === 'followers' && userId === State.me?.id ? 'Follow back' : 'Follow'}</button>`)).join('')
         || '<div class="muted" style="padding:10px">Nobody yet.</div>';
       $$('[data-pv]', bg).forEach((r) => (r.onclick = (e) => { if (e.target.closest('[data-fw]')) return; close(); viewUser(Number(r.dataset.pv)); }));
       $$('[data-fw]', bg).forEach((b) => (b.onclick = async () => {

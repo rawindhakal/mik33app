@@ -1,15 +1,13 @@
 import 'dart:async';
 import 'package:flutter/gestures.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
+import 'done_card.dart';
 import '../core/countries.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'buzz_post_card.dart' show buzzAgo;
 import 'mig_widgets.dart';
-import 'photo_tools.dart';
-import 'place_picker.dart';
 import 'user_profile_sheet.dart';
 
 const kBuzzReactions = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
@@ -76,7 +74,10 @@ class BuzzCommentButton extends StatelessWidget {
       onTap: () => _sheet(context, (_) => CommentSheet(app: app, buzzId: item.id, postAuthorId: item.actorId ?? 0)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Text('💬 ${item.comments > 0 ? '${item.comments} ' : ''}Comment', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: pal.muted)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.mode_comment_outlined, size: 20, color: pal.muted, semanticLabel: 'Comment'),
+          if (item.comments > 0) Text(' ${item.comments}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: pal.muted)),
+        ]),
       ),
     );
   }
@@ -86,7 +87,10 @@ class CommentSheet extends StatefulWidget {
   final AppState app;
   final int buzzId;
   final int postAuthorId;
-  const CommentSheet({super.key, required this.app, required this.buzzId, required this.postAuthorId});
+  /// On the post page: [header] (the post) scrolls with the comments and [actions] sit beside the input.
+  final Widget? header;
+  final List<Widget> actions;
+  const CommentSheet({super.key, required this.app, required this.buzzId, required this.postAuthorId, this.header, this.actions = const []});
 
   @override
   State<CommentSheet> createState() => _CommentSheetState();
@@ -168,6 +172,13 @@ class _CommentSheetState extends State<CommentSheet> {
     }
   }
 
+  Widget _badge(String label, Color color) => Container(
+        margin: const EdgeInsets.only(left: 6, top: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+        decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(99)),
+        child: Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+      );
+
   Widget _row(Map c, MigPalette pal, {bool reply = false}) {
     final me = widget.app.me?.id;
     final mine = c['userId'] == me;
@@ -191,17 +202,16 @@ class _CommentSheetState extends State<CommentSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(color: pal.surfaceSoft, borderRadius: BorderRadius.circular(16)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${c['username']}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: MigColors.usernameColor(role: c['role']?.toString()))),
-                    LinkedText(app: widget.app, text: '${c['content']}', style: TextStyle(color: pal.ink, fontSize: 14, height: 1.35)),
-                  ]),
-                ),
                 Row(children: [
-                  Padding(padding: const EdgeInsets.only(left: 6, right: 14, top: 3), child: Text(buzzAgo('${c['createdAt'] ?? ''}'), style: TextStyle(fontSize: 11.5, color: pal.muted))),
+                  Flexible(child: Text('${c['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: MigColors.usernameColor(role: c['role']?.toString())))),
+                  if (c['isAuthor'] == true) _badge('Author', const Color(0xFFFF2D55)),
+                ]),
+                const SizedBox(height: 2),
+                LinkedText(app: widget.app, text: '${c['content']}', style: TextStyle(color: pal.ink, fontSize: 14, height: 1.4)),
+                Wrap(children: [
+                  Padding(padding: const EdgeInsets.only(right: 14, top: 3), child: Text(buzzAgo('${c['createdAt'] ?? ''}'), style: TextStyle(fontSize: 11.5, color: pal.muted))),
                   act('${liked ? '❤️' : '🤍'}${likes > 0 ? ' $likes' : ''}', () => _like(c), color: liked ? const Color(0xFFE5484D) : null),
+                  if (c['authorLiked'] == true) Padding(padding: const EdgeInsets.only(right: 8), child: _badge('Author liked', pal.muted)),
                   act('Reply', () {
                     setState(() {
                       _replyTo = (c['parentId'] as num?)?.toInt() ?? (c['id'] as num).toInt();
@@ -230,67 +240,75 @@ class _CommentSheetState extends State<CommentSheet> {
     for (final c in _list.where((c) => c['parentId'] != null)) {
       kids.putIfAbsent((c['parentId'] as num).toInt(), () => []).add(c);
     }
+    final header = widget.header;
+    final rows = [
+      for (final c in top) ...[
+        _row(c, pal),
+        for (final r in kids[(c['id'] as num).toInt()] ?? const <Map>[]) _row(r, pal, reply: true),
+      ],
+    ];
+    final empty = Center(child: Padding(padding: const EdgeInsets.all(12), child: Text('No comments yet — be the first.', style: TextStyle(color: pal.muted))));
+    final body = Column(
+      children: [
+        if (header == null) Text('Comments', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+        Expanded(
+          child: header != null
+              ? ListView(padding: const EdgeInsets.all(12), children: [header, const SizedBox(height: 4), if (_loading) const Center(child: CircularProgressIndicator()) else if (rows.isEmpty) empty else ...rows])
+              : _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : rows.isEmpty
+                      ? empty
+                      : ListView(padding: const EdgeInsets.all(14), children: rows),
+        ),
+        if (_replyTo != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(children: [
+              Text('Replying to @$_replyName', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              InkWell(
+                onTap: () => setState(() {
+                  _replyTo = null;
+                  _ctrl.clear();
+                }),
+                child: Icon(Icons.close_rounded, size: 18, color: pal.muted),
+              ),
+            ]),
+          ),
+        Container(
+          decoration: header != null ? BoxDecoration(color: pal.card, border: Border(top: BorderSide(color: pal.border))) : null,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 6, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _ctrl,
+                      focusNode: _focus,
+                      maxLength: 220,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(counterText: '', hintText: header != null ? 'Say something…' : 'Add a comment…', isDense: true),
+                    ),
+                  ),
+                  if (header == null || _ctrl.text.trim().isNotEmpty)
+                    IconButton(onPressed: _sending ? null : _send, icon: const Icon(Icons.send_rounded, color: MigColors.brand))
+                  else
+                    ...widget.actions,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (header != null) return body; // the page's Scaffold already makes room for the keyboard
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.68,
-        child: Column(
-          children: [
-            Text('Comments', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : top.isEmpty
-                      ? Center(child: Text('No comments yet — be the first.', style: TextStyle(color: pal.muted)))
-                      : ListView(
-                          padding: const EdgeInsets.all(14),
-                          children: [
-                            for (final c in top) ...[
-                              _row(c, pal),
-                              for (final r in kids[(c['id'] as num).toInt()] ?? const <Map>[]) _row(r, pal, reply: true),
-                            ],
-                          ],
-                        ),
-            ),
-            if (_replyTo != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(children: [
-                  Text('Replying to @$_replyName', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w700)),
-                  const Spacer(),
-                  InkWell(
-                    onTap: () => setState(() {
-                      _replyTo = null;
-                      _ctrl.clear();
-                    }),
-                    child: Icon(Icons.close_rounded, size: 18, color: pal.muted),
-                  ),
-                ]),
-              ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _ctrl,
-                        focusNode: _focus,
-                        maxLength: 220,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _send(),
-                        decoration: const InputDecoration(counterText: '', hintText: 'Add a comment…', isDense: true),
-                      ),
-                    ),
-                    IconButton(onPressed: _sending ? null : _send, icon: const Icon(Icons.send_rounded, color: MigColors.brand)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: SizedBox(height: MediaQuery.sizeOf(context).height * 0.68, child: body),
     );
   }
 }
@@ -444,31 +462,78 @@ const _reasons = [
   ('other', 'Something else'),
 ];
 
-Future<void> showReportSheet(BuildContext context, AppState app, String kind, int id) {
-  return _sheet(context, (ctx) {
+Future<void> showReportSheet(BuildContext context, AppState app, String kind, int id) async {
+  final what = kind == 'post' ? 'post' : 'comment';
+  final reason = await _sheet<String>(context, (ctx) {
     final pal = MigPalette.of(ctx);
     return SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Report this ${kind == 'post' ? 'post' : 'comment'}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
+        Text('Report this $what', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+        const SizedBox(height: 2),
+        Text('Why? The author won’t know it was you.', style: TextStyle(color: pal.muted, fontSize: 12.5)),
         const SizedBox(height: 6),
         for (final r in _reasons)
           ListTile(
             title: Text(r.$2, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
             trailing: Icon(Icons.chevron_right_rounded, color: pal.muted),
-            onTap: () async {
-              Navigator.pop(ctx);
-              try {
-                await app.api.post(kind == 'post' ? '/buzz/$id/report' : '/buzz/comments/$id/report', {'reason': r.$1});
-                app.showToast('Thanks — our team will review it.');
-              } catch (e) {
-                app.showToast(e.toString(), isError: true);
-              }
-            },
+            onTap: () => Navigator.pop(ctx, r.$1),
           ),
         const SizedBox(height: 8),
       ]),
     );
   });
+  if (reason == null) return;
+  try {
+    final res = await app.api.post(kind == 'post' ? '/buzz/$id/report' : '/buzz/comments/$id/report', {'reason': reason});
+    if (!context.mounted) return;
+    final again = res['already'] == true;
+    await showDoneCard(context,
+        icon: const Icon(Icons.check_rounded, size: 52, color: Color(0xFF16A34A)),
+        title: again ? 'Already reported' : 'Report sent',
+        sub: again ? 'Our moderators have it.' : 'Thanks — our moderators will take a look.');
+  } catch (e) {
+    app.showToast(e.toString(), isError: true);
+  }
+}
+
+/// Asks for an optional comment; returns it (maybe empty) or null when dismissed.
+Future<String?> showRepostSheet(BuildContext context) async {
+  final ctrl = TextEditingController();
+  final text = await _sheet<String>(context, (ctx) {
+    final pal = MigPalette.of(ctx);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + MediaQuery.viewInsetsOf(ctx).bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Repost', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 18)),
+          const SizedBox(height: 2),
+          Text('Your followers will see it on your profile and in their feed.', style: TextStyle(color: pal.muted, fontSize: 12.5)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctrl,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: 220,
+            decoration: InputDecoration(hintText: 'Add your thoughts (optional)', counterText: '', filled: true, fillColor: pal.surfaceSoft, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: kActionColor, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            icon: const Icon(Icons.repeat_rounded),
+            label: const Text('Repost now', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+          ),
+        ]),
+      ),
+    );
+  });
+  return text;
+}
+
+Color _giftColor(Object? hex) {
+  final v = int.tryParse('${hex ?? ''}'.replaceAll('#', ''), radix: 16);
+  return v == null ? MigColors.brand : Color(0xFF000000 | v);
 }
 
 Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, void Function(int tips) onDone) async {
@@ -482,11 +547,13 @@ Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, 
   if (!context.mounted) return;
   final gifts = ((cat['gifts'] as List?) ?? const []).whereType<Map>().toList();
   final cats = <String>{'All', for (final g in gifts) if (g['category'] != null) '${g['category']}'}.toList();
+  final balance = (cat['mikCredit'] as num?)?.toInt() ?? 0;
   String? sel = gifts.isNotEmpty ? '${gifts.first['code']}' : null;
   String tab = 'All';
   String query = '';
+  bool busy = false;
   final countryNames = {for (final c in migCountries) c.code: c.name};
-  await _sheet(context, (ctx) {
+  final sent = await _sheet<Map>(context, (ctx) {
     final pal = MigPalette.of(ctx);
     return StatefulBuilder(builder: (ctx, setS) {
       // Search matches the gift name, its category and, for country gifts, the country.
@@ -495,22 +562,42 @@ Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, 
         return '${g['name']} ${g['category']} ${countryNames[g['country']] ?? ''}'.toLowerCase().contains(query);
       }).toList();
       final chosen = gifts.where((g) => '${g['code']}' == sel).firstOrNull;
+      final short = chosen != null && ((chosen['price'] as num?)?.toInt() ?? 0) > balance;
       final inset = MediaQuery.viewInsetsOf(ctx).bottom;
       return Padding(
         padding: EdgeInsets.only(bottom: inset),
         child: SizedBox(
           height: (MediaQuery.sizeOf(ctx).height - inset) * 0.72,
           child: Column(children: [
-            Text('Send a gift to @${item.actorName}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [
+                MigAvatar(avatar: item.actorAvatar, name: item.actorName, size: 40),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Send a gift', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                    Text('to @${item.actorName}', style: TextStyle(color: pal.muted, fontSize: 12.5)),
+                  ]),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: pal.surfaceSoft, borderRadius: BorderRadius.circular(99)),
+                  child: Text('💳 $balance', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 13)),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: TextField(
                 onChanged: (v) => setS(() => query = v.trim().toLowerCase()),
                 decoration: InputDecoration(
                   isDense: true,
+                  filled: true,
+                  fillColor: pal.surfaceSoft,
                   hintText: 'Search ${gifts.length} gifts',
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(99)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide.none),
                 ),
               ),
             ),
@@ -520,7 +607,17 @@ Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, 
                 for (final c in cats)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(label: Text(c), selected: query.isEmpty && c == tab, showCheckmark: false, onSelected: (_) => setS(() => tab = c)),
+                    child: ChoiceChip(
+                      label: Text(c),
+                      selected: query.isEmpty && c == tab,
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      side: BorderSide.none,
+                      backgroundColor: pal.surfaceSoft,
+                      selectedColor: pal.ink,
+                      labelStyle: TextStyle(color: query.isEmpty && c == tab ? pal.card : pal.muted, fontWeight: FontWeight.w800, fontSize: 12.5),
+                      onSelected: (_) => setS(() => tab = c),
+                    ),
                   ),
               ]),
             ),
@@ -529,53 +626,74 @@ Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, 
                   ? Center(child: Text('No gift matches that.', style: TextStyle(color: pal.muted)))
                   : GridView.builder(
                       padding: const EdgeInsets.all(12),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.9),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 6, crossAxisSpacing: 6, childAspectRatio: 0.82),
                       itemCount: list.length,
                       itemBuilder: (_, i) {
                         final g = list[i];
+                        final on = sel == '${g['code']}';
+                        final color = _giftColor(g['color']);
                         return InkWell(
                           onTap: () => setS(() => sel = '${g['code']}'),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                          borderRadius: BorderRadius.circular(16),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
                             decoration: BoxDecoration(
-                              color: pal.surfaceSoft,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: sel == '${g['code']}' ? MigColors.brand : Colors.transparent, width: 2),
+                              color: on ? color.withValues(alpha: 0.13) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: on ? color : Colors.transparent, width: 2),
                             ),
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              SizedBox(height: 34, child: Center(child: GiftIconWidget(icon: '${g['icon']}', size: 30, baseUrl: app.api.baseUrl))),
-                              Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 11, fontWeight: FontWeight.w800)),
-                              Text('💳 ${g['price']}', style: TextStyle(color: pal.muted, fontSize: 10.5)),
+                              AnimatedScale(
+                                scale: on ? 1.2 : 1,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutBack,
+                                child: SizedBox(height: 40, child: Center(child: GiftIconWidget(icon: '${g['icon']}', size: 34, baseUrl: app.api.baseUrl))),
+                              ),
+                              const SizedBox(height: 4),
+                              Text('${g['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                              Text('💳 ${g['price']}', style: TextStyle(color: pal.muted, fontSize: 11)),
                             ]),
                           ),
                         );
                       },
                     ),
             ),
+            Divider(height: 1, color: pal.border),
             SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: chosen == null
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: Row(children: [
+                  if (chosen != null) ...[
+                    GiftIconWidget(icon: '${chosen['icon']}', size: 34, baseUrl: app.api.baseUrl),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: chosen == null
+                        ? const SizedBox.shrink()
+                        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${chosen['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 13.5)),
+                            Text('💳 ${chosen['price']}', style: TextStyle(color: pal.muted, fontSize: 12)),
+                          ]),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: kActionColor, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
+                    onPressed: chosen == null || short || busy
                         ? null
                         : () async {
+                            setS(() => busy = true);
                             try {
                               final r = await app.api.post('/buzz/${item.id}/tip', {'code': sel});
-                              app.showToast('Gift sent! 🎁');
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              onDone((r['tips'] as num?)?.toInt() ?? item.tips + 1);
-                              app.refreshMe();
+                              if (ctx.mounted) Navigator.pop(ctx, {'gift': chosen, 'tips': r['tips']});
                             } catch (e) {
                               app.showToast(e.toString(), isError: true);
+                              if (ctx.mounted) setS(() => busy = false);
                             }
                           },
-                    child: Text(chosen == null ? 'Send gift' : 'Send ${chosen['name']} · ${chosen['price']}'),
+                    child: Text(short ? 'Not enough credit' : 'Send 🎁', style: const TextStyle(fontWeight: FontWeight.w900)),
                   ),
-                ),
+                ]),
               ),
             ),
           ]),
@@ -583,6 +701,13 @@ Future<void> showTipSheet(BuildContext context, AppState app, MigBuzzItem item, 
       );
     });
   });
+  if (sent == null) return;
+  onDone((sent['tips'] as num?)?.toInt() ?? item.tips + 1);
+  app.refreshMe();
+  final gift = sent['gift'] as Map;
+  if (context.mounted) {
+    await showDoneCard(context, icon: GiftIconWidget(icon: '${gift['icon']}', size: 58, baseUrl: app.api.baseUrl), title: 'Gift sent!', sub: '${gift['name']} → @${item.actorName}');
+  }
 }
 
 /// Who sent gifts on a post.
@@ -681,7 +806,7 @@ class _PeopleSheetState extends State<_PeopleSheet> {
                         _personTile(context, widget.app, u,
                             trailing: u['isMe'] == true
                                 ? null
-                                : OutlinedButton(onPressed: () => _toggle(u), child: Text(u['following'] == true ? 'Following' : 'Follow'))),
+                                : OutlinedButton(onPressed: () => _toggle(u), child: Text(u['following'] == true ? 'Following' : widget.kind == 'followers' && widget.userId == widget.app.me?.id ? 'Follow back' : 'Follow'))),
                     ]),
         ),
       ]),
@@ -783,263 +908,6 @@ class _SocialStripState extends State<SocialStrip> {
           ]),
         ],
       ]),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- composer
-
-/// Post box: up to 10 photos (shown from the device while they upload) and a 4-way audience.
-class BuzzComposer extends StatefulWidget {
-  final AppState app;
-  const BuzzComposer({super.key, required this.app});
-
-  @override
-  State<BuzzComposer> createState() => _BuzzComposerState();
-}
-
-class _BuzzComposerState extends State<BuzzComposer> {
-  final _ctrl = TextEditingController();
-  final List<PhotoUpload> _photos = [];
-  final _titleCtrl = TextEditingController();
-  PlaceChoice? _place; // a real place from the map data, or a typed name
-  PlaceChoice? _suggested; // nearest business, offered with one tap; nothing is attached until tapped
-  final _focus = FocusNode();
-  String _audience = 'public';
-  bool _posting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(() {
-      if (mounted) setState(() {});
-      if (_focus.hasFocus && _place == null && _suggested == null) _suggest();
-    });
-  }
-
-  /// The composer stays small until you use it.
-  bool get _open => _focus.hasFocus || _ctrl.text.isNotEmpty || _titleCtrl.text.isNotEmpty || _photos.isNotEmpty || _place != null;
-
-  Future<void> _suggest() async {
-    // Only when location permission was already given: no pop-up out of nowhere.
-    try {
-      if (await Geolocator.checkPermission() != LocationPermission.whileInUse && await Geolocator.checkPermission() != LocationPermission.always) return;
-    } catch (_) {
-      return;
-    }
-    final p = await suggestNearbyPlace(widget.app);
-    if (mounted && p != null && _place == null) setState(() => _suggested = p);
-  }
-
-  @override
-  void dispose() {
-    _titleCtrl.dispose();
-    _focus.dispose();
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _post() async {
-    final text = _ctrl.text.trim();
-    if (_photos.any((p) => p.failed)) {
-      widget.app.showToast('A photo failed to upload: tap it to retry or remove it', isError: true);
-      return;
-    }
-    if (_photos.any((p) => p.url == null)) {
-      widget.app.showToast('Wait for the photo to finish uploading…', isError: true);
-      return;
-    }
-    if (_photos.isEmpty && text.length < 2 && _titleCtrl.text.trim().length < 2) {
-      widget.app.showToast('Write something or add a photo', isError: true);
-      return;
-    }
-    setState(() => _posting = true);
-    try {
-      await widget.app.api.post('/buzz', {
-        'text': text,
-        'images': [for (final p in _photos) p.url],
-        'audience': _audience,
-        if (_titleCtrl.text.trim().isNotEmpty) 'title': _titleCtrl.text.trim(),
-        if (_place?.id != null) 'placeId': _place!.id else if (_place != null) 'place': _place!.name,
-      });
-      _ctrl.clear();
-      _titleCtrl.clear();
-      _place = null;
-      _suggested = null;
-      _photos.clear();
-      widget.app.showToast('Posted!');
-      await widget.app.refreshBuzz();
-    } catch (e) {
-      widget.app.showToast(e.toString(), isError: true);
-    }
-    if (mounted) setState(() => _posting = false);
-  }
-
-  bool get _ready => _ctrl.text.trim().length >= 2 || _photos.isNotEmpty || _titleCtrl.text.trim().length >= 2;
-
-  Future<void> _addPhoto() async {
-    if (_photos.length >= 10) {
-      widget.app.showToast('You can add up to 10 photos', isError: true);
-      return;
-    }
-    final bytes = await pickLocalPhoto(context, widget.app);
-    if (bytes == null || !mounted) return;
-    final up = PhotoUpload(bytes);
-    setState(() => _photos.add(up));
-    up.start(widget.app);
-  }
-
-  Widget _tool(MigPalette pal, Widget child, {VoidCallback? onTap}) => Material(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(99),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(99),
-          onTap: onTap,
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: child),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = MigPalette.of(context);
-    final me = widget.app.me;
-    final accent = Theme.of(context).colorScheme.primary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (me != null) ...[
-              MigAvatar(avatar: me.avatar, name: me.username, size: 42, activeFrame: me.activeFrame),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: TextField(
-                controller: _ctrl,
-                focusNode: _focus,
-                maxLength: 20000,
-                minLines: 2,
-                maxLines: 8,
-                onChanged: (_) => setState(() {}),
-                keyboardType: TextInputType.multiline,
-                style: const TextStyle(fontSize: 15, height: 1.4),
-                decoration: InputDecoration(
-                  counterText: '',
-                  hintText: "What's on your mind?",
-                  hintStyle: TextStyle(color: pal.muted),
-                  isDense: true,
-                  filled: true,
-                  fillColor: pal.muted.withValues(alpha: .12),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: accent, width: 1.5)),
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (_open) ...[
-          const SizedBox(height: 8),
-          TextField(
-            controller: _titleCtrl,
-            maxLength: 40,
-            onChanged: (_) => setState(() {}),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            decoration: InputDecoration(counterText: '', hintText: 'Title (optional, shown on your note)', hintStyle: TextStyle(color: pal.muted, fontWeight: FontWeight.w400), isDense: true, filled: true, fillColor: pal.muted.withValues(alpha: .08), contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
-          ),
-          if (_place != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: InputChip(label: Text('📍 ${_place!.id != null ? '${_place!.icon} ' : ''}${_place!.name}'), onDeleted: () => setState(() => _place = null)),
-            )
-          else if (_suggested != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: ActionChip(label: Text('📍 Check in at ${_suggested!.icon} ${_suggested!.name}?'), onPressed: () => setState(() { _place = _suggested; _suggested = null; })),
-            ),
-        ],
-        if (_photos.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < _photos.length; i++)
-                Stack(children: [
-                  UploadThumb(
-                    upload: _photos[i],
-                    width: 74,
-                    height: 74,
-                    radius: BorderRadius.circular(12),
-                    onRetry: () => _photos[i].start(widget.app),
-                  ),
-                  Positioned(
-                    right: 2,
-                    top: 2,
-                    child: InkWell(
-                      onTap: () => setState(() => _photos.removeAt(i)),
-                      child: const CircleAvatar(radius: 10, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 12, color: Colors.white)),
-                    ),
-                  ),
-                ]),
-            ]),
-          ),
-        const SizedBox(height: 12),
-        Divider(height: 1, color: pal.border),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            // Wraps to a second line on narrow phones instead of pushing Post off the screen.
-            Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: [
-            _tool(
-              pal,
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                const Text('🖼️', style: TextStyle(fontSize: 15)),
-                const SizedBox(width: 6),
-                Text(_photos.isEmpty ? 'Photo' : 'Photo ${_photos.length}/10', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5)),
-              ]),
-              onTap: _addPhoto,
-            ),
-            _tool(
-              pal,
-              DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _audience,
-                  isDense: true,
-                  dropdownColor: pal.card,
-                  iconSize: 18,
-                  style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5),
-                  items: [for (final e in _audiences.entries) DropdownMenuItem(value: e.key, child: Text('${e.value.$1} ${e.value.$2}'))],
-                  onChanged: (v) => setState(() => _audience = v ?? 'public'),
-                ),
-              ),
-            ),
-            _tool(
-              pal,
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                const Text('📍', style: TextStyle(fontSize: 15)),
-                const SizedBox(width: 6),
-                Text('Check in', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5)),
-              ]),
-              onTap: () async {
-                final r = await pickPlace(context, widget.app);
-                if (r != null && mounted) setState(() { _place = r; _suggested = null; });
-              },
-            ),
-            ])),
-            const SizedBox(width: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-                shape: const StadiumBorder(),
-                textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-              ),
-              onPressed: (_posting || !_ready) ? null : _post,
-              child: Text(_posting ? '…' : 'Post'),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

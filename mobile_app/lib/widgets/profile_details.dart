@@ -93,7 +93,8 @@ class ProfileDetails extends StatelessWidget {
   final VoidCallback? onVisitors;
   final ValueChanged<int>? onPerson;
   final AppState? app;
-  const ProfileDetails({super.key, required this.data, required this.baseUrl, this.own = false, this.onVisitors, this.onPerson, this.app});
+  final bool posts;
+  const ProfileDetails({super.key, required this.data, required this.baseUrl, this.own = false, this.onVisitors, this.onPerson, this.app, this.posts = true});
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +163,7 @@ class ProfileDetails extends StatelessWidget {
             tile('🔥 ${user['loginStreak'] ?? 0}', 'Day streak'),
           ],
         ),
-        if (app != null && user['id'] is num) BuzzProfilePosts(app: app!, userId: (user['id'] as num).toInt(), own: own),
+        if (posts && app != null && user['id'] is num) BuzzProfilePosts(app: app!, userId: (user['id'] as num).toInt(), own: own),
         const SizedBox(height: 0),
         card(
           'Game record',

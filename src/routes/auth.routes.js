@@ -1,6 +1,6 @@
 import { applyReferral } from '../engage.js';
 import crypto from 'crypto';
-import { autoFollowOfficial } from '../social.js';
+import { autoFollowOfficial, followEachOther } from '../social.js';
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
 import { config } from '../config.js';
@@ -157,7 +157,7 @@ function createUser(d, passwordHash, emailVerified, req) {
   if (lobby) db.prepare('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)').run(lobby.id, user.id);
   const help = db.prepare("SELECT id FROM users WHERE username = 'mikguide'").get();
   if (help) {
-    db.prepare("INSERT OR IGNORE INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')").run(help.id, user.id);
+    followEachOther(help.id, user.id);
     pushAlert(user.id, 'system', { message: '👋 mig33 Guide is now your friend! Message me to learn the games and how to earn migCredit.' });
   }
   return user;

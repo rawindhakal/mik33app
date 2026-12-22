@@ -1605,6 +1605,8 @@ tr:hover td { background: #f3fafe; }
   background: #0e1117;
   min-height: 0;
 }
+/* A chat with few or no messages still fills the screen, so the message box stays at the bottom. */
+.mx-room .mx-stage:not(.has-game) > .chat-col { flex: 1; }
 
 /* Capsule Room Header (40px tall pill, exact MigX) */
 .mx-room-head-wrap {
@@ -4833,7 +4835,6 @@ html[data-theme="dark"] {
 .v2-av-lbl { font-size: 12px; font-weight: 800; color: var(--ink); text-align: center; }
 
 /* Beta 9 UI additions */
-#toasts { display: none !important; }
 .drw-rw-box {
   width: 100%;
   margin-top: 10px;

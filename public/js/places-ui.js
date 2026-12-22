@@ -128,6 +128,7 @@ export async function openPlace(id) {
   const bg = el(`<div class="dc-overlay" role="dialog" aria-modal="true">
     <div class="dc-bar"><button class="dc-back" data-back aria-label="Back">←</button><b>Place</b><span></span></div>
     <div class="dc-scroll" id="pp-body"><div class="dc-loading">Loading…</div></div></div>`);
+  document.querySelectorAll('#modal-root .modal-bg').forEach((m) => m.remove());
   document.body.appendChild(bg);
   $('[data-back]', bg).onclick = () => bg.remove();
   const body = $('#pp-body', bg);

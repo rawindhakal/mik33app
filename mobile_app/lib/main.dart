@@ -36,6 +36,7 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _app.closePages = () => _navKey.currentState?.popUntil((r) => r.isFirst);
     _app.addListener(_maybeShowUpdate);
     _app.bootstrap().then((_) => _app.checkForUpdate());
   }

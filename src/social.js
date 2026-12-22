@@ -1,8 +1,9 @@
 // Social graph: follows, the official mig33 account, mutes, and the friend <-> follow link.
 //
 //   follow  = one-way. A follower sees the person's "followers" posts in their feed.
-//   friend  = two-way (request + accept). Friends follow each other automatically and are the only
-//             people who can send each other Direct Messages.
+//   friend  = two people who follow each other. There are no requests: "follow back" makes you friends.
+//             Only friends can send each other Direct Messages. The `friendships` table is a copy of
+//             the mutual follows, kept in step here, so the rest of the app can keep reading it.
 import { db, getSetting, setSetting } from './db.js';
 import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
@@ -115,16 +116,29 @@ export function isBlockedEitherWay(a, b) {
   ).get(a, b, b, a);
 }
 
+function setFriends(a, b, on) {
+  if (!on) {
+    db.prepare('DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)').run(a, b, b, a);
+  } else if (!areFriends(a, b)) {
+    setFriends(a, b, false); // drop an old pending row
+    db.prepare("INSERT INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')").run(a, b);
+  }
+  io?.to(`user:${a}`).emit('friend:update');
+  io?.to(`user:${b}`).emit('friend:update');
+}
+
 export function followUser(followerId, followeeId, { notify = true } = {}) {
   if (!followerId || !followeeId || followerId === followeeId) return false;
   const info = db.prepare('INSERT OR IGNORE INTO follows (follower_id, followee_id) VALUES (?, ?)').run(followerId, followeeId);
+  const back = isFollowing(followeeId, followerId) && followeeId !== officialId && followerId !== officialId;
+  if (back) setFriends(followerId, followeeId, true);
   if (info.changes && notify && followeeId !== officialId) {
     const me = db.prepare('SELECT username FROM users WHERE id = ?').get(followerId);
     if (me) {
       pushAlert(followeeId, 'follow', {
         fromId: followerId,
         fromName: me.username,
-        message: `➕ @${me.username} started following you`,
+        message: back ? `🤝 @${me.username} followed you back — you can chat now` : `➕ @${me.username} started following you`,
       });
     }
     io?.to(`user:${followeeId}`).emit('follow:update');
@@ -134,7 +148,9 @@ export function followUser(followerId, followeeId, { notify = true } = {}) {
 
 export function unfollowUser(followerId, followeeId) {
   if (followeeId === officialId) return false; // the official account stays followed
-  return db.prepare('DELETE FROM follows WHERE follower_id = ? AND followee_id = ?').run(followerId, followeeId).changes > 0;
+  const gone = db.prepare('DELETE FROM follows WHERE follower_id = ? AND followee_id = ?').run(followerId, followeeId).changes > 0;
+  if (gone) setFriends(followerId, followeeId, false);
+  return gone;
 }
 
 /** Everyone follows the official account from the moment they sign up. */
@@ -142,7 +158,7 @@ export function autoFollowOfficial(userId) {
   followUser(userId, officialId, { notify: false });
 }
 
-/** Friends follow each other automatically. */
+/** Two people who become friends without tapping anything (the guide bot, an invite). */
 export function followEachOther(a, b) {
   followUser(a, b, { notify: false });
   followUser(b, a, { notify: false });
@@ -179,6 +195,20 @@ if (!getSetting('social_backfill_v1')) {
   });
   tx();
   setSetting('social_backfill_v1', '1');
+}
+
+// Requests are gone: old friends follow each other, and a request still waiting becomes a follow.
+if (!getSetting('social_follow_only_v2')) {
+  db.transaction(() => {
+    db.exec(`INSERT OR IGNORE INTO follows (follower_id, followee_id)
+             SELECT requester_id, addressee_id FROM friendships;
+             INSERT OR IGNORE INTO follows (follower_id, followee_id)
+             SELECT addressee_id, requester_id FROM friendships WHERE status = 'accepted';
+             UPDATE friendships SET status = 'accepted' WHERE status = 'pending' AND EXISTS
+               (SELECT 1 FROM follows f WHERE f.follower_id = friendships.addressee_id AND f.followee_id = friendships.requester_id);
+             DELETE FROM friendships WHERE status = 'pending';`);
+  })();
+  setSetting('social_follow_only_v2', '1');
 }
 
 /** Safe to run on every boot: the official account can't be unfollowed, so everyone real always follows it. */

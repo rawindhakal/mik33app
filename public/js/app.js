@@ -318,6 +318,9 @@ const TAB_META = {
 export function openTab(type) {
   const m = TAB_META[type];
   if (!m) return;
+  // Post, search and place pages sit over the app: going somewhere in the app has to close them.
+  document.querySelectorAll('.dc-overlay').forEach((o) => o.remove());
+  document.body.classList.remove('dc-lock');
   Tabs.open({ id: m[0], type, icon: m[1], title: m[2], pinned: m[3] });
 }
 

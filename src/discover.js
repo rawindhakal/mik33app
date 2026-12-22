@@ -16,6 +16,7 @@ ensureColumn('buzz_feed', 'cover_index', 'cover_index INTEGER DEFAULT 0');
 ensureColumn('buzz_feed', 'images_meta', "images_meta TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'place', "place TEXT DEFAULT ''");
 ensureColumn('buzz_comments', 'pinned', 'pinned INTEGER DEFAULT 0');
+ensureColumn('buzz_feed', 'card_style', "card_style TEXT DEFAULT ''");
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS tags (
@@ -61,6 +62,13 @@ CREATE TABLE IF NOT EXISTS buzz_views (
   day TEXT NOT NULL,
   PRIMARY KEY (buzz_id, user_id, day)
 );
+CREATE TABLE IF NOT EXISTS buzz_hidden (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  buzz_id INTEGER NOT NULL REFERENCES buzz_feed(id) ON DELETE CASCADE,
+  created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, buzz_id)
+);
+CREATE INDEX IF NOT EXISTS idx_buzz_views_user ON buzz_views(user_id, buzz_id);
 CREATE TABLE IF NOT EXISTS buzz_shares (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   buzz_id INTEGER NOT NULL REFERENCES buzz_feed(id) ON DELETE CASCADE,
@@ -296,8 +304,16 @@ export function logSearch(userId, q, results) {
 // ---- views, shares, insights --------------------------------------------------------------------------
 export function recordView(buzzId, userId) {
   if (!userId) return;
-  db.prepare("INSERT OR IGNORE INTO buzz_views (buzz_id, user_id, day) VALUES (?, ?, date('now'))").run(buzzId, userId);
+  // REPLACE gives a re-opened post a new rowid, so viewing history can be ordered by it.
+  db.prepare("INSERT OR REPLACE INTO buzz_views (buzz_id, user_id, day) VALUES (?, ?, date('now'))").run(buzzId, userId);
 }
+/** "Not interested": the post leaves this viewer's feeds. */
+export function setHidden(userId, buzzId, hidden = true) {
+  if (hidden) db.prepare('INSERT OR IGNORE INTO buzz_hidden (user_id, buzz_id) VALUES (?, ?)').run(userId, buzzId);
+  else db.prepare('DELETE FROM buzz_hidden WHERE user_id = ? AND buzz_id = ?').run(userId, buzzId);
+  return { ok: true, hidden };
+}
+
 export function recordShare(buzzId, userId) {
   db.prepare('INSERT INTO buzz_shares (buzz_id, user_id) VALUES (?, ?)').run(buzzId, userId);
 }

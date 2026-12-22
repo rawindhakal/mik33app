@@ -284,3 +284,12 @@ CREATE TABLE IF NOT EXISTS place_tiles (tile TEXT PRIMARY KEY, fetched_at BIGINT
 ALTER TABLE IF EXISTS buzz_feed ADD COLUMN IF NOT EXISTS place_id BIGINT;
 
 COMMIT;
+
+-- Discovery: text-card style and "not interested".
+ALTER TABLE buzz_feed ADD COLUMN IF NOT EXISTS card_style TEXT DEFAULT '';
+CREATE TABLE IF NOT EXISTS buzz_hidden (
+  user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  buzz_id    BIGINT NOT NULL REFERENCES buzz_feed(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, buzz_id)
+);

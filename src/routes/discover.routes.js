@@ -4,7 +4,7 @@ import { authRequired } from '../middleware.js';
 import { writeLimiter, createRateLimiter } from '../security.js';
 import { can } from '../perms.js';
 import { db } from '../db.js';
-import { listBuzz, searchPosts, listCollectionPosts, toGridItem } from '../buzz.js';
+import { listBuzz, searchPosts, listCollectionPosts, listHistory, toGridItem } from '../buzz.js';
 import {
   suggest, searchPeople, searchRooms, searchTags, trendingTags, tagInfo, toggleTagFollow, banTag, logSearch, creatorInsights,
   listCollections, createCollection, renameCollection, deleteCollection, cleanTagName,
@@ -55,6 +55,11 @@ discoverRouter.post('/tag/:name/ban', authRequired, writeLimiter, (req, res) => 
   db.prepare('INSERT INTO admin_audit_logs (admin_id, admin_name, action, target, detail) VALUES (?, ?, ?, ?, ?)')
     .run(req.user.id, req.user.username, banned ? 'tag.ban' : 'tag.unban', `#${name}`, '');
   res.json({ ok: true, banned });
+});
+
+discoverRouter.get('/history', authRequired, (req, res) => {
+  const items = listHistory(req.user);
+  res.json({ items: req.query.layout === 'grid' ? items.map(toGridItem) : items });
 });
 
 discoverRouter.get('/insights', authRequired, (req, res) => res.json(creatorInsights(req.user.id)));

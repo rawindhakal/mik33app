@@ -125,7 +125,8 @@ class AppState extends ChangeNotifier {
 
   // Friends, Alerts & Public Buzz Feed
   List<MigUser> friends = [];
-  List<Map<String, dynamic>> incomingRequests = [];
+  /// People who follow me that I have not followed back.
+  List<Map<String, dynamic>> followBack = [];
   List<MigAlert> alerts = [];
   List<MigAlert> archivedAlerts = [];
   int unreadAlerts = 0;
@@ -240,6 +241,9 @@ class AppState extends ChangeNotifier {
 
   /// Given to MaterialApp so any screen can show a short message.
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  /// Set by the app: closes pushed pages and sheets so the chat that was just opened is what you see.
+  VoidCallback? closePages;
 
   void showToast(String text, {bool isError = false}) {
     messengerKey.currentState
@@ -831,7 +835,7 @@ class AppState extends ChangeNotifier {
     openChats.clear();
     activeChatRoomId = null;
     friends = [];
-    incomingRequests = [];
+    followBack = [];
     alerts = [];
     unreadAlerts = 0;
     rooms = [];
@@ -887,8 +891,9 @@ class AppState extends ChangeNotifier {
     if (notificationPrefs['push_enabled'] == false) return false;
     const map = {
       'gift': 'gifts_received',
-      'friend_request': 'friend_requests',
-      'friend_accept': 'friend_requests_accepted',
+      'follow': 'new_followers',
+      'friend_request': 'new_followers',
+      'friend_accept': 'new_followers',
       'footprint': 'profile_visits',
       'mention': 'mentions',
       'buzz_like': 'comment_like',
@@ -963,10 +968,12 @@ class AppState extends ChangeNotifier {
     await refreshBuzz();
   }
 
-  Future<void> respondFriendRequest(int reqId, bool accept) async {
-    await api.post('/friends/request/$reqId/respond', {'accept': accept});
+  /// Follow someone (back). Returns true when that made you friends.
+  Future<bool> follow(int userId) async {
+    final res = await api.post('/social/follow/$userId');
     await refreshFriends();
     await refreshAlerts();
+    return res['relation'] is Map && res['relation']['friend'] == true;
   }
 
   Future<void> updateStatus(String status, String statusMessage) async {
@@ -993,7 +1000,7 @@ class AppState extends ChangeNotifier {
           .whereType<Map>()
           .map((e) => MigUser.fromJson(Map<String, dynamic>.from(e)))
           .toList();
-      incomingRequests = ((res['incoming'] as List?) ?? [])
+      followBack = ((res['followBack'] as List?) ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
@@ -1144,6 +1151,7 @@ class AppState extends ChangeNotifier {
 
   void switchToChat(int roomId) {
     if (!openChats.containsKey(roomId)) return;
+    closePages?.call();
     activeChatRoomId = roomId;
     openChats[roomId]!.unread = 0;
     notifyListeners();
@@ -1242,6 +1250,7 @@ class AppState extends ChangeNotifier {
     if (!activate && openChats.containsKey(room.id)) return true;
     openChats[room.id] = session;
     if (activate) {
+      closePages?.call();
       activeChatRoomId = room.id;
     } else {
       session.unread = 1;
@@ -1456,7 +1465,7 @@ class AppState extends ChangeNotifier {
         }
 
         // Keep dependent UI state fresh automatically
-        if (a.type == 'friend_request' || a.type == 'friend_accept') {
+        if (a.type == 'follow' || a.type == 'friend_request' || a.type == 'friend_accept') {
           refreshFriends();
         } else if (a.type == 'gift' || a.type == 'credit' || a.type == 'level_up') {
           refreshMe();

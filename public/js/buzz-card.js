@@ -6,8 +6,8 @@ import { isPhotoUrl } from './photo.js';
 import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast, modal } from './ui.js';
 import { viewUser } from './views/usermodal.js';
 import { openSharePost } from './shared-post.js';
-import { toggleSave, pickCollection } from './discover-ui.js';
-import { REACTIONS, linkify, bindLinks, openReactors, openReport, openTip, openTippers, loadSocialStrip } from './social-ui.js';
+import { toggleSave, pickCollection, renderGrid } from './discover-ui.js';
+import { REACTIONS, linkify, bindLinks, openReactors, openReport, openRepost, openTip, openTippers, loadSocialStrip } from './social-ui.js';
 
 const AUD = { public: ['🌍', 'Public'], followers: ['👥', 'Followers'], friends: ['🤝', 'Friends'], private: ['🔒', 'Only me'] };
 
@@ -60,13 +60,26 @@ function embeddedHtml(o) {
 
 const isLongText = (t) => t.length > 220 || t.split('\n').length > 5;
 
+const line = (d) => `<svg class="bz-ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = {
+  heart: line('<path d="M12 20s-7.5-4.5-9-9.3C2 7.5 4 4.8 7.2 4.8c2 0 3.6 1 4.8 2.7 1.2-1.7 2.8-2.7 4.8-2.7 3.2 0 5.2 2.7 4.200 5.9C19.5 15.5 12 20 12 20z"/>'),
+  comment: line('<path d="M4 12a8 8 0 1 1 3.5 6.6L4 20l1.2-3.6A7.9 7.9 0 0 1 4 12z"/>'),
+  repost: line('<path d="M7 7h10v5M17 17H7v-5M14.5 4.5 17 7l-2.5 2.5M9.5 19.5 7 17l2.5-2.5"/>'),
+  save: line('<path d="M6.5 4.5h11v15L12 15.7l-5.5 3.800z"/>'),
+  share: line('<path d="M14 5l6 6-6 6M20 11h-6c-5 0-9 2.5-10 8"/>'),
+  flag: line('<path d="M6 21V4h11l-2 4 2 4H6"/>'),
+};
+IC.nope = line('<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.7M6.4 7.5A17 17 0 0 0 2.5 12S6 18 12 18a9.6 9.6 0 0 0 3.8-.8M9.9 10a3 3 0 0 0 4.1 4.1"/>');
+const likeInner = (mine, id, likes) => `${mine || IC.heart} <span data-lcnt="${id}">${likes}</span>`;
+const saveInner = (t) => `${IC.save}${t.saves ? ` <span>${t.saves}</span>` : ''}`;
+
 export function postCardHtml(it, { showAuthor = true } = {}) {
   const mine = it.actorId === State.me?.id;
   const isRepost = !!it.repostOf;
   const t = target(it);
   const text = isRepost ? it.detail : it.text || '';
   const aud = AUD[it.audience] || AUD.public;
-  const reactBtn = `<button class="v2-post-act bz-react ${t.myReaction ? 'liked' : ''}" data-react="${t.id}" aria-label="React">${t.myReaction || '🤍'} <span data-lcnt="${t.id}">${t.likes || 0}</span></button>`;
+  const reactBtn = `<button class="v2-post-act bz-react ${t.myReaction ? 'liked' : ''}" data-react="${t.id}" aria-label="React">${likeInner(t.myReaction, t.id, t.likes || 0)}</button>`;
   return `
     <article class="v2-card v2-post-card bz-card ${it.official ? 'is-official' : ''}" data-post="${it.id}">
       ${it.pinned ? '<div class="bz-banner">📌 Pinned post</div>' : ''}
@@ -84,18 +97,19 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
         ${mine ? `<button type="button" class="bz-more" data-more="${it.id}" title="More" aria-label="More options">⋯</button>` : ''}
       </div>
       ${it.title && !isRepost ? `<h4 class="bz-title">${esc(it.title)}</h4>` : ''}
-      ${text ? `<div class="bz-text ${isLongText(text) ? 'long' : ''}" data-text>${linkify(text)}</div>${isLongText(text) ? '<button type="button" class="bz-seemore" data-seemore>See more</button>' : ''}` : ''}
+      ${text && !isRepost && it.cardStyle && !it.images?.length ? `<div class="dc-textcover bz-quote tc-${it.cardStyle}"><p>${linkify(text)}</p></div>` : text ? `<div class="bz-text ${isLongText(text) ? 'long' : ''}" data-text>${linkify(text)}</div>${isLongText(text) ? '<button type="button" class="bz-seemore" data-seemore>See more</button>' : ''}` : ''}
       ${isRepost ? embeddedHtml(it.original || { missing: true }) : (it.videoUrl ? `<video class="bz-video" src="${esc(it.videoUrl)}" controls playsinline preload="metadata" muted loop></video>` : '') + photosHtml(it)}
       <div class="bz-summary" data-rsum="${t.id}">${summaryHtml(t)}</div>
       <div class="v2-post-foot bz-foot">
         ${reactBtn}
-        <button class="v2-post-act" data-cmt="${t.id}">💬 Comment</button>
-        ${t.actorId === State.me?.id || (isRepost && t.missing) ? '' : `<button class="v2-post-act ${t.repostedByMe ? 'liked' : ''}" data-repost="${t.id}" ${t.audience !== 'public' ? 'disabled title="Only public posts can be reposted"' : ''}>🔁 ${t.repostedByMe ? 'Reposted' : 'Repost'}</button>`}
-        ${t.missing ? '' : `<button class="v2-post-act bz-save ${t.savedByMe ? 'liked' : ''}" data-save="${t.id}" title="Save (hold to choose a collection)">${t.savedByMe ? '🔖 Saved' : '🔖 Save'}${t.saves ? ` <span class="muted">${t.saves}</span>` : ''}</button>`}
-        ${t.audience === 'public' && !(isRepost && t.missing) ? `<button class="v2-post-act" data-share="${t.id}" title="Share to a chat">↗ Share</button>` : ''}
+        <button class="v2-post-act" data-cmt="${t.id}" title="Comment" aria-label="Comment">${IC.comment}${t.comments ? ` <span>${t.comments}</span>` : ''}</button>
+        ${t.actorId === State.me?.id || (isRepost && t.missing) ? '' : `<button class="v2-post-act ${t.repostedByMe ? 'liked' : ''}" data-repost="${t.id}" aria-label="${t.repostedByMe ? 'Remove repost' : 'Repost'}" ${t.audience !== 'public' ? 'disabled title="Only public posts can be reposted"' : `title="${t.repostedByMe ? 'Reposted' : 'Repost'}"`}>${IC.repost}</button>`}
+        ${t.missing ? '' : `<button class="v2-post-act bz-save ${t.savedByMe ? 'liked' : ''}" data-save="${t.id}" title="Save (hold to choose a collection)" aria-label="Save" aria-pressed="${!!t.savedByMe}">${saveInner(t)}</button>`}
+        ${t.audience === 'public' && !(isRepost && t.missing) ? `<button class="v2-post-act" data-share="${t.id}" title="Share to a chat" aria-label="Share to a chat">${IC.share}</button>` : ''}
         ${t.actorId === State.me?.id || t.official ? '' : `<button class="v2-post-act" data-tip="${t.id}" title="Send the author a gift">🎁</button>`}
         <span class="bz-spacer"></span>
-        ${t.actorId === State.me?.id ? '' : `<button class="v2-post-act" data-report="${t.id}" title="Report this post">⚑ Report</button>`}
+        ${t.actorId === State.me?.id || isRepost || t.official ? '' : `<button class="v2-post-act" data-nope="${t.id}" title="Not interested" aria-label="Not interested">${IC.nope}</button>`}
+        ${t.actorId === State.me?.id ? '' : `<button class="v2-post-act" data-report="${t.id}" title="Report this post" aria-label="Report this post">${IC.flag}</button>`}
       </div>
       <div class="nx-comments hidden" data-cbox="${t.id}"></div>
     </article>`;
@@ -109,7 +123,7 @@ function applyReaction(host, items, id, r) {
   if ('myReaction' in r) {
     $$(`[data-react="${id}"]`, host).forEach((b) => {
       b.classList.toggle('liked', !!r.myReaction);
-      b.innerHTML = `${r.myReaction || '🤍'} <span data-lcnt="${id}">${r.likes}</span>`;
+      b.innerHTML = likeInner(r.myReaction, id, r.likes);
       b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
     });
   }
@@ -121,7 +135,12 @@ function bindSummary(scope) {
 }
 
 async function react(host, items, id, emoji) {
-  try { const r = await api.post(`/buzz/${id}/react`, { emoji }); applyReaction(host, items, id, r); return r; }
+  try {
+    const r = await api.post(`/buzz/${id}/react`, { emoji });
+    applyReaction(host, items, id, r);
+    document.dispatchEvent(new CustomEvent('mik:buzz:liked', { detail: { id: Number(id), liked: !!r.myReaction, likes: r.likes } }));
+    return r;
+  }
   catch (e) { toast(e.message, 'err'); return null; }
 }
 
@@ -152,7 +171,7 @@ function openMore(host, items, it, onChanged) {
   modal('Your post', sheetHtml, (bg, close) => {
     const act = (name, fn) => { const b = bg.querySelector(`[data-act="${name}"]`); if (b) b.onclick = async () => { try { await fn(close); } catch (e) { toast(e.message, 'err'); } }; };
     act('pin', async (c) => { const r = await api.post(`/buzz/${it.id}/pin`); toast(r.pinned ? 'Pinned to your profile' : 'Unpinned', 'ok'); c(); onChanged(); });
-    act('del', async (c) => { if (!confirm('Delete this post?')) return; await api.del(`/buzz/${it.id}`); toast('Post deleted', 'ok'); c(); onChanged(it.id); });
+    act('del', async (c) => { if (!confirm('Delete this post?')) return; await api.del(`/buzz/${it.id}`); toast('Post deleted', 'ok'); c(); document.dispatchEvent(new CustomEvent('mik:buzz:hidden', { detail: it.id })); onChanged(it.id); });
     act('edit', async (c) => {
       c();
       modal('Edit post', `<div class="field"><textarea id="ed-t" maxlength="20000" rows="8" style="width:100%">${esc(it.detail || '')}</textarea></div>
@@ -240,26 +259,22 @@ export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {})
     t.classList.toggle('open'); b.textContent = t.classList.contains('open') ? 'See less' : 'See more';
   }));
 
-  $$('[data-repost]', host).forEach((b) => (b.onclick = async () => {
+  $$('[data-repost]', host).forEach((b) => (b.onclick = () => {
     const id = Number(b.dataset.repost);
     const t = findData(items, id);
-    try {
-      if (t?.repostedByMe) { await api.del(`/buzz/${id}/repost`); toast('Repost removed', 'ok'); }
-      else {
-        const text = window.prompt('Add a comment to your repost (optional):', '');
-        if (text === null) return;
-        await api.post(`/buzz/${id}/repost`, { text });
-        toast('Reposted to your profile 🔁', 'ok');
-      }
+    openRepost(t || { id }, (yes) => {
+      if (t) { t.repostedByMe = yes; t.reposts = Math.max(0, (t.reposts || 0) + (yes ? 1 : -1)); }
+      $$(`[data-repost="${id}"]`, host).forEach((x) => { x.classList.toggle('liked', yes); x.title = yes ? 'Reposted' : 'Repost'; });
+      $$(`[data-rsum="${id}"]`, host).forEach((n) => { if (t) { n.innerHTML = summaryHtml(t); bindSummary(n); } });
       onChanged?.();
-    } catch (e) { toast(e.message, 'err'); }
+    });
   }));
   $$('[data-share]', host).forEach((b) => (b.onclick = () => openSharePost(Number(b.dataset.share))));
   // Tap = save to "Saved" (or remove). Hold = pick a collection.
   $$('[data-save]', host).forEach((b) => {
     const id = Number(b.dataset.save);
     let timer = null, held = false;
-    const paint = (t) => { b.classList.toggle('liked', !!t.savedByMe); b.innerHTML = `${t.savedByMe ? '🔖 Saved' : '🔖 Save'}${t.saves ? ` <span class="muted">${t.saves}</span>` : ''}`; };
+    const paint = (t) => { b.classList.toggle('liked', !!t.savedByMe); b.setAttribute('aria-pressed', String(!!t.savedByMe)); b.innerHTML = saveInner(t); };
     b.addEventListener('pointerdown', () => { held = false; timer = setTimeout(async () => { held = true; const r = await pickCollection(id); if (r) { const t = findData(items, id); if (t) { t.savedByMe = r.saved; paint(t); } } }, 480); });
     for (const ev of ['pointerup', 'pointerleave']) b.addEventListener(ev, () => clearTimeout(timer));
     b.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -275,8 +290,19 @@ export function bindPostCards(host, items, { onDeleted, onChanged, onTag } = {})
       } catch (e) { toast(e.message, 'err'); }
     };
   });
+  $$('[data-nope]', host).forEach((n) => (n.onclick = async () => {
+    const id = Number(n.dataset.nope);
+    if (!confirm('Not interested? This post leaves your feed and you will see fewer like it.')) return;
+    n.disabled = true;
+    try {
+      await api.post(`/buzz/${id}/not-interested`, {});
+      document.dispatchEvent(new CustomEvent('mik:buzz:hidden', { detail: id }));
+      host.querySelector(`[data-post="${id}"]`)?.remove();
+      onDeleted?.(id);
+    } catch (e) { n.disabled = false; n.title = e.message; }
+  }));
   $$('[data-report]', host).forEach((b) => (b.onclick = () => openReport('post', Number(b.dataset.report))));
-  $$('[data-tip]', host).forEach((b) => (b.onclick = () => openTip(Number(b.dataset.tip), (tips) => {
+  $$('[data-tip]', host).forEach((b) => (b.onclick = () => openTip(findData(items, Number(b.dataset.tip)) || { id: Number(b.dataset.tip) }, (tips) => {
     const t = findData(items, Number(b.dataset.tip));
     if (t) t.tips = tips;
     $$(`[data-rsum="${b.dataset.tip}"]`, host).forEach((n) => { if (t) { n.innerHTML = summaryHtml(t); bindSummary(n); } });
@@ -293,19 +319,17 @@ document.addEventListener('mik:buzz:react', (e) => {
   document.querySelectorAll(`[data-lcnt="${d.id}"]`).forEach((n) => (n.textContent = String(d.likes)));
 });
 
-/** Fill a profile's [data-posts] box with that person's posts and reposts. */
+/** Fill a profile's [data-posts] box with that person's posts, laid out like the feed. */
 export async function loadProfilePosts(scope, userId, own = false) {
   const box = scope.querySelector('[data-posts]');
   if (!box) return;
   loadSocialStrip(scope, userId, own);
-  let items = [];
-  const reload = async () => { try { items = (await api.get(`/buzz/user/${userId}?limit=30`)).items || []; paint(); } catch (e) { box.innerHTML = `<p class="pf-empty">${esc(e.message)}</p>`; } };
-  const paint = () => {
+  try {
+    const items = (await api.get(`/buzz/user/${userId}?limit=60&layout=grid`)).items || [];
     const cnt = scope.querySelector('[data-pcount]');
     if (cnt) cnt.textContent = items.length ? String(items.length) : '';
-    if (!items.length) { box.innerHTML = `<p class="pf-empty">${own ? 'You haven’t posted yet. Share something from Home!' : 'No posts to show yet.'}</p>`; return; }
-    box.innerHTML = `<div class="pf-post-list">${items.map((it) => postCardHtml(it, { showAuthor: false })).join('')}</div>`;
-    bindPostCards(box, items, { onDeleted: (id) => { items = items.filter((x) => x.id !== id); paint(); }, onChanged: reload });
-  };
-  await reload();
+    box.innerHTML = '';
+    if (!items.length) box.innerHTML = `<p class="pf-empty">${own ? 'You haven’t posted yet. Share something from Home!' : 'No posts to show yet.'}</p>`;
+    else renderGrid(box, items);
+  } catch (e) { box.innerHTML = `<p class="pf-empty">${esc(e.message)}</p>`; }
 }

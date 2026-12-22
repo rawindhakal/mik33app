@@ -4,6 +4,7 @@ import { State } from './app.js';
 import { $, $$, el, esc, avatarHtml, toast, modal } from './ui.js';
 import { postCardHtml, bindPostCards } from './buzz-card.js';
 import { viewUser } from './views/usermodal.js';
+import { cardClass } from './card-style.js';
 
 const RECENT_KEY = 'mig33_recent_searches';
 const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').slice(0, 8); } catch { return []; } };
@@ -47,46 +48,96 @@ export function pickCollection(postId) {
 }
 
 // ---- the grid ---------------------------------------------------------------------------------------------
-const hue = (id) => (id * 47) % 360;
+const heart = (on) => `<svg class="dc-heart${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.6-4.6-9.1-9.4C1.9 7.6 4 4.7 7.2 4.7c2 0 3.6 1 4.8 2.7 1.2-1.7 2.8-2.7 4.8-2.7 3.2 0 5.3 2.9 4.3 6.2-1.5 4.8-9.1 9.4-9.1 9.4z"/></svg>`;
+
+const likeInner = (on, n) => `${heart(on)}${n ? abbr(n) : ''}`;
+
+// A like made anywhere (grid, post page, feed card) shows on every grid card of that post.
+document.addEventListener('mik:buzz:liked', (e) => {
+  const { id, liked, likes } = e.detail || {};
+  document.querySelectorAll(`[data-glike="${id}"]`).forEach((b) => { b.innerHTML = likeInner(liked, likes); b.setAttribute('aria-pressed', String(!!liked)); });
+});
 
 export function gridCardHtml(it) {
   const body = it.cover
     ? `<div class="dc-cover" style="aspect-ratio:${it.ratio || 1}"><img src="${esc(it.cover)}" alt="" loading="lazy" decoding="async"/>${it.imageCount > 1 ? `<span class="dc-multi">▦ ${it.imageCount}</span>` : ''}</div>`
-    : `<div class="dc-cover dc-textcover" style="--h:${hue(it.id)}"><p>${esc(it.title || it.text || '')}</p></div>`;
+    : `<div class="dc-cover dc-textcover ${cardClass(it)}"><p>${esc(it.title || it.text || '')}</p></div>`;
   const title = it.cover ? it.title : '';
   return `<article class="dc-card" data-open="${it.id}" tabindex="0" role="button" aria-label="${esc(it.title || 'Open post')}">
     ${body}
+    ${it.pinned ? '<div class="dc-place">📌 Pinned</div>' : it.reposted ? '<div class="dc-place">🔁 Reposted</div>' : ''}
     ${title ? `<h4 class="dc-title">${esc(title)}</h4>` : ''}
+    ${it.place ? `<div class="dc-place">📍 ${esc(it.place)}</div>` : ''}
     <div class="dc-meta">
       <span class="dc-who" data-who="${it.actorId || ''}">${avatarHtml(it.actorAvatar, it.actorName, 'xs', it.actorFrame)}<span>${esc(it.actorName)}</span></span>
-      <span class="dc-like">${it.likedByMe ? '❤️' : '🤍'} ${abbr(it.likes)}</span>
+      <button type="button" class="dc-like" data-glike="${it.id}" aria-label="Like" aria-pressed="${!!it.likedByMe}">${likeInner(it.likedByMe, it.likes)}</button>
     </div>
   </article>`;
+}
+
+/** The big heart that pops over a card on double tap. */
+function burst(card) {
+  const cover = card.querySelector('.dc-cover');
+  cover.querySelector('.dc-burst')?.remove();
+  const b = el('<span class="dc-burst" aria-hidden="true">❤️</span>');
+  cover.appendChild(b);
+  b.addEventListener('animationend', () => b.remove());
 }
 
 /** Fills `host` with a two-column staggered grid; each card lands in the shorter column. Returns an `append(items)` function. */
 export function renderGrid(host, items, { onOpen } = {}) {
   host.classList.add('dc-grid');
-  host.innerHTML = '<div class="dc-col"></div><div class="dc-col"></div>';
+  // Two columns on a phone, three or four when there is room.
+  const n = Math.max(2, Math.min(4, Math.floor((host.clientWidth || window.innerWidth) / 220)));
+  host.innerHTML = '<div class="dc-col"></div>'.repeat(n);
   const cols = $$('.dc-col', host);
-  const heights = [0, 0];
+  const heights = new Array(n).fill(0);
   const seen = new Set();
   const add = (list) => {
     for (const it of list) {
       if (seen.has(it.id)) continue;
       seen.add(it.id);
-      const i = heights[0] <= heights[1] ? 0 : 1;
+      const i = heights.indexOf(Math.min(...heights));
       cols[i].insertAdjacentHTML('beforeend', gridCardHtml(it));
       heights[i] += (it.cover ? 1 / (it.ratio || 1) : 0.9) + 0.32;
     }
     $$('[data-open]', host).forEach((c) => {
       if (c._b) return; c._b = true;
-      c.onclick = (e) => { if (e.target.closest('[data-who]')) return; (onOpen || openPostDetail)(Number(c.dataset.open)); };
-      c.onkeydown = (e) => { if (e.key === 'Enter') c.click(); };
+      // One tap opens the post, two quick taps like it.
+      let opening = null;
+      c.onclick = (e) => {
+        if (e.target.closest('[data-who], [data-glike]')) return;
+        const open = () => { opening = null; (onOpen || openPostDetail)(Number(c.dataset.open)); };
+        if (!opening) { opening = setTimeout(open, 260); return; }
+        clearTimeout(opening);
+        opening = null;
+        burst(c);
+        const heartBtn = c.querySelector('[data-glike]');
+        if (heartBtn && heartBtn.getAttribute('aria-pressed') !== 'true') heartBtn.click(); // only likes, never unlikes
+      };
+      c.onkeydown = (e) => { if (e.key === 'Enter' && e.target === c) c.click(); };
+    });
+    $$('[data-glike]', host).forEach((b) => {
+      if (b._b) return; b._b = true;
+      b.onclick = async (e) => {
+        e.stopPropagation();
+        const id = Number(b.dataset.glike);
+        b.disabled = true;
+        try {
+          const r = await api.post(`/buzz/${id}/react`, { emoji: '❤️' });
+          document.dispatchEvent(new CustomEvent('mik:buzz:liked', { detail: { id, liked: !!r.myReaction, likes: r.likes } }));
+        } catch (err) { b.title = err.message; }
+        b.disabled = false;
+      };
     });
     $$('[data-who]', host).forEach((w) => { if (w._b) return; w._b = true; w.onclick = (e) => { e.stopPropagation(); const id = Number(w.dataset.who); if (id) viewUser(id); }; });
   };
   add(items);
+  if (!host._hideBound) {
+    host._hideBound = true;
+    const onHidden = (e) => { if (!host.isConnected) return document.removeEventListener('mik:buzz:hidden', onHidden); host.querySelector(`[data-open="${e.detail}"]`)?.remove(); };
+    document.addEventListener('mik:buzz:hidden', onHidden);
+  }
   return add;
 }
 
@@ -96,7 +147,9 @@ export function skeletonGrid(n = 6) {
 }
 
 // ---- overlays ---------------------------------------------------------------------------------------------
-function overlay(inner, cls = '') {
+export function overlay(inner, cls = '') {
+  // Opened from a popup (a profile, say): the popup would otherwise stay on top of the page.
+  document.querySelectorAll('#modal-root .modal-bg').forEach((m) => m.remove());
   const bg = el(`<div class="dc-overlay ${cls}" role="dialog" aria-modal="true">${inner}</div>`);
   document.body.appendChild(bg);
   document.body.classList.add('dc-lock');
@@ -113,8 +166,40 @@ function overlay(inner, cls = '') {
 /** One post, full size, with its comments open and the bottom action bar. */
 export async function openPostDetail(id) {
   const { bg } = overlay(`
-    <div class="dc-bar"><button class="dc-back" data-back aria-label="Back">←</button><b>Post</b><button class="dc-saved" data-link title="Share link" aria-label="Share link">🔗</button></div>
-    <div class="dc-scroll" data-body><div class="dc-loading">Loading…</div></div>`, 'dc-detail');
+    <div class="dc-bar"><button class="dc-back" data-back aria-label="Back">←</button><div class="dc-author" data-author><b>Post</b></div><button class="dc-saved" data-link title="Share link" aria-label="Share link">🔗</button></div>
+    <div class="dc-scroll" data-body><div class="dc-loading">Loading…</div></div>
+    <div class="dc-actions hidden" data-actions>
+      <button type="button" class="dc-say" data-say>✎ Say something…</button>
+      <button type="button" data-bl aria-label="Like"></button>
+      <button type="button" data-bs aria-label="Save"></button>
+      <button type="button" data-bc aria-label="Comments"></button>
+    </div>`, 'dc-detail');
+  // The bar mirrors the card's own like and save buttons, so there is one source of truth.
+  const bar = $('[data-actions]', bg);
+  const mirror = () => {
+    const card = bg.querySelector('[data-post]');
+    if (!card) return;
+    const copy = (to, from) => {
+      const src = card.querySelector(from), dst = $(to, bar);
+      dst.classList.toggle('hidden', !src);
+      if (!src) return;
+      const html = src.innerHTML.replace(/ data-lcnt="\d+"/g, '');
+      if (dst.dataset.src !== html) { dst.dataset.src = html; dst.innerHTML = html; }
+      dst.classList.toggle('liked', src.classList.contains('liked'));
+    };
+    copy('[data-bl]', '[data-react]');
+    copy('[data-bs]', '[data-save]');
+    copy('[data-bc]', '[data-cmt]');
+    // The comment count follows the thread on screen, which changes without repainting the card.
+    const n = card.querySelectorAll('.bz-c').length;
+    const bc = $('[data-bc]', bar);
+    if (n && bc.querySelector('span')?.textContent !== String(n)) { bc.querySelector('span')?.remove(); bc.insertAdjacentHTML('beforeend', `<span>${n}</span>`); }
+  };
+  const focusComment = () => { const i = bg.querySelector('[data-main-in]'); i?.scrollIntoView({ block: 'center' }); i?.focus(); };
+  $('[data-say]', bar).onclick = focusComment;
+  $('[data-bc]', bar).onclick = () => bg.querySelector('[data-cbox]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  $('[data-bl]', bar).onclick = () => bg.querySelector('[data-react]')?.click();
+  $('[data-bs]', bar).onclick = () => bg.querySelector('[data-save]')?.click();
   $('[data-link]', bg).onclick = async () => {
     const url = `${location.origin}/p/${id}`;
     try {
@@ -135,9 +220,46 @@ export async function openPostDetail(id) {
         onTag: (t) => { bg.querySelector('[data-back]').click(); openTag(t); },
       });
       body.querySelector(`[data-cmt="${item.id}"]`)?.click(); // comments open straight away
+      splitMedia();
+      bar.classList.remove('hidden');
+      mirror();
     };
+    // Wide screens: photos on the left, words and comments on the right.
+    const splitMedia = () => {
+      const media = body.querySelector('.bz-card > .bz-photos, .bz-card > .bz-car');
+      const wide = !!media && window.matchMedia('(min-width: 900px)').matches;
+      bg.classList.toggle('dc-split', wide);
+      if (!wide) return;
+      const pane = el('<div class="dc-media"></div>');
+      pane.appendChild(media);
+      body.querySelector('.dc-detail-card').before(pane);
+    };
+    new MutationObserver(mirror).observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     paint();
+    const who = $('[data-author]', bg);
+    who.innerHTML = `${avatarHtml(item.actorAvatar, item.actorName, 'sm', item.actorFrame)}<b>${esc(item.actorName)}</b>`;
+    who.onclick = () => { if (item.actorId) viewUser(item.actorId); };
+    followButton(bg, item);
   } catch (e) { body.innerHTML = `<div class="dc-loading">${esc(e.message)}</div>`; }
+}
+
+/** Follow / Following button in the post's top bar (not for your own or the official account's posts). */
+async function followButton(bg, item) {
+  const id = item.actorId;
+  if (!id || id === State.me?.id || item.official) return;
+  try {
+    const { relation } = await api.get(`/social/profile/${id}`);
+    let on = !!relation?.following;
+    const btn = el('<button type="button" class="dc-follow"></button>');
+    const paint = () => { btn.textContent = on ? 'Following' : 'Follow'; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); };
+    paint();
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try { const r = on ? await api.del(`/social/follow/${id}`) : await api.post(`/social/follow/${id}`, {}); on = !!r.relation?.following; paint(); } catch (e) { btn.title = e.message; }
+      btn.disabled = false;
+    };
+    $('[data-link]', bg).before(btn);
+  } catch {} // the post still works without the button
 }
 
 export function openTag(name) { document.dispatchEvent(new CustomEvent('mik:open-tag', { detail: name })); }
@@ -266,6 +388,19 @@ export async function openCollections() {
     try { await api.post('/discover/collections', { name }); list(); } catch (e) { toast(e.message, 'err'); }
   };
   list();
+}
+
+/** Posts you opened, newest first. */
+export async function openHistory() {
+  const { bg } = overlay(`
+    <div class="dc-bar"><button class="dc-back" data-back aria-label="Back">←</button><b>History</b><span></span></div>
+    <div class="dc-scroll" data-body>${skeletonGrid()}</div>`, 'dc-history');
+  const body = $('[data-body]', bg);
+  try {
+    const { items } = await api.get('/discover/history?layout=grid');
+    if (!items.length) body.innerHTML = '<div class="dc-empty">Nothing viewed yet.<br><small>Posts you open show up here.</small></div>';
+    else { body.innerHTML = '<div data-grid></div>'; renderGrid($('[data-grid]', body), items); }
+  } catch (e) { body.innerHTML = `<div class="dc-loading">${esc(e.message)}</div>`; }
 }
 
 /** Author-only numbers for the last 30 days. */

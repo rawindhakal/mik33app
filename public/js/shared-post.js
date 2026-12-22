@@ -3,7 +3,8 @@
 import { api } from './api.js';
 import { State, openRoomTab } from './app.js';
 import { Tabs } from './tabs.js';
-import { esc, toast, modal } from './ui.js';
+import { esc, toast, modal, avatarHtml } from './ui.js';
+import { bottomSheet, sheetDone } from './social-ui.js';
 
 const cache = new Map();
 const fetchPost = (id) => {
@@ -38,46 +39,64 @@ new MutationObserver((muts) => {
   for (const m of muts) m.addedNodes.forEach((n) => { if (n.nodeType === 1) hydrate(n.matches?.('.sp-card') ? n.parentNode : n); });
 }).observe(document.documentElement, { childList: true, subtree: true });
 
-/** Share dialog: your open chatrooms and DMs, plus friends you can message. */
+/** Share sheet: pick people and chats, add a note, send once. Or copy the link / use the phone's share. */
 export async function openSharePost(postId) {
   const open = Tabs.openRooms();
   let friends = [];
   try { friends = (await api.get('/friends')).friends || []; } catch { /* none */ }
+  const item = await fetchPost(postId);
   const openPeers = new Set(open.map((t) => t.room?.peerId).filter(Boolean));
-  const friendRows = friends.filter((f) => !openPeers.has(f.id));
-  const row = (attrs, icon, name, sub) => `<button class="sp-row" ${attrs}><span class="sp-ic">${icon}</span><span class="sp-nm"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span>➤</span></button>`;
-  const body = `
-    <input class="input" id="sp-note" maxlength="200" placeholder="Add a message (optional)" style="width:100%;margin-bottom:10px"/>
-    <div class="sp-list">
-      ${open.length ? '<div class="sp-sec">YOUR OPEN CHATS</div>' : ''}
-      ${open.map((t) => row(`data-room="${t.roomId}"`, t.room?.isDm ? '✉️' : (t.icon || '💬'), t.title, t.room?.isDm ? 'Direct message' : 'Chatroom')).join('')}
-      ${friendRows.length ? '<div class="sp-sec">FRIENDS</div>' : ''}
-      ${friendRows.map((f) => row(`data-friend="${f.id}"`, '👤', f.displayName || f.username, 'Send as direct message')).join('')}
-      ${!open.length && !friendRows.length ? '<p class="muted">Open a chat or add a friend first.</p>' : ''}
+  const people = [
+    ...friends.filter((f) => !openPeers.has(f.id)).map((f) => ({ key: `f${f.id}`, friend: f.id, name: f.displayName || f.username, icon: avatarHtml(f.avatar, f.username, 'md', f.activeFrame) })),
+    ...open.map((t) => ({ key: `r${t.roomId}`, room: t.roomId, name: t.title, icon: `<span class="sh-room">${t.room?.isDm ? '✉️' : esc(t.icon || '💬')}</span>` })),
+  ];
+  const photo = (item?.images && item.images[0]) || item?.imageUrl || '';
+  const body = String(item?.text || item?.detail || '').trim();
+  const url = `${location.origin}/p/${postId}`;
+  const logged = () => api.post(`/buzz/${postId}/share`, {}).catch(() => {});
+  bottomSheet(`
+    <h3 class="xs-title">Share post</h3>
+    ${item ? `<div class="sh-preview">${photo ? `<img src="${esc(photo)}" alt=""/>` : '<span>📝</span>'}<div><b>@${esc(item.actorName || '')}</b><small>${esc(body.slice(0, 90) || 'Photo post')}</small></div></div>` : ''}
+    <div class="sh-people">${people.map((p) => `<button type="button" data-k="${p.key}" aria-pressed="false">${p.icon}<span>${esc(p.name)}</span></button>`).join('') || '<p class="muted sh-empty">Follow people who follow you back to send posts to them.</p>'}</div>
+    <div class="sh-tools">
+      <button type="button" data-copy><i>🔗</i><span>Copy link</span></button>
+      ${navigator.share ? '<button type="button" data-native><i>📤</i><span>More apps</span></button>' : ''}
     </div>
-    <button class="btn-ghost" data-close style="width:100%;margin-top:10px">Cancel</button>`;
-  modal('Share post', body, (bg, close) => {
-    const content = () => {
-      const n = (bg.querySelector('#sp-note')?.value || '').trim();
-      return n ? `${n} [post:${postId}]` : `[post:${postId}]`;
+    <div class="sh-send" hidden><input class="xs-input" data-note maxlength="200" placeholder="Add a message (optional)"/><button type="button" class="xs-cta" data-send>Send</button></div>
+    <p class="xs-err" data-err></p>`, (bg, close) => {
+    const picked = new Set();
+    const send = bg.querySelector('[data-send]');
+    bg.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.k;
+      if (picked.has(k)) picked.delete(k); else picked.add(k);
+      b.setAttribute('aria-pressed', String(picked.has(k)));
+      bg.querySelector('.sh-send').hidden = !picked.size;
+      send.textContent = picked.size > 1 ? `Send to ${picked.size}` : 'Send';
+    }));
+    bg.querySelector('[data-copy]').onclick = async () => {
+      try { await navigator.clipboard.writeText(url); toast('Link copied', 'ok'); logged(); close(); }
+      catch { bg.querySelector('[data-err]').textContent = url; }
     };
-    bg.querySelectorAll('[data-room]').forEach((b) => (b.onclick = () => {
-      State.socket.emit('message:send', { roomId: Number(b.dataset.room), content: content() }, (ack) => {
-        if (ack?.error) return toast(ack.error, 'err');
-        toast('Post shared', 'ok');
-        close();
-      });
-    }));
-    bg.querySelectorAll('[data-friend]').forEach((b) => (b.onclick = async () => {
-      try {
-        const text = content();
-        const { room } = await api.post('/rooms/dm', { userId: Number(b.dataset.friend) });
-        close();
-        openRoomTab(room, {
-          activate: false,
-          opened: () => State.socket.emit('message:send', { roomId: room.id, content: text }, (ack) => (ack?.error ? toast(ack.error, 'err') : toast('Post shared', 'ok'))),
-        });
-      } catch (e) { toast(e.message, 'err'); }
-    }));
+    const native = bg.querySelector('[data-native]');
+    if (native) native.onclick = async () => { try { await navigator.share({ url, title: 'mig33' }); logged(); close(); } catch { /* cancelled */ } };
+    const emit = (roomId, content) => new Promise((ok, no) => State.socket.emit('message:send', { roomId, content }, (ack) => (ack?.error ? no(new Error(ack.error)) : ok())));
+    send.onclick = async () => {
+      send.disabled = true;
+      const note = bg.querySelector('[data-note]').value.trim();
+      const content = note ? `${note} [post:${postId}]` : `[post:${postId}]`;
+      let sent = 0, failed = '';
+      for (const p of people.filter((x) => picked.has(x.key))) {
+        try {
+          if (p.room) await emit(p.room, content);
+          else {
+            const { room } = await api.post('/rooms/dm', { userId: p.friend });
+            await new Promise((ok, no) => openRoomTab(room, { activate: false, opened: () => emit(room.id, content).then(ok, no) }));
+          }
+          sent += 1;
+        } catch (e) { failed = e.message; }
+      }
+      if (sent) { logged(); sheetDone(bg, close, '📤', sent > 1 ? `Sent to ${sent} chats` : 'Post sent', failed); }
+      else { bg.querySelector('[data-err]').textContent = failed || 'Could not send'; send.disabled = false; }
+    };
   });
 }

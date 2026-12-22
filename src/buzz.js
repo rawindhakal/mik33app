@@ -13,6 +13,8 @@ import { syncTags, tagsForPosts, savedCounts, savedByMe, cleanTagName, ftsQuery,
 
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
 export const AUDIENCES = ['public', 'followers', 'friends', 'private'];
+// Paper styles for text-only posts. '' lets the client pick one from the post id.
+export const CARD_STYLES = ['paper', 'sky', 'rose', 'mint', 'lilac', 'peach', 'memo', 'night'];
 export const REPORT_REASONS = ['spam', 'abuse', 'adult', 'scam', 'other'];
 
 export function friendIds(userId) {
@@ -125,6 +127,7 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
       tips: tips.get(row.id) || 0,
       pinned: !!row.pinned,
       title: row.title || '',
+      cardStyle: row.card_style || '',
       coverIndex: Math.min(Math.max(0, row.cover_index || 0), Math.max(0, images.length - 1)),
       imagesMeta: parseMeta(row.images_meta),
       place: row.place || '',
@@ -220,6 +223,7 @@ export function postBuzz({
   imagesMeta = null,
   place = '',
   placeId = 0,
+  cardStyle = '',
 }) {
   try {
     // Buzz is a social feed: only real posts. Gift, game, level-up and credit events never appear here.
@@ -260,6 +264,7 @@ export function postBuzz({
         pics.length > 1 ? JSON.stringify(pics) : ''
       );
     if (videoUrl) db.prepare('UPDATE buzz_feed SET video_url = ? WHERE id = ?').run(videoUrl, info.lastInsertRowid);
+    if (!pics.length && CARD_STYLES.includes(cardStyle)) db.prepare('UPDATE buzz_feed SET card_style = ? WHERE id = ?').run(cardStyle, info.lastInsertRowid);
     const meta = Array.isArray(imagesMeta)
       ? imagesMeta.slice(0, pics.length).map((m) => ({ w: Math.max(0, Math.min(10000, Math.round(Number(m?.w) || 0))), h: Math.max(0, Math.min(10000, Math.round(Number(m?.h) || 0))) }))
       : [];
@@ -319,6 +324,7 @@ export function createPost(user, body = {}) {
     imagesMeta: body.imagesMeta,
     place: body.place,
     placeId: body.placeId,
+    cardStyle: String(body.cardStyle || ''),
   });
   return item ? { item } : { error: 'Could not post right now.' };
 }
@@ -338,6 +344,8 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', 
   // Muted people are hidden from the feed (their profile still opens).
   where.push('b.actor_id NOT IN (SELECT muted_user_id FROM user_mutes WHERE user_id = ?)');
   params.push(vid);
+  // "Not interested" posts stay off the feeds; tag and place pages still list them.
+  if (!tagged) { where.push('b.id NOT IN (SELECT buzz_id FROM buzz_hidden WHERE user_id = ?)'); params.push(vid); }
   if (filter === 'photos') where.push("b.image_url != ''");
   if (filter === 'tags') {
     where.push('b.id IN (SELECT pt.buzz_id FROM post_tags pt JOIN tag_follows tf ON tf.tag_id = pt.tag_id WHERE tf.user_id = ?)');
@@ -516,14 +524,15 @@ export function listComments(buzzId, viewerId = 0, sort = 'new') {
             u.id AS userId, u.username, u.role, u.avatar, u.active_frame AS activeFrame,
             (SELECT COUNT(*) FROM buzz_comment_likes l WHERE l.comment_id = c.id) AS likes,
             EXISTS (SELECT 1 FROM buzz_comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?) AS likedByMe,
-            c.pinned AS pinned, (c.user_id = b.actor_id) AS isAuthor
+            c.pinned AS pinned, (c.user_id = b.actor_id) AS isAuthor,
+            (c.user_id != b.actor_id AND EXISTS (SELECT 1 FROM buzz_comment_likes a WHERE a.comment_id = c.id AND a.user_id = b.actor_id)) AS authorLiked
      FROM buzz_comments c JOIN users u ON u.id = c.user_id JOIN buzz_feed b ON b.id = c.buzz_id
      WHERE c.buzz_id = ? ORDER BY c.id ASC LIMIT 400`
   ).all(viewerId, buzzId);
   const list = rows.map((r) => {
     let avatar = {};
     try { avatar = JSON.parse(r.avatar || '{}'); } catch {}
-    return { ...r, avatar, likedByMe: !!r.likedByMe, pinned: !!r.pinned, isAuthor: !!r.isAuthor };
+    return { ...r, avatar, likedByMe: !!r.likedByMe, pinned: !!r.pinned, isAuthor: !!r.isAuthor, authorLiked: !!r.authorLiked };
   });
   // The pinned comment always leads; "top" then orders top-level comments by likes. Replies keep their order after them.
   const topLevel = list.filter((c) => !c.parentId)
@@ -736,8 +745,9 @@ export function resolveReport(reportId, action, admin) {
 function feedBase(viewer) {
   const v = visibilitySql(viewer);
   return {
-    where: [v.sql, "b.kind = 'post'", 'b.actor_id NOT IN (SELECT muted_user_id FROM user_mutes WHERE user_id = ?)'],
-    params: [...v.params, viewer?.id || 0],
+    where: [v.sql, "b.kind = 'post'", 'b.actor_id NOT IN (SELECT muted_user_id FROM user_mutes WHERE user_id = ?)',
+      'b.id NOT IN (SELECT buzz_id FROM buzz_hidden WHERE user_id = ?)'],
+    params: [...v.params, viewer?.id || 0, viewer?.id || 0],
   };
 }
 
@@ -765,6 +775,8 @@ export function listForYou({ viewer = null, limit = 30, offset = 0 } = {}) {
       : []
   );
   const follows = new Set(vid ? db.prepare('SELECT followee_id FROM follows WHERE follower_id = ?').all(vid).map((r) => r.followee_id) : []);
+  // Authors whose posts were marked "Not interested" rank lower.
+  const cooled = new Set(vid ? db.prepare('SELECT DISTINCT p.actor_id FROM buzz_hidden h JOIN buzz_feed p ON p.id = h.buzz_id WHERE h.user_id = ?').all(vid).map((r) => r.actor_id) : []);
   const tagIdsByPost = new Map();
   if (mine.size && rows.length) {
     const ids = rows.map((r) => r.id);
@@ -778,7 +790,7 @@ export function listForYou({ viewer = null, limit = 30, offset = 0 } = {}) {
     const ageH = Math.max(0, (now - new Date(`${r.created_at}Z`).getTime()) / 3600000);
     const engage = 1 + r.n_r + r.n_c * 2 + r.n_s * 3 + r.n_sh * 3;
     const matches = (tagIdsByPost.get(r.id) || []).filter((t) => mine.has(t)).length;
-    const boost = (1 + 0.25 * Math.min(3, matches)) * (follows.has(r.actor_id) ? 1.3 : 1);
+    const boost = (1 + 0.25 * Math.min(3, matches)) * (follows.has(r.actor_id) ? 1.3 : 1) * (cooled.has(r.actor_id) ? 0.4 : 1);
     return { r, score: engage * Math.pow(0.5, ageH / 36) * boost };
   });
   scored.sort((a, b) => b.score - a.score || b.r.id - a.r.id);
@@ -852,6 +864,16 @@ export function listCollectionPosts(collectionId, viewer, { before = 0, limit = 
   return { collection: { id: c.id, name: c.name, isPrivate: !!c.is_private, mine: c.user_id === viewer.id }, items: hydrateMany(rows, viewer.id) };
 }
 
+/** Posts the viewer opened, most recent first, still subject to visibility. */
+export function listHistory(viewer, { limit = 40 } = {}) {
+  const v = visibilitySql(viewer);
+  const rows = db.prepare(
+    `SELECT b.* FROM buzz_feed b JOIN (SELECT buzz_id, MAX(rowid) AS seen FROM buzz_views WHERE user_id = ? GROUP BY buzz_id) h ON h.buzz_id = b.id
+     WHERE b.kind = 'post' AND ${v.sql} ORDER BY h.seen DESC LIMIT ?`
+  ).all(viewer.id, ...v.params, Math.min(60, limit));
+  return hydrateMany(rows, viewer.id);
+}
+
 /** Lean items for the two-column grid: cover, title, author and counts. */
 export function toGridItem(it) {
   const meta = it.imagesMeta?.[it.coverIndex] || it.imagesMeta?.[0];
@@ -866,7 +888,13 @@ export function toGridItem(it) {
     text: it.images.length ? '' : String(it.text || '').slice(0, 140),
     actorId: it.actorId, actorName: it.actorName, actorAvatar: it.actorAvatar, actorFrame: it.actorFrame,
     likes: it.likes, saves: it.saves, comments: it.comments, likedByMe: it.likedByMe, savedByMe: it.savedByMe,
-    createdAt: it.createdAt, place: it.place,
+    createdAt: it.createdAt, place: it.place, cardStyle: it.cardStyle,
   };
+}
+
+/** A profile's grid: a repost shows the post that was reposted. */
+export function toProfileGridItem(it) {
+  if (!it.repostOf) return { ...toGridItem(it), pinned: !!it.pinned };
+  return it.original && !it.original.missing ? { ...toGridItem(it.original), reposted: true } : null;
 }
 export { recordView };

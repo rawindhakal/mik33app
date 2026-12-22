@@ -1,5 +1,6 @@
 // Idempotent bootstrap: ensures the default admin, system lobby, and a couple
 // of starter rooms exist. Safe to call on every server start.
+import { followEachOther } from './social.js';
 import { db } from './db.js';
 import { addCredit } from './leveling.js';
 import { config } from './config.js';
@@ -55,10 +56,10 @@ export function seed() {
   }
   // Backfill: make Mik Guide a friend of every real user.
   const real = db.prepare('SELECT id FROM users WHERE is_bot = 0').all();
-  const addFriend = db.prepare(
-    "INSERT OR IGNORE INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')"
+  const blocked = db.prepare(
+    'SELECT 1 FROM user_blocks WHERE (user_id = ? AND blocked_user_id = ?) OR (user_id = ? AND blocked_user_id = ?)'
   );
-  for (const u of real) addFriend.run(help.id, u.id);
+  for (const u of real) if (!blocked.get(help.id, u.id, u.id, help.id)) followEachOther(help.id, u.id);
 
   // Rename legacy Royale Battle room to Game Arena (keep slug 'royale-battle' for continuity)
   db.prepare(

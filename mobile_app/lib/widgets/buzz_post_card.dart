@@ -8,6 +8,9 @@ import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'buzz_social.dart';
+import 'card_style.dart';
+import 'done_card.dart';
+import 'like_state.dart';
 import 'mig_widgets.dart';
 import 'photo_tools.dart';
 import 'shared_post.dart';
@@ -36,7 +39,10 @@ class BuzzPostCard extends StatefulWidget {
   final bool showAuthor;
   final VoidCallback? onDeleted;
   final VoidCallback? onChanged;
-  const BuzzPostCard({super.key, required this.app, required this.item, this.showAuthor = true, this.onDeleted, this.onChanged});
+  /// On the post page the author and the like, comment and save buttons live in the page's own bars.
+  final bool detail;
+  final ValueChanged<MigBuzzItem>? onItem;
+  const BuzzPostCard({super.key, required this.app, required this.item, this.showAuthor = true, this.onDeleted, this.onChanged, this.detail = false, this.onItem});
 
   @override
   State<BuzzPostCard> createState() => _BuzzPostCardState();
@@ -58,6 +64,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
 
   void _setTarget(MigBuzzItem Function(MigBuzzItem) f) {
     setState(() => _it = _it.original != null ? _it.copyWith(original: f(_it.original!)) : f(_it));
+    widget.onItem?.call(_it);
   }
 
   Future<void> _react(String emoji) async {
@@ -68,6 +75,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
       final rx = <String, int>{};
       ((r['reactions'] as Map?) ?? const {}).forEach((k, v) => rx['$k'] = (v as num).toInt());
       _setTarget((t) => t.copyWith(likes: (r['likes'] as num).toInt(), reactions: rx, myReaction: (r['myReaction'] ?? '').toString(), likedByMe: (r['myReaction'] ?? '') != ''));
+      noteLike(_t.id, _t.likedByMe, _t.likes);
     } catch (e) {
       widget.app.showToast(e.toString(), isError: true);
     }
@@ -125,23 +133,12 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
         widget.app.showToast('Repost removed');
         _setTarget((x) => x.copyWith(reposts: (x.reposts - 1).clamp(0, 1 << 30), repostedByMe: false));
       } else {
-        final ctrl = TextEditingController();
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Repost to your profile'),
-            content: TextField(controller: ctrl, maxLength: 220, decoration: const InputDecoration(hintText: 'Add a comment (optional)')),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Repost')),
-            ],
-          ),
-        );
-        if (ok != true) return;
-        await widget.app.api.post('/buzz/${t.id}/repost', {'text': ctrl.text.trim()});
-        widget.app.showToast('Reposted to your profile 🔁');
+        final text = await showRepostSheet(context);
+        if (text == null) return;
+        await widget.app.api.post('/buzz/${t.id}/repost', {'text': text});
         _setTarget((x) => x.copyWith(reposts: x.reposts + 1, repostedByMe: true));
         widget.onChanged?.call();
+        if (mounted) await showDoneCard(context, icon: const Icon(Icons.repeat_rounded, size: 46, color: kActionColor), title: 'Reposted!', sub: 'It’s on your profile now.');
       }
     } catch (e) {
       widget.app.showToast(e.toString(), isError: true);
@@ -209,6 +206,30 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
             widget.app.refreshBuzz();
           }
       }
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _notInterested() async {
+    final id = _t.id;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Not interested?'),
+        content: const Text('This post leaves your feed and you will see fewer like it.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.app.api.post('/buzz/$id/not-interested', {});
+      hiddenPosts.value = {...hiddenPosts.value, id};
+      widget.app.showToast('Got it: hidden from your feed');
+      widget.onDeleted?.call();
     } catch (e) {
       widget.app.showToast(e.toString(), isError: true);
     }
@@ -299,6 +320,21 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
             child: Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: on ? const Color(0xFFEF4444) : (onTap == null ? pal.muted.withValues(alpha: 0.5) : pal.muted))),
           ),
         );
+    // Icon-only footer action; the label stays for screen readers and long-press tooltips.
+    Widget footIcon(IconData icon, String label, VoidCallback? onTap, {Color? color, int count = 0}) => Tooltip(
+          message: label,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 20, color: color ?? (onTap == null ? pal.muted.withValues(alpha: 0.4) : pal.muted)),
+                if (count > 0) Text(' $count', style: TextStyle(color: pal.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ),
+        );
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -318,7 +354,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
           if (_it.isRepost) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('🔁 @${_it.actorName} reposted', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w800, fontSize: 12))),
           Row(
             children: [
-              if (widget.showAuthor || _it.isRepost) ...[
+              if ((widget.showAuthor && !widget.detail) || _it.isRepost) ...[
                 GestureDetector(
                   onTap: _it.actorId != null ? () => showUserProfileSheet(context, app, _it.actorId!) : null,
                   child: MigAvatar(avatar: _it.actorAvatar, name: _it.actorName, size: 38, activeFrame: _it.actorFrame),
@@ -329,7 +365,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (widget.showAuthor || _it.isRepost)
+                    if ((widget.showAuthor && !widget.detail) || _it.isRepost)
                       Row(
                         children: [
                           RoleBadgeWidget(role: _it.actorRole),
@@ -364,7 +400,12 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
             ],
           ),
           if (!_it.isRepost && _it.title.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_it.title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink, height: 1.3))),
-          if (text.isNotEmpty) ...[
+          if (text.isNotEmpty && !_it.isRepost && _it.cardStyle.isNotEmpty && _it.allImages.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 320), child: QuoteCard(text: text, style: _it.cardStyle))),
+            )
+          else if (text.isNotEmpty) ...[
             const SizedBox(height: 10),
             GestureDetector(
               onTap: long ? () => setState(() => _expanded = !_expanded) : null,
@@ -429,17 +470,18 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              footBtn('${t.myReaction.isEmpty ? '🤍' : t.myReaction} ${t.likes}', () => _react(t.myReaction.isEmpty ? '❤️' : t.myReaction), on: t.myReaction.isNotEmpty, onLong: _picker),
-              BuzzCommentButton(app: app, item: t),
+              if (!widget.detail) footBtn('${t.myReaction.isEmpty ? '🤍' : t.myReaction} ${t.likes}', () => _react(t.myReaction.isEmpty ? '❤️' : t.myReaction), on: t.myReaction.isNotEmpty, onLong: _picker),
+              if (!widget.detail) BuzzCommentButton(app: app, item: t),
               if (!mineTarget && !(_it.isRepost && _it.original == null))
-                footBtn(t.repostedByMe ? '🔁 Reposted' : '🔁 Repost', t.audience == 'public' ? _repost : null, on: t.repostedByMe),
+                footIcon(Icons.repeat, t.repostedByMe ? 'Reposted' : 'Repost', t.audience == 'public' ? _repost : null, color: t.repostedByMe ? const Color(0xFF22C55E) : null),
+              if (!widget.detail && t.audience == 'public' && !(_it.isRepost && _it.original == null))
+                footIcon(t.savedByMe ? Icons.bookmark : Icons.bookmark_border, t.savedByMe ? 'Saved' : 'Save', _save, color: t.savedByMe ? const Color(0xFFF59E0B) : null, count: t.saves),
               if (t.audience == 'public' && !(_it.isRepost && _it.original == null))
-                footBtn(t.savedByMe ? '🔖 Saved${t.saves > 0 ? ' ${t.saves}' : ''}' : '🔖 Save${t.saves > 0 ? ' ${t.saves}' : ''}', _save, on: t.savedByMe),
-              if (t.audience == 'public' && !(_it.isRepost && _it.original == null))
-                footBtn('↗ Share', () => showSharePostSheet(context, app, t.id)),
+                footIcon(Icons.ios_share, 'Share to a chat', () => showSharePostSheet(context, app, t.id)),
               if (!mineTarget && !t.official && !(_it.isRepost && _it.original == null))
                 footBtn('🎁', () => showTipSheet(context, app, t, (n) => _setTarget((x) => x.copyWith(tips: n)))),
-              if (!mineTarget && !(_it.isRepost && _it.original == null)) footBtn('⚑ Report', () => showReportSheet(context, app, 'post', t.id)),
+              if (!mineTarget && !t.official && !_it.isRepost) footIcon(Icons.visibility_off_outlined, 'Not interested', _notInterested),
+              if (!mineTarget && !(_it.isRepost && _it.original == null)) footIcon(Icons.outlined_flag, 'Report this post', () => showReportSheet(context, app, 'post', t.id)),
             ],
           ),
         ],
@@ -460,7 +502,7 @@ class BuzzProfilePosts extends StatefulWidget {
 }
 
 class _BuzzProfilePostsState extends State<BuzzProfilePosts> {
-  List<MigBuzzItem>? _items;
+  List<GridNote>? _items;
   String? _error;
 
   @override
@@ -471,9 +513,9 @@ class _BuzzProfilePostsState extends State<BuzzProfilePosts> {
 
   Future<void> _load() async {
     try {
-      final res = await widget.app.api.get('/buzz/user/${widget.userId}?limit=30');
+      final res = await widget.app.api.get('/buzz/user/${widget.userId}?limit=60&layout=grid');
       if (!mounted) return;
-      setState(() => _items = ((res['items'] as List?) ?? const []).whereType<Map>().map((m) => MigBuzzItem.fromJson(Map<String, dynamic>.from(m))).toList());
+      setState(() => _items = ((res['items'] as List?) ?? const []).whereType<Map>().map((m) => GridNote.fromJson(Map<String, dynamic>.from(m))).toList());
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not load posts');
     }
@@ -506,14 +548,7 @@ class _BuzzProfilePostsState extends State<BuzzProfilePosts> {
           else if (items.isEmpty)
             Text(widget.own ? 'You haven’t posted yet. Share something from Home!' : 'No posts to show yet.', style: TextStyle(color: pal.muted))
           else
-            ...items.map((b) => BuzzPostCard(
-                  key: ValueKey('pp_${b.id}'),
-                  app: widget.app,
-                  item: b,
-                  showAuthor: false,
-                  onDeleted: () => setState(() => _items = items.where((x) => x.id != b.id).toList()),
-                  onChanged: _load,
-                )),
+            NotesGrid(app: widget.app, notes: items),
         ],
       ),
     );

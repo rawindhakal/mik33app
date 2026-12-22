@@ -265,8 +265,17 @@ export function fmtDate(iso) {
   return d.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-// Toasts removed: notifications live in migAlerts and forms use inline status banners.
-export function toast() {}
+// A short note that says what just happened ("Reposted", "Report sent"). One at a time.
+let toastTimer = null;
+export function toast(message, type = '') {
+  if (!message) return;
+  let box = document.getElementById('toasts');
+  if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  box.className = 'toasts';
+  box.innerHTML = `<div class="toast ${esc(type)}" role="status">${type === 'ok' ? '<i>✓</i>' : type === 'err' ? '<i>!</i>' : ''}<span>${esc(message)}</span></div>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.innerHTML = ''; }, type === 'err' ? 4200 : 2400);
+}
 
 // Modal --------------------------------------------------------------------
 // Supports both modal(title, bodyHtml, { okText, onOk, okClass }) AND modal(title, bodyHtml, (bg, close) => ...)

@@ -152,6 +152,10 @@ export function rejoinOpenRooms() {
 
 export function openRoomTab(room, { activate = true, opened } = {}) {
   const tabId = 'room:' + room.id;
+  if (activate) {
+    document.querySelectorAll('.dc-overlay').forEach((o) => o.remove());
+    document.body.classList.remove('dc-lock');
+  }
   if (Tabs.has(tabId)) {
     if (activate) Tabs.activate(tabId);
     return;

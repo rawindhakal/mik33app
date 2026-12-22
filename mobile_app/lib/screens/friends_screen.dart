@@ -96,20 +96,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
                               subtitle: Row(children: [LevelMascot(level: (u['level'] as num?)?.toInt() ?? 1, size: 18), const SizedBox(width: 4), Text('Level ${u['level'] ?? 1}', style: TextStyle(fontSize: 12, color: pal.muted))]),
                               trailing: rel == 'friend'
                                   ? TextButton(onPressed: () { Navigator.pop(ctx); widget.app.openDmWith(uid); }, child: const Text('Chat'))
-                                  : rel == 'pending'
-                                      ? Text('Pending', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w700))
-                                      : ElevatedButton(
+                                  : rel == 'following'
+                                      ? Text('Following', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w700))
+                                      : FilledButton(
                                           onPressed: () async {
                                             try {
-                                              await widget.app.api.post('/friends/request', {'userId': uid});
-                                              widget.app.showToast('Friend request sent!');
-                                              setModal(() => u['relation'] = 'pending');
+                                              final friends = await widget.app.follow(uid);
+                                              setModal(() => u['relation'] = friends ? 'friend' : 'following');
                                             } catch (e) {
                                               widget.app.showToast(e.toString(), isError: true);
                                             }
                                           },
-                                          style: ElevatedButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, shape: const StadiumBorder()),
-                                          child: const Text('+ Add'),
+                                          style: FilledButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white),
+                                          child: Text(rel == 'follower' ? 'Follow back' : 'Follow'),
                                         ),
                             );
                           },
@@ -179,30 +178,32 @@ class _FriendsScreenState extends State<FriendsScreen> {
             ),
           ),
 
-          // Incoming requests if any
-          if (app.incomingRequests.isNotEmpty) ...[
+          // People who follow you that you have not followed back
+          if (app.followBack.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('FRIEND REQUESTS ${app.incomingRequests.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
+            Text('NEW FOLLOWERS ${app.followBack.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
               child: Column(
-                children: app.incomingRequests.map((r) {
-                  final reqId = (r['reqId'] as num).toInt();
+                children: app.followBack.take(5).map((r) {
+                  final uid = (r['id'] as num).toInt();
                   return ListTile(
+                    onTap: () => showUserProfileSheet(context, app, uid),
                     leading: MigAvatar(avatar: r['avatar'] is Map ? Map<String, dynamic>.from(r['avatar']) : const {}, name: (r['username'] ?? '?').toString(), size: 40),
                     title: Text((r['username'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
-                    subtitle: Text('Wants to be your friend', style: TextStyle(fontSize: 12, color: pal.muted)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () => app.respondFriendRequest(reqId, true),
-                          style: ElevatedButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 32)),
-                          child: const Text('Accept', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                        ),
-                        IconButton(icon: Icon(Icons.close_rounded, color: pal.muted, size: 18), onPressed: () => app.respondFriendRequest(reqId, false)),
-                      ],
+                    subtitle: Text('Follows you', style: TextStyle(fontSize: 12, color: pal.muted)),
+                    trailing: FilledButton(
+                      onPressed: () async {
+                        try {
+                          await app.follow(uid);
+                          app.showToast('You and @${r['username']} are friends now 🎉');
+                        } catch (e) {
+                          app.showToast(e.toString(), isError: true);
+                        }
+                      },
+                      style: FilledButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 32)),
+                      child: const Text('Follow back', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                     ),
                   );
                 }).toList(),

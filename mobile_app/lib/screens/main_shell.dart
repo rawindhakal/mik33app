@@ -89,7 +89,7 @@ class _MainShellState extends State<MainShell> {
       _pushScreen(BeamScreen(app: widget.app));
     } else if (type == 'announcement') {
       _pushScreen(AnnouncementsScreen(app: widget.app));
-    } else if ((type == 'footprint' || type == 'friend_accept' || type == 'gift') && fromId != null && fromId > 0) {
+    } else if ((type == 'footprint' || type == 'follow' || type == 'friend_accept' || type == 'gift') && fromId != null && fromId > 0) {
       showUserProfileSheet(context, widget.app, fromId);
     } else {
       _pushScreen(NotificationsV2Screen(app: widget.app));

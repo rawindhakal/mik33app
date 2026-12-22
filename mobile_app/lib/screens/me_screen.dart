@@ -232,6 +232,13 @@ class MeScreen extends StatelessWidget {
                   icon: const MigIcon('edit', size: 18, color: Colors.white),
                   label: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+                  onPressed: () => showUserProfileSheet(context, app, u.id),
+                  icon: const Icon(Icons.account_circle_outlined, size: 18),
+                  label: const Text('View my profile', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
               ],
             ),
           ),

@@ -47,7 +47,7 @@ function buddyReply(user, q) {
   if (/\b(hi|hello|namaste|hey)\b/.test(s)) return `Namaste @${user.username}! 👋 Ma mig33 buddy hu. “/joke”, “/fact”, “/suggest”, “/rashifal mesh” ya “/quiz” try garnus.`;
   if (/(credit|balance|paisa)/.test(s)) return `💳 Tapai ko balance ${fmt(getCredit(user.id))} migCredit chha. Daily rewards ra Season Pass bata aru kamaauna sakinchha.`;
   if (/(game|khel|play)/.test(s)) { const [n, t] = pick(GAME_TIPS); return `${n}: ${t}`; }
-  if (/(friend|saathi|dm|message)/.test(s)) return 'Friend add garna profile ma “Add friend” thichnus — friend bhayepachhi matra Direct Message garna milchha. 💬';
+  if (/(friend|saathi|dm|message)/.test(s)) return 'Profile ma “Follow” thichnus — unle follow back garepachhi friend banchha, ani Direct Message garna milchha. 💬';
   if (/(gift|upahar)/.test(s)) return 'Gift pathauna: /gift @user <gift> ya /g all <gift>. Same gift chhitai pathayo bhane COMBO banchha! 🔥';
   if (/(joke|hasau|funny)/.test(s)) return pick(JOKES);
   if (/(level|xp)/.test(s)) return `⭐ Tapai Level ${user.level} ma hunuhunchha. Chat garera, game khelera, daily rewards bata XP badhaunus.`;

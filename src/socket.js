@@ -607,7 +607,7 @@ export function registerSocketHandlers(io) {
         const peer = peerId ? getUserById(peerId) : null;
         const me0 = getUserById(userId);
         if (peer && !peer.is_bot && !areFriends(userId, peerId) && !beamLinked(userId, peerId) && !can(me0, 'dm.anyone')) {
-          return ack?.({ error: `Add @${peer.username} as a friend to send messages.`, code: 'not_friends' });
+          return ack?.({ error: `Follow @${peer.username} — you can chat once you both follow each other.`, code: 'not_friends' });
         }
         if (peer && !peer.is_bot && peer.status === 'dnd' && !can(me0, 'dm.anyone')) {
           return ack?.({ error: `🔕 @${peer.username} is in Do Not Disturb mode and can't receive private messages right now.`, code: 'dnd' });

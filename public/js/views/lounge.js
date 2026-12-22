@@ -204,7 +204,7 @@ async function paintChallenge(body) {
       <div class="v2-eyebrow-row"><span class="v2-eyebrow">TODAY’S ENTRIES</span></div><div data-entries></div>`;
     $('[data-join]', body).onclick = () => {
       openTab('hub');
-      setTimeout(() => { const i = document.querySelector('#hm-post-in'); if (i) { i.value = `#${c.tag} `; i.focus(); } }, 400);
+      setTimeout(() => import('../composer.js').then((m) => m.openComposer({ text: `#${c.tag} ` })), 400);
     };
     const host = $('[data-entries]', body);
     host.innerHTML = c.items.map((it) => postCardHtml(it)).join('') || '<div class="v2-card v2-empty">No entries yet — be the first!</div>';

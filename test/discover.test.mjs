@@ -258,4 +258,33 @@ t('search and tag queries use indexes and stay fast', () => {
   assert.match(plan, /idx_post_tags_tag|PRIMARY KEY/);
 });
 
+t('card style is kept only on text posts and only when known', () => {
+  assert.equal(post(ann, 'styled card', { cardStyle: 'mint' }).cardStyle, 'mint');
+  assert.equal(post(ann, 'bad style', { cardStyle: 'x;drop' }).cardStyle, '');
+});
+t('not interested hides a post from that viewer only, and can be undone', () => {
+  const x = post(cat, 'please hide me');
+  const has = (u, filter) => B.listBuzz({ viewer: u, filter, limit: 80 }).some((i) => i.id === x.id);
+  D.setHidden(eve.id, x.id);
+  assert.equal(has(eve, 'all'), false);
+  assert.equal(has(eve, 'foryou'), false);
+  assert.equal(has(bob, 'all'), true);
+  D.setHidden(eve.id, x.id, false);
+  assert.equal(has(eve, 'all'), true);
+});
+t('history lists opened posts, latest first, and respects visibility', () => {
+  const a = post(cat, 'history one'), b = post(cat, 'history two');
+  D.recordView(a.id, dan.id); D.recordView(b.id, dan.id); D.recordView(a.id, dan.id);
+  assert.deepEqual(B.listHistory(dan).slice(0, 2).map((i) => i.id), [a.id, b.id]);
+  B.editPost(a.id, cat, { audience: 'private' });
+  assert.equal(B.listHistory(dan).some((i) => i.id === a.id), false);
+});
+t('author liked is flagged on a comment', () => {
+  const x = post(cat, 'comment on me');
+  const c = B.addComment(B.visibleBuzz(x.id, bob), bob, 'nice one');
+  assert.equal(B.listComments(x.id, bob.id)[0].authorLiked, false);
+  B.toggleCommentLike(c.id, cat.id);
+  assert.equal(B.listComments(x.id, bob.id)[0].authorLiked, true);
+});
+
 console.log(`\n${pass} discover tests passed`);

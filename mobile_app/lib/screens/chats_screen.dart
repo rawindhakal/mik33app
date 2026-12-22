@@ -242,7 +242,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
           child: friends.isEmpty
               ? Padding(
                   padding: const EdgeInsets.all(22),
-                  child: Center(child: Text('Add friends to start private messages!', style: TextStyle(color: pal.muted))),
+                  child: Center(child: Text('Follow people — when they follow you back, you can message them here.', style: TextStyle(color: pal.muted))),
                 )
               : Column(
                   children: [

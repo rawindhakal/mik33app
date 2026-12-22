@@ -221,7 +221,8 @@ export function renderProfile(root) {
         <p class="pf2-sub">${esc(u.statusMessage || u.bio || 'Add a status below')}</p>
         <div class="pf-chips">${chips(u)}</div>
         <div class="pf2-actions">
-          <button type="button" class="pf2-edit" data-go="edit_profile">${icon('edit', 17)} Edit profile</button>
+          <button type="button" class="pf2-edit" data-myprofile>${icon('user', 17)} View profile</button>
+          <button type="button" class="pf2-edit" data-go="edit_profile">${icon('edit', 17)} Edit</button>
           <button type="button" class="pf2-share" data-go="invite" aria-label="Copy invite link">${icon('link', 17)}</button>
         </div>
       </section>
@@ -248,6 +249,7 @@ export function renderProfile(root) {
       <button type="button" class="pf2-logout" data-go="logout">${icon('logout', 18)} Log out</button>
     </div>`;
 
+  $('[data-myprofile]', root)?.addEventListener('click', () => viewUser(u.id));
   const wire = (scope) => $$('[data-go]', scope).forEach((b) => (b.onclick = () => (menuActions[b.dataset.go] || (() => openTab(b.dataset.go)))()));
   wire(root);
   api.get(`/users/${u.id}`).then((data) => {

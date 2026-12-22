@@ -435,6 +435,7 @@ class MigBuzzItem {
   final int coverIndex;
   final int? placeId;
   final String placeIcon;
+  final String cardStyle;
 
   const MigBuzzItem({
     required this.id,
@@ -477,6 +478,7 @@ class MigBuzzItem {
     this.coverIndex = 0,
     this.placeId,
     this.placeIcon = '',
+    this.cardStyle = '',
   });
 
   bool get isRepost => repostOf != null;
@@ -534,6 +536,7 @@ class MigBuzzItem {
       savedByMe: j['savedByMe'] == true,
       coverIndex: _toInt(j['coverIndex']),
       placeId: j['placeId'] is num ? (j['placeId'] as num).toInt() : null,
+      cardStyle: (j['cardStyle'] ?? '').toString(),
       placeIcon: j['placeInfo'] is Map && (j['placeInfo'] as Map)['category'] is Map ? (((j['placeInfo'] as Map)['category'] as Map)['icon'] ?? '').toString() : '',
     );
   }
@@ -592,6 +595,7 @@ class MigBuzzItem {
         coverIndex: coverIndex,
         placeId: placeId,
         placeIcon: placeIcon,
+        cardStyle: cardStyle,
       );
 }
 

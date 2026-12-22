@@ -1,3 +1,4 @@
+import { followEachOther } from '../social.js';
 import fs from 'fs';
 import crypto from 'crypto';
 import { dirname, join } from 'path';
@@ -392,7 +393,7 @@ adminRouter.post('/users', authRequired, requirePerm('users.manage'), (req, res)
   if (mikCredit > 0) addCredit(newId, mikCredit, 'admin: opening balance');
   const guide = db.prepare("SELECT id FROM users WHERE username = 'mikguide'").get();
   if (guide) {
-    db.prepare("INSERT OR IGNORE INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')").run(guide.id, newId);
+    followEachOther(guide.id, newId);
   }
   const created = db.prepare('SELECT * FROM users WHERE id = ?').get(newId);
   logAudit(req.user, 'user:create', `@${username}`, `role=${role}, level=${level}, credit=${mikCredit}`);

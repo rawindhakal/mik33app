@@ -14,10 +14,12 @@ function commentHtml(c, { reply = false, postAuthorId = 0 } = {}) {
     <div class="bz-c ${reply ? 'is-reply' : ''}" data-c="${c.id}">
       <span class="bz-c-ava" data-vu="${c.userId}">${avatarHtml(c.avatar, c.username, 'sm', c.activeFrame)}</span>
       <div class="bz-c-main">
-        <div class="bz-c-bubble"><b class="uname ${roleColorClass({ id: c.userId, role: c.role })}" data-vu="${c.userId}">${esc(c.username)}</b>${c.isAuthor ? ' <span class="bz-author">Author</span>' : ''} ${linkify(c.content)}${c.pinned ? ' <span class="bz-pinned">📌 Pinned</span>' : ''}</div>
+        <div class="bz-c-bubble"><b class="uname ${roleColorClass({ id: c.userId, role: c.role })}" data-vu="${c.userId}">${esc(c.username)}</b>${c.isAuthor ? ' <span class="bz-author">Author</span>' : ''}</div>
+        <div class="bz-c-text">${linkify(c.content)}${c.pinned ? ' <span class="bz-pinned">📌 Pinned</span>' : ''}</div>
         <div class="bz-c-meta">
           <span>${esc(timeAgo(c.createdAt))}</span>
           <button type="button" data-clike="${c.id}" class="${c.likedByMe ? 'on' : ''}">${c.likedByMe ? '❤️' : '🤍'} ${c.likes || ''}</button>
+          ${c.authorLiked ? '<span class="bz-alike">Author liked</span>' : ''}
           <button type="button" data-creply="${c.id}" data-cname="${esc(c.username)}">Reply</button>
           ${!reply && postAuthorId === State.me?.id ? `<button type="button" data-cpin="${c.id}">${c.pinned ? 'Unpin' : 'Pin'}</button>` : ''}
           ${mine ? '' : `<button type="button" data-creport="${c.id}">Report</button>`}

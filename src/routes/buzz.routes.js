@@ -4,9 +4,9 @@ import { writeLimiter } from '../security.js';
 import {
   listBuzz, createPost, toggleBuzzLike, reactToBuzz, listReactors, visibleBuzz, listComments, addComment,
   listUserPosts, deleteBuzzPost, getPost, editPost, togglePin, repost, undoRepost, tipPost, listTips,
-  toggleCommentLike, deleteComment, reportContent, pinComment, toGridItem,
+  toggleCommentLike, deleteComment, reportContent, pinComment, toGridItem, toProfileGridItem,
 } from '../buzz.js';
-import { savePost, unsavePost, recordView, recordShare } from '../discover.js';
+import { savePost, unsavePost, recordView, recordShare, setHidden } from '../discover.js';
 
 export const buzzRouter = Router();
 const fail = (res, r) => res.status(r.status || 400).json({ error: r.error });
@@ -28,7 +28,8 @@ buzzRouter.get('/', authRequired, (req, res) => {
 buzzRouter.get('/user/:id', authRequired, (req, res) => {
   const userId = Number(req.params.id);
   if (!userId) return res.status(400).json({ error: 'Invalid user' });
-  res.json({ items: listUserPosts({ userId, viewer: req.user, limit: Number(req.query.limit || 30) }) });
+  const items = listUserPosts({ userId, viewer: req.user, limit: Number(req.query.limit || 30) });
+  res.json({ items: req.query.layout === 'grid' ? items.map(toProfileGridItem).filter(Boolean) : items });
 });
 
 buzzRouter.post('/', authRequired, writeLimiter, (req, res) => {
@@ -130,6 +131,14 @@ buzzRouter.delete('/:id/repost', authRequired, writeLimiter, (req, res) => {
   if (r.error) return fail(res, r);
   res.json(r);
 });
+
+for (const [method, hidden] of [['post', true], ['delete', false]]) {
+  buzzRouter[method]('/:id/not-interested', authRequired, writeLimiter, (req, res) => {
+    const row = visibleBuzz(Number(req.params.id), req.user);
+    if (!row) return res.status(404).json({ error: 'Buzz item not found' });
+    res.json(setHidden(req.user.id, row.id, hidden));
+  });
+}
 
 buzzRouter.get('/:id/tips', authRequired, (req, res) => {
   const r = listTips(Number(req.params.id), req.user);

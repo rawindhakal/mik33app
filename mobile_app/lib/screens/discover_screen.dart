@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/buzz_post_card.dart';
+import '../widgets/buzz_social.dart' show CommentSheet;
+import '../widgets/card_style.dart';
+import '../widgets/like_state.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/photo_tools.dart';
 import '../widgets/user_profile_sheet.dart';
@@ -17,8 +21,10 @@ class GridNote {
   final double ratio;
   final int imageCount, likes, actorId;
   final bool likedByMe;
+  final String cardStyle;
+  final bool pinned, reposted;
   final Map<String, dynamic> actorAvatar;
-  const GridNote({required this.id, required this.title, required this.cover, required this.ratio, required this.imageCount, required this.text, required this.actorName, required this.actorId, required this.actorAvatar, required this.likes, required this.likedByMe, required this.createdAt});
+  const GridNote({required this.id, required this.title, required this.cover, required this.ratio, required this.imageCount, required this.text, required this.actorName, required this.actorId, required this.actorAvatar, required this.likes, required this.likedByMe, required this.createdAt, this.cardStyle = '', this.pinned = false, this.reposted = false});
 
   factory GridNote.fromJson(Map<String, dynamic> j) => GridNote(
         id: (j['id'] as num).toInt(),
@@ -33,15 +39,21 @@ class GridNote {
         likes: j['likes'] is num ? (j['likes'] as num).toInt() : 0,
         likedByMe: j['likedByMe'] == true,
         createdAt: (j['createdAt'] ?? '').toString(),
+        cardStyle: (j['cardStyle'] ?? '').toString(),
+        pinned: j['pinned'] == true,
+        reposted: j['reposted'] == true,
       );
 }
 
 /// Splits notes into two columns, each new card going to the shorter one (a simple masonry, no package needed).
-List<List<GridNote>> splitColumns(List<GridNote> notes) {
-  final cols = <List<GridNote>>[[], []];
-  final h = [0.0, 0.0];
+List<List<GridNote>> splitColumns(List<GridNote> notes, [int count = 2]) {
+  final cols = List.generate(count, (_) => <GridNote>[]);
+  final h = List.filled(count, 0.0);
   for (final n in notes) {
-    final i = h[0] <= h[1] ? 0 : 1;
+    var i = 0;
+    for (var c = 1; c < count; c++) {
+      if (h[c] < h[i]) i = c;
+    }
     cols[i].add(n);
     h[i] += (n.cover.isNotEmpty ? 1 / (n.ratio <= 0 ? 1 : n.ratio) : 1.0) + 0.32;
   }
@@ -55,28 +67,53 @@ class NotesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cols = splitColumns(notes);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var c = 0; c < 2; c++) ...[
-          if (c == 1) const SizedBox(width: 8),
-          Expanded(child: Column(children: [for (final n in cols[c]) _NoteCard(app: app, note: n)])),
+    // Two columns on a phone, up to four on tablets and unfolded screens.
+    return LayoutBuilder(builder: (context, box) {
+      final count = (box.maxWidth / 200).floor().clamp(2, 4);
+      return ValueListenableBuilder(valueListenable: hiddenPosts, builder: (context, hidden, _) {
+      final cols = splitColumns(notes.where((n) => !hidden.contains(n.id)).toList(), count);
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var c = 0; c < count; c++) ...[
+            if (c > 0) const SizedBox(width: 8),
+            Expanded(child: Column(children: [for (final n in cols[c]) _NoteCard(app: app, note: n)])),
+          ],
         ],
-      ],
-    );
+      );
+      });
+    });
   }
 }
 
-class _NoteCard extends StatelessWidget {
+class _NoteCard extends StatefulWidget {
   final AppState app;
   final GridNote note;
   const _NoteCard({required this.app, required this.note});
 
   @override
+  State<_NoteCard> createState() => _NoteCardState();
+}
+
+class _NoteCardState extends State<_NoteCard> {
+  int _bursts = 0;
+
+  AppState get app => widget.app;
+  GridNote get note => widget.note;
+
+  void _open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostDetailScreen(app: app, postId: note.id)));
+
+  /// Two quick taps like the post (never unlike it).
+  void _doubleTap() {
+    HapticFeedback.lightImpact();
+    setState(() => _bursts++);
+    if (!(likeUpdates.value[note.id]?.$1 ?? note.likedByMe)) _toggleLike(app, note.id);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
-    final hue = (note.id * 47) % 360;
+    final radius = BorderRadius.circular(16);
     final cover = note.cover.isNotEmpty
         ? AspectRatio(
             aspectRatio: note.ratio <= 0 ? 1 : note.ratio,
@@ -84,46 +121,116 @@ class _NoteCard extends StatelessWidget {
               Image.network(photoUrl(app, note.cover), fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(color: pal.border)),
               if (note.imageCount > 1)
                 Positioned(
-                  top: 6,
-                  right: 6,
+                  top: 8,
+                  right: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(99)),
-                    child: Text('▦ ${note.imageCount}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                    child: Text('▦ ${note.imageCount}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
                 ),
             ]),
           )
-        : AspectRatio(
-            aspectRatio: 1,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [HSLColor.fromAHSL(1, hue.toDouble(), 0.8, 0.62).toColor(), HSLColor.fromAHSL(1, (hue + 40) % 360.0, 0.8, 0.52).toColor()])),
-              child: Text(note.title.isNotEmpty ? note.title : note.text, maxLines: 6, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15, height: 1.25)),
+        : QuoteCard(text: note.title.isNotEmpty ? note.title : note.text, style: note.cardStyle, id: note.id);
+    final picture = Stack(alignment: Alignment.center, children: [
+      ClipRRect(borderRadius: radius, child: cover),
+      if (_bursts > 0)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(_bursts),
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 800),
+              builder: (_, t, _) => Center(
+                child: Opacity(
+                  opacity: t < 0.7 ? 1 : (1 - t) / 0.3,
+                  child: Transform.scale(
+                    scale: Curves.elasticOut.transform((t / 0.6).clamp(0.0, 1.0)),
+                    child: const Icon(Icons.favorite, size: 76, color: Color(0xFFFF2D55), shadows: [Shadow(color: Colors.black38, blurRadius: 14)]),
+                  ),
+                ),
+              ),
             ),
-          );
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostDetailScreen(app: app, postId: note.id))),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: pal.border)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          cover,
-          if (note.cover.isNotEmpty && note.title.isNotEmpty)
-            Padding(padding: const EdgeInsets.fromLTRB(9, 7, 9, 0), child: Text(note.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700, fontSize: 13.5, height: 1.3))),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(9, 7, 9, 9),
+          ),
+        ),
+    ]);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _open,
+          onDoubleTap: _doubleTap,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            picture,
+            if (note.pinned || note.reposted)
+              Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(note.pinned ? '📌 Pinned' : '🔁 Reposted', style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
+            if (note.cover.isNotEmpty && note.title.isNotEmpty)
+              Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(note.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.35))),
+          ]),
+        ),
+        // Outside the double-tap area, so the heart answers at once.
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _open,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: Row(children: [
               MigAvatar(avatar: note.actorAvatar, name: note.actorName, size: 20),
-              const SizedBox(width: 5),
+              const SizedBox(width: 6),
               Expanded(child: Text(note.actorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12))),
-              Text('${note.likedByMe ? '❤️' : '🤍'} ${_abbr(note.likes)}', style: TextStyle(color: pal.muted, fontSize: 12)),
+              _GridHeart(app: app, note: note),
             ]),
           ),
-        ]),
-      ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Posts with a like on its way, so quick taps do not send it twice.
+final Set<int> _liking = {};
+
+Future<void> _toggleLike(AppState app, int postId) async {
+  if (!_liking.add(postId)) return;
+  try {
+    final r = await app.api.post('/buzz/$postId/react', {'emoji': '❤️'});
+    noteLike(postId, (r['myReaction'] ?? '') != '', (r['likes'] as num).toInt());
+  } catch (e) {
+    app.showToast(e.toString(), isError: true);
+  }
+  _liking.remove(postId);
+}
+
+/// The heart on a grid card: like or unlike without opening the post.
+class _GridHeart extends StatelessWidget {
+  final AppState app;
+  final GridNote note;
+  const _GridHeart({required this.app, required this.note});
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    return ValueListenableBuilder(
+      valueListenable: likeUpdates,
+      builder: (_, updates, _) {
+        final (liked, likes) = updates[note.id] ?? (note.likedByMe, note.likes);
+        return Semantics(
+          button: true,
+          label: liked ? 'Unlike' : 'Like',
+          child: InkResponse(
+            onTap: () => _toggleLike(app, note.id),
+            radius: 22,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 2, 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(liked ? Icons.favorite : Icons.favorite_border, size: 18, color: liked ? const Color(0xFFFF2D55) : pal.muted),
+                if (likes > 0) Text(' ${_abbr(likes)}', style: TextStyle(color: pal.muted, fontSize: 12)),
+              ]),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -140,6 +247,7 @@ class PostDetailScreen extends StatefulWidget {
 class _PostDetailState extends State<PostDetailScreen> {
   MigBuzzItem? _item;
   String? _error;
+  bool? _following; // null until known, or for your own and official posts
 
   @override
   void initState() {
@@ -150,23 +258,204 @@ class _PostDetailState extends State<PostDetailScreen> {
   Future<void> _load() async {
     try {
       final r = await widget.app.api.get('/buzz/${widget.postId}?view=1');
-      if (mounted) setState(() => _item = MigBuzzItem.fromJson(Map<String, dynamic>.from(r['item'] as Map)));
+      final item = MigBuzzItem.fromJson(Map<String, dynamic>.from(r['item'] as Map));
+      if (!mounted) return;
+      setState(() => _item = item);
+      final author = item.actorId;
+      if (author == null || author == widget.app.me?.id || item.official) return;
+      final p = await widget.app.api.get('/social/profile/$author');
+      if (mounted) setState(() => _following = (p['relation'] as Map?)?['following'] == true);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted && _item == null) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _follow() async {
+    final id = _item!.actorId;
+    try {
+      final r = _following == true ? await widget.app.api.delete('/social/follow/$id') : await widget.app.api.post('/social/follow/$id');
+      if (mounted) setState(() => _following = (r['relation'] as Map?)?['following'] == true);
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  /// Change the post's numbers; the card follows because it is handed a new item.
+  void _set(MigBuzzItem Function(MigBuzzItem) f) {
+    final it = _item;
+    if (it == null || !mounted) return;
+    setState(() => _item = it.original != null ? it.copyWith(original: f(it.original!)) : f(it));
+  }
+
+  Future<void> _like() async {
+    final t = _item!.target;
+    try {
+      final r = await widget.app.api.post('/buzz/${t.id}/react', {'emoji': t.myReaction.isEmpty ? '❤️' : t.myReaction});
+      final rx = <String, int>{};
+      ((r['reactions'] as Map?) ?? const {}).forEach((k, v) => rx['$k'] = (v as num).toInt());
+      _set((x) => x.copyWith(likes: (r['likes'] as num).toInt(), reactions: rx, myReaction: (r['myReaction'] ?? '').toString(), likedByMe: (r['myReaction'] ?? '') != ''));
+      noteLike(t.id, (r['myReaction'] ?? '') != '', (r['likes'] as num).toInt());
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _save() async {
+    final t = _item!.target;
+    final saved = t.savedByMe;
+    try {
+      final r = saved ? await widget.app.api.delete('/buzz/${t.id}/save') : await widget.app.api.post('/buzz/${t.id}/save', {});
+      _set((x) => x.copyWith(savedByMe: !saved, saves: (r['saves'] as num?)?.toInt() ?? x.saves + (saved ? -1 : 1)));
+      widget.app.showToast(saved ? 'Removed from saved' : 'Saved 🔖  (hold to pick a collection)');
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  /// Hold on save: put the post in one of your collections, or a new one.
+  Future<void> _saveTo() async {
+    final api = widget.app.api;
+    final t = _item!.target;
+    try {
+      final list = (((await api.get('/discover/collections'))['collections'] as List?) ?? const []).whereType<Map>().toList();
+      if (!mounted) return;
+      final pick = await showModalBottomSheet<Object>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            const ListTile(title: Text('Save to…', style: TextStyle(fontWeight: FontWeight.w900))),
+            for (final c in list) ListTile(leading: const Icon(Icons.bookmark_border), title: Text('${c['name']}'), trailing: Text('${c['count'] ?? ''}'), onTap: () => Navigator.pop(ctx, c['id'])),
+            ListTile(leading: const Icon(Icons.add), title: const Text('New collection'), onTap: () => Navigator.pop(ctx, 'new')),
+          ]),
+        ),
+      );
+      if (pick == null || !mounted) return;
+      var id = pick;
+      if (pick == 'new') {
+        final ctrl = TextEditingController();
+        final name = await showDialog<String>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('New collection'),
+            content: TextField(controller: ctrl, maxLength: 40, autofocus: true, decoration: const InputDecoration(hintText: 'Name')),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Create and save'))],
+          ),
+        );
+        if (name == null || name.isEmpty) return;
+        id = (await api.post('/discover/collections', {'name': name}))['id'] as Object;
+      }
+      final r = await api.post('/buzz/${t.id}/save', {'collectionId': id});
+      _set((x) => x.copyWith(savedByMe: true, saves: (r['saves'] as num?)?.toInt() ?? x.saves));
+      widget.app.showToast('Saved 🔖');
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final pal = MigPalette.of(context);
+    final item = _item;
+    final t = item?.target;
+    Widget action(IconData icon, String label, int count, Color? color, VoidCallback onTap, {VoidCallback? onLong}) => Semantics(
+          button: true,
+          label: label,
+          child: InkResponse(
+            onTap: onTap,
+            onLongPress: onLong,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 24, color: color ?? pal.muted),
+                if (count > 0) Text(' ${_abbr(count)}', style: TextStyle(color: color ?? pal.muted, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              ]),
+            ),
+          ),
+        );
     return Scaffold(
       backgroundColor: pal.raised,
-      appBar: AppBar(title: const Text('Post'), backgroundColor: pal.card, foregroundColor: pal.ink, elevation: 0),
-      body: _item != null
-          ? ListView(padding: const EdgeInsets.all(12), children: [
-              BuzzPostCard(app: widget.app, item: _item!, onDeleted: () => Navigator.of(context).maybePop(), onChanged: _load),
-            ])
-          : Center(child: _error != null ? Text(_error!, style: TextStyle(color: pal.muted)) : const CircularProgressIndicator()),
+      appBar: AppBar(
+        backgroundColor: pal.card,
+        foregroundColor: pal.ink,
+        elevation: 0,
+        titleSpacing: 0,
+        title: item == null
+            ? const Text('Post')
+            : InkWell(
+                onTap: item.actorId == null ? null : () => showUserProfileSheet(context, widget.app, item.actorId!),
+                child: Row(children: [
+                  MigAvatar(avatar: item.actorAvatar, name: item.actorName, size: 32, activeFrame: item.actorFrame),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(item.actorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                ]),
+              ),
+        actions: [
+          if (_following != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: _following!
+                  ? OutlinedButton(onPressed: _follow, child: const Text('Following'))
+                  : FilledButton(onPressed: _follow, child: const Text('Follow')),
+            ),
+        ],
+      ),
+      body: item == null
+          ? Center(child: _error != null ? Text(_error!, style: TextStyle(color: pal.muted)) : const CircularProgressIndicator())
+          : CommentSheet(
+              app: widget.app,
+              buzzId: t!.id,
+              postAuthorId: t.actorId ?? 0,
+              header: BuzzPostCard(app: widget.app, item: item, detail: true, onItem: (x) => setState(() => _item = x), onDeleted: () => Navigator.of(context).maybePop(), onChanged: _load),
+              actions: [
+                action(t.myReaction.isEmpty ? Icons.favorite_border : Icons.favorite, 'Like', t.likes, t.myReaction.isEmpty ? null : const Color(0xFFFF2D55), _like),
+                if (t.audience == 'public') action(t.savedByMe ? Icons.bookmark : Icons.bookmark_border, 'Save', t.saves, t.savedByMe ? const Color(0xFFF59E0B) : null, _save, onLong: _saveTo),
+              ],
+            ),
+    );
+  }
+}
+
+/// Posts you opened recently.
+class HistoryScreen extends StatefulWidget {
+  final AppState app;
+  const HistoryScreen({super.key, required this.app});
+  @override
+  State<HistoryScreen> createState() => _HistoryState();
+}
+
+class _HistoryState extends State<HistoryScreen> {
+  List<GridNote>? _notes;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    var notes = <GridNote>[];
+    try {
+      final r = await widget.app.api.get('/discover/history?layout=grid');
+      notes = ((r['items'] as List?) ?? const []).whereType<Map>().map((e) => GridNote.fromJson(Map<String, dynamic>.from(e))).toList();
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+    if (mounted) setState(() => _notes = notes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    final notes = _notes;
+    return Scaffold(
+      backgroundColor: pal.raised,
+      appBar: AppBar(title: const Text('History'), backgroundColor: pal.card, foregroundColor: pal.ink, elevation: 0),
+      body: notes == null
+          ? const Center(child: CircularProgressIndicator())
+          : notes.isEmpty
+              ? Center(child: Text('Posts you open show up here.', style: TextStyle(color: pal.muted)))
+              : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(12), children: [NotesGrid(app: widget.app, notes: notes)])),
     );
   }
 }

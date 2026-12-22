@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { db, getSetting, setSetting } from './db.js';
 import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
+import { followEachOther } from './social.js';
 import { detectAbuse } from './moderation.js';
 import { listBuzz } from './buzz.js';
 import { addCredit, getCredit, awardXp, grantAchievement, setXpHook, ACHIEVEMENT_CATALOG } from './leveling.js';
@@ -295,10 +296,7 @@ export function applyReferral(newUserId, rawCode) {
   if (!ok.changes) return false;
   addCredit(newUserId, REFERRAL_BONUS, 'referral welcome');
   addCredit(ref.id, REFERRAL_BONUS, 'referral reward');
-  // auto-friends
-  const has = db.prepare('SELECT id, status FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)').get(ref.id, newUserId, newUserId, ref.id);
-  if (!has) db.prepare("INSERT INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'accepted')").run(ref.id, newUserId);
-  else if (has.status !== 'accepted') db.prepare("UPDATE friendships SET status = 'accepted' WHERE id = ?").run(has.id);
+  followEachOther(ref.id, newUserId); // auto-friends
   const nu = db.prepare('SELECT username FROM users WHERE id = ?').get(newUserId);
   const ru = db.prepare('SELECT username FROM users WHERE id = ?').get(ref.id);
   const amt = REFERRAL_BONUS.toLocaleString();

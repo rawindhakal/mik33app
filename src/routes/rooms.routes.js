@@ -134,7 +134,7 @@ roomsRouter.post('/dm', authRequired, (req, res) => {
       const a0 = Math.min(req.user.id, other);
       const b0 = Math.max(req.user.id, other);
       const existingDm = db.prepare('SELECT id FROM rooms WHERE slug = ?').get(`dm-${a0}-${b0}`);
-      if (!existingDm) return res.status(403).json({ error: `Add @${target.username} as a friend to send messages.`, code: 'not_friends' });
+      if (!existingDm) return res.status(403).json({ error: `Follow @${target.username} — you can chat once you both follow each other.`, code: 'not_friends' });
     }
   }
 

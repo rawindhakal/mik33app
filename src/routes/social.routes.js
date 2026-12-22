@@ -19,7 +19,7 @@ function relation(me, otherId) {
   };
 }
 
-// Counts + how I relate to this person (profile header, follow button, Message vs Add friend).
+// Counts + how I relate to this person (profile header, follow button, Message).
 socialRouter.get('/profile/:id', authRequired, (req, res) => {
   const id = Number(req.params.id);
   if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return res.status(404).json({ error: 'User not found' });

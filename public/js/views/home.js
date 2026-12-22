@@ -9,12 +9,12 @@ import { viewUser } from './usermodal.js';
 let container = null;
 let bound = false;
 let query = '';
-let cachedData = { friends: [], incoming: [], outgoing: [], roomMap: {} };
+let cachedData = { friends: [], followBack: [], roomMap: {} };
 let showFindBox = false;
 
 export async function renderHome(root) {
   container = root;
-  const unreadMail = (State.unread || 0) + (cachedData.incoming?.length || 0);
+  const unreadMail = (State.unread || 0) + (cachedData.followBack?.length || 0);
 
   root.innerHTML = `
     <div class="v2-page">
@@ -125,8 +125,7 @@ async function loadFriends() {
     ]);
     cachedData = {
       friends: fData.friends || [],
-      incoming: fData.incoming || [],
-      outgoing: fData.outgoing || [],
+      followBack: fData.followBack || [],
       roomMap: pData.roomMap || {},
     };
     for (const f of cachedData.friends) {
@@ -143,42 +142,36 @@ async function loadFriends() {
 function paintFriends() {
   if (!container?.isConnected) return;
   const term = query.trim().toLowerCase();
-  const { friends, incoming, roomMap } = cachedData;
+  const { friends, followBack, roomMap } = cachedData;
 
-  const unreadMail = (State.unread || 0) + incoming.length;
+  const unreadMail = (State.unread || 0) + followBack.length;
   const mailPill = $('#fr-mail-cnt', container);
   if (mailPill) {
     mailPill.textContent = unreadMail > 99 ? '99+' : String(unreadMail);
     mailPill.classList.toggle('hidden', unreadMail <= 0);
   }
 
-  // Incoming friend requests card
+  // People who follow you that you have not followed back.
   const incHost = $('#fr-incoming-host', container);
   if (incHost) {
-    incHost.innerHTML = incoming.length
-      ? `<div class="v2-eyebrow-row" style="margin-top:8px"><span class="v2-eyebrow">FRIEND REQUESTS <b class="v2-green-num">${incoming.length}</b></span></div>
+    incHost.innerHTML = followBack.length
+      ? `<div class="v2-eyebrow-row" style="margin-top:8px"><span class="v2-eyebrow">NEW FOLLOWERS <b class="v2-green-num">${followBack.length}</b></span></div>
          <div class="v2-card v2-list-card">
-           ${incoming.map((u) => `
+           ${followBack.slice(0, 5).map((u) => `
              <div class="v2-fr-row">
                <div class="v2-fr-ava" data-viewuser="${u.id}">${avatarHtml(u.avatar, u.username, 'md', u.activeFrame)}</div>
                <div class="v2-fr-mid">
                  <div class="v2-fr-name uname ${roleColorClass(u)}">${esc(u.username)}</div>
-                 <div class="v2-fr-sub">Wants to be your friend</div>
+                 <div class="v2-fr-sub">Follows you</div>
                </div>
-               <div class="flex" style="gap:6px">
-                 <button class="v2-pill-btn primary" data-accept="${u.reqId}">Accept</button>
-                 <button class="v2-pill-btn" data-decline="${u.reqId}">✕</button>
-               </div>
+               <button class="v2-pill-btn primary" data-fback="${u.id}" data-name="${esc(u.username)}">Follow back</button>
              </div>`).join('')}
          </div>`
       : '';
-    $$('[data-accept]', incHost).forEach((b) => (b.onclick = async () => {
-      try { await api.post(`/friends/request/${b.dataset.accept}/respond`, { accept: true }); toast('Friend added!', 'ok'); loadFriends(); }
-      catch (e) { toast(e.message, 'err'); }
-    }));
-    $$('[data-decline]', incHost).forEach((b) => (b.onclick = async () => {
-      try { await api.post(`/friends/request/${b.dataset.decline}/respond`, { accept: false }); loadFriends(); }
-      catch (e) { toast(e.message, 'err'); }
+    $$('[data-fback]', incHost).forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try { await api.post(`/social/follow/${b.dataset.fback}`); toast(`You and @${b.dataset.name} are friends now 🎉`, 'ok'); loadFriends(); }
+      catch (e) { toast(e.message, 'err'); b.disabled = false; }
     }));
   }
 
@@ -225,7 +218,7 @@ function paintFriends() {
   const listEl = $('#fr-list', container);
   if (!listEl) return;
   if (!filtered.length) {
-    listEl.innerHTML = `<div class="v2-empty">${term ? `No friends match "${esc(query)}".` : 'No friends yet — tap Find friends above to connect!'}</div>`;
+    listEl.innerHTML = `<div class="v2-empty">${term ? `No friends match "${esc(query)}".` : 'No friends yet — find people and follow them. When they follow back, you are friends!'}</div>`;
     return;
   }
 
@@ -277,14 +270,14 @@ async function runGlobalSearch(q) {
         </div>
         ${u.relation === 'friend'
           ? `<button class="v2-pill-btn" data-dm="${u.id}">Message</button>`
-          : u.relation === 'pending'
-            ? '<span class="v2-soft-tag">Pending</span>'
-            : `<button class="v2-pill-btn primary" data-add="${u.id}">＋ Add</button>`}
+          : u.following
+            ? '<span class="v2-soft-tag">Following</span>'
+            : `<button class="v2-pill-btn primary" data-add="${u.id}">${u.followedBy ? 'Follow back' : 'Follow'}</button>`}
       </div>`).join('');
     $$('[data-viewuser]', host).forEach((x) => (x.onclick = () => viewUser(Number(x.dataset.viewuser))));
     $$('[data-dm]', host).forEach((x) => (x.onclick = () => openDm(Number(x.dataset.dm))));
     $$('[data-add]', host).forEach((b) => (b.onclick = async () => {
-      try { await api.post('/friends/request', { userId: Number(b.dataset.add) }); toast('Friend request sent!', 'ok'); runGlobalSearch(q); }
+      try { await api.post(`/social/follow/${b.dataset.add}`); toast('Following', 'ok'); runGlobalSearch(q); loadFriends(); }
       catch (e) { toast(e.message, 'err'); }
     }));
   } catch (e) { host.innerHTML = `<div class="muted">${esc(e.message)}</div>`; }

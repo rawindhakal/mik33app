@@ -11,6 +11,7 @@ import { isOnline, io, onlineUserIds, roomParticipants } from '../realtime.js';
 import { serialize } from './auth.routes.js';
 import { friendIdsOf } from './friends.routes.js';
 import { pushAlert } from '../alerts.js';
+import { isFollowing } from '../social.js';
 import { sanitizeAvatar, writeLimiter } from '../security.js';
 import { getBotPublicProfile } from '../chatbots.js';
 
@@ -87,19 +88,10 @@ usersRouter.get('/:id', authRequired, (req, res) => {
     .prepare('SELECT code, name, icon, earned_at FROM achievements WHERE user_id = ? ORDER BY earned_at')
     .all(u.id);
 
-  // Friend relationship to the viewer (self/friend/pending/none).
-  let relation = 'none';
-  if (u.id === req.user.id) relation = 'self';
-  else if (friendIdsOf(req.user.id).includes(u.id)) relation = 'friend';
-  else if (db.prepare(
-      `SELECT 1 FROM friendships WHERE status='pending' AND
-       ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?))`
-    ).get(req.user.id, u.id, u.id, req.user.id)) relation = 'pending';
-
-  // Their request is waiting for the viewer: the profile can offer Accept.
-  const incoming = relation === 'pending'
-    ? db.prepare("SELECT id FROM friendships WHERE status = 'pending' AND requester_id = ? AND addressee_id = ?").get(u.id, req.user.id)
-    : null;
+  // How the viewer relates to them: two-way follows are friends.
+  const following = isFollowing(req.user.id, u.id);
+  const followedBy = isFollowing(u.id, req.user.id);
+  const relation = u.id === req.user.id ? 'self' : friendIdsOf(req.user.id).includes(u.id) ? 'friend' : 'none';
 
   const gifts = db
     .prepare('SELECT icon, name, COUNT(*) c FROM gifts WHERE recipient_id = ? GROUP BY code ORDER BY c DESC LIMIT 12')
@@ -133,7 +125,8 @@ usersRouter.get('/:id', authRequired, (req, res) => {
     joinedRooms,
     isBlocked,
     relation,
-    incomingRequestId: incoming?.id || null,
+    following,
+    followedBy,
     stats: profileStats(u, req.user.id),
   });
 });

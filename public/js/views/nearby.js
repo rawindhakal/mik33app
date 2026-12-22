@@ -79,7 +79,7 @@ function paintCard(u, distanceKm, source) {
       ${u.statusMessage ? `<div style="margin-top:6px;font-style:italic">"${esc(u.statusMessage)}"</div>` : ''}
       <div class="row" style="margin-top:14px">
         <button class="btn-primary" id="nb-msg" style="flex:1">Message</button>
-        <button class="btn-ghost" id="nb-add" style="flex:1">＋ Add friend</button>
+        <button class="btn-ghost" id="nb-add" style="flex:1">＋ Follow</button>
       </div>
     </div>`;
 
@@ -88,7 +88,7 @@ function paintCard(u, distanceKm, source) {
     catch (e) { toast(e.message, 'err'); }
   };
   $('#nb-add', card).onclick = async () => {
-    try { await api.post('/friends/request', { userId: u.id }); toast('Friend request sent 👋', 'ok'); }
+    try { const r = await api.post(`/social/follow/${u.id}`); toast(r.relation.friend ? `You and @${u.username} are friends now 🎉` : `Following @${u.username}`, 'ok'); $('#nb-add', card).textContent = r.relation.friend ? '🤝 Friends' : '✓ Following'; }
     catch (e) { toast(e.message, 'err'); }
   };
 }

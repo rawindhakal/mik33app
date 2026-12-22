@@ -30,7 +30,7 @@ class NotificationService {
   static const _socialChannel = AndroidNotificationChannel(
     'mig33_social',
     'Social, Gifts & Coins',
-    description: 'Friend requests, gifts, coins, likes, and profile visits',
+    description: 'New followers, gifts, coins, likes, and profile visits',
     importance: Importance.high,
     playSound: true,
     enableVibration: true,
@@ -190,10 +190,12 @@ class NotificationService {
         return fromName.isNotEmpty ? 'Gift from @$fromName' : 'Gift Received!';
       case 'credit':
         return 'Coins Received!';
+      case 'follow':
+        return fromName.isNotEmpty ? '➕ @$fromName follows you' : 'New follower';
       case 'friend_request':
-        return fromName.isNotEmpty ? 'Friend Request from @$fromName' : 'New Friend Request';
+        return fromName.isNotEmpty ? '➕ @$fromName follows you' : 'New follower';
       case 'friend_accept':
-        return fromName.isNotEmpty ? '🤝 @$fromName accepted your request' : 'Friend Request Accepted';
+        return fromName.isNotEmpty ? '🤝 You and @$fromName are friends' : 'You are friends now';
       case 'footprint':
         return fromName.isNotEmpty ? '👁 @$fromName visited your profile' : 'New Profile Visit';
       case 'buzz_like':

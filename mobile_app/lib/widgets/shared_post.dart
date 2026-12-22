@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'done_card.dart';
+import 'mig_widgets.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -129,92 +132,162 @@ class _SharedPostCardState extends State<SharedPostCard> {
   }
 }
 
-/// "Share" sheet: pick one of your open chatrooms / DMs, or a friend, and the post lands there.
+/// "Share" sheet: pick people and chats, add a note, send once. Or copy the link.
 Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) async {
+  MigBuzzItem? post;
+  try {
+    final raw = (await app.api.get('/buzz/$postId'))['item'];
+    if (raw is Map) post = MigBuzzItem.fromJson(Map<String, dynamic>.from(raw));
+  } catch (_) {}
+  if (!context.mounted) return;
   final pal = MigPalette.of(context);
   final note = TextEditingController();
-  await showModalBottomSheet<void>(
+  final picked = <String>{};
+  final sentCount = await showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: true,
     backgroundColor: pal.card,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (ctx) {
       final chats = app.openChats.values.toList()..sort((a, b) => b.lastActivity.compareTo(a.lastActivity));
       final openPeerIds = chats.where((c) => c.room.isDm).map((c) => c.room.peerId).toSet();
       final friends = app.friends.where((f) => !openPeerIds.contains(f.id)).toList();
+      final body = post == null ? '' : (post.text.isNotEmpty ? post.text : post.detail).trim();
+      final photo = post == null ? '' : (post.images.isNotEmpty ? post.images.first : post.imageUrl);
+      var busy = false;
 
-      Future<void> sendTo(int roomId) async {
-        final text = note.text.trim();
-        app.sendMessage(roomId, text.isEmpty ? '[post:$postId]' : '$text [post:$postId]');
-        Navigator.pop(ctx);
-        app.showToast('Post shared');
-      }
-
-      Widget tile(String title, String sub, IconData icon, VoidCallback onTap) => ListTile(
-            dense: true,
-            leading: CircleAvatar(radius: 18, backgroundColor: pal.border, child: Icon(icon, size: 18, color: pal.ink)),
-            title: Text(title, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700)),
-            subtitle: Text(sub, style: TextStyle(color: pal.muted, fontSize: 12)),
-            trailing: Icon(Icons.send_rounded, size: 18, color: pal.muted),
-            onTap: onTap,
+      return StatefulBuilder(builder: (ctx, setS) {
+        Widget person(String key, String name, Widget avatar) {
+          final on = picked.contains(key);
+          return InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setS(() => on ? picked.remove(key) : picked.add(key)),
+            child: SizedBox(
+              width: 76,
+              child: Column(children: [
+                Stack(clipBehavior: Clip.none, children: [
+                  avatar,
+                  if (on)
+                    Positioned(
+                      right: -4,
+                      bottom: -4,
+                      child: Container(
+                        decoration: BoxDecoration(color: kActionColor, shape: BoxShape.circle, border: Border.all(color: pal.card, width: 2)),
+                        padding: const EdgeInsets.all(2),
+                        child: const Icon(Icons.check_rounded, size: 13, color: Colors.white),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 11.5, fontWeight: FontWeight.w700)),
+              ]),
+            ),
           );
+        }
 
-      return Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.75,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
-                child: Text('Share post', style: TextStyle(color: pal.ink, fontSize: 18, fontWeight: FontWeight.w900)),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: note,
-                  maxLength: 200,
-                  decoration: const InputDecoration(hintText: 'Add a message (optional)', counterText: ''),
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    if (chats.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-                        child: Text('YOUR OPEN CHATS', style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+        Future<void> send() async {
+          setS(() => busy = true);
+          final text = note.text.trim();
+          final content = text.isEmpty ? '[post:$postId]' : '$text [post:$postId]';
+          var sent = 0;
+          for (final c in chats.where((c) => picked.contains('r${c.room.id}'))) {
+            app.sendMessage(c.room.id, content);
+            sent++;
+          }
+          for (final f in friends.where((f) => picked.contains('f${f.id}'))) {
+            // Open the DM quietly, send, and stay on the post.
+            if (!await app.openDmWith(f.id, activate: false)) continue;
+            final rid = app.openChats.values.firstWhere((s) => s.room.isDm && s.room.peerId == f.id).room.id;
+            app.sendMessage(rid, content);
+            sent++;
+          }
+          if (ctx.mounted) Navigator.pop(ctx, sent);
+        }
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Share post', style: TextStyle(color: pal.ink, fontSize: 18, fontWeight: FontWeight.w900)),
+                if (post != null)
+                  Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: pal.surfaceSoft, borderRadius: BorderRadius.circular(14)),
+                    child: Row(children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: photo.isEmpty
+                            ? Container(width: 48, height: 48, color: pal.card, alignment: Alignment.center, child: const Text('📝', style: TextStyle(fontSize: 22)))
+                            : Image.network(photoUrl(app, photo), width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox(width: 48, height: 48)),
                       ),
-                    for (final c in chats)
-                      tile(c.room.isDm ? '@${c.room.name.replaceFirst('@', '')}' : c.room.name, c.room.isDm ? 'Direct message' : 'Chatroom', c.room.isDm ? Icons.mail_rounded : Icons.forum_rounded,
-                          () => sendTo(c.room.id)),
-                    if (friends.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
-                        child: Text('FRIENDS', style: TextStyle(color: pal.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('@${post.actorName}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text(body.isEmpty ? 'Photo post' : body, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12)),
+                        ]),
                       ),
-                    for (final f in friends)
-                      tile(f.displayName.isNotEmpty ? f.displayName : f.username, 'Send as direct message', Icons.person_rounded, () async {
-                        final text = note.text.trim();
-                        Navigator.pop(ctx);
-                        // Open the DM quietly, send, and stay on the feed.
-                        final ok = await app.openDmWith(f.id, activate: false);
-                        if (!ok) return;
-                        final rid = app.openChats.values.firstWhere((s) => s.room.isDm && s.room.peerId == f.id).room.id;
-                        app.sendMessage(rid, text.isEmpty ? '[post:$postId]' : '$text [post:$postId]');
-                        app.showToast('Post shared with ${f.username}');
-                      }),
-                    if (chats.isEmpty && friends.isEmpty)
-                      Padding(padding: const EdgeInsets.all(24), child: Text('Open a chat or add a friend first.', style: TextStyle(color: pal.muted))),
-                  ],
+                    ]),
+                  ),
+                const SizedBox(height: 14),
+                if (chats.isEmpty && friends.isEmpty)
+                  Text('Follow people who follow you back to send posts to them.', style: TextStyle(color: pal.muted, fontSize: 13))
+                else
+                  SizedBox(
+                    height: 74,
+                    child: ListView(scrollDirection: Axis.horizontal, children: [
+                      for (final f in friends) person('f${f.id}', f.displayName.isNotEmpty ? f.displayName : f.username, MigAvatar(avatar: f.avatar, name: f.username, size: 48, activeFrame: f.activeFrame)),
+                      for (final c in chats)
+                        person('r${c.room.id}', c.room.name, CircleAvatar(radius: 24, backgroundColor: pal.surfaceSoft, child: Icon(c.room.isDm ? Icons.mail_rounded : Icons.forum_rounded, color: pal.ink))),
+                    ]),
+                  ),
+                Divider(height: 20, color: pal.border),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: '${app.api.baseUrl}/p/$postId'));
+                      app.api.post('/buzz/$postId/share', {}).ignore();
+                      app.showToast('Link copied');
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: SizedBox(
+                      width: 76,
+                      child: Column(children: [
+                        CircleAvatar(radius: 24, backgroundColor: pal.surfaceSoft, child: Icon(Icons.link_rounded, color: pal.ink)),
+                        const SizedBox(height: 6),
+                        Text('Copy link', style: TextStyle(color: pal.ink, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                if (picked.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: note,
+                    maxLength: 200,
+                    decoration: InputDecoration(hintText: 'Add a message (optional)', counterText: '', filled: true, fillColor: pal.surfaceSoft, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: kActionColor, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    onPressed: busy ? null : send,
+                    child: Text(picked.length > 1 ? 'Send to ${picked.length}' : 'Send', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  ),
+                ],
+              ]),
+            ),
           ),
-        ),
-      );
+        );
+      });
     },
   );
-  note.dispose();
+  if (sentCount == null || sentCount == 0) return;
+  app.api.post('/buzz/$postId/share', {}).ignore();
+  if (context.mounted) await showDoneCard(context, icon: const Icon(Icons.send_rounded, size: 46, color: kActionColor), title: sentCount > 1 ? 'Sent to $sentCount chats' : 'Post sent');
 }

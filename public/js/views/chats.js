@@ -118,7 +118,7 @@ function paint() {
               </div>
               <span class="v2-dm-circle">💬</span>
             </div>`).join('')
-        : '<div class="v2-empty">Add friends to start private messages!</div>'}
+        : '<div class="v2-empty">Follow people — when they follow you back, you can message them here.</div>'}
     </div>
   `;
 

@@ -125,12 +125,48 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
     widget.app.refreshAlerts();
   }
 
+  // The three things people open this page for.
+  static const _activity = [
+    ('likes', '❤️', 'Likes', Color(0x22FF2D55), ['buzz_like']),
+    ('followers', '👤', 'New followers', Color(0x240EA5E9), ['follow']),
+    ('comments', '💬', 'Comments & @', Color(0x2410B981), ['buzz_comment', 'mention']),
+  ];
+
+  Widget _tiles(MigPalette pal) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          for (final t in _activity)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => _filter = _filter == t.$1 ? 'all' : t.$1),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(color: _filter == t.$1 ? pal.muted.withValues(alpha: .15) : null, borderRadius: BorderRadius.circular(14)),
+                  child: Column(children: [
+                    Badge(
+                      isLabelVisible: widget.app.alerts.any((a) => !a.isRead && t.$5.contains(a.type)),
+                      label: Text('${widget.app.alerts.where((a) => !a.isRead && t.$5.contains(a.type)).length}'),
+                      child: Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: t.$4, borderRadius: BorderRadius.circular(16)), child: Text(t.$2, style: const TextStyle(fontSize: 21))),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(t.$3, textAlign: TextAlign.center, style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      );
+
   bool _matches(MigAlert a) {
+    for (final t in _activity) {
+      if (t.$1 == _filter) return t.$5.contains(a.type);
+    }
     switch (_filter) {
       case 'mentions':
         return ['mention', 'dm'].contains(a.type);
       case 'social':
-        return ['friend_request', 'friend_accept', 'footprint', 'buzz_like', 'buzz_comment', 'buzz_repost'].contains(a.type);
+        return ['follow', 'friend_request', 'friend_accept', 'footprint', 'buzz_like', 'buzz_comment', 'buzz_repost'].contains(a.type);
       case 'rewards':
         return ['gift', 'credit', 'level_up', 'achievement'].contains(a.type);
       case 'system':
@@ -160,6 +196,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
         return const Color(0xFFEC4899);
       case 'footprint':
         return const Color(0xFF14B8A6);
+      case 'follow':
       case 'friend_request':
       case 'friend_accept':
         return const Color(0xFF3B82F6);
@@ -189,6 +226,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
         return '🎁';
       case 'footprint':
         return '👁';
+      case 'follow':
       case 'friend_request':
       case 'friend_accept':
         return '👤';
@@ -252,7 +290,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
       widget.app.openRoomById(roomId);
       return;
     }
-    if ((a.type == 'footprint' || a.type == 'friend_accept' || a.type == 'gift' || a.type == 'buzz_like' || a.type == 'buzz_repost') &&
+    if ((a.type == 'footprint' || a.type == 'follow' || a.type == 'friend_request' || a.type == 'friend_accept' || a.type == 'gift' || a.type == 'buzz_like' || a.type == 'buzz_repost') &&
         fromId != null &&
         fromId > 0) {
       showUserProfileSheet(context, widget.app, fromId);
@@ -340,6 +378,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                   ),
                 ),
               ),
+              if (!isArchivedTab) Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 0), child: _tiles(pal)),
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: widget.app.refreshAlerts,
@@ -373,9 +412,7 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                             final fromName = (a.body['fromName'] ?? a.body['username'] ?? '').toString();
                             final roomId = a.body['roomId'] is num ? (a.body['roomId'] as num).toInt() : null;
                             final isDm = a.type == 'dm' || a.body['isDm'] == true;
-                            final rawReq = a.body['requestId'] ?? a.body['reqId'];
-                            final reqId = rawReq is num ? rawReq.toInt() : null;
-                            final isPendingReq = a.type == 'friend_request' && reqId != null && a.body['pending'] != false && a.body['handled'] != true;
+                            final isFollow = (a.type == 'follow' || a.type == 'friend_request' || a.type == 'friend_accept') && fromId != null;
                             final fallbackIcon = a.type == 'announcement'
                                 ? (a.body['icon']?.toString() ?? '📣')
                                 : a.type == 'level_up' || a.type == 'achievement'
@@ -499,64 +536,27 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
                                           ),
                                           child: GiftIconWidget(icon: gi, size: 30, baseUrl: widget.app.api.baseUrl),
                                         )
-                                      else if (isPendingReq)
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            ElevatedButton(
-                                              onPressed: () async {
-                                                try {
-                                                  await widget.app.respondFriendRequest(reqId, true);
-                                                  await widget.app.markAlertRead(a.id);
-                                                  widget.app.showToast('Friend request accepted!');
-                                                } catch (e) {
-                                                  widget.app.showToast(e.toString(), isError: true);
-                                                }
-                                              },
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: acc.primary,
-                                                foregroundColor: Colors.white,
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                                minimumSize: Size.zero,
-                                                shape: const StadiumBorder(),
-                                              ),
-                                              child: const Text('Accept', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            InkWell(
-                                              onTap: () async {
-                                                try {
-                                                  await widget.app.respondFriendRequest(reqId, false);
-                                                  await widget.app.deleteAlert(a.id);
-                                                  widget.app.showToast('Request declined');
-                                                } catch (e) {
-                                                  widget.app.showToast(e.toString(), isError: true);
-                                                }
-                                              },
-                                              borderRadius: BorderRadius.circular(999),
-                                              child: Container(
-                                                padding: const EdgeInsets.all(6),
-                                                decoration: BoxDecoration(color: pal.raised, shape: BoxShape.circle),
-                                                child: Icon(Icons.close_rounded, size: 15, color: pal.muted),
-                                              ),
-                                            ),
-                                          ],
-                                        )
+                                      else if (isFollow)
+                                        a.body['followingBack'] == true
+                                            ? Text('Following', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w800))
+                                            : FilledButton(
+                                                onPressed: () async {
+                                                  try {
+                                                    final friends = await widget.app.follow(fromId);
+                                                    await widget.app.markAlertRead(a.id);
+                                                    widget.app.showToast(friends ? 'You are friends now 🎉' : 'Following');
+                                                  } catch (e) {
+                                                    widget.app.showToast(e.toString(), isError: true);
+                                                  }
+                                                },
+                                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2D55), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: Size.zero),
+                                                child: const Text('Follow back', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                              )
                                       else if (a.type == 'announcement')
                                         TextButton(
                                           onPressed: () => _openAlert(a),
                                           style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
                                           child: const Text('View', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                                        )
-                                      else if (a.type == 'friend_accept' && fromId != null)
-                                        TextButton(
-                                          onPressed: () {
-                                            widget.app.markAlertRead(a.id);
-                                            Navigator.of(context).pop();
-                                            widget.app.openDmWith(fromId);
-                                          },
-                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
-                                          child: const Text('Chat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                                         )
                                       else if (roomId != null || isDm)
                                         TextButton(
@@ -709,8 +709,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       _secTitle('Social', pal),
                       _group(pal, [
                         _row(pal, acc, 'new_followers', '👤', const Color(0xFFDBEAFE), 'New followers'),
-                        _row(pal, acc, 'friend_requests', '👋', const Color(0xFFDBEAFE), 'Friend requests'),
-                        _row(pal, acc, 'friend_requests_accepted', '🤝', const Color(0xFFDBEAFE), 'Friend requests accepted'),
                         _row(pal, acc, 'profile_visits', '👁', const Color(0xFFCCFBF1), 'Profile visits'),
                       ]),
                       _secTitle('Posts', pal),
@@ -847,10 +845,8 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
                     ],
                   ),
                   trailing: IconButton(
-                    onPressed: () async {
-                      final ok = await widget.app.openDmWith((list[i]['id'] as num).toInt());
-                      if (ok && mounted) Navigator.of(context).pop();
-                    },
+                    // Opening a chat closes this page by itself (AppState.closePages).
+                    onPressed: () => widget.app.openDmWith((list[i]['id'] as num).toInt()),
                     style: IconButton.styleFrom(backgroundColor: acc.soft),
                     icon: Icon(Icons.chat_bubble_outline_rounded, size: 18, color: acc.dark),
                   ),

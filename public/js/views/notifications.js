@@ -21,7 +21,16 @@ const FILTERS = [
   ['archived', 'Archived'],
 ];
 
+// The three things people open this page for.
+const ACTIVITY = [
+  ['likes', '❤️', 'Likes', ['buzz_like']],
+  ['followers', '👤', 'New followers', ['follow']],
+  ['comments', '💬', 'Comments & @', ['buzz_comment', 'mention']],
+];
+
 function matchesFilter(a, f) {
+  const tile = ACTIVITY.find((t) => t[0] === f);
+  if (tile) return tile[3].includes(a.type);
   if (f === 'all' || f === 'archived') return true;
   if (f === 'mentions') return ['mention', 'dm'].includes(a.type);
   if (f === 'social') return ['friend_request', 'friend_accept', 'footprint', 'buzz_like', 'buzz_comment', 'buzz_repost', 'follow'].includes(a.type);
@@ -61,7 +70,7 @@ function cornerBadge(a) {
   if (a.type === 'buzz_like') return '<span class="v2-nc-b" style="background:#ef4444">❤️</span>';
   if (a.type === 'buzz_comment') return '<span class="v2-nc-b" style="background:#6366f1">💬</span>';
   if (a.type === 'buzz_repost') return '<span class="v2-nc-b" style="background:#10b981">🔁</span>';
-  if (a.type === 'friend_request' || a.type === 'friend_accept') return '<span class="v2-nc-b" style="background:#3b82f6">👤+</span>';
+  if (a.type === 'follow' || a.type === 'friend_request' || a.type === 'friend_accept') return '<span class="v2-nc-b" style="background:#3b82f6">👤+</span>';
   if (a.type === 'footprint') return '<span class="v2-nc-b" style="background:#14b8a6">👁</span>';
   if (a.type === 'gift') return '<span class="v2-nc-b" style="background:#ec4899">🎁</span>';
   if (a.type === 'mention') return '<span class="v2-nc-b" style="background:#8b5cf6">@</span>';
@@ -105,9 +114,7 @@ function paintList() {
     const msg = b.message || a.type;
     const fromName = b.fromName || b.username || '';
     const isGift = a.type === 'gift';
-    const reqId = b.requestId || b.reqId;
-    const isReq = a.type === 'friend_request' && reqId && b.pending !== false && !b.handled;
-    const isFollow = a.type === 'friend_accept';
+    const isFollow = ['follow', 'friend_request', 'friend_accept'].includes(a.type) && b.fromId;
     const quoteMatch = isGift ? String(msg).match(/:\s*"([^"]+)"/) : null;
     const cleanHeadline = quoteMatch ? String(msg).replace(/:\s*"[^"]+"/, '') : msg;
 
@@ -129,11 +136,11 @@ function paintList() {
             ? `<button class="v2-pill-btn" data-unarch="${a.id}" title="Restore to notifications">Restore</button>`
             : isGift && b.giftIcon
               ? `<div class="v2-notif-gift-thumb">${giftIconHtml(b.giftIcon, 34)}</div>`
-              : isReq
-                ? `<button class="v2-pill-btn primary" data-acc="${reqId}" data-al="${a.id}">Accept</button>`
-                : isFollow
-                  ? '<span class="v2-soft-tag">Friends</span>'
-                  : a.type === 'beam_buzz'
+              : isFollow
+                ? (b.followingBack
+                  ? '<span class="v2-soft-tag">Following</span>'
+                  : `<button class="v2-pill-btn primary" data-fback="${b.fromId}" data-al="${a.id}">Follow back</button>`)
+                : a.type === 'beam_buzz'
                     ? '<button class="v2-pill-btn primary" data-beam>View</button>'
                     : a.type === 'announcement'
                     ? `<button class="v2-pill-btn" data-openann="${a.id}">View</button>`
@@ -162,6 +169,10 @@ function paintList() {
       </div>
 
       <div class="v2-page v2-sub-body">
+        ${isArchivedTab ? '' : `<div class="nt-tiles">${ACTIVITY.map(([k, ic, lbl, types]) => {
+          const unread = State.alerts.filter((a) => !a.isRead && types.includes(a.type)).length;
+          return `<button type="button" class="nt-tile nt-${k} ${activeFilter === k ? 'active' : ''}" data-tile="${k}" aria-pressed="${activeFilter === k}"><i>${ic}${unread ? `<u>${unread > 99 ? '99+' : unread}</u>` : ''}</i><span>${lbl}</span></button>`;
+        }).join('')}</div>`}
         ${!filtered.length
           ? `<div class="v2-card v2-empty">${isArchivedTab ? 'No archived notifications yet. Swipe left on any notification to archive it.' : 'You’re all caught up — no notifications here yet!'}</div>`
           : `
@@ -184,6 +195,7 @@ function paintList() {
   };
   $('#nt-settings-btn', container).onclick = () => { subView = 'settings'; paintSettings(); };
   $$('[data-nf]', container).forEach((b) => (b.onclick = () => { activeFilter = b.dataset.nf; paintList(); }));
+  $$('[data-tile]', container).forEach((b) => (b.onclick = () => { activeFilter = activeFilter === b.dataset.tile ? 'all' : b.dataset.tile; paintList(); }));
   $$('.v2-notif-card', container).forEach((row) => {
     row.onclick = (e) => {
       if (e.target.closest('button')) return;
@@ -246,14 +258,16 @@ function paintList() {
     await unarchiveAlert(Number(b.dataset.unarch));
     paintList();
   }));
-  $$('[data-acc]', container).forEach((b) => (b.onclick = async (e) => {
+  $$('[data-fback]', container).forEach((b) => (b.onclick = async (e) => {
     e.stopPropagation();
+    b.disabled = true;
     try {
-      await api.post(`/friends/request/${b.dataset.acc}/respond`, { accept: true });
+      const r = await api.post(`/social/follow/${b.dataset.fback}`);
+      toast(r.relation.friend ? 'You are friends now 🎉' : 'Following', 'ok');
       await markAlertRead(Number(b.dataset.al));
       await loadAlerts();
       paintList();
-    } catch {}
+    } catch (err) { toast(err.message, 'err'); b.disabled = false; }
   }));
   $$('[data-openann]', container).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
@@ -319,8 +333,6 @@ async function paintSettings() {
         <div class="v2-sec-lbl">Social</div>
         <div class="v2-card v2-list-card">
           ${sw('new_followers', '👤+', '#dbeafe', 'New followers')}
-          ${sw('friend_requests', '👤+', '#dbeafe', 'Friend requests')}
-          ${sw('friend_requests_accepted', '🤝', '#dbeafe', 'Friend requests accepted')}
           ${sw('profile_visits', '👁', '#ccfbf1', 'Profile visits')}
         </div>
 
