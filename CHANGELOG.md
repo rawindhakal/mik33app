@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.60 (build 60) — 2026-12-22
+
+New: Find friends from your phone contacts (with your permission), and choose whether people can find you by your number (off by default). Fresh welcome screens with location, contacts and analytics choices. Cleaner notifications in one grouped list. Use several devices at once, and stay in chatrooms even when quiet
+
 ## v1.0.0-beta.59 (build 59) — 2026-12-22
 
 New: Follow and Follow back replace friend requests (follow each other to chat). Profiles are now full pages with a posts grid. Double tap a post to like it. New gift and share screens, clear confirmation after repost and report, and a cleaner feed with a new post composer

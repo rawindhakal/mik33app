@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.59",
-  "buildNumber": 59,
+  "version": "1.0.0-beta.60",
+  "buildNumber": 60,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-22T07:36:41.212Z",
-  "notes": "New: Follow and Follow back replace friend requests (follow each other to chat). Profiles are now full pages with a posts grid. Double tap a post to like it. New gift and share screens, clear confirmation after repost and report, and a cleaner feed with a new post composer",
-  "apkFilename": "mig33-v1.0.0-beta.59.apk",
-  "apkSize": 74294452,
-  "apkSha256": "815c5bdd2a4ce89f4dab47e62e33e9b79a74113c1bb4b1e32afb9d6c3c0feb4f"
+  "releasedAt": "2026-12-22T08:43:41.151Z",
+  "notes": "New: Find friends from your phone contacts (with your permission), and choose whether people can find you by your number (off by default). Fresh welcome screens with location, contacts and analytics choices. Cleaner notifications in one grouped list. Use several devices at once, and stay in chatrooms even when quiet",
+  "apkFilename": "mig33-v1.0.0-beta.60.apk",
+  "apkSize": 74589208,
+  "apkSha256": "051ec98380c65a17deea47efd9fd47c62da97adb3b708e2c8fbeffecb35a5a9c"
 }
