@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.63 (build 63) — 2026-12-22
+
+Events: ticket types (General, Fan Pit, VIP, VVIP and more), cover and extra photos with captions, event location on a map with directions, and a Nearby list of events around you
+
 ## v1.0.0-beta.62 (build 62) — 2026-12-22
 
 New: Events. Create events, get one QR ticket (free or migCredit) by email, scan tickets at the door, track sales and attendees, and chat in each event's own room. Events replaces the Room tournament

@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.62",
-  "buildNumber": 62,
+  "version": "1.0.0-beta.63",
+  "buildNumber": 63,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-22T15:51:17.236Z",
-  "notes": "New: Events. Create events, get one QR ticket (free or migCredit) by email, scan tickets at the door, track sales and attendees, and chat in each event's own room. Events replaces the Room tournament",
-  "apkFilename": "mig33-v1.0.0-beta.62.apk",
-  "apkSize": 91137977,
-  "apkSha256": "ebd548f5799b0852c4b465cd203830e7406dc008fdad10183a4e30c2da2c7f06"
+  "releasedAt": "2026-12-22T17:59:35.774Z",
+  "notes": "Events: ticket types (General, Fan Pit, VIP, VVIP and more), cover and extra photos with captions, event location on a map with directions, and a Nearby list of events around you",
+  "apkFilename": "mig33-v1.0.0-beta.63.apk",
+  "apkSize": 91400569,
+  "apkSha256": "8b430393b9624a064c1de62c2f5a5c5bf1491f45a6b98f12d3e5d6c9705cb3f9"
 }
