@@ -5,6 +5,8 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/user_profile_sheet.dart';
+import '../widgets/find_contacts_sheet.dart';
+import '../widgets/contact_row.dart';
 
 /// Friends Tab — exact layout from Screenshot 3 in mig33 theme:
 /// Search bar, Mail / Groups / Find friends pills, ONLINE NOW strip, FRIENDS list with live @RoomName!
@@ -25,6 +27,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
   void initState() {
     super.initState();
     _loadPresence();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.app.loadContactMatches());
   }
 
   Future<void> _loadPresence() async {
@@ -144,6 +147,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       onRefresh: () async {
         await app.refreshFriends();
         await _loadPresence();
+        await app.loadContactMatches(force: true);
       },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
@@ -174,6 +178,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
             child: Row(
               children: [
                 _qPill(pal, '👤+', 'Find friends', _showFindFriendsSheet),
+                const SizedBox(width: 8),
+                _qPill(pal, '📇', 'Contacts', () async {
+                  await showFindContactsSheet(context, app);
+                  await app.refreshFriends();
+                }),
               ],
             ),
           ),
@@ -208,6 +217,34 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   );
                 }).toList(),
               ),
+            ),
+          ],
+
+          // Members from the phone book, shown by themselves
+          if (!app.contactsAllowed || app.contactMatches.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('FROM YOUR CONTACTS${app.contactMatches.isEmpty ? '' : ' ${app.contactMatches.length}'}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.muted)),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
+              child: !app.contactsAllowed
+                  ? ListTile(
+                      leading: const Text('📇', style: TextStyle(fontSize: 26)),
+                      title: Text('See who you already know', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 14)),
+                      subtitle: Text('Your contacts’ numbers are compared, never saved.', style: TextStyle(color: pal.muted, fontSize: 12)),
+                      trailing: FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14), minimumSize: const Size(0, 34)),
+                        onPressed: () async {
+                          await app.loadContactMatches(ask: true);
+                          if (!app.contactsAllowed) app.showToast('Allow contacts in your phone’s Settings › Apps › mig33', isError: true);
+                        },
+                        child: const Text('Allow'),
+                      ),
+                    )
+                  : Column(children: [
+                      for (final u in app.contactMatches.take(8)) ContactRow(app: app, user: u),
+                      if (app.contactMatches.length > 8) TextButton(onPressed: () => showFindContactsSheet(context, app), child: Text('See all ${app.contactMatches.length}')),
+                    ]),
             ),
           ],
 

@@ -1,3 +1,5 @@
+import 'discover_screen.dart';
+import '../widgets/done_card.dart';
 import '../widgets/beam_screen.dart';
 import '../widgets/chat_strip.dart';
 import '../widgets/emojis.dart';
@@ -119,182 +121,255 @@ class NotificationsV2Screen extends StatefulWidget {
 class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
   String _filter = 'all';
 
+  static const _filters = <(String, String, List<String>)>[
+    ('all', 'All', []),
+    ('likes', 'Likes', ['buzz_like']),
+    ('comments', 'Comments', ['buzz_comment', 'mention', 'buzz_repost']),
+    ('follows', 'Follows', ['follow', 'friend_request', 'friend_accept', 'footprint']),
+    ('rewards', 'Rewards', ['gift', 'credit', 'level_up', 'achievement', 'tournament']),
+    ('system', 'System', ['system', 'announcement']),
+  ];
+  static const _badges = <String, (String, Color)>{
+    'follow': ('➕', Color(0xFF0EA5E9)),
+    'friend_request': ('➕', Color(0xFF0EA5E9)),
+    'friend_accept': ('🤝', Color(0xFF0EA5E9)),
+    'footprint': ('👁', Color(0xFF14B8A6)),
+    'buzz_like': ('❤️', Color(0xFFEF4444)),
+    'buzz_comment': ('💬', Color(0xFF6366F1)),
+    'buzz_repost': ('🔁', Color(0xFF10B981)),
+    'mention': ('@', Color(0xFF8B5CF6)),
+    'gift': ('🎁', Color(0xFFEC4899)),
+    'dm': ('✉️', Color(0xFF0284C7)),
+    'beam_buzz': ('⚡', Color(0xFF14B8A6)),
+    'beam_accept': ('⚡', Color(0xFF14B8A6)),
+    'credit': ('💳', Color(0xFFF59E0B)),
+  };
+  static const _icons = {'level_up': '🎉', 'achievement': '🏆', 'credit': '💳', 'announcement': '📣', 'tournament': '🏆', 'gift': '🎁'};
+  static final _lead = RegExp(r'^[^\p{L}\p{N}@#"“]+', unicode: true);
+  static final _mention = RegExp(r'@[A-Za-z0-9_]{2,24}');
+
   @override
   void initState() {
     super.initState();
     widget.app.refreshAlerts();
   }
 
-  // The three things people open this page for.
-  static const _activity = [
-    ('likes', '❤️', 'Likes', Color(0x22FF2D55), ['buzz_like']),
-    ('followers', '👤', 'New followers', Color(0x240EA5E9), ['follow']),
-    ('comments', '💬', 'Comments & @', Color(0x2410B981), ['buzz_comment', 'mention']),
-  ];
-
-  Widget _tiles(MigPalette pal) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Row(children: [
-          for (final t in _activity)
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() => _filter = _filter == t.$1 ? 'all' : t.$1),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(color: _filter == t.$1 ? pal.muted.withValues(alpha: .15) : null, borderRadius: BorderRadius.circular(14)),
-                  child: Column(children: [
-                    Badge(
-                      isLabelVisible: widget.app.alerts.any((a) => !a.isRead && t.$5.contains(a.type)),
-                      label: Text('${widget.app.alerts.where((a) => !a.isRead && t.$5.contains(a.type)).length}'),
-                      child: Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: t.$4, borderRadius: BorderRadius.circular(16)), child: Text(t.$2, style: const TextStyle(fontSize: 21))),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(t.$3, textAlign: TextAlign.center, style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-              ),
-            ),
-        ]),
-      );
-
-  bool _matches(MigAlert a) {
-    for (final t in _activity) {
-      if (t.$1 == _filter) return t.$5.contains(a.type);
+  bool _matches(MigAlert a, String filter) {
+    for (final f in _filters) {
+      if (f.$1 == filter) return f.$3.isEmpty || f.$3.contains(a.type);
     }
-    switch (_filter) {
-      case 'mentions':
-        return ['mention', 'dm'].contains(a.type);
-      case 'social':
-        return ['follow', 'friend_request', 'friend_accept', 'footprint', 'buzz_like', 'buzz_comment', 'buzz_repost'].contains(a.type);
-      case 'rewards':
-        return ['gift', 'credit', 'level_up', 'achievement'].contains(a.type);
-      case 'system':
-        return ['system', 'announcement'].contains(a.type);
-      case 'archived':
-        return true;
-      default:
-        return true;
-    }
+    return true;
   }
 
-  String _relativeTime(String raw) {
-    if (raw.isEmpty) return '';
-    final dt = DateTime.tryParse(raw.contains('T') ? raw : '${raw.replaceFirst(' ', 'T')}Z');
-    if (dt == null) return raw;
-    final diff = DateTime.now().toUtc().difference(dt.toUtc());
-    if (diff.inSeconds < 60) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    if (diff.inDays < 7) return '${diff.inDays}d ago';
-    return '${dt.day}/${dt.month}/${dt.year}';
+  DateTime? _when(String raw) => DateTime.tryParse(raw.contains('T') ? raw : '${raw.replaceFirst(' ', 'T')}Z')?.toLocal();
+
+  String _ago(String raw) {
+    final t = _when(raw);
+    if (t == null) return '';
+    final d = DateTime.now().difference(t);
+    if (d.inSeconds < 60) return 'Just now';
+    if (d.inMinutes < 60) return '${d.inMinutes}m';
+    if (d.inHours < 24) return '${d.inHours}h';
+    if (d.inDays < 7) return '${d.inDays}d';
+    return '${t.day}/${t.month}/${t.year}';
   }
 
-  Color _badgeColor(String type, MigAccent acc) {
-    switch (type) {
-      case 'gift':
-        return const Color(0xFFEC4899);
-      case 'footprint':
-        return const Color(0xFF14B8A6);
-      case 'follow':
-      case 'friend_request':
-      case 'friend_accept':
-        return const Color(0xFF3B82F6);
-      case 'mention':
-        return const Color(0xFF8B5CF6);
-      case 'dm':
-        return const Color(0xFF0EA5E9);
-      case 'credit':
-        return const Color(0xFFF59E0B);
-      case 'level_up':
-      case 'achievement':
-        return const Color(0xFFEAB308);
-      case 'buzz_like':
-        return const Color(0xFFEF4444);
-      case 'buzz_repost':
-        return const Color(0xFF22C55E);
-      case 'announcement':
-        return const Color(0xFF0D9488);
-      default:
-        return acc.primary;
-    }
-  }
+  int? _int(Object? v) => v is num && v > 0 ? v.toInt() : null;
 
-  String _badgeGlyph(String type) {
-    switch (type) {
-      case 'gift':
-        return '🎁';
-      case 'footprint':
-        return '👁';
-      case 'follow':
-      case 'friend_request':
-      case 'friend_accept':
-        return '👤';
-      case 'mention':
-        return '@';
-      case 'dm':
-        return '✉';
-      case 'credit':
-        return '💳';
-      case 'level_up':
-      case 'achievement':
-        return '🏆';
-      case 'buzz_like':
-        return '❤';
-      case 'buzz_repost':
-        return '🔁';
-      case 'announcement':
-        return '📣';
-      default:
-        return '🔔';
-    }
-  }
-
-  Future<void> _openAlert(MigAlert a) async {
-    await widget.app.markAlertRead(a.id);
-    if (!mounted) return;
-    final fromId = a.body['fromId'] is num ? (a.body['fromId'] as num).toInt() : null;
-    final fromName = (a.body['fromName'] ?? a.body['username'] ?? '').toString();
-    final roomId = a.body['roomId'] is num ? (a.body['roomId'] as num).toInt() : null;
-    final isDm = a.type == 'dm' || a.body['isDm'] == true;
-
-    if (a.type == 'announcement') {
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => AnnouncementsScreen(app: widget.app),
-      ));
-      return;
-    }
-    if (isDm) {
-      if (fromId != null && fromId > 0) {
-        Navigator.of(context).pop();
-        widget.app.openDmWith(fromId);
-        return;
-      }
-      if (roomId != null && roomId > 0) {
-        Navigator.of(context).pop();
-        widget.app.openRoomById(roomId, isDm: true, peerId: fromId, peerName: fromName);
-        return;
+  /// "Ram and 12 others liked your post" instead of thirteen separate rows.
+  List<_Note> _group(List<MigAlert> list) {
+    final out = <_Note>[];
+    final byKey = <String, _Note>{};
+    for (final a in list) {
+      final post = const ['buzz_like', 'buzz_comment', 'buzz_repost'].contains(a.type) && a.body['buzzId'] != null;
+      final key = a.type == 'footprint' ? '${a.type}:${a.isRead}' : (post ? '${a.type}:${a.body['buzzId']}' : null);
+      final name = (a.body['fromName'] ?? a.body['username'] ?? '').toString();
+      final existing = key == null ? null : byKey[key];
+      if (existing == null) {
+        final n = _Note(a)..unread = !a.isRead;
+        if (name.isNotEmpty) n.names.add(name);
+        out.add(n);
+        if (key != null) byKey[key] = n;
+      } else {
+        existing.ids.add(a.id);
+        if (name.isNotEmpty && !existing.names.contains(name)) existing.names.add(name);
+        if (!a.isRead) existing.unread = true;
       }
     }
-    if (a.type == 'beam_buzz') {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => BeamScreen(app: widget.app)));
-      return;
+    return out;
+  }
+
+  String _text(_Note n) {
+    const verbs = {'footprint': 'visited your profile', 'buzz_like': 'liked your post', 'buzz_comment': 'commented on your post', 'buzz_repost': 'reposted your post'};
+    if (n.names.length > 1 && verbs.containsKey(n.a.type)) {
+      final rest = n.names.length - 2;
+      final who = rest == 0 ? '@${n.names[0]} and @${n.names[1]}' : '@${n.names[0]}, @${n.names[1]} and $rest other${rest == 1 ? '' : 's'}';
+      return '$who ${verbs[n.a.type]}';
     }
-    if (a.type == 'beam_accept' && fromId != null && fromId > 0) {
-      Navigator.of(context).pop();
+    final raw = (n.a.body['message'] ?? n.a.body['text'] ?? n.a.type).toString();
+    final cut = raw.replaceFirst(_lead, '');
+    return cut.isEmpty ? raw : cut;
+  }
+
+  /// @names in bold.
+  List<InlineSpan> _spans(String text) {
+    final out = <InlineSpan>[];
+    var at = 0;
+    for (final m in _mention.allMatches(text)) {
+      if (m.start > at) out.add(TextSpan(text: text.substring(at, m.start)));
+      out.add(TextSpan(text: m[0], style: const TextStyle(fontWeight: FontWeight.w900)));
+      at = m.end;
+    }
+    if (at < text.length) out.add(TextSpan(text: text.substring(at)));
+    return out;
+  }
+
+  void _seen(_Note n) {
+    for (final id in n.ids) {
+      widget.app.markAlertRead(id);
+    }
+  }
+
+  /// Tapping a row goes to the thing it is about.
+  void _open(_Note n) {
+    _seen(n);
+    final a = n.a;
+    final fromId = _int(a.body['fromId']);
+    final roomId = _int(a.body['roomId']);
+    final buzzId = _int(a.body['buzzId']);
+    final nav = Navigator.of(context);
+    if (buzzId != null) {
+      nav.push(MaterialPageRoute(builder: (_) => PostDetailScreen(app: widget.app, postId: buzzId)));
+    } else if (a.type == 'announcement') {
+      nav.push(MaterialPageRoute(builder: (_) => AnnouncementsScreen(app: widget.app)));
+    } else if (a.type == 'beam_buzz') {
+      nav.push(MaterialPageRoute(builder: (_) => BeamScreen(app: widget.app)));
+    } else if ((a.type == 'dm' || a.type == 'beam_accept') && fromId != null) {
+      nav.pop();
       widget.app.openDmWith(fromId);
-      return;
-    }
-    if (a.type == 'mention' && roomId != null && roomId > 0) {
-      Navigator.of(context).pop();
+    } else if (roomId != null) {
+      nav.pop();
       widget.app.openRoomById(roomId);
-      return;
-    }
-    if ((a.type == 'footprint' || a.type == 'follow' || a.type == 'friend_request' || a.type == 'friend_accept' || a.type == 'gift' || a.type == 'buzz_like' || a.type == 'buzz_repost') &&
-        fromId != null &&
-        fromId > 0) {
+    } else if (fromId != null) {
       showUserProfileSheet(context, widget.app, fromId);
     }
+  }
+
+  Future<void> _followBack(_Note n, int fromId) async {
+    try {
+      final friends = await widget.app.follow(fromId);
+      _seen(n);
+      widget.app.showToast(friends ? 'You are friends now 🎉' : 'Following');
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  Widget _row(_Note n, bool archived, MigPalette pal, MigAccent acc) {
+    final a = n.a;
+    final name = (a.body['fromName'] ?? a.body['username'] ?? '').toString();
+    final fromId = _int(a.body['fromId']);
+    final gift = a.body['giftIcon']?.toString() ?? '';
+    final badge = _badges[a.type];
+    final lead = (_lead.firstMatch((a.body['message'] ?? '').toString())?[0] ?? '').trim();
+    final isFollow = const ['follow', 'friend_request', 'friend_accept'].contains(a.type) && fromId != null;
+    var text = _text(n);
+    var quote = '';
+    final q = a.type == 'gift' ? RegExp(r':\s*"([^"]+)"').firstMatch(text) : null;
+    if (q != null) {
+      quote = q[1]!;
+      text = text.replaceFirst(q[0]!, '');
+    }
+
+    Widget? action;
+    if (archived) {
+      action = TextButton(onPressed: () => widget.app.unarchiveAlert(a.id), child: const Text('Restore', style: TextStyle(fontWeight: FontWeight.w800)));
+    } else if (isFollow) {
+      action = a.body['followingBack'] == true
+          ? Text('Following', style: TextStyle(color: pal.muted, fontSize: 12.5, fontWeight: FontWeight.w800))
+          : FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: kActionColor, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), minimumSize: Size.zero),
+              onPressed: () => _followBack(n, fromId),
+              child: const Text('Follow back', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+            );
+    } else if (a.type == 'gift' && gift.isNotEmpty) {
+      action = GiftIconWidget(icon: gift, size: 34, baseUrl: widget.app.api.baseUrl);
+    }
+
+    final row = InkWell(
+      onTap: () => _open(n),
+      child: Container(
+        color: n.unread && !archived ? acc.primary.withValues(alpha: 0.07) : null,
+        padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+        child: Row(children: [
+          GestureDetector(
+            onTap: fromId == null
+                ? null
+                : () {
+                    _seen(n);
+                    showUserProfileSheet(context, widget.app, fromId);
+                  },
+            child: SizedBox(
+              width: 46,
+              height: 46,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                if (name.isNotEmpty)
+                  MigAvatar(avatar: const {}, name: name, size: 44)
+                else
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: pal.surfaceSoft, shape: BoxShape.circle),
+                    child: Text(_icons[a.type] ?? (lead.isNotEmpty ? lead : '🔔'), style: const TextStyle(fontSize: 21)),
+                  ),
+                if (name.isNotEmpty && badge != null)
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: badge.$2, shape: BoxShape.circle, border: Border.all(color: pal.card, width: 2)),
+                      child: Text(badge.$1, style: const TextStyle(fontSize: 9, height: 1, color: Colors.white, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(
+                TextSpan(style: TextStyle(fontSize: 14, height: 1.3, color: pal.ink, fontWeight: FontWeight.w500), children: withEmojis(_spans(text), size: 17)),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (quote.isNotEmpty) Text('“$quote”', style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: pal.muted)),
+              const SizedBox(height: 2),
+              Row(children: [
+                Text(_ago(a.createdAt), style: TextStyle(fontSize: 12, color: pal.muted)),
+                if (n.unread && !archived) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.circle, size: 7, color: acc.primary)),
+              ]),
+            ]),
+          ),
+          if (action != null) Padding(padding: const EdgeInsets.only(left: 8), child: action),
+        ]),
+      ),
+    );
+    if (archived) return row;
+    return Dismissible(
+      key: ValueKey('alert_${a.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(color: const Color(0xFFF59E0B), alignment: Alignment.centerRight, padding: const EdgeInsets.only(right: 20), child: const Icon(Icons.archive_outlined, color: Colors.white)),
+      onDismissed: (_) {
+        for (final id in n.ids) {
+          widget.app.archiveAlert(id);
+        }
+      },
+      child: row,
+    );
   }
 
   @override
@@ -302,292 +377,137 @@ class _NotificationsV2ScreenState extends State<NotificationsV2Screen> {
     return AnimatedBuilder(
       animation: widget.app,
       builder: (_, _) {
+        final app = widget.app;
         final pal = MigPalette.of(context);
-        final acc = MigAccent.of(widget.app.accentKey);
-        final isArchivedTab = _filter == 'archived';
-        final list = (isArchivedTab ? widget.app.archivedAlerts : widget.app.alerts).where(_matches).toList();
-        const filters = [
-          ('all', 'All'),
-          ('mentions', 'Mentions'),
-          ('social', 'Social'),
-          ('rewards', 'Rewards'),
-          ('system', 'System'),
-          ('archived', 'Archived'),
-        ];
+        final acc = MigAccent.of(app.accentKey);
+        final archived = _filter == 'archived';
+        final shown = archived ? [for (final a in app.archivedAlerts) _Note(a)] : _group(app.alerts.where((a) => _matches(a, _filter)).toList());
+        bool today(_Note n) => _when(n.a.createdAt)?.day == DateTime.now().day && DateTime.now().difference(_when(n.a.createdAt)!).inHours < 24;
+        final sections = [
+          ('New', shown.where((n) => !archived && n.unread).toList()),
+          ('Today', shown.where((n) => (archived || !n.unread) && today(n)).toList()),
+          ('Earlier', shown.where((n) => (archived || !n.unread) && !today(n)).toList()),
+        ].where((s) => s.$2.isNotEmpty).toList();
 
         return Scaffold(
           backgroundColor: pal.bg,
-          body: Column(
-            children: [
-              MigCurvedHeader(
-                app: widget.app,
-                title: 'Notifications',
-                actions: [
-                  if (widget.app.unreadAlerts > 0)
-                    headerTextBtn('Read all', () async {
-                      await widget.app.markAlertsRead();
-                      widget.app.showToast('All notifications marked read');
-                    }),
-                  if (widget.app.alerts.any((a) => a.isRead))
-                    headerTextBtn('Clear', danger: true, () async {
-                      await widget.app.clearAlerts(all: false);
-                      widget.app.showToast('Cleared read notifications');
-                    }),
-                  headerActionBtn(Icons.tune_rounded, () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => NotificationSettingsScreen(app: widget.app),
-                    ));
+          body: Column(children: [
+            MigCurvedHeader(
+              app: app,
+              title: archived ? 'Archived' : 'Notifications',
+              actions: [
+                if (!archived && app.unreadAlerts > 0)
+                  headerActionBtn(Icons.done_all_rounded, () async {
+                    await app.markAlertsRead();
+                    app.showToast('All marked as read');
                   }),
-                ],
-                floatingBar: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: pal.card,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: pal.border),
-                    boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 14, offset: Offset(0, 4))],
-                  ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: filters.map((f) {
-                        final active = _filter == f.$1;
-                        return GestureDetector(
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  padding: EdgeInsets.zero,
+                  icon: Container(width: 36, height: 36, decoration: BoxDecoration(color: pal.raised, shape: BoxShape.circle), child: Icon(Icons.more_horiz_rounded, color: pal.ink, size: 20)),
+                  onSelected: (v) async {
+                    if (v == 'settings') {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotificationSettingsScreen(app: app)));
+                    } else if (v == 'archived') {
+                      setState(() => _filter = archived ? 'all' : 'archived');
+                    } else {
+                      await app.clearAlerts(all: false);
+                      app.showToast('Cleared the ones you have read');
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'settings', child: Text('⚙️  Settings')),
+                    PopupMenuItem(value: 'archived', child: Text(archived ? '📥  Back to notifications' : '📥  Archived')),
+                    if (!archived && app.alerts.any((a) => a.isRead)) const PopupMenuItem(value: 'clear', child: Text('🗑  Clear read')),
+                  ],
+                ),
+              ],
+            ),
+            if (!archived)
+              SizedBox(
+                height: 52,
+                child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 8, 12, 6), children: [
+                  for (final f in _filters)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Builder(builder: (_) {
+                        final on = _filter == f.$1;
+                        final unread = f.$1 == 'all' ? 0 : app.alerts.where((a) => !a.isRead && f.$3.contains(a.type)).length;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(99),
                           onTap: () => setState(() => _filter = f.$1),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                            decoration: BoxDecoration(
-                              gradient: active ? acc.gradient : null,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                             alignment: Alignment.center,
-                            child: Text(
-                              f.$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: active ? Colors.white : pal.muted,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
+                            decoration: BoxDecoration(color: on ? pal.ink : pal.card, borderRadius: BorderRadius.circular(99)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(f.$2, style: TextStyle(color: on ? pal.card : pal.muted, fontSize: 13, fontWeight: FontWeight.w800)),
+                              if (unread > 0)
+                                Container(
+                                  margin: const EdgeInsets.only(left: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(color: kActionColor, borderRadius: BorderRadius.circular(9)),
+                                  child: Text(unread > 99 ? '99+' : '$unread', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                                ),
+                            ]),
                           ),
                         );
-                      }).toList(),
+                      }),
                     ),
-                  ),
-                ),
+                ]),
               ),
-              if (!isArchivedTab) Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 0), child: _tiles(pal)),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: widget.app.refreshAlerts,
-                  child: list.isEmpty
-                      ? ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: [
-                            const SizedBox(height: 120),
-                            Center(
-                              child: Column(
-                                children: [
-                                  const Text('🔔', style: TextStyle(fontSize: 40)),
-                                  const SizedBox(height: 10),
-                                  Text('You’re all caught up!', style: TextStyle(color: pal.ink, fontSize: 15, fontWeight: FontWeight.w800)),
-                                  const SizedBox(height: 4),
-                                  Text('Pull down to refresh', style: TextStyle(color: pal.muted, fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: app.refreshAlerts,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  children: [
+                    if (sections.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 100),
+                        child: Column(children: [
+                          Text(archived ? '📥' : '🔔', style: const TextStyle(fontSize: 42)),
+                          const SizedBox(height: 10),
+                          Text(archived ? 'Nothing archived' : 'You’re all caught up', style: TextStyle(color: pal.ink, fontSize: 15, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(archived ? 'Archived notifications are kept here.' : 'Likes, comments and new followers show up here.', style: TextStyle(color: pal.muted, fontSize: 12.5)),
+                        ]),
+                      ),
+                    for (final (title, notes) in sections) ...[
+                      Padding(padding: const EdgeInsets.fromLTRB(6, 12, 6, 6), child: Text(title, style: TextStyle(color: pal.muted, fontSize: 13, fontWeight: FontWeight.w800))),
+                      Material(
+                        color: pal.card,
+                        borderRadius: BorderRadius.circular(18),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(children: [
+                          for (var i = 0; i < notes.length; i++) ...[
+                            if (i > 0) Divider(height: 1, color: pal.border),
+                            _row(notes[i], archived, pal, acc),
                           ],
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-                          itemCount: list.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
-                          itemBuilder: (_, i) {
-                            final a = list[i];
-                            final gi = a.body['giftIcon']?.toString();
-                            final msg = (a.body['message'] ?? a.body['text'] ?? a.type).toString();
-                            final fromId = a.body['fromId'] is num ? (a.body['fromId'] as num).toInt() : null;
-                            final fromName = (a.body['fromName'] ?? a.body['username'] ?? '').toString();
-                            final roomId = a.body['roomId'] is num ? (a.body['roomId'] as num).toInt() : null;
-                            final isDm = a.type == 'dm' || a.body['isDm'] == true;
-                            final isFollow = (a.type == 'follow' || a.type == 'friend_request' || a.type == 'friend_accept') && fromId != null;
-                            final fallbackIcon = a.type == 'announcement'
-                                ? (a.body['icon']?.toString() ?? '📣')
-                                : a.type == 'level_up' || a.type == 'achievement'
-                                    ? '🏆'
-                                    : a.type == 'credit'
-                                        ? '💳'
-                                        : (gi != null && gi.isNotEmpty)
-                                            ? gi
-                                            : '🔔';
-
-                            return Dismissible(
-                              key: ValueKey('alert_${isArchivedTab ? 'arch' : 'act'}_${a.id}'),
-                              direction: isArchivedTab ? DismissDirection.none : DismissDirection.endToStart,
-                              background: Container(
-                                alignment: Alignment.centerRight,
-                                padding: const EdgeInsets.only(right: 18),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B),
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text('Archive', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                                    SizedBox(width: 6),
-                                    Icon(Icons.archive_outlined, color: Colors.white),
-                                  ],
-                                ),
-                              ),
-                              onDismissed: (_) => widget.app.archiveAlert(a.id),
-                              child: InkWell(
-                                onTap: () => _openAlert(a),
-                                borderRadius: BorderRadius.circular(18),
-                                child: Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: a.isRead ? pal.card : acc.soft.withValues(alpha: 0.35),
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(color: a.isRead ? pal.border : acc.primary.withValues(alpha: 0.55)),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      GestureDetector(
-                                        onTap: fromId != null ? () => showUserProfileSheet(context, widget.app, fromId) : null,
-                                        child: Stack(
-                                          clipBehavior: Clip.none,
-                                          children: [
-                                            fromName.isNotEmpty
-                                                ? MigAvatar(avatar: const {}, name: fromName, size: 42)
-                                                : Container(
-                                                    width: 42,
-                                                    height: 42,
-                                                    alignment: Alignment.center,
-                                                    decoration: BoxDecoration(color: acc.soft, shape: BoxShape.circle),
-                                                    child: GiftIconWidget(
-                                                      icon: fallbackIcon,
-                                                      size: 22,
-                                                      baseUrl: widget.app.api.baseUrl,
-                                                    ),
-                                                  ),
-                                            Positioned(
-                                              right: -3,
-                                              bottom: -2,
-                                              child: Container(
-                                                width: 18,
-                                                height: 18,
-                                                alignment: Alignment.center,
-                                                decoration: BoxDecoration(
-                                                  color: _badgeColor(a.type, acc),
-                                                  shape: BoxShape.circle,
-                                                  border: Border.all(color: pal.card, width: 1.5),
-                                                ),
-                                                child: Text(
-                                                  _badgeGlyph(a.type),
-                                                  style: const TextStyle(fontSize: 8.5, color: Colors.white, fontWeight: FontWeight.w900),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text.rich(
-                                              TextSpan(
-                                                style: TextStyle(fontWeight: a.isRead ? FontWeight.w600 : FontWeight.w800, fontSize: 13.5, color: pal.ink, height: 1.3),
-                                                children: withEmojis([TextSpan(text: msg)], size: 18),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Row(
-                                              children: [
-                                                Text(_relativeTime(a.createdAt), style: TextStyle(fontSize: 11.5, color: pal.muted)),
-                                                if (!a.isRead) ...[
-                                                  const SizedBox(width: 6),
-                                                  Text('· New', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: acc.primary)),
-                                                ],
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      if (isArchivedTab)
-                                        TextButton(
-                                          onPressed: () => widget.app.unarchiveAlert(a.id),
-                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
-                                          child: const Text('Restore', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                                        )
-                                      else if (a.type == 'gift' && gi != null && gi.isNotEmpty)
-                                        Container(
-                                          width: 44,
-                                          height: 44,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0x1AEC4899),
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: GiftIconWidget(icon: gi, size: 30, baseUrl: widget.app.api.baseUrl),
-                                        )
-                                      else if (isFollow)
-                                        a.body['followingBack'] == true
-                                            ? Text('Following', style: TextStyle(color: pal.muted, fontSize: 12, fontWeight: FontWeight.w800))
-                                            : FilledButton(
-                                                onPressed: () async {
-                                                  try {
-                                                    final friends = await widget.app.follow(fromId);
-                                                    await widget.app.markAlertRead(a.id);
-                                                    widget.app.showToast(friends ? 'You are friends now 🎉' : 'Following');
-                                                  } catch (e) {
-                                                    widget.app.showToast(e.toString(), isError: true);
-                                                  }
-                                                },
-                                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2D55), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: Size.zero),
-                                                child: const Text('Follow back', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                                              )
-                                      else if (a.type == 'announcement')
-                                        TextButton(
-                                          onPressed: () => _openAlert(a),
-                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
-                                          child: const Text('View', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                                        )
-                                      else if (roomId != null || isDm)
-                                        TextButton(
-                                          onPressed: () => _openAlert(a),
-                                          style: TextButton.styleFrom(backgroundColor: acc.soft, foregroundColor: acc.dark, minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
-                                          child: const Text('Open', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                                        )
-                                      else
-                                        InkWell(
-                                          onTap: () => widget.app.deleteAlert(a.id),
-                                          borderRadius: BorderRadius.circular(999),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(6),
-                                            child: Icon(Icons.close_rounded, size: 16, color: pal.muted),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                        ]),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ]),
         );
       },
     );
   }
+}
+
+/// One row of the list: an alert, or several of the same kind shown as one.
+class _Note {
+  final MigAlert a;
+  final List<int> ids;
+  final List<String> names = [];
+  bool unread;
+  _Note(this.a)
+      : ids = [a.id],
+        unread = !a.isRead;
 }
 
 class NotificationSettingsScreen extends StatefulWidget {
@@ -682,7 +602,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
                     children: [
                       _group(pal, [
-                        _row(pal, acc, 'push_enabled', '🔔', const Color(0xFFE0F2FE), 'Push Notifications', 'Receive push notifications for new messages and coins'),
+                        _row(pal, acc, 'push_enabled', '🔔', const Color(0xFFE0F2FE), 'Push Notifications', 'Turn off to keep your phone quiet; this list still fills'),
                         ListTile(
                           onTap: () async {
                             await NotificationService.instance.showTestNotification();
@@ -713,22 +633,13 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       ]),
                       _secTitle('Posts', pal),
                       _group(pal, [
-                        _row(pal, acc, 'post_comments', '💬', const Color(0xFFDCFCE7), 'Comments on your posts'),
+                        _row(pal, acc, 'comment_like', '❤️', const Color(0xFFFEE2E2), 'Likes'),
+                        _row(pal, acc, 'post_comments', '💬', const Color(0xFFDCFCE7), 'Comments'),
+                        _row(pal, acc, 'post_reposts', '🔁', const Color(0xFFDCFCE7), 'Reposts'),
                         _row(pal, acc, 'mentions', '@', const Color(0xFFEDE9FE), 'Mentions'),
-                        _row(pal, acc, 'reel_repost', '🔔', const Color(0xFFF1F5F9), 'Reel repost'),
-                        _row(pal, acc, 'comment_like', '🔔', const Color(0xFFF1F5F9), 'Comment like'),
-                      ]),
-                      _secTitle('Stories', pal),
-                      _group(pal, [
-                        _row(pal, acc, 'story_mention', '@', const Color(0xFFEDE9FE), 'Story mention'),
-                        _row(pal, acc, 'story_repost', '📖', const Color(0xFFFAE8FF), 'Story repost'),
                       ]),
                       _secTitle('Achievements', pal),
-                      _group(pal, [_row(pal, acc, 'achievements', '🏆', const Color(0xFFFEF9C3), 'Achievements')]),
-                      _secTitle('Missions', pal),
-                      _group(pal, [_row(pal, acc, 'mission_reminder', '🔔', const Color(0xFFF1F5F9), 'Mission reminder')]),
-                      _secTitle('Live', pal),
-                      _group(pal, [_row(pal, acc, 'live_started', '🔔', const Color(0xFFF1F5F9), 'Live started')]),
+                      _group(pal, [_row(pal, acc, 'achievements', '🏆', const Color(0xFFFEF9C3), 'Levels and achievements')]),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
                         child: Text('Coins you receive and direct messages always come through. Those cannot be switched off.', style: TextStyle(fontSize: 12, color: pal.muted)),
@@ -1515,6 +1426,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                 Divider(height: 1, color: pal.border),
                                 sw('mentions_in_posts', '@', const Color(0xFFEDE9FE), 'Mentions in posts & comments', 'Allow anyone (not just friends) to @mention you.'),
                                 Divider(height: 1, color: pal.border),
+                                sw('find_by_phone', '📇', const Color(0xFFDCFCE7), 'Let people find me by my number', 'People who have your number in their contacts see your profile. Add it under Friends › From contacts.'),
                                 sw('show_joined_chatrooms', '🚪', const Color(0xFFCCFBF1), 'Show joined chatrooms on profile', "Display rooms you're currently in on your profile."),
                               ],
                             ),
@@ -1661,6 +1573,13 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                                         subtitle: Text('Warm, softer light for long chats', style: TextStyle(fontSize: 12, color: pal.muted)),
                                         value: widget.app.eyeComfort,
                                         onChanged: (v) => widget.app.setEyeComfort(v),
+                                      ),
+                                      SwitchListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text('Usage analytics', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: pal.ink)),
+                                        subtitle: Text('Screen, language, time zone and approximate city', style: TextStyle(fontSize: 12, color: pal.muted)),
+                                        value: widget.app.analyticsAllowed,
+                                        onChanged: (v) => widget.app.setAnalytics(v),
                                       ),
                                     ],
                                   ),

@@ -537,16 +537,6 @@ export function mountRoomView(root, room) {
     };
     go();
   };
-  if (!dm) {
-    // Tell the server the person is still here (at most once a minute).
-    let told = 0;
-    const active = () => {
-      if (Date.now() - told < 60000) return;
-      told = Date.now();
-      State.socket?.emit('room:active', { roomId: room.id });
-    };
-    for (const type of ['pointerdown', 'keydown', 'wheel']) $('.room-view', root).addEventListener(type, active, { passive: true });
-  }
 
   renderActions(view);
   if (!dm) {
@@ -1270,15 +1260,6 @@ export function chatSocketHandlers(socket) {
         else fx('message');
       }
     }
-  });
-
-  // Removed for inactivity: close the chat and say so.
-  socket.on('room:idle', ({ roomId, name, minutes }) => {
-    if (!views.has(roomId)) return;
-    Tabs.close('room:' + roomId);
-    modal('You are no longer in the room', `
-      <p class="muted" style="margin-bottom:14px">You were inactive in <b>${esc(name)}</b> for ${esc(minutes)} minutes, so you have left the room.</p>
-      <button class="btn-primary" data-close style="width:100%">OK</button>`);
   });
 
   socket.on('room:fx', ({ roomId, kind, title, subtitle }) => {

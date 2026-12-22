@@ -15,7 +15,6 @@ export function verifyPassword(plain, hash) {
 export function signToken(user, sessionId = null, ttl = config.tokenTtl) {
   const payload = { id: user.id, username: user.username };
   if (sessionId) payload.sid = sessionId;
-  else if (user.active_session_id) payload.sid = user.active_session_id;
   return jwt.sign(payload, config.jwtSecret, {
     expiresIn: ttl,
   });
@@ -30,13 +29,17 @@ export function verifyToken(token) {
 }
 
 export function isTokenRevoked(payload, user) {
-  if (!payload?.iat || !user?.password_changed_at) return false;
-  return payload.iat < user.password_changed_at;
+  if (!payload?.iat) return false;
+  const since = Math.max(user?.password_changed_at || 0, user?.sessions_revoked_at || 0);
+  return !!since && payload.iat < since;
 }
 
-export function isSessionReplaced(payload, user) {
-  if (!user?.active_session_id) return false;
-  return !payload?.sid || payload.sid !== user.active_session_id;
+// Any number of devices may be signed in at once. A session only stops working when that
+// sign-in is ended (logout, or an administrator signing the account out).
+export function isSessionEnded(sid, userId) {
+  if (!sid) return false;
+  const row = db.prepare('SELECT is_active FROM user_login_history WHERE session_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1').get(sid, userId);
+  return !!row && !row.is_active;
 }
 
 // Whole years between a YYYY-MM-DD date of birth and today (null if unset).

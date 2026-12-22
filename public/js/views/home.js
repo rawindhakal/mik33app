@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { State, openRoomTab, openTab } from '../app.js';
 import { $, $$, esc, avatarHtml, roleColorClass, toast, modal } from '../ui.js';
 import { viewUser } from './usermodal.js';
+import { openFindContacts, contactMatches, contactRow, bindContactRows } from '../find-contacts.js';
 
 let container = null;
 let bound = false;
@@ -28,6 +29,10 @@ export async function renderHome(root) {
           <span class="v2-qp-ic">${icon('plus', 18)}</span>
           <span>Find friends</span>
         </button>
+        <button class="v2-qpill" id="fr-contacts">
+          <span class="v2-qp-ic">📇</span>
+          <span>Contacts</span>
+        </button>
       </div>
 
       <div id="fr-find-panel" class="v2-card v2-find-panel ${showFindBox ? '' : 'hidden'}">
@@ -43,6 +48,7 @@ export async function renderHome(root) {
       </div>
 
       <div id="fr-incoming-host"></div>
+      <div id="fr-contacts-host"></div>
 
       <div id="fr-online-section" class="hidden">
         <div class="v2-eyebrow-row">
@@ -92,6 +98,7 @@ export async function renderHome(root) {
       };
     });
   };
+  $('#fr-contacts', root).onclick = () => openFindContacts(() => { paintContacts(); loadFriends(); });
   $('#fr-find-btn', root).onclick = () => {
     showFindBox = !showFindBox;
     $('#fr-find-panel', root).classList.toggle('hidden', !showFindBox);
@@ -113,7 +120,25 @@ export async function renderHome(root) {
   };
 
   bindEvents();
+  paintContacts();
   await loadFriends();
+}
+
+// Members from the phone book, shown by themselves.
+async function paintContacts() {
+  const host = $('#fr-contacts-host', container);
+  if (!host) return;
+  let users;
+  try { users = await contactMatches(); } catch { return; }
+  if (!host.isConnected) return;
+  const head = (n) => `<div class="v2-eyebrow-row" style="margin-top:8px"><span class="v2-eyebrow">FROM YOUR CONTACTS ${n ? `<b class="v2-green-num">${n}</b>` : ''}</span></div>`;
+  if (users === null) {
+    host.innerHTML = `${head(0)}<div class="v2-card fc-ask"><span class="fc-mid"><b>See who you already know</b><small>Contact numbers are compared, never saved on mig33.</small></span><button type="button" class="v2-pill-btn primary" id="fr-allow">Allow</button></div>`;
+    $('#fr-allow', host).onclick = () => openFindContacts(paintContacts);
+  } else if (users.length) {
+    host.innerHTML = `${head(users.length)}<div class="v2-card v2-list-card fc-list">${users.slice(0, 8).map(contactRow).join('')}</div>`;
+    bindContactRows(host, loadFriends);
+  } else host.innerHTML = '';
 }
 
 async function loadFriends() {

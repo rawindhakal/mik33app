@@ -14,7 +14,7 @@ import {
 import { publicUser, hashPassword, ageFromDob, checkPassword } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
 import { verifyLedger, treasuryBalance, emissionStatus, TOTAL_SUPPLY } from '../ledger.js';
-import { io, isOnline, onlineUserIds, roomCount, kickUserOtherSessions } from '../realtime.js';
+import { io, isOnline, onlineUserIds, roomCount, disconnectSessions } from '../realtime.js';
 import { ageBracket, computeAdSegments } from '../telemetry.js';
 import { pushAlert } from '../alerts.js';
 import { officialUser } from '../social.js';
@@ -337,9 +337,10 @@ adminRouter.post('/users/:id/kick-session', authRequired, requirePerm('users.man
     return res.status(403).json({ error: 'Only a Super Admin can kick a Super Admin session' });
   }
   const revoked = `revoked:${crypto.randomBytes(6).toString('hex')}`;
-  db.prepare("UPDATE users SET active_session_id = ?, active_device_label = '' WHERE id = ?").run(revoked, u.id);
+  db.prepare("UPDATE users SET active_session_id = ?, active_device_label = '', sessions_revoked_at = ? WHERE id = ?").run(revoked, Math.floor(Date.now() / 1000) + 1, u.id);
+  db.prepare('DELETE FROM remember_tokens WHERE user_id = ?').run(u.id);
   db.prepare("UPDATE user_login_history SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now')) WHERE user_id = ? AND is_active = 1").run(u.id);
-  const kicked = kickUserOtherSessions(u.id, null, {
+  const kicked = disconnectSessions(u.id, {
     reason: 'Your session was signed out by a mig33 administrator.',
   });
   logAudit(req.user, 'user:kick-session', `@${u.username}`, `kickedSockets=${kicked}`);

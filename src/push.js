@@ -72,7 +72,7 @@ export const dropToken = (token, userId = null) => userId
 
 const TITLES = {
   dm: '✉️ New message', mention: '📣 You were mentioned', gift: '🎁 Gift received', follow: '➕ New follower', friend_request: '➕ New follower',
-  friend_accept: '🤝 You are friends now', beam_buzz: '⚡ BuzzBeam', beam_accept: '⚡ Buzz accepted', buzz_repost: '🔁 Reposted', credit: '💳 migCredit', level_up: '🎉 Level up!', announcement: '📢 mig33',
+  friend_accept: '🤝 You are friends now', beam_buzz: '⚡ BuzzBeam', beam_accept: '⚡ Buzz accepted', buzz_repost: '🔁 Reposted', credit: '💳 migCredit', level_up: '🎉 Level up!', achievement: '🏆 Achievement', announcement: '📢 mig33',
   buzz_comment: '💬 New comment', buzz_like: '❤️ New like', tournament: '🏆 Tournament', system: 'mig33',
 };
 
@@ -108,6 +108,10 @@ export async function sendPush(userId, { title, body, data = {} }, { force = fal
 export function pushForAlert(userId, type, payload = {}) {
   try {
     if (!pushConfigured()) return;
+    // "Push notifications" off silences the phone only; the in-app list still fills.
+    const prefs = db.prepare('SELECT notif_json FROM user_preferences WHERE user_id = ?').get(userId);
+    const must = ['credit', 'dm', 'system', 'announcement'].includes(type);
+    if (!must && prefs?.notif_json && JSON.parse(prefs.notif_json).push_enabled === false) return;
     const body = String(payload.message || payload.snippet || '').replace(/:[a-z]{2,10}_[a-z]+:/g, '🙂').replace(/^[^\p{L}\p{N}@"]+/u, '').slice(0, 140) || 'Open mig33 to see what is new';
     const data = { type, tag: `${type}:${payload.roomId || payload.fromId || ''}` };
     if (payload.roomId) data.roomId = payload.roomId;

@@ -4,7 +4,8 @@ import { authRequired } from '../middleware.js';
 import { publicUser } from '../auth.js';
 import { listAlerts, archiveAlert } from '../alerts.js';
 import { isOnline } from '../realtime.js';
-import { writeLimiter } from '../security.js';
+import { writeLimiter, createRateLimiter } from '../security.js';
+import { myPhone, addPhone, matchContacts, MAX_NUMBERS } from '../contacts.js';
 import { followUser, unfollowUser, isFollowing, areFriends, isBlockedEitherWay } from '../social.js';
 
 export const friendsRouter = Router();
@@ -73,6 +74,41 @@ friendsRouter.get('/search', authRequired, (req, res) => {
       const followedBy = isFollowing(u.id, me);
       return {
         ...decorate(u),
+        following,
+        followedBy,
+        relation: following && followedBy ? 'friend' : following ? 'following' : followedBy ? 'follower' : 'none',
+      };
+    }),
+  });
+});
+
+// Find friends from the address book.
+const contactLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000, max: 30, keyFn: (req) => `contacts:${req.user.id}`,
+  message: 'You have searched your contacts many times. Try again in an hour.',
+});
+
+friendsRouter.get('/phone', authRequired, (req, res) => res.json(myPhone(req.user.id)));
+
+friendsRouter.post('/phone', authRequired, writeLimiter, (req, res) => {
+  const r = addPhone(req.user.id, req.body?.phone);
+  if (r.error) return res.status(r.status).json({ error: r.error });
+  res.json(myPhone(req.user.id));
+});
+
+friendsRouter.post('/contacts', authRequired, contactLimiter, (req, res) => {
+  const numbers = req.body?.numbers;
+  if (!Array.isArray(numbers) || !numbers.length) return res.status(400).json({ error: 'No phone numbers to look for.' });
+  const me = req.user.id;
+  res.json({
+    checked: Math.min(numbers.length, MAX_NUMBERS),
+    users: matchContacts(req.user, numbers).map(({ user, number }) => {
+      const following = isFollowing(me, user.id);
+      const followedBy = isFollowing(user.id, me);
+      return {
+        ...decorate(user),
+        number,
+        verifiedPhone: user.phone === user.phone_verified,
         following,
         followedBy,
         relation: following && followedBy ? 'friend' : following ? 'following' : followedBy ? 'follower' : 'none',

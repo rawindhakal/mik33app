@@ -1,6 +1,10 @@
 package tech.s3vya.mig33_app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.ContactsContract
+import kotlin.concurrent.thread
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Build
@@ -11,10 +15,29 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private val CONTACTS_REQUEST = 4133
     private var pool: SoundPool? = null
+
+    private var contactsResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mig33/contacts").setMethodCallHandler { call, result ->
+            val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+            when (call.method) {
+                "granted" -> result.success(granted)
+                "ask" -> when {
+                    granted -> result.success(true)
+                    contactsResult != null -> result.success(false)
+                    else -> {
+                        contactsResult = result
+                        requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), CONTACTS_REQUEST)
+                    }
+                }
+                "read" -> if (granted) sendContacts(result) else result.error("denied", "Contacts permission was not given", null)
+                else -> result.notImplemented()
+            }
+        }
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -49,6 +72,34 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != CONTACTS_REQUEST) return
+        val result = contactsResult ?: return
+        contactsResult = null
+        result.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+    }
+
+    // Name and number only, read off the main thread.
+    private fun sendContacts(result: MethodChannel.Result) {
+        thread {
+            try {
+                val phone = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+                val columns = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+                val rows = mutableListOf<Map<String, String>>()
+                contentResolver.query(phone, columns, null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val number = c.getString(1) ?: continue
+                        rows.add(mapOf("name" to (c.getString(0) ?: ""), "number" to number))
+                    }
+                }
+                runOnUiThread { result.success(rows) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("failed", "Could not read your contacts.", null) }
             }
         }
     }

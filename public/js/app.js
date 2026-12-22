@@ -1,6 +1,7 @@
 import { hydrateIcons, icon } from './icons.js';
 import { api, auth, collectClientMeta, refreshSession } from './api.js';
 import { mountAuth } from './auth-ui.js';
+import { showOnboarding } from './onboarding.js';
 import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
 import { initPush } from './push.js';
 import './shared-post.js';
@@ -76,6 +77,7 @@ async function boot() {
   const at = document.getElementById('auth-theme');
   if (at) { at.innerHTML = themeSwitcherHtml(true); bindThemeSwitcher(at); }
   loadReleaseInfo();
+  await showOnboarding(); // first launch only: welcome, location and analytics choices
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   wireAuth();
   if (!auth.token && auth.refresh) await refreshSession(); // remember-me: silent auto-login
@@ -345,8 +347,8 @@ function handleSessionKicked(reason) {
   $('#app')?.classList.add('hidden');
   $('#auth')?.classList.remove('hidden');
   const errEl = $('#auth-error');
-  if (errEl) errEl.textContent = reason || 'Signed out: your account was logged in from another device.';
-  toast(reason || 'Signed out: logged in on another device', 'err');
+  if (errEl) errEl.textContent = reason || 'You were signed out. Please log in again.';
+  toast(reason || 'You were signed out', 'err');
   setTimeout(() => { sessionKickedHandling = false; }, 1500);
 }
 
@@ -472,13 +474,13 @@ function connectSocket() {
   });
   socket.on('connect_error', (e) => {
     if (e.message === 'session_replaced') {
-      handleSessionKicked('Signed out: your account was logged in from another device.');
+      handleSessionKicked('You were signed out. Please log in again.');
     } else if (e.message === 'unauthorized') {
       logout();
     }
   });
   socket.on('session:kicked', (d) => {
-    handleSessionKicked(d?.reason || 'Signed out: your account was logged in from another device.');
+    handleSessionKicked(d?.reason || 'You were signed out. Please log in again.');
   });
 
   // Keep session & rooms alive when minimizing/switching tabs!

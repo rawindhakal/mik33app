@@ -10,6 +10,8 @@ const ALERT_PREF_KEY = {
   footprint: 'profile_visits',
   mention: 'mentions',
   buzz_like: 'comment_like',
+  buzz_comment: 'post_comments',
+  buzz_repost: 'post_reposts',
   level_up: 'achievements',
   achievement: 'achievements',
 };
@@ -21,17 +23,37 @@ function isAlertAllowed(userId, type) {
     const row = db.prepare('SELECT notif_json FROM user_preferences WHERE user_id = ?').get(userId);
     if (!row?.notif_json) return true;
     const prefs = JSON.parse(row.notif_json);
-    if (prefs.push_enabled === false) return false;
     const key = ALERT_PREF_KEY[type];
     if (key && prefs[key] === false) return false;
   } catch {}
   return true;
 }
 
+// Repeats of the same thing (follow, unfollow, follow again; five visits; a run of DMs) keep
+// only the newest entry instead of stacking up. The value lists what makes two "the same".
+const SAME = {
+  follow: ['fromId'], footprint: ['fromId'], beam_buzz: ['fromId'], dm: ['fromId'],
+  buzz_like: ['fromId', 'buzzId', 'message'], buzz_repost: ['fromId', 'buzzId'],
+};
+const QUIET_MINUTES = 10; // a repeat this soon is not pushed to the phone again
+
+/** Removes earlier copies of this alert; true if one of them is recent. */
+function replaceEarlier(userId, type, payload) {
+  const keys = SAME[type];
+  if (!keys || payload.fromId == null) return false;
+  const where = keys.map((k) => `json_extract(body, '$.${k}') IS ?`).join(' AND ');
+  const args = [userId, type, ...keys.map((k) => payload[k] ?? null)];
+  const match = `user_id = ? AND type = ? AND COALESCE(is_archived, 0) = 0 AND ${where}`;
+  const recent = db.prepare(`SELECT 1 FROM alerts WHERE ${match} AND created_at >= datetime('now', '-${QUIET_MINUTES} minutes') LIMIT 1`).get(...args);
+  db.prepare(`DELETE FROM alerts WHERE ${match}`).run(...args);
+  return !!recent;
+}
+
 // Persist an alert and push it live to the user as a `mikAlert` event.
 export function pushAlert(userId, type, payload = {}) {
   if (!isAlertAllowed(userId, type)) return null;
   const body = JSON.stringify(payload);
+  const repeat = replaceEarlier(userId, type, payload) && type !== 'dm';
   const info = db
     .prepare('INSERT INTO alerts (user_id, type, body) VALUES (?, ?, ?)')
     .run(userId, type, body);
@@ -43,7 +65,7 @@ export function pushAlert(userId, type, payload = {}) {
     createdAt: new Date().toISOString(),
   };
   io?.to(`user:${userId}`).emit('mikAlert', alert);
-  pushForAlert(userId, type, payload);
+  if (!repeat) pushForAlert(userId, type, payload);
   return alert;
 }
 

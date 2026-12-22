@@ -1,5 +1,5 @@
 import { db, getSetting } from './db.js';
-import { verifyToken, getUserById, isTokenRevoked, isSessionReplaced } from './auth.js';
+import { verifyToken, getUserById, isTokenRevoked, isSessionEnded } from './auth.js';
 import { mustVerifyEmail } from './middleware.js';
 import { allowSocketEvent, clearSocketBuckets } from './security.js';
 import { awardXp, addCoins, grantAchievement } from './leveling.js';
@@ -33,7 +33,7 @@ import { registerCrashSocket } from './crash.js';
 import { registerDuelSocket } from './duel.js';
 import { touchFriendStreak } from './engage.js';
 import {
-  markOnline, markOffline, isOnline, kickUserOtherSessions,
+  markOnline, markOffline, isOnline,
   joinRoomPresence, leaveRoomPresence, roomParticipants, roomCount,
   nextSyncSeq, latestRoomSeq, recordRoomEvent, getRoomEventsSince,
 } from './realtime.js';
@@ -135,41 +135,21 @@ function participantList(roomId) {
   return [...humans, ...bots]; // the game BOT is not a user: it never appears in the list
 }
 
-// A chatroom is left automatically after this long without any action from the person in it.
-const ROOM_IDLE_MINUTES = Number(process.env.ROOM_IDLE_MINUTES) || 30;
-
-// Per-user reconnect grace timers. Minimizing the app or backgrounding a tab drops the
-// connection, but the person is still in the room as far as everyone else can tell: they
-// only leave once the same idle time as above has passed, and then see the idle notice.
+// Reconnect grace timers. Minimizing the app or backgrounding a tab drops the connection,
+// but the person is still in the room as far as everyone else can tell until the grace ends.
+// Staying quiet never removes anyone from a room.
 const ROOM_RECONNECT_GRACE_MS = 90000; // a dropped page/tab that never says goodbye: gone after 90 s
 // Closing the app (or the page) takes you out of your rooms and offline after a short grace,
 // enough to ride out a dropped signal or a page refresh.
 const APP_CLOSED_GRACE_MS = 25000;
 const awayNoticeAt = new Map(); // `${from}>${to}` -> last time we showed the Away notice
-const pendingDisconnects = new Map(); // userId -> { rooms: Set<number>, username: string, timer }
-const lastActive = new Map(); // `${userId}:${roomId}` -> time of their last action there
-const touchRoom = (userId, roomId) => lastActive.set(`${userId}:${roomId}`, Date.now());
-const isIdle = (userId, roomId) => {
-  const at = lastActive.get(`${userId}:${roomId}`);
-  return !!at && Date.now() - at >= ROOM_IDLE_MINUTES * 60000;
-};
-const isDmRoom = (roomId) => !!db.prepare('SELECT slug FROM rooms WHERE id = ?').get(roomId)?.slug?.startsWith('dm-');
+const pendingDisconnects = new Map(); // `${userId}:${sessionId}` -> { rooms: Set<number>, timer }
 
-function removeIdle(io, socket, userId, roomId) {
-  const name = db.prepare('SELECT name FROM rooms WHERE id = ?').get(roomId)?.name || 'Chatroom';
-  exitRoom(io, roomId, userId, socket);
-  markCleared(roomId, userId);
-  socket.emit('room:idle', { roomId, name, minutes: ROOM_IDLE_MINUTES });
-}
 
-function sweepIdle(io) {
-  for (const socket of io.sockets.sockets.values()) {
-    for (const rid of [...(socket.roomIds || [])]) {
-      if (isIdle(socket.userId, rid) && !isDmRoom(rid)) removeIdle(io, socket, socket.userId, rid);
-    }
-  }
-}
 
+// Is this room open on one of the person's other connections?
+const heldElsewhere = (io, userId, roomId, except) =>
+  [...io.sockets.sockets.values()].some((s) => s !== except && s.userId === userId && s.roomIds?.has(roomId));
 
 // Remove a user from a room: purge ephemeral messages (public rooms ONLY — DM history is preserved!), update presence.
 function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
@@ -179,6 +159,8 @@ function exitRoom(io, roomId, userId, socket, usernameOverride = null) {
     socket.leave(`room:${roomId}`);
     socket.roomIds.delete(roomId);
   }
+  // Still open on another of their devices: they have not left the room.
+  if (heldElsewhere(io, userId, roomId, socket)) return;
 
   const room = db.prepare('SELECT name, is_private, slug FROM rooms WHERE id = ?').get(roomId);
   const isDm = !!room?.slug?.startsWith('dm-');
@@ -288,14 +270,13 @@ function buildRoomWelcomeInfo(room, viewerUserId = null) {
 }
 
 export function registerSocketHandlers(io) {
-  setInterval(() => sweepIdle(io), Math.min(60000, ROOM_IDLE_MINUTES * 15000)).unref();
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token || socket.handshake.query?.token;
     const payload = token && verifyToken(token);
     if (!payload) return next(new Error('unauthorized'));
     const user = getUserById(payload.id);
     if (!user || user.is_banned || isTokenRevoked(payload, user)) return next(new Error('unauthorized'));
-    if (isSessionReplaced(payload, user)) return next(new Error('session_replaced'));
+    if (isSessionEnded(payload.sid, user.id)) return next(new Error('session_replaced'));
     if (mustVerifyEmail(user)) return next(new Error('email_unverified'));
     socket.userId = user.id;
     socket.username = user.username;
@@ -309,16 +290,12 @@ export function registerSocketHandlers(io) {
     const userId = socket.userId;
     socket.roomIds = new Set();
 
-    // Enforce strict single-device live connection: disconnect any lingering socket from an older session
-    if (socket.sessionId) {
-      kickUserOtherSessions(userId, socket.sessionId);
-    }
-
     // Cancel any pending background-disconnect grace timer & silently restore room sockets!
-    const pendingGrace = pendingDisconnects.get(userId);
+    const graceKey = `${userId}:${socket.sessionId}`; // each signed-in device has its own
+    const pendingGrace = pendingDisconnects.get(graceKey);
     if (pendingGrace) {
       clearTimeout(pendingGrace.timer);
-      pendingDisconnects.delete(userId);
+      pendingDisconnects.delete(graceKey);
       for (const rid of pendingGrace.rooms) {
         joinRoomPresence(rid, userId);
         socket.join(`room:${rid}`);
@@ -362,12 +339,6 @@ export function registerSocketHandlers(io) {
           socket.emit('room:kicked', { roomId: rid });
           continue;
         }
-        if (!isDm && isIdle(userId, rid)) {
-          markCleared(rid, userId);
-          socket.emit('room:idle', { roomId: rid, name: room.name, minutes: ROOM_IDLE_MINUTES });
-          continue;
-        }
-        if (!lastActive.has(`${userId}:${rid}`)) touchRoom(userId, rid);
         // Someone who was dropped from the room while away (or after a server restart)
         // is announced again, so the room matches what they see.
         const wasPresent = roomParticipants(rid).includes(userId);
@@ -449,7 +420,6 @@ export function registerSocketHandlers(io) {
         return ack?.({ error: `Room is full (${room.capacity} max)` });
       }
 
-      touchRoom(userId, roomId);
       joinRoomPresence(roomId, userId);
       socket.join(`room:${roomId}`);
       socket.roomIds.add(roomId);
@@ -513,7 +483,6 @@ export function registerSocketHandlers(io) {
     socket.on('flappy:score', ({ roomId, score, dead } = {}) => {
       const rid = Number(roomId);
       if (!rid || !socket.roomIds.has(rid) || !allowSocketEvent(socket.id, 'flappy', 40, 10000)) return;
-      touchRoom(userId, rid);
       const u = getUserById(userId);
       if (u) flappyReport(rid, u, { score, dead: !!dead });
     });
@@ -528,7 +497,6 @@ export function registerSocketHandlers(io) {
       const rid = Number(roomId);
       if (!rid || !socket.roomIds.has(rid) || !isBaccaratTable(rid)) return ack?.({ error: 'No Baccarat table here.' });
       if (!allowSocketEvent(socket.id, 'baccarat', 14, 10000)) return ack?.({ error: 'Too fast — slow down a little.' });
-      touchRoom(userId, rid);
       const u = getUserById(userId);
       if (!u) return ack?.({ error: 'Not signed in.' });
       const out = baccaratDeal({ roomId: rid, user: u, bets });
@@ -536,18 +504,12 @@ export function registerSocketHandlers(io) {
       ack?.({ ok: true, result: out.result });
     });
 
-    // Taps and typing inside a room count as activity, so reading along is not "idle".
-    socket.on('room:active', ({ roomId } = {}) => {
-      const rid = Number(roomId);
-      if (socket.roomIds.has(rid) && allowSocketEvent(socket.id, 'active', 30, 60000)) touchRoom(userId, rid);
-    });
-
     socket.on('room:leave', ({ roomId } = {}) => {
       const rid = Number(roomId);
-      pendingDisconnects.get(userId)?.rooms.delete(rid);
+      pendingDisconnects.get(graceKey)?.rooms.delete(rid);
       const wasOpen = socket.roomIds?.has(rid);
       exitRoom(io, rid, userId, socket);
-      if (wasOpen) markCleared(rid, userId); // after exit, so the "has left" line is covered too
+      if (wasOpen && !heldElsewhere(io, userId, rid, socket)) markCleared(rid, userId); // after exit, so the "has left" line is covered too
     });
 
     // --- Typing indicator (STRICTLY DM ONLY — completely disabled in public chatrooms!) ---
@@ -574,7 +536,6 @@ export function registerSocketHandlers(io) {
 
     // --- Send a message -----------
     socket.on('message:send', ({ roomId, content, replyTo, imageUrl } = {}, ack) => {
-      if (socket.roomIds.has(Number(roomId))) touchRoom(userId, Number(roomId));
       content = String(content || '').trim().slice(0, 2000);
       const photo = ownPhotoUrl(imageUrl, userId);
       if (photo && /^[/!]/.test(content)) content = content.slice(1); // captions are never commands
@@ -852,7 +813,6 @@ export function registerSocketHandlers(io) {
 
     // --- Reactions (supports both persisted DB messages and ephemeral bot messages) ---
     socket.on('message:react', ({ messageId, roomId, emoji } = {}) => {
-      if (socket.roomIds.has(Number(roomId))) touchRoom(userId, Number(roomId));
       if (!allowSocketEvent(socket.id, 'react', 20, 10000)) return;
       emoji = String(emoji || '').slice(0, 8);
       const mid = Number(messageId);
@@ -902,37 +862,33 @@ export function registerSocketHandlers(io) {
       clearSocketBuckets(socket.id);
       const heldRooms = [...socket.roomIds];
       const nowOffline = markOffline(userId, socket.id);
-
-      if (!nowOffline) {
-        // User still has another active tab/socket connected; keep presence intact.
-        return;
-      }
-
-      if (heldRooms.length > 0) {
-        // Hold rooms during background/minimize grace period instead of immediately auto-leaving!
-        const existing = pendingDisconnects.get(userId);
-        if (existing) clearTimeout(existing.timer);
-        const roomSet = new Set([...(existing?.rooms || []), ...heldRooms]);
-        // The Android app keeps its connection while minimized (foreground service), so a drop
-        // there means it was closed or lost signal; a page that is unloading says goodbye itself.
-        const closedForGood = socket.clientKind === 'android' || reason === 'client namespace disconnect';
-        const graceMs = closedForGood ? APP_CLOSED_GRACE_MS : ROOM_RECONNECT_GRACE_MS;
-        const uname = socket.username;
-        const timer = setTimeout(() => {
-          pendingDisconnects.delete(userId);
-          if (isOnline(userId)) return; // Reconnected before grace window expired!
-          for (const rid of roomSet) exitRoom(io, rid, userId, null, uname);
-          for (const fid of friendIdsOf(userId)) {
-            io.to(`user:${fid}`).emit('friend:status', { userId, status: 'offline', online: false });
-          }
-        }, graceMs);
-        timer.unref?.();
-        pendingDisconnects.set(userId, { rooms: roomSet, username: uname, timer });
-      } else {
+      const sayOffline = () => {
         for (const fid of friendIdsOf(userId)) {
           io.to(`user:${fid}`).emit('friend:status', { userId, status: 'offline', online: false });
         }
+      };
+
+      if (heldRooms.length === 0) {
+        if (nowOffline) sayOffline();
+        return;
       }
+      // Hold rooms during background/minimize grace period instead of immediately auto-leaving!
+      const existing = pendingDisconnects.get(graceKey);
+      if (existing) clearTimeout(existing.timer);
+      const roomSet = new Set([...(existing?.rooms || []), ...heldRooms]);
+      // The Android app keeps its connection while minimized (foreground service), so a drop
+      // there means it was closed or lost signal; a page that is unloading says goodbye itself.
+      const closedForGood = socket.clientKind === 'android' || reason === 'client namespace disconnect';
+      const graceMs = closedForGood ? APP_CLOSED_GRACE_MS : ROOM_RECONNECT_GRACE_MS;
+      const uname = socket.username;
+      const timer = setTimeout(() => {
+        pendingDisconnects.delete(graceKey);
+        // Leave only the rooms no other device of theirs still has open.
+        for (const rid of roomSet) if (!heldElsewhere(io, userId, rid, null)) exitRoom(io, rid, userId, null, uname);
+        if (!isOnline(userId)) sayOffline();
+      }, graceMs);
+      timer.unref?.();
+      pendingDisconnects.set(graceKey, { rooms: roomSet, timer });
     });
   });
 }

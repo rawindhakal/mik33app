@@ -33,27 +33,21 @@ export function onlineUserIds() {
   return [...presence.keys()];
 }
 
-// Kick any live Socket.IO sessions for userId that don't match `keepSessionId`
-// (or ALL sessions if keepSessionId is null). Enforces single-device login in real time.
-export function kickUserOtherSessions(userId, keepSessionId = null, { reason = '', device = '' } = {}) {
+// Disconnect a user's live connections: one session (that device signed out) or, without a
+// sessionId, all of them. `silent` skips the "you were signed out" notice.
+export function disconnectSessions(userId, { sessionId = null, reason = '', silent = false } = {}) {
   if (!io) return 0;
   const sids = presence.get(userId);
   if (!sids || sids.size === 0) return 0;
   let kicked = 0;
-  const msg =
-    reason ||
-    'Your account was signed in on another device. Only one device can be logged in at a time.';
+  const msg = reason || 'You were signed out. Please log in again.';
   for (const sockId of [...sids]) {
     const sock = io.sockets.sockets.get(sockId);
     if (!sock) continue;
-    if (keepSessionId && sock.sessionId === keepSessionId) continue;
+    if (sessionId && sock.sessionId !== sessionId) continue;
     kicked++;
     try {
-      sock.emit('session:kicked', {
-        code: 'SESSION_REPLACED',
-        reason: msg,
-        device: device || '',
-      });
+      if (!silent) sock.emit('session:kicked', { code: 'SESSION_REPLACED', reason: msg });
       setTimeout(() => {
         try { sock.disconnect(true); } catch {}
       }, 150);

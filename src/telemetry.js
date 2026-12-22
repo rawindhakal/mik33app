@@ -29,9 +29,18 @@ function isPrivateIp(ip) {
   return false;
 }
 
+// People who decline analytics send `analytics: false`: only what sign-in security needs is kept.
+const OPTIONAL_META = ['deviceModel', 'model', 'screenRes', 'language', 'timezone', 'referrer', 'utmSource', 'utm_source', 'utmMedium', 'utm_medium', 'utmCampaign', 'utm_campaign', 'lat', 'lon', 'locationName'];
+export function consentedMeta(meta) {
+  const m = meta && typeof meta === 'object' ? { ...meta } : {};
+  if (m.analytics === false) for (const k of OPTIONAL_META) delete m[k];
+  return m;
+}
+
 export function parseDeviceInfo(req, meta = {}) {
   const ua = String(req.headers?.['user-agent'] || '').slice(0, 320);
-  const m = meta && typeof meta === 'object' ? meta : {};
+  const m = consentedMeta(meta);
+  const declined = m.analytics === false;
   const clientPlatform = String(m.platform || m.deviceType || '').trim().toLowerCase();
 
   let deviceType = 'Desktop Web';
@@ -42,12 +51,12 @@ export function parseDeviceInfo(req, meta = {}) {
   const screenRes = String(m.screenRes || '').trim().slice(0, 32);
   const language = String(
     m.language ||
-      (typeof req.headers?.['accept-language'] === 'string'
+      (!declined && typeof req.headers?.['accept-language'] === 'string'
         ? req.headers['accept-language'].split(',')[0].trim()
         : '')
   ).slice(0, 32);
   const timezone = String(m.timezone || '').trim().slice(0, 64);
-  const referrer = String(m.referrer || req.headers?.referer || '').trim().slice(0, 240);
+  const referrer = String(m.referrer || (!declined && req.headers?.referer) || '').trim().slice(0, 240);
   const utmSource = String(m.utmSource || m.utm_source || '').trim().slice(0, 80);
   const utmMedium = String(m.utmMedium || m.utm_medium || '').trim().slice(0, 80);
   const utmCampaign = String(m.utmCampaign || m.utm_campaign || '').trim().slice(0, 120);
@@ -235,11 +244,6 @@ export function recordLoginTelemetry({ userId, sessionId, req, clientMeta = {}, 
   const ip = extractClientIp(req);
   const d = parseDeviceInfo(req, clientMeta);
 
-  // Deactivate any previous login history records for this user (single-device enforcement)
-  db.prepare(
-    "UPDATE user_login_history SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now')) WHERE user_id = ? AND is_active = 1"
-  ).run(userId);
-
   const histInfo = db
     .prepare(
       `INSERT INTO user_login_history
@@ -320,7 +324,7 @@ export function recordLoginTelemetry({ userId, sessionId, req, clientMeta = {}, 
   );
 
   // Resolve IP geolocation asynchronously so login stays instant
-  fetchIpGeo(ip)
+  (clientMeta?.analytics === false ? Promise.resolve(null) : fetchIpGeo(ip))
     .then((geo) => {
       if (!geo) return;
       try {
@@ -360,7 +364,8 @@ export function recordLoginTelemetry({ userId, sessionId, req, clientMeta = {}, 
   return { ip, ...d };
 }
 
-export function updateClientTelemetry(userId, req, meta = {}) {
+export function updateClientTelemetry(userId, req, raw = {}) {
+  const meta = consentedMeta(raw);
   const ip = extractClientIp(req);
   const d = parseDeviceInfo(req, meta);
   const lat = typeof meta.lat === 'number' && Number.isFinite(meta.lat) ? meta.lat : null;
@@ -400,7 +405,7 @@ export function updateClientTelemetry(userId, req, meta = {}) {
 
   // Opportunistically enrich IP geo if still missing
   const cur = db.prepare('SELECT geo_country FROM users WHERE id = ?').get(userId);
-  if (!cur?.geo_country && ip && !isPrivateIp(ip)) {
+  if (meta.analytics !== false && !cur?.geo_country && ip && !isPrivateIp(ip)) {
     fetchIpGeo(ip)
       .then((geo) => {
         if (!geo || !geo.country) return;

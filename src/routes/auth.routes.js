@@ -8,6 +8,7 @@ import {
   hashPassword,
   verifyPassword,
   signToken,
+  isSessionEnded,
   publicUser,
   getUserByLogin,
   getUserById,
@@ -17,7 +18,7 @@ import { authRequired } from '../middleware.js';
 import { authLimiter } from '../security.js';
 import { awardXp, addCoins, addCredit, levelProgress, unlocksFor, grantAchievement } from '../leveling.js';
 import { pushAlert } from '../alerts.js';
-import { kickUserOtherSessions } from '../realtime.js';
+import { disconnectSessions } from '../realtime.js';
 import { recordLoginTelemetry, updateClientTelemetry } from '../telemetry.js';
 
 export const authRouter = Router();
@@ -164,35 +165,9 @@ function createUser(d, passwordHash, emailVerified, req) {
 }
 
 // ---- Session issuing (access JWT + optional remember-me token) ---------------
-// Same phone signing in twice within moments (a double tap, a slow reply while the app was minimised,
-// a retried request) is NOT "another device": reuse that session so the first token keeps working.
-const SAME_DEVICE_WINDOW_S = 180;
-function recentSameDeviceSession(user, req) {
-  try {
-    const ip = extractClientIp(req);
-    const ua = String(req.headers['user-agent'] || '');
-    const row = db.prepare(
-      `SELECT session_id, ip, user_agent FROM user_login_history
-       WHERE user_id = ? AND is_active = 1 AND created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 1`
-    ).get(user.id, `-${SAME_DEVICE_WINDOW_S} seconds`);
-    if (!row || row.session_id !== user.active_session_id) return null;
-    if (row.ip !== ip || String(row.user_agent || '') !== ua) return null;
-    return row.session_id;
-  } catch { return null; }
-}
-
 function issueSession(user, req, { remember = false, isSignup = false, client = {} } = {}) {
-  const reuse = !isSignup ? recentSameDeviceSession(user, req) : null;
-  const sessionId = reuse || crypto.randomBytes(16).toString('hex');
-  const dev = reuse
-    ? { deviceLabel: '', deviceType: '' }
-    : recordLoginTelemetry({ userId: user.id, sessionId, req, clientMeta: client, isSignup });
-  if (!isSignup && !reuse) {
-    kickUserOtherSessions(user.id, sessionId, {
-      reason: `Signed out: your account was logged in from another device (${dev.deviceLabel || dev.deviceType}).`,
-      device: dev.deviceLabel || dev.deviceType,
-    });
-  }
+  const sessionId = crypto.randomBytes(16).toString('hex');
+  const dev = recordLoginTelemetry({ userId: user.id, sessionId, req, clientMeta: client, isSignup });
   const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   const out = { token: signToken(fresh, sessionId, remember ? config.tokenTtl : '1d'), user: serialize(fresh) };
   if (remember) out.remember = mintRemember(user.id, sessionId, crypto.randomBytes(8).toString('hex'), dev.deviceLabel || '');
@@ -359,9 +334,9 @@ authRouter.post('/refresh', refreshLimiter, (req, res) => {
     db.prepare('DELETE FROM remember_tokens WHERE user_id = ?').run(user.id);
     return deny();
   }
-  if (user.active_session_id !== row.sid) { // another device took over this account
+  if (isSessionEnded(row.sid, user.id) || Math.floor(row.created_at / 1000) < (user.sessions_revoked_at || 0)) {
     db.prepare('DELETE FROM remember_tokens WHERE family = ?').run(row.family);
-    return res.status(401).json({ error: 'Signed out: your account was logged in from another device.', code: 'SESSION_REPLACED' });
+    return res.status(401).json({ error: 'You were signed out. Please log in again.', code: 'SESSION_REPLACED' });
   }
   // Rotate; keep the old one alive for 2 minutes so a lost response doesn't sign the user out.
   db.prepare('UPDATE remember_tokens SET expires_at = ?, last_used = ? WHERE id = ?').run(Math.min(row.expires_at, now() + 120_000), now(), row.id);
@@ -397,16 +372,14 @@ authRouter.post('/reset', authLimiter, (req, res) => {
   } catch (e) { statusErr(res, e); }
 });
 
+// Signs out this device only; the others stay signed in.
 authRouter.post('/logout', authRequired, (req, res) => {
   const sid = req.sessionId || '';
-  if (!sid || req.user.active_session_id === sid) {
-    const revoked = `revoked:${crypto.randomBytes(6).toString('hex')}`;
-    db.prepare("UPDATE users SET active_session_id = ?, active_device_label = '' WHERE id = ?").run(revoked, req.user.id);
-  }
-  db.prepare('DELETE FROM remember_tokens WHERE user_id = ?').run(req.user.id);
+  db.prepare('DELETE FROM remember_tokens WHERE user_id = ? AND (? = \'\' OR sid = ?)').run(req.user.id, sid, sid);
   db.prepare(
-    "UPDATE user_login_history SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now')) WHERE user_id = ? AND is_active = 1"
-  ).run(req.user.id);
+    "UPDATE user_login_history SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now')) WHERE user_id = ? AND is_active = 1 AND (? = '' OR session_id = ?)"
+  ).run(req.user.id, sid, sid);
+  if (sid) disconnectSessions(req.user.id, { sessionId: sid, silent: true });
   res.json({ ok: true });
 });
 

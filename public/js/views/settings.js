@@ -1,7 +1,7 @@
 // Settings Screen — exact match to Screenshots 19 & 20 in mig33 theme.
 import { paintEntryPicker } from '../entry-fx.js';
 import { openStoreTab } from './market.js';
-import { api } from '../api.js';
+import { api, analyticsAllowed, setAnalytics } from '../api.js';
 import { fx, fxEnabled, setFxEnabled } from '../fx.js';
 import { State, openTab, refreshMe } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -76,6 +76,7 @@ function paint() {
       ${pSwitch('messages_from_non_friends', '💬', '#dbeafe', 'Messages from non-friends', "Let people who aren't your friend message you.")}
       ${pSwitch('tagging_from_coin_transfers', '🏷️', '#fef3c7', 'Tagging from coin transfers', 'Allow mentors and friends to tag you by sending coins.')}
       ${pSwitch('mentions_in_posts', '@', '#ede9fe', 'Mentions in posts & comments', 'Allow anyone (not just friends) to @mention you.')}
+      ${pSwitch('find_by_phone', '📇', '#dcfce7', 'Let people find me by my number', 'People who have your number in their contacts see your profile. Add your number under Friends › From contacts.')}
       ${pSwitch('show_joined_chatrooms', '🚪', '#ccfbf1', 'Show joined chatrooms on profile', "Display the rooms you're currently in on your profile.")}
     </div>
 
@@ -122,6 +123,14 @@ function paint() {
         <span class="v2-set-txt"><b>Eye comfort</b><small>Warm, softer light for long chats</small></span>
         <span class="v2-switch">
           <input type="checkbox" id="st-comfort" ${getComfort() ? 'checked' : ''}/>
+          <span class="v2-sw-track"></span>
+        </span>
+      </label>
+      <label class="v2-set-row">
+        <span class="v2-set-ic" style="background:#dbeafe">📈</span>
+        <span class="v2-set-txt"><b>Usage analytics</b><small>Screen, language, time zone and approximate city</small></span>
+        <span class="v2-switch">
+          <input type="checkbox" id="st-analytics" ${analyticsAllowed() ? 'checked' : ''}/>
           <span class="v2-sw-track"></span>
         </span>
       </label>
@@ -212,6 +221,7 @@ function paint() {
   $('#st-night', body).onchange = (e) => {
     setThemePref(e.target.checked ? 'dark' : 'light');
   };
+  $('#st-analytics', body).onchange = (e) => setAnalytics(e.target.checked);
   $('#st-comfort', body).onchange = (e) => setComfort(e.target.checked);
   $$('[data-csize]', body).forEach((b) => (b.onclick = () => { setChatSize(b.dataset.csize); paint(); }));
   $$('[data-acc]', body).forEach((b) => (b.onclick = () => {

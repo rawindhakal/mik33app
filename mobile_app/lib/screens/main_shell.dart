@@ -42,7 +42,6 @@ class _MainShellState extends State<MainShell> {
   final Map<int, GlobalKey> _pillKeys = {};
   int? _centeredRoomId;
   StreamSubscription? _navSub;
-  StreamSubscription? _idleSub;
 
   Future<void> _confirmExit() async {
     final leave = await showDialog<bool>(
@@ -68,17 +67,6 @@ class _MainShellState extends State<MainShell> {
     });
     widget.app.addListener(_showOfflineDms);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showOfflineDms());
-    _idleSub = widget.app.idleNotices.listen((n) {
-      if (!mounted) return;
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('You are no longer in the room'),
-          content: Text('You were inactive in ${n.name} for ${n.minutes} minutes, so you have left the room.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
-        ),
-      );
-    });
   }
 
   void _handleNotificationNav(Map<String, dynamic> payload) {
@@ -100,7 +88,6 @@ class _MainShellState extends State<MainShell> {
   void dispose() {
     widget.app.removeListener(_showOfflineDms);
     _navSub?.cancel();
-    _idleSub?.cancel();
     _chatPageCtrl?.dispose();
     _tabPageCtrl?.dispose();
     _stripCtrl.dispose();
@@ -300,10 +287,7 @@ class _MainShellState extends State<MainShell> {
                           },
                           itemBuilder: (_, idx) {
                             final sess = openRooms[idx];
-                            return Listener(
-                              onPointerDown: (_) => app.touchRoom(sess.room.id),
-                              child: ChatScreen(key: ValueKey('chat_${sess.room.id}'), app: app, session: sess),
-                            );
+                            return ChatScreen(key: ValueKey('chat_${sess.room.id}'), app: app, session: sess);
                           },
                         ))
                       : NotificationListener<ScrollNotification>(

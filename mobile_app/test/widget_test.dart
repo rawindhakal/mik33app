@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mig33_app/core/app_state.dart';
 import 'package:mig33_app/screens/onboarding_screen.dart';
 import 'package:mig33_app/widgets/room_game_panel.dart';
 
@@ -15,15 +17,30 @@ Finder card(String code) {
 Finder picture(String code) => find.byWidgetPredicate((w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == 'assets/cards/$code.png');
 
 void main() {
-  testWidgets('Onboarding renders mig33 branding and navigates', (tester) async {
-    var completed = false;
-    await tester.pumpWidget(MaterialApp(
-      home: OnboardingScreen(onComplete: () => completed = true),
-    ));
-    expect(find.text('Welcome to mig33'), findsOneWidget);
+  testWidgets('Onboarding: Skip lands on the location, contacts and analytics choices, and no means no', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState();
+    await tester.pumpWidget(MaterialApp(home: OnboardingScreen(app: app)));
+    expect(find.text('Meet your mig33 buddy'), findsOneWidget);
     await tester.tap(find.text('Skip'));
-    await tester.pump();
-    expect(completed, isTrue);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Turn on location'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+    await tester.tap(find.text('Not now'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Find your friends'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('No thanks'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(app.analyticsAllowed, isFalse);
+    expect(app.onboardingSeen, isTrue);
   });
 
   testWidgets('Royale Battle native table renders betting options', (tester) async {

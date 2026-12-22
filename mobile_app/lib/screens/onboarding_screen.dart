@@ -1,295 +1,293 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import '../core/app_state.dart';
+import '../core/contacts.dart';
 import '../core/theme.dart';
-import '../widgets/mig_widgets.dart';
 
+enum _Ask { none, location, contacts, analytics }
+
+class _Slide {
+  final Color color;
+  final String title, text, yes, no;
+  final _Ask ask;
+  final List<(String, String)> points;
+  const _Slide(this.color, this.title, this.text, {this.ask = _Ask.none, this.yes = 'Continue', this.no = '', this.points = const []});
+}
+
+const _slides = [
+  _Slide(Color(0xFF7C3AED), 'Meet your mig33 buddy', 'It hatches today and grows with you every time you chat, post and play.'),
+  _Slide(Color(0xFFE11D48), 'Share your moments', 'Post photos and thoughts, check in at places, double tap to like and follow back your people.'),
+  _Slide(Color(0xFF0284C7), 'Chat, play, level up', 'Live rooms, private messages, gifts and games. Stay as long as you like.'),
+  _Slide(Color(0xFF0F766E), 'Turn on location', 'See people and places around you.', ask: _Ask.location, yes: 'Allow location', no: 'Not now', points: [
+    ('🧭', 'BuzzBeam and Nearby find people around you'),
+    ('🏪', 'Check in at real shops and places'),
+    ('🔒', 'Your exact spot is never shown to others'),
+  ]),
+  _Slide(Color(0xFF4338CA), 'Find your friends', 'See the people you already know, without searching.', ask: _Ask.contacts, yes: 'Allow contacts', no: 'Not now', points: [
+    ('📇', 'Members from your phone book show up in Friends'),
+    ('🔒', 'Numbers are compared, your contacts are never saved'),
+    ('👀', 'You are shown to others only if you turn that on'),
+  ]),
+  _Slide(Color(0xFFB45309), 'Help us improve mig33?', 'Share a little about how the app runs for you. It is your choice.', ask: _Ask.analytics, yes: 'Allow analytics', no: 'No thanks', points: [
+    ('📱', 'Screen size, language, time zone and approximate city'),
+    ('🚫', 'Never your messages, contacts or passwords'),
+    ('🛡️', 'Sign-in security records are kept either way'),
+  ]),
+];
+
+/// First-launch welcome: three looks at the app, then the location, contacts and analytics choices.
 class OnboardingScreen extends StatefulWidget {
-  final VoidCallback onComplete;
-  const OnboardingScreen({super.key, required this.onComplete});
+  final AppState app;
+  const OnboardingScreen({super.key, required this.app});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
-  final PageController _controller = PageController();
-  int _page = 0;
+class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerProviderStateMixin {
+  final PageController _pages = PageController();
+  late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 4500));
+  int _at = 0;
+  bool _busy = false;
 
-  // Each slide stars our own level mascots (egg -> hatchling -> crowned legend) instead of icons.
-  static const _slides = [
-    (
-      title: 'Welcome to mig33',
-      subtitle: 'Your little buddy hatches today. Chat, play and grow together — fast, light and made for real-time hangouts.',
-      badge: 'MEET YOUR BUDDY',
-      mascots: ['m0', 'm1', 'm2'], // the egg wobbles, cracks, then hatches
-      chips: ['💬', '🎁', '⭐', '🎮'],
-      accent: MigColors.orange,
-    ),
-    (
-      title: 'Live Chatrooms & Friends',
-      subtitle: 'Jump into bustling rooms, keep several chats open at once, send private DMs, gifts and classic emoticons.',
-      badge: 'MULTI-TAB CHAT',
-      mascots: ['m3'],
-      chips: ['💬', '😎', '🎁', '💌'],
-      accent: Color(0xFF0EA5E9),
-    ),
-    (
-      title: 'Play Games With Everyone',
-      subtitle: 'Royale Battle, LowCard, Dice, Teen Patti, Cricket and more — right inside the room, with live pots and one-tap bids.',
-      badge: 'ROOM GAMES',
-      mascots: ['m4'],
-      chips: ['🎲', '🃏', '🏏', '🏆'],
-      accent: Color(0xFFEF4444),
-    ),
-    (
-      title: 'Level Up Your Buddy',
-      subtitle: 'Show up every day, finish missions and your buddy evolves — wings, a crown, even a legend form at the very top.',
-      badge: 'LEVELS · FRAMES · REWARDS',
-      mascots: ['m5', 'm7', 'm9', 'm11'], // a growing family
-      chips: ['⭐', '👑', '🔥', '💎'],
-      accent: Color(0xFFF59E0B),
-    ),
-  ];
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _loop.stop() : _loop.repeat();
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _loop.dispose();
+    _pages.dispose();
     super.dispose();
+  }
+
+  void _go(int i) {
+    if (i >= _slides.length) {
+      widget.app.completeOnboarding();
+      return;
+    }
+    _pages.animateToPage(i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+  }
+
+  Future<void> _answer(bool yes) async {
+    if (_busy) return;
+    final slide = _slides[_at];
+    setState(() => _busy = true);
+    if (slide.ask == _Ask.location && yes) {
+      try {
+        if (await Geolocator.checkPermission() == LocationPermission.denied) await Geolocator.requestPermission();
+      } catch (_) {
+        // No location service on this device: carry on, the app asks again where it needs it.
+      }
+    }
+    if (slide.ask == _Ask.contacts && yes) await PhoneBook.ask();
+    if (slide.ask == _Ask.analytics) await widget.app.setAnalytics(yes);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _go(_at + 1);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLast = _page == _slides.length - 1;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final pal = MigPalette.of(context);
+    final s = _slides[_at];
+    final base = dark ? const Color(0xFF0B1020) : Colors.white;
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [MigColors.skyTop, MigColors.brand, MigColors.brandDark],
-          ),
+      body: AnimatedContainer(
+        duration: const Duration(milliseconds: 320),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: const Alignment(0, 0.4), colors: [Color.alphaBlend(s.color.withValues(alpha: dark ? 0.4 : 0.22), base), base]),
         ),
         child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const MigLogoMark(scale: 0.9),
-                    TextButton(
-                      onPressed: widget.onComplete,
-                      child: const Text(
-                        'Skip',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          child: Column(children: [
+            SizedBox(
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: Row(children: [
+                  for (var i = 0; i < _slides.length; i++)
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        height: 5,
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(color: i <= _at ? s.color : pal.ink.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
                       ),
                     ),
-                  ],
-                ),
+                  // Skipping the tour still lands on the two choices.
+                  if (s.ask == _Ask.none)
+                    TextButton(onPressed: () => _go(_slides.indexWhere((x) => x.ask != _Ask.none)), child: Text('Skip', style: TextStyle(color: pal.muted, fontWeight: FontWeight.w800))),
+                ]),
               ),
-              Expanded(
-                child: PageView.builder(
-                  controller: _controller,
-                  itemCount: _slides.length,
-                  onPageChanged: (i) => setState(() => _page = i),
-                  itemBuilder: (_, i) {
-                    final s = _slides[i];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 28),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _MascotHero(mascots: s.mascots, chips: s.chips, accent: s.accent, active: i == _page),
-                          const SizedBox(height: 28),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              s.badge,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            s.title,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            s.subtitle,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.92),
-                              fontSize: 15,
-                              height: 1.45,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _pages,
+                // The choices are answered with their buttons, not swiped past.
+                physics: s.ask == _Ask.none ? null : const NeverScrollableScrollPhysics(),
+                itemCount: _slides.length,
+                onPageChanged: (i) => setState(() => _at = i),
+                itemBuilder: (_, i) => _page(i, pal),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 26),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(_slides.length, (i) {
-                        final active = i == _page;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          width: active ? 26 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: active ? MigColors.orangeTop : Colors.white.withValues(alpha: 0.45),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 22),
-                    SizedBox(
-                      width: double.infinity,
-                      child: MigGlossyButton(
-                        label: isLast ? 'Get Started' : 'Next',
-                        icon: isLast ? Icons.rocket_launch_rounded : Icons.arrow_forward_rounded,
-                        onPressed: () {
-                          if (isLast) {
-                            widget.onComplete();
-                          } else {
-                            _controller.nextPage(
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+              child: Column(children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: s.color, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16), shape: const StadiumBorder(), elevation: 6, shadowColor: s.color),
+                    onPressed: _busy ? null : () => _answer(true),
+                    child: Text(s.yes, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900)),
+                  ),
                 ),
-              ),
-            ],
-          ),
+                SizedBox(
+                  height: 48,
+                  child: s.no.isEmpty ? null : TextButton(onPressed: _busy ? null : () => _answer(false), child: Text(s.no, style: TextStyle(color: pal.muted, fontSize: 14.5, fontWeight: FontWeight.w800))),
+                ),
+              ]),
+            ),
+          ]),
         ),
       ),
     );
   }
-}
 
-
-/// Floating mascot stage: our own creatures bob gently, the first slide's egg hatches, and little
-/// chips orbit around them. Everything stops animating when reduced motion is on.
-class _MascotHero extends StatefulWidget {
-  final List<String> mascots;
-  final List<String> chips;
-  final Color accent;
-  final bool active;
-  const _MascotHero({required this.mascots, required this.chips, required this.accent, required this.active});
-
-  @override
-  State<_MascotHero> createState() => _MascotHeroState();
-}
-
-class _MascotHeroState extends State<_MascotHero> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  Widget _mascot(String name, double size) => Image.asset('assets/levels/$name.png', width: size, height: size, filterQuality: FilterQuality.high);
-
-  @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.of(context).disableAnimations;
-    return SizedBox(
-      width: 280,
-      height: 240,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) {
-          final t = still ? 0.0 : _c.value;
-          final bob = still ? 0.0 : math.sin(t * 2 * math.pi) * 9;
-          final kids = <Widget>[
-            // soft glow behind the buddy
-            Container(
-              width: 210,
-              height: 210,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [Colors.white.withValues(alpha: 0.38), widget.accent.withValues(alpha: 0.0)]),
+  Widget _page(int i, MigPalette pal) {
+    final s = _slides[i];
+    return LayoutBuilder(
+      builder: (_, box) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            ExcludeSemantics(
+              child: SizedBox(
+                height: math.min(300, box.maxHeight * (s.points.isEmpty ? 0.62 : 0.42)),
+                child: FittedBox(child: SizedBox(width: 320, height: 300, child: AnimatedBuilder(animation: _loop, builder: (_, _) => _art(i, s.color, pal)))),
               ),
             ),
-          ];
-          final n = widget.mascots.length;
-          if (n == 1) {
-            kids.add(Transform.translate(offset: Offset(0, bob), child: _mascot(widget.mascots[0], 170)));
-          } else if (widget.mascots.first == 'm0') {
-            // egg -> cracked -> hatched, looping: 0-40% egg wobbling, 40-70% cracked, 70-100% hatched
-            final stage = t < 0.4 ? 0 : (t < 0.7 ? 1 : 2);
-            final wobble = stage < 2 && !still ? math.sin(t * 2 * math.pi * 6) * 0.07 : 0.0;
-            kids.add(Transform.translate(
-              offset: Offset(0, stage == 2 ? bob : 0),
-              child: Transform.rotate(angle: wobble, child: _mascot(widget.mascots[stage], 170)),
-            ));
-          } else {
-            // a growing family: small to large, overlapping and centred, each with its own bob phase
-            final sizes = [for (var k = 0; k < n; k++) 62.0 + k * 16];
-            const overlap = 22.0;
-            final total = sizes.reduce((a, b) => a + b) - overlap * (n - 1);
-            var x = 140 - total / 2;
-            for (var k = 0; k < n; k++) {
-              final phase = math.sin((t + k / n) * 2 * math.pi) * 7;
-              kids.add(Positioned(left: x, bottom: 40 + phase, child: _mascot(widget.mascots[k], sizes[k])));
-              x += sizes[k] - overlap;
-            }
-          }
-          // orbiting chips
-          for (var k = 0; k < widget.chips.length; k++) {
-            final ang = (t + k / widget.chips.length) * 2 * math.pi;
-            final r = 112.0;
-            kids.add(Positioned(
-              left: 140 + math.cos(ang) * r - 18,
-              top: 120 + math.sin(ang) * 82 - 18,
-              child: Opacity(
-                opacity: 0.95,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: widget.accent.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))],
-                  ),
-                  child: Text(widget.chips[k], style: const TextStyle(fontSize: 18)),
-                ),
+            const SizedBox(height: 14),
+            Text(s.title, textAlign: TextAlign.center, style: TextStyle(color: pal.ink, fontSize: 28, height: 1.15, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+            const SizedBox(height: 10),
+            Text(s.text, textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 15.5, height: 1.45)),
+            if (s.points.isNotEmpty) const SizedBox(height: 16),
+            for (final (icon, text) in s.points)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x14111827), blurRadius: 16, offset: Offset(0, 4))]),
+                child: Row(children: [
+                  Text(icon, style: const TextStyle(fontSize: 20)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(text, style: TextStyle(color: pal.ink, fontSize: 13.5, fontWeight: FontWeight.w600))),
+                ]),
               ),
-            ));
-          }
-          return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: kids);
-        },
+          ]),
+        ),
       ),
     );
+  }
+
+  Widget _art(int i, Color color, MigPalette pal) {
+    final t = _loop.value;
+    double bob(double phase) => math.sin((t + phase) * 2 * math.pi) * 6;
+    Widget mascot(String name, double size) => Image.asset('assets/levels/$name.png', width: size, height: size);
+    Widget round(double size, Widget child) => Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 10))]),
+          child: child,
+        );
+    Widget emoji(String e, double size) => Text(e, style: TextStyle(fontSize: size));
+    Widget card(String text, Color bg, Color fg, String likes, double angle) => Transform.rotate(
+          angle: angle,
+          child: Container(
+            width: 148,
+            height: 196,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Color(0x24111827), blurRadius: 30, offset: Offset(0, 14))]),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(text, style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              Text('❤️ $likes', style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        );
+    Widget bubble(String text, {bool mine = false}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(color: mine ? color : Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Color(0x1F111827), blurRadius: 24, offset: Offset(0, 10))]),
+          child: Text(text, style: TextStyle(color: mine ? Colors.white : const Color(0xFF111827), fontSize: 14, fontWeight: FontWeight.w700)),
+        );
+
+    switch (i) {
+      case 0: // the egg cracks and hatches
+        final stage = t < 0.34 ? 0 : (t < 0.67 ? 1 : 2);
+        final wobble = stage < 2 ? math.sin(t * 2 * math.pi * 9) * 0.06 : 0.0;
+        return Stack(alignment: Alignment.center, children: [
+          round(210, Transform.rotate(angle: wobble, child: mascot('m$stage', 165))),
+          Positioned(left: 8, top: 52 + bob(0), child: round(50, emoji('💬', 24))),
+          Positioned(right: 14, top: 30 + bob(0.25), child: round(50, emoji('🎁', 24))),
+          Positioned(left: 24, bottom: 34 + bob(0.5), child: round(50, emoji('⭐', 24))),
+          Positioned(right: 6, bottom: 56 + bob(0.75), child: round(50, emoji('🎮', 24))),
+        ]);
+      case 1:
+        return Stack(children: [
+          Positioned(left: 6, top: 14 + bob(0), child: card('Momo in Birtamode 🥟', const Color(0xFFEDE9FE), const Color(0xFF312E81), '128', -0.07)),
+          Positioned(right: 6, top: 50 + bob(0.5), child: card('Pokhara trip ⛰️', const Color(0xFFE0F2FE), const Color(0xFF0C4A6E), '86', 0.05)),
+          Positioned(
+            left: 30,
+            bottom: 14,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+              decoration: BoxDecoration(color: const Color(0xFFFF2D55), borderRadius: BorderRadius.circular(99)),
+              child: const Text('＋ Follow back', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+            ),
+          ),
+          Positioned(right: 44, bottom: 10, child: Transform.scale(scale: 1 + math.max(0, math.sin(t * 2 * math.pi * 3)) * 0.22, child: emoji('❤️', 48))),
+        ]);
+      case 2:
+        return Stack(children: [
+          Positioned(left: 0, top: 18 + bob(0), child: bubble('Lobby 🏠 · anyone for LowCard?')),
+          Positioned(right: 0, top: 82 + bob(0.33), child: bubble('Me! Deal me in 🃏', mine: true)),
+          Positioned(left: 26, top: 146 + bob(0.66), child: bubble('🎁 sent a Big Hug')),
+          Positioned(left: 56, bottom: 4, child: mascot('m3', 66)),
+          Positioned(left: 114, bottom: 4, child: mascot('m7', 82)),
+          Positioned(left: 186, bottom: 4, child: mascot('m11', 100)),
+        ]);
+      case 3: // a radar pinging around a pin
+        return Stack(alignment: Alignment.center, children: [
+          for (var k = 0; k < 3; k++)
+            Builder(builder: (_) {
+              final p = (t * 1.5 + k / 3) % 1;
+              return Container(width: 90 + p * 200, height: 90 + p * 200, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color.withValues(alpha: (1 - p) * 0.7), width: 2)));
+            }),
+          round(100, emoji('📍', 46)),
+        ]);
+      case 4: // friends around a phone book
+        return Stack(alignment: Alignment.center, children: [
+          round(130, emoji('📇', 60)),
+          Positioned(left: 26, top: 34 + bob(0), child: round(64, mascot('m3', 46))),
+          Positioned(right: 26, top: 52 + bob(0.33), child: round(64, mascot('m7', 46))),
+          Positioned(left: 56, bottom: 26 + bob(0.66), child: round(64, mascot('m11', 46))),
+          Positioned(right: 52, bottom: 40 + bob(0.5), child: emoji('👋', 40)),
+        ]);
+      default:
+        return Stack(alignment: Alignment.center, children: [
+          Positioned(
+            bottom: 24,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final (k, h) in const [(0, 70.0), (1, 122.0), (2, 100.0), (3, 180.0)])
+                Container(width: 38, height: h + bob(k / 4), margin: const EdgeInsets.symmetric(horizontal: 7), decoration: BoxDecoration(color: color.withValues(alpha: 0.35 + k * 0.2), borderRadius: BorderRadius.circular(12))),
+            ]),
+          ),
+          Positioned(left: 54, top: 36, child: round(76, emoji('📈', 34))),
+        ]);
+    }
   }
 }

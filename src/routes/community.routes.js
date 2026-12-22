@@ -25,6 +25,7 @@ const DEFAULT_NOTIF_PREFS = {
   friend_requests_accepted: true,
   profile_visits: true,
   post_comments: true,
+  post_reposts: true,
   mentions: true,
   reel_repost: true,
   comment_like: true,
@@ -40,6 +41,7 @@ const DEFAULT_PRIVACY_PREFS = {
   tagging_from_coin_transfers: true,
   mentions_in_posts: true,
   show_joined_chatrooms: true,
+  find_by_phone: false, // off until the person turns it on
 };
 
 const DEFAULT_SECURITY_PREFS = {

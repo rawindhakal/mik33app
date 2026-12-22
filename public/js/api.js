@@ -50,7 +50,11 @@ export function refreshSession() {
   return refreshing;
 }
 
+export const analyticsAllowed = () => localStorage.getItem('mig33_analytics') === '1';
+export const setAnalytics = (on) => localStorage.setItem('mig33_analytics', on ? '1' : '0');
+
 export function collectClientMeta() {
+  if (!analyticsAllowed()) return { platform: 'web', analytics: false };
   try {
     const qs = new URLSearchParams(location.search);
     const savedUtm = JSON.parse(sessionStorage.getItem('mig33_utm') || '{}');
@@ -62,6 +66,7 @@ export function collectClientMeta() {
     }
     return {
       platform: 'web',
+      analytics: true,
       screenRes: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
       language: navigator.language || '',

@@ -1,4 +1,4 @@
-import { verifyToken, getUserById, isTokenRevoked, isSessionReplaced } from './auth.js';
+import { verifyToken, getUserById, isTokenRevoked, isSessionEnded } from './auth.js';
 import { authSettings, smtpReady } from './mailer.js';
 
 // True when the platform makes email verification compulsory and this account hasn't done it yet.
@@ -22,9 +22,9 @@ export function authRequired(req, res, next) {
   const user = getUserById(payload.id);
   if (!user) return res.status(401).json({ error: 'User no longer exists' });
   if (isTokenRevoked(payload, user)) return res.status(401).json({ error: 'Session expired — please log in again' });
-  if (isSessionReplaced(payload, user)) {
+  if (isSessionEnded(payload.sid, user.id)) {
     return res.status(401).json({
-      error: 'Signed out: your account was logged in from another device.',
+      error: 'You were signed out. Please log in again.',
       code: 'SESSION_REPLACED',
     });
   }

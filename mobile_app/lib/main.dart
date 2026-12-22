@@ -121,7 +121,7 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
           home: !_app.initialized
               ? const _SplashScreen()
               : !_app.onboardingSeen
-                  ? OnboardingScreen(onComplete: _app.completeOnboarding)
+                  ? OnboardingScreen(app: _app)
                   : _app.me == null
                       ? AuthScreen(app: _app)
                       : _app.emailGate

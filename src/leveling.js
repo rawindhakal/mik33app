@@ -156,7 +156,7 @@ export function grantAchievement(userId, code) {
     .run(userId, code, a.name, a.icon);
   if (res.changes > 0) {
     io?.to(`user:${userId}`).emit('achievement', { code, ...a });
-    pushAlert(userId, 'system', { message: `${a.icon} Achievement unlocked: ${a.name}!` });
+    pushAlert(userId, 'achievement', { message: `${a.icon} Achievement unlocked: ${a.name}!` });
     return true;
   }
   return false;

@@ -1,3 +1,4 @@
+import 'contacts.dart';
 import 'emoji_store.dart';
 import 'theme.dart';
 import 'fx.dart';
@@ -54,6 +55,8 @@ class AppState extends ChangeNotifier {
 
   bool initialized = false;
   bool onboardingSeen = false;
+  /// The person's choice about usage analytics; off until they allow it.
+  bool analyticsAllowed = false;
   /// The celebration on screen right now, if any.
   Celebration? celebration;
 
@@ -127,6 +130,10 @@ class AppState extends ChangeNotifier {
   List<MigUser> friends = [];
   /// People who follow me that I have not followed back.
   List<Map<String, dynamic>> followBack = [];
+  /// Members found in the phone book, each with `contactName`.
+  List<Map<String, dynamic>> contactMatches = [];
+  bool contactsAllowed = false;
+  DateTime? _contactsAt;
   List<MigAlert> alerts = [];
   List<MigAlert> archivedAlerts = [];
   int unreadAlerts = 0;
@@ -341,7 +348,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> bootstrap() async {
     final prefs = await SharedPreferences.getInstance();
-    onboardingSeen = prefs.getBool('mig33_onboarding_done') ?? false;
+    onboardingSeen = prefs.getBool('mig33_onboarding_v2') ?? false;
+    analyticsAllowed = prefs.getBool('mig33_analytics') ?? false;
     final savedTheme = prefs.getString('mig33_theme_mode') ?? 'auto';
     textScale = (prefs.getDouble('mig33_text_scale') ?? 1.0).clamp(0.85, 1.2);
     accentKey = prefs.getString('mig33_accent_key') ?? 'blue';
@@ -415,9 +423,15 @@ class AppState extends ChangeNotifier {
 
   Future<void> completeOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('mig33_onboarding_done', true);
+    await prefs.setBool('mig33_onboarding_v2', true);
     onboardingSeen = true;
     notifyListeners();
+  }
+
+  Future<void> setAnalytics(bool on) async {
+    analyticsAllowed = on;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('mig33_analytics', on);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -708,6 +722,13 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _collectClientMeta() {
+    if (!analyticsAllowed) {
+      return {
+        'platform': !kIsWeb && Platform.isAndroid ? 'android' : !kIsWeb && Platform.isIOS ? 'ios' : 'web',
+        'appVersion': 'v${AppVersion.version}',
+        'analytics': false,
+      };
+    }
     String platform = 'web';
     String os = '';
     if (!kIsWeb) {
@@ -739,6 +760,7 @@ class AppState extends ChangeNotifier {
     final mins = (off.inMinutes.abs() % 60).toString().padLeft(2, '0');
     final tz = '${now.timeZoneName} (UTC$sign$hrs:$mins)';
     return {
+      'analytics': true,
       'platform': platform,
       'os': os.length > 60 ? os.substring(0, 60) : os,
       'browser': platform == 'android' ? 'mig33 Android App' : 'mig33 App',
@@ -754,7 +776,7 @@ class AppState extends ChangeNotifier {
     _handlingSessionKick = true;
     final msg = reason.isNotEmpty
         ? reason
-        : 'Signed out: your account was logged in from another device.';
+        : 'You were signed out. Please log in again.';
     sessionNotice = msg;
     await logout(notifyServer: false, keepNotice: true);
     showToast(msg, isError: true);
@@ -836,6 +858,8 @@ class AppState extends ChangeNotifier {
     activeChatRoomId = null;
     friends = [];
     followBack = [];
+    contactMatches = [];
+    _contactsAt = null;
     alerts = [];
     unreadAlerts = 0;
     rooms = [];
@@ -897,6 +921,8 @@ class AppState extends ChangeNotifier {
       'footprint': 'profile_visits',
       'mention': 'mentions',
       'buzz_like': 'comment_like',
+      'buzz_comment': 'post_comments',
+      'buzz_repost': 'post_reposts',
       'level_up': 'achievements',
       'achievement': 'achievements',
     };
@@ -990,6 +1016,39 @@ class AppState extends ChangeNotifier {
       me = MigUser.fromJson(Map<String, dynamic>.from(res['user'] as Map));
       notifyListeners();
     } catch (_) {}
+  }
+
+  /// Looks the phone book up by itself once the person has allowed it. [ask] shows the dialog.
+  Future<void> loadContactMatches({bool ask = false, bool force = false}) async {
+    if (me == null) return;
+    final allowed = ask ? await PhoneBook.ask() : await PhoneBook.granted();
+    contactsAllowed = allowed;
+    notifyListeners();
+    if (!allowed) return;
+    final last = _contactsAt;
+    if (!force && !ask && last != null && DateTime.now().difference(last) < const Duration(minutes: 30)) return;
+    _contactsAt = DateTime.now();
+    try {
+      final names = await PhoneBook.read();
+      if (names.isEmpty) {
+        contactMatches = [];
+      } else {
+        final res = await api.post('/friends/contacts', {'numbers': names.keys.take(2000).toList()});
+        contactMatches = ((res['users'] as List?) ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)..['contactName'] = names[e['number']] ?? '')
+            .toList();
+      }
+      notifyListeners();
+    } catch (_) {
+      _contactsAt = null; // try again next time
+    }
+  }
+
+  Future<void> followContact(Map<String, dynamic> u) async {
+    final friends = await follow((u['id'] as num).toInt());
+    u['relation'] = friends ? 'friend' : 'following';
+    notifyListeners();
   }
 
   Future<void> refreshFriends() async {
@@ -1290,27 +1349,6 @@ class AppState extends ChangeNotifier {
   }
 
   // Rooms we were removed from for inactivity; the shell tells the person.
-  final _idleController = StreamController<({String name, int minutes})>.broadcast();
-  Stream<({String name, int minutes})> get idleNotices => _idleController.stream;
-  final Map<int, DateTime> _activeSent = {};
-
-  /// Taps and typing in a room count as activity (sent at most once a minute).
-  void touchRoom(int roomId) {
-    final last = _activeSent[roomId];
-    if (last != null && DateTime.now().difference(last).inSeconds < 60) return;
-    _activeSent[roomId] = DateTime.now();
-    _socket?.emit('room:active', {'roomId': roomId});
-  }
-
-  void _onRoomIdle(Map data) {
-    final roomId = (data['roomId'] as num).toInt();
-    if (!openChats.containsKey(roomId)) return;
-    final wasActive = activeChatRoomId == roomId;
-    closeRoom(roomId);
-    if (wasActive) selectBottomTab(3);
-    _idleController.add((name: (data['name'] ?? 'the room').toString(), minutes: (data['minutes'] as num?)?.toInt() ?? 30));
-  }
-
   void closeRoom(int roomId) {
     final sess = openChats.remove(roomId);
     if (sess != null) {
@@ -1420,7 +1458,7 @@ class AppState extends ChangeNotifier {
     socket.onConnectError((err) {
       final s = err.toString();
       if (s.contains('session_replaced')) {
-        _handleSessionKicked('Signed out: your account was logged in from another device.');
+        _handleSessionKicked('You were signed out. Please log in again.');
       } else if (s.contains('unauthorized')) {
         logout(notifyServer: false);
       }
@@ -1429,7 +1467,7 @@ class AppState extends ChangeNotifier {
     socket.on('session:kicked', (data) {
       final reason = (data is Map && data['reason'] != null)
           ? data['reason'].toString()
-          : 'Signed out: your account was logged in from another device.';
+          : 'You were signed out. Please log in again.';
       _handleSessionKicked(reason);
     });
 
@@ -1551,10 +1589,6 @@ class AppState extends ChangeNotifier {
 
     socket.on('room:fx', (data) {
       if (data is Map && data['roomId'] is num) _onRoomFx(data);
-    });
-
-    socket.on('room:idle', (data) {
-      if (data is Map && data['roomId'] is num) _onRoomIdle(data);
     });
 
     socket.on('buzz:comment', (data) {
