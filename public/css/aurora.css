@@ -10,9 +10,9 @@
   --ui-fill: #e9f0fb;
   --ui-ink: #0f1c2e;
   --ui-soft: #5b6b82;
-  --ui-shadow: 0 1px 2px rgba(15, 28, 46, .05), 0 12px 28px -16px color-mix(in srgb, var(--accent, #00a6e8) 38%, rgba(15, 28, 46, .35));
+  --ui-shadow: 0 1px 2px rgba(15, 28, 46, .05), 0 12px 28px -16px color-mix(in srgb, var(--accent, #ff2e63) 38%, rgba(15, 28, 46, .35));
   --aurora-canvas:
-    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--accent, #00a6e8) 16%, transparent), transparent 70%),
+    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--accent, #ff2e63) 16%, transparent), transparent 70%),
     radial-gradient(90% 45% at 100% 100%, rgba(255, 140, 66, .13), transparent 70%),
     #eaf1fb;
 }
@@ -25,7 +25,7 @@
   --ui-soft: #94a3bb;
   --ui-shadow: 0 10px 28px -18px rgba(0, 0, 0, .7);
   --aurora-canvas:
-    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--accent, #00a6e8) 22%, transparent), transparent 70%),
+    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--accent, #ff2e63) 22%, transparent), transparent 70%),
     radial-gradient(90% 45% at 100% 100%, rgba(255, 140, 66, .08), transparent 70%),
     #0a0f19;
 }
@@ -46,21 +46,21 @@ body, #app .tabarea, #app .view-body { background: var(--aurora-canvas); backgro
 
 /* Branded app bar */
 #app .shell-header {
-  background: var(--accent-grad, linear-gradient(135deg, #27c0f6, #009be0 52%, #0c78be));
+  background: var(--accent-grad, linear-gradient(135deg, #ff5c86, #e11d48 52%, #8b5cf6));
   color: #fff;
   border-bottom: 0;
-  box-shadow: 0 8px 22px -14px color-mix(in srgb, var(--accent, #00a6e8) 80%, #000);
+  box-shadow: 0 8px 22px -14px color-mix(in srgb, var(--accent, #ff2e63) 80%, #000);
 }
 #app .shell-title { color: #fff; font-size: 23px; text-shadow: 0 1px 8px rgba(0, 0, 0, .18); }
 #app .shell-icon-btn { background: rgba(255, 255, 255, .2); color: #fff; backdrop-filter: blur(8px); }
 #app .shell-bell-badge { border-color: transparent; }
 #app .spn-room-pill { background: rgba(255, 255, 255, .2); color: #fff; }
-#app .spn-room-pill.active { background: #fff; color: var(--accent-dark, #0d7ec1); }
-#app .spn-room-pill.active .spn-rp-main, #app .spn-room-pill.active .spn-rp-ic, #app .spn-room-pill.active .spn-rp-name, #app .spn-room-pill.active .spn-rp-x { color: var(--accent-dark, #0d7ec1); }
+#app .spn-room-pill.active { background: #fff; color: var(--accent-dark, #7c3aed); }
+#app .spn-room-pill.active .spn-rp-main, #app .spn-room-pill.active .spn-rp-ic, #app .spn-room-pill.active .spn-rp-name, #app .spn-room-pill.active .spn-rp-x { color: var(--accent-dark, #7c3aed); }
 #app .v2-sub-header, #app .view-head {
-  background: var(--accent-grad, linear-gradient(135deg, #27c0f6, #009be0 52%, #0c78be));
+  background: var(--accent-grad, linear-gradient(135deg, #ff5c86, #e11d48 52%, #8b5cf6));
   color: #fff; border-bottom: 0;
-  box-shadow: 0 8px 22px -14px color-mix(in srgb, var(--accent, #00a6e8) 80%, #000);
+  box-shadow: 0 8px 22px -14px color-mix(in srgb, var(--accent, #ff2e63) 80%, #000);
 }
 #app .v2-sh-row h2, #app .view-head h2 { color: #fff; }
 #app .view-head .sub { color: rgba(255, 255, 255, .8); }
@@ -85,10 +85,10 @@ body, #app .tabarea, #app .view-body { background: var(--aurora-canvas); backgro
   border-radius: 20px;
 }
 :root[data-theme="light"] #app .v2-card, :root[data-theme="light"] #app .card, :root[data-theme="light"] .ui-card {
-  background: linear-gradient(180deg, #ffffff, color-mix(in srgb, #ffffff 92%, var(--accent, #00a6e8)));
+  background: linear-gradient(180deg, #ffffff, color-mix(in srgb, #ffffff 92%, var(--accent, #ff2e63)));
 }
-.ui-stats > * { background: color-mix(in srgb, var(--accent, #00a6e8) 9%, var(--ui-card)); }
-.ui-row-ic { background: color-mix(in srgb, var(--accent, #00a6e8) 15%, transparent); }
+.ui-stats > * { background: color-mix(in srgb, var(--accent, #ff2e63) 9%, var(--ui-card)); }
+.ui-row-ic { background: color-mix(in srgb, var(--accent, #ff2e63) 15%, transparent); }
 
 /* Controls */
 #app .btn-primary, #app .v2-comp-post-btn, #app .v2-pill-btn.primary, .ui-primary {

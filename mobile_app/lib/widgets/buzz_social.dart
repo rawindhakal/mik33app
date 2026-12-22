@@ -204,7 +204,7 @@ class _CommentSheetState extends State<CommentSheet> {
               children: [
                 Row(children: [
                   Flexible(child: Text('${c['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: MigColors.usernameColor(role: c['role']?.toString())))),
-                  if (c['isAuthor'] == true) _badge('Author', const Color(0xFFFF2D55)),
+                  if (c['isAuthor'] == true) _badge('Author', const Color(0xFFFF2E63)),
                 ]),
                 const SizedBox(height: 2),
                 LinkedText(app: widget.app, text: '${c['content']}', style: TextStyle(color: pal.ink, fontSize: 14, height: 1.4)),

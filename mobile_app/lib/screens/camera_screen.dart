@@ -248,7 +248,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                 children: [
                   _round('image', 'Choose from gallery', _gallery),
                   if (reviewing)
-                    _round('check', 'Use photo', _busy ? null : _use, size: 76, color: const Color(0xFF189BD0))
+                    _round('check', 'Use photo', _busy ? null : _use, size: 76, color: const Color(0xFFFF2E63))
                   else
                     Semantics(
                       button: true,

@@ -146,7 +146,7 @@ class _NoteCardState extends State<_NoteCard> {
                   opacity: t < 0.7 ? 1 : (1 - t) / 0.3,
                   child: Transform.scale(
                     scale: Curves.elasticOut.transform((t / 0.6).clamp(0.0, 1.0)),
-                    child: const Icon(Icons.favorite, size: 76, color: Color(0xFFFF2D55), shadows: [Shadow(color: Colors.black38, blurRadius: 14)]),
+                    child: const Icon(Icons.favorite, size: 76, color: Color(0xFFFF2E63), shadows: [Shadow(color: Colors.black38, blurRadius: 14)]),
                   ),
                 ),
               ),
@@ -224,7 +224,7 @@ class _GridHeart extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 6, 2, 6),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(liked ? Icons.favorite : Icons.favorite_border, size: 18, color: liked ? const Color(0xFFFF2D55) : pal.muted),
+                Icon(liked ? Icons.favorite : Icons.favorite_border, size: 18, color: liked ? const Color(0xFFFF2E63) : pal.muted),
                 if (likes > 0) Text(' ${_abbr(likes)}', style: TextStyle(color: pal.muted, fontSize: 12)),
               ]),
             ),
@@ -408,7 +408,7 @@ class _PostDetailState extends State<PostDetailScreen> {
               postAuthorId: t.actorId ?? 0,
               header: BuzzPostCard(app: widget.app, item: item, detail: true, onItem: (x) => setState(() => _item = x), onDeleted: () => Navigator.of(context).maybePop(), onChanged: _load),
               actions: [
-                action(t.myReaction.isEmpty ? Icons.favorite_border : Icons.favorite, 'Like', t.likes, t.myReaction.isEmpty ? null : const Color(0xFFFF2D55), _like),
+                action(t.myReaction.isEmpty ? Icons.favorite_border : Icons.favorite, 'Like', t.likes, t.myReaction.isEmpty ? null : const Color(0xFFFF2E63), _like),
                 if (t.audience == 'public') action(t.savedByMe ? Icons.bookmark : Icons.bookmark_border, 'Save', t.saves, t.savedByMe ? const Color(0xFFF59E0B) : null, _save, onLong: _saveTo),
               ],
             ),

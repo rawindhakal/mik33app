@@ -2044,7 +2044,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       children: _cmds
                           .where((c) => term.isEmpty || c.$1.toLowerCase().contains(term) || c.$2.toLowerCase().contains(term))
                           .map((c) => ListTile(
-                                title: Text(c.$1, style: TextStyle(fontWeight: FontWeight.w900, color: acc.dark, fontSize: 13.5, fontFamily: 'monospace')),
+                                title: Text(c.$1, style: TextStyle(fontWeight: FontWeight.w900, color: acc.dark, fontSize: 13.5, fontFamily: 'JetBrainsMono')),
                                 subtitle: Text(c.$2, style: TextStyle(fontSize: 12.5, color: pal.muted)),
                               ))
                           .toList(),

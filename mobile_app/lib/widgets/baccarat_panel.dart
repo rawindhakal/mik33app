@@ -313,9 +313,9 @@ class _BaccaratPanelState extends State<BaccaratPanel> {
                   height: 30,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: canDeal ? const Color(0xFFF45B69) : pal.raised,
+                      backgroundColor: canDeal ? const Color(0xFFFF2E63) : pal.raised,
                       foregroundColor: canDeal ? Colors.white : pal.muted,
-                      disabledBackgroundColor: dealing ? const Color(0xFFF45B69).withValues(alpha: 0.55) : pal.raised,
+                      disabledBackgroundColor: dealing ? const Color(0xFFFF2E63).withValues(alpha: 0.55) : pal.raised,
                       disabledForegroundColor: dealing ? Colors.white : pal.muted,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -346,7 +346,7 @@ class _BaccaratPanelState extends State<BaccaratPanel> {
           const SizedBox(width: 5),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(color: const Color(0x2EF45B69), borderRadius: BorderRadius.circular(999)),
+            decoration: BoxDecoration(color: const Color(0x2EFF2E63), borderRadius: BorderRadius.circular(999)),
             child: Text('Speed', style: TextStyle(color: pal.isDark ? const Color(0xFFF87171) : _red, fontSize: 8.5, fontWeight: FontWeight.w800)),
           ),
           const SizedBox(width: 6),
@@ -600,9 +600,9 @@ class _BaccaratPanelState extends State<BaccaratPanel> {
       child: Container(
         height: 21,
         margin: const EdgeInsets.symmetric(horizontal: 1),
-        decoration: BoxDecoration(color: active ? const Color(0xFFF45B69) : const Color(0x1FF45B69), borderRadius: BorderRadius.circular(999)),
+        decoration: BoxDecoration(color: active ? const Color(0xFFFF2E63) : const Color(0x1FFF2E63), borderRadius: BorderRadius.circular(999)),
         alignment: Alignment.center,
-        child: Text(_fmtK(v), style: TextStyle(color: active ? Colors.white : const Color(0xFFF45B69), fontSize: 8.5, fontWeight: FontWeight.w800)),
+        child: Text(_fmtK(v), style: TextStyle(color: active ? Colors.white : const Color(0xFFFF2E63), fontSize: 8.5, fontWeight: FontWeight.w800)),
       ),
     );
   }

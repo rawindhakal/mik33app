@@ -162,7 +162,7 @@ class _ComposeState extends State<ComposeScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2D55), foregroundColor: Colors.white, shape: const StadiumBorder()),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63), foregroundColor: Colors.white, shape: const StadiumBorder()),
                 onPressed: (_posting || !_ready) ? null : _post,
                 child: Text(_posting ? '…' : 'Post'),
               ),
@@ -188,7 +188,7 @@ class _ComposeState extends State<ComposeScreen> {
                         label: '${e.key} card',
                         child: GestureDetector(
                           onTap: () => setState(() => _style = e.key),
-                          child: Container(width: 34, height: 34, decoration: BoxDecoration(color: e.value.$1, shape: BoxShape.circle, border: Border.all(color: _style == e.key ? const Color(0xFFFF2D55) : pal.border, width: _style == e.key ? 3 : 1.5))),
+                          child: Container(width: 34, height: 34, decoration: BoxDecoration(color: e.value.$1, shape: BoxShape.circle, border: Border.all(color: _style == e.key ? const Color(0xFFFF2E63) : pal.border, width: _style == e.key ? 3 : 1.5))),
                         ),
                       ),
                   ]),

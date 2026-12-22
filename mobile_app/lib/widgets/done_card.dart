@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 
 /// Rose-red of the main action buttons (follow, repost, send gift, share).
-const kActionColor = Color(0xFFFF2D55);
+const kActionColor = Color(0xFFFF2E63);
 
 /// The big "it worked" card: pops in over the page and closes itself.
 Future<void> showDoneCard(BuildContext context, {required Widget icon, required String title, String sub = ''}) {

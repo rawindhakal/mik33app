@@ -102,10 +102,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  ThemeMode themeMode = ThemeMode.light; // Light, Night, or Auto
+  ThemeMode themeMode = ThemeMode.dark; // Light, Night, or Auto
   double textScale = 1.0; // Text size setting: 0.9 small, 1.0 normal, 1.12 large
   bool eyeComfort = false; // warm, dimmer light for long chats
-  String accentKey = 'blue'; // blue (mig33 default) | orange | green | red | purple
+  String accentKey = 'zokko'; // blue (mig33 default) | orange | green | red | purple
   MigUser? me;
   /// True while the account must confirm its email (compulsory verification) before using the app.
   bool emailGate = false;
@@ -350,9 +350,10 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     onboardingSeen = prefs.getBool('mig33_onboarding_v2') ?? false;
     analyticsAllowed = prefs.getBool('mig33_analytics') ?? false;
-    final savedTheme = prefs.getString('mig33_theme_mode') ?? 'auto';
+    final savedTheme = prefs.getString('mig33_theme_mode') ?? 'dark';
     textScale = (prefs.getDouble('mig33_text_scale') ?? 1.0).clamp(0.85, 1.2);
-    accentKey = prefs.getString('mig33_accent_key') ?? 'blue';
+    accentKey = prefs.getString('mig33_accent_key') ?? 'zokko';
+    if (accentKey == 'blue') accentKey = 'zokko';
     eyeComfort = prefs.getBool('mig33_eye_comfort') ?? false;
     recentRoomIds = (prefs.getStringList('mig33_recent_rooms') ?? []).map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toList();
     gameChatFilter = prefs.getString('mig33_game_chat_filter') == 'results' ? 'results' : 'all';

@@ -429,7 +429,7 @@ class MigGlossyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = cyan
         ? const [MigColors.skyTop, MigColors.brandDark]
-        : const [MigColors.orangeTop, MigColors.orangeBottom];
+        : const [MigColors.brandLight, MigColors.brandLight];
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(

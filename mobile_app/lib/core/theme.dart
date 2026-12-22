@@ -3,34 +3,34 @@ import 'package:flutter/material.dart';
 /// Authentic classic mig33 color palette & role styling.
 class MigColors {
   // Sky-cyan primary
-  static const brand = Color(0xFF189BD0);
-  static const brandDark = Color(0xFF0B5D84);
-  static const brandDeep = Color(0xFF063D57);
-  static const brandLight = Color(0xFF3BC7F0);
-  static const skyTop = Color(0xFF34BEEA);
-  static const skyBottom = Color(0xFF138BC2);
+  static const brand = Color(0xFFE11D48);
+  static const brandDark = Color(0xFF9F1239);
+  static const brandDeep = Color(0xFF5B21B6);
+  static const brandLight = Color(0xFFFF2E63);
+  static const skyTop = Color(0xFFFF2E63);
+  static const skyBottom = Color(0xFF8B5CF6);
 
   // Vivid mig33 orange accent
-  static const orange = Color(0xFFF37714);
-  static const orangeTop = Color(0xFFFA8F28);
-  static const orangeBottom = Color(0xFFDE5E06);
+  static const orange = Color(0xFF7C3AED);
+  static const orangeTop = Color(0xFF8B5CF6);
+  static const orangeBottom = Color(0xFF5B21B6);
 
   // Pale ice-blue surfaces
-  static const iceTop = Color(0xFFEAFAFE);
-  static const iceBottom = Color(0xFFD5F1FB);
-  static const iceBorder = Color(0xFFA5D9EC);
-  static const bg = Color(0xFFF2F8FB);
+  static const iceTop = Color(0xFFF6F7FB);
+  static const iceBottom = Color(0xFFECEEF6);
+  static const iceBorder = Color(0xFFE2E5F1);
+  static const bg = Color(0xFFF6F7FB);
   static const white = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF152935);
-  static const muted = Color(0xFF5D7686);
-  static const divider = Color(0xFFD8E8F0);
+  static const ink = Color(0xFF0F172A);
+  static const muted = Color(0xFF475569);
+  static const divider = Color(0xFFE2E5F1);
 
   // Presence dots
-  static const online = Color(0xFF3BB54A);
-  static const away = Color(0xFFF5A623);
-  static const busy = Color(0xFFE74C3C);
-  static const dnd = Color(0xFF9B2C2C);
-  static const offline = Color(0xFFA7BAC6);
+  static const online = Color(0xFF65C90A);
+  static const away = Color(0xFFFFB800);
+  static const busy = Color(0xFFFF2E63);
+  static const dnd = Color(0xFFFF2E63);
+  static const offline = Color(0xFF64748B);
 
   // Royale Battle dark casino table
   static const rbBg = Color(0xFF111827);
@@ -236,7 +236,7 @@ class MigPalette {
 
   Color get surfaceSoft => raised;
   Color get divider => border;
-  Color get brandText => isDark ? const Color(0xFF38BDF8) : MigColors.brandDark;
+  Color get brandText => isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
 
   const MigPalette._({
     required this.isDark,
@@ -266,23 +266,23 @@ class MigPalette {
     if (dark) {
       return const MigPalette._(
         isDark: true,
-        bg: Color(0xFF0F141E),
-        card: Color(0xFF1D2433),
-        raised: Color(0xFF252E3F),
-        ink: Color(0xFFE5E7EB),
-        muted: Color(0xFF9AA5B8),
-        border: Color(0xFF2A3446),
-        capsule: Color(0xFF1D2433),
+        bg: Color(0xFF09090F),
+        card: Color(0xFF12131E),
+        raised: Color(0xFF1B1D2E),
+        ink: Color(0xFFF8FAFC),
+        muted: Color(0xFF94A3B8),
+        border: Color(0xFF262942),
+        capsule: Color(0xFF12131E),
       );
     }
     return const MigPalette._(
       isDark: false,
-      bg: Color(0xFFF2F4F8),
+      bg: Color(0xFFF6F7FB),
       card: Color(0xFFFFFFFF),
-      raised: Color(0xFFF1F3F7),
-      ink: Color(0xFF111827),
-      muted: Color(0xFF5B6475),
-      border: Color(0xFFE3E7EE),
+      raised: Color(0xFFECEEF6),
+      ink: Color(0xFF0F172A),
+      muted: Color(0xFF475569),
+      border: Color(0xFFE2E5F1),
       capsule: Color(0xFFFFFFFF),
     );
   }
@@ -291,80 +291,106 @@ class MigPalette {
 ThemeData buildMigLightTheme() {
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'PlusJakartaSans',
     brightness: Brightness.light,
     colorScheme: ColorScheme.fromSeed(
       seedColor: MigColors.brand,
       brightness: Brightness.light,
+      onPrimary: Colors.white,
+      secondaryContainer: const Color(0xFFFFE0E8),
+      onSecondaryContainer: const Color(0xFF9F1239),
+      outline: const Color(0xFFE2E5F1),
+      outlineVariant: const Color(0xFFE2E5F1),
+      surfaceContainerLow: const Color(0xFFFFFFFF),
+      surfaceContainer: const Color(0xFFFFFFFF),
+      surfaceContainerHigh: const Color(0xFFFFFFFF),
       primary: MigColors.brand,
       secondary: MigColors.orange,
       surface: MigColors.white,
     ),
-    scaffoldBackgroundColor: const Color(0xFFF2F4F8),
+    scaffoldBackgroundColor: const Color(0xFFF6F7FB),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      foregroundColor: Color(0xFF101828),
+      foregroundColor: Color(0xFF0F172A),
       elevation: 0,
-      shape: Border(bottom: BorderSide(color: Color(0xFFECEEF2))),
+      shape: Border(bottom: BorderSide(color: Color(0xFFE2E5F1))),
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF111827)),
+      titleTextStyle: TextStyle(fontFamily: 'SpaceGrotesk', fontVariations: [FontVariation('wght', 700)], fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
     ),
     cardTheme: CardThemeData(
       color: MigColors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFFE6EAF1)),
+        side: const BorderSide(color: Color(0xFFE2E5F1)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF1))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF1))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: MigColors.brand, width: 1.8)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE2E5F1))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE2E5F1))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: MigColors.brand, width: 1.8)),
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+    bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
+    switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null)),
   );
 }
 
 ThemeData buildMigDarkTheme() {
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'PlusJakartaSans',
     brightness: Brightness.dark,
     colorScheme: ColorScheme.fromSeed(
       seedColor: MigColors.brand,
       brightness: Brightness.dark,
-      primary: const Color(0xFF38BDF8),
+      onPrimary: Colors.white,
+      secondaryContainer: const Color(0xFF3A1830),
+      onSecondaryContainer: const Color(0xFFFFD9E2),
+      outline: const Color(0xFF262942),
+      outlineVariant: const Color(0xFF262942),
+      surfaceContainerLow: const Color(0xFF12131E),
+      surfaceContainer: const Color(0xFF12131E),
+      surfaceContainerHigh: const Color(0xFF1B1D2E),
+      primary: const Color(0xFFFF2E63),
       secondary: MigColors.orangeTop,
-      surface: const Color(0xFF1D2433),
+      surface: const Color(0xFF12131E),
     ),
-    scaffoldBackgroundColor: const Color(0xFF0F141E),
+    scaffoldBackgroundColor: const Color(0xFF09090F),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF1D2433),
-      foregroundColor: Color(0xFFEEF2F8),
+      backgroundColor: Color(0xFF12131E),
+      foregroundColor: Color(0xFFF8FAFC),
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFE5E7EB)),
+      titleTextStyle: TextStyle(fontFamily: 'SpaceGrotesk', fontVariations: [FontVariation('wght', 700)], fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFF8FAFC)),
     ),
     cardTheme: CardThemeData(
-      color: const Color(0xFF1D2433),
+      color: const Color(0xFF12131E),
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFF2A3446)),
+        side: const BorderSide(color: Color(0xFF262942)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF0F141E),
+      fillColor: const Color(0xFF09090F),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2A3446))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF2A3446))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.8)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF262942))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF262942))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFF2E63), width: 1.8)),
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+    bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
+    switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null)),
   );
 }
 
@@ -395,8 +421,8 @@ class MigAccent {
   Color get soft => primary.withValues(alpha: 0.13);
 
   static const List<MigAccent> all = [
+    MigAccent(key: 'zokko', name: 'mig33', primary: Color(0xFFFF2E63), dark: Color(0xFF8B5CF6), light: Color(0xFFFF2E63)),
     MigAccent(key: 'rose', name: 'Rose', primary: Color(0xFFF92756), dark: Color(0xFFD81F5A), light: Color(0xFFFF5C7D)),
-    MigAccent(key: 'blue', name: 'Blue', primary: Color(0xFF00A6E8), dark: Color(0xFF0C78BE), light: Color(0xFF27C0F6)),
     MigAccent(key: 'orange', name: 'Orange', primary: Color(0xFFF36523), dark: Color(0xFFD64B10), light: Color(0xFFFF8547)),
     MigAccent(key: 'green', name: 'Green', primary: Color(0xFF22A854), dark: Color(0xFF15803D), light: Color(0xFF34C769)),
     MigAccent(key: 'red', name: 'Red', primary: Color(0xFFEF4444), dark: Color(0xFFC92A2A), light: Color(0xFFFB6666)),
@@ -404,6 +430,6 @@ class MigAccent {
   ];
 
   static MigAccent of(String key) {
-    return all.firstWhere((a) => a.key == key, orElse: () => all[1]);
+    return all.firstWhere((a) => a.key == key, orElse: () => all[0]);
   }
 }

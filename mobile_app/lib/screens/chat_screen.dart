@@ -39,7 +39,7 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
-  static const _mxCoral = Color(0xFFF45B69);
+  static const _mxCoral = Color(0xFFFF2E63);
   static const _mxBotGreen = Color(0xFF22C55E);
   static const _mxBotBlue = Color(0xFF60A5FA);
   static const _mxSysOrange = Color(0xFFF97316);
@@ -811,9 +811,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final rDesc = (info['description'] ?? s.room.description).toString().trim();
     final rOwner = (info['ownerName'] ?? 'admin').toString();
     final rAnn = (info['announcement'] ?? '').toString().trim();
-    const baseStyle = TextStyle(fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w800);
-    const boldStyle = TextStyle(fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w900);
-    const roomPrefixStyle = TextStyle(fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w800);
+    const baseStyle = TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w800);
+    const boldStyle = TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w900);
+    const roomPrefixStyle = TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, height: 1.42, color: _mxSysOrange, fontWeight: FontWeight.w800);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -1629,7 +1629,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return t;
   }
 
-  TextStyle _giftText(MigPalette pal) => TextStyle(
+  TextStyle _giftText(MigPalette pal) => TextStyle(fontFamily: 'PlusJakartaSans', 
         color: pal.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
         fontWeight: FontWeight.w400,
         fontSize: 13.5,
@@ -1803,7 +1803,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           ),
           child: RichText(
             text: TextSpan(
-              style: TextStyle(
+              style: TextStyle(fontFamily: 'PlusJakartaSans', 
                 fontSize: 12.5,
                 height: 1.4,
                 fontWeight: FontWeight.w600,
@@ -1885,7 +1885,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 ),
         );
       }
-      final actionStyle = TextStyle(
+      final actionStyle = TextStyle(fontFamily: 'PlusJakartaSans', 
         color: m.isDeleted ? pal.muted : nameColor,
         fontStyle: FontStyle.italic,
         fontSize: 13.5,
@@ -1975,7 +1975,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               ),
             RichText(
               text: TextSpan(
-                style: TextStyle(color: pal.ink, fontSize: 13, height: 1.4),
+                style: TextStyle(fontFamily: 'PlusJakartaSans', color: pal.ink, fontSize: 13, height: 1.4),
                 children: [
                   if (a != null && !isBot)
                     WidgetSpan(

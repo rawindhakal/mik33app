@@ -23,7 +23,7 @@ class ContactRow extends StatelessWidget {
       trailing: relation == 'friend' || relation == 'following'
           ? Text(relation == 'friend' ? 'Friends' : 'Following', style: muted.copyWith(fontWeight: FontWeight.w800))
           : FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2D55), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14), minimumSize: const Size(0, 34)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14), minimumSize: const Size(0, 34)),
               onPressed: () async {
                 try {
                   await app.followContact(user);

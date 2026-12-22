@@ -2,7 +2,7 @@
 class Emote {
   final String code, label, glyph, pill;
   final int color;
-  const Emote(this.code, this.label, {this.glyph = '', this.pill = '', this.color = 0xFF189BD0});
+  const Emote(this.code, this.label, {this.glyph = '', this.pill = '', this.color = 0xFFFF2E63});
 }
 
 class EmotePack {
@@ -60,7 +60,7 @@ const emotePacks = <EmotePack>[
   EmotePack('alphabet', 'ABC', [
     Emote('(gm)', 'Good Morning', pill: 'GM', color: 0xFFF27416),
     Emote('(gn)', 'Good Night', pill: 'GN', color: 0xFF0E6288),
-    Emote('(brb)', 'Be Right Back', pill: 'BRB', color: 0xFF189BD0),
+    Emote('(brb)', 'Be Right Back', pill: 'BRB', color: 0xFFFF2E63),
     Emote('(cya)', 'See Ya', pill: 'CYA', color: 0xFF2AA840),
     Emote('(cys)', 'See You Soon', pill: 'CYS', color: 0xFF0D7FA8),
     Emote('(g2g)', 'Got To Go', pill: 'G2G', color: 0xFFDC3545),
@@ -99,12 +99,12 @@ const emotePacks = <EmotePack>[
     Emote('(u)', 'Love U', pill: '❤️ U', color: 0xFFEC4899),
   ]),
   EmotePack('migbot', 'Bot tags', [
-    Emote('(mig_hi)', 'mig Hi', pill: '🤖 HI!', color: 0xFF189BD0),
+    Emote('(mig_hi)', 'mig Hi', pill: '🤖 HI!', color: 0xFFFF2E63),
     Emote('(mig_lol)', 'mig LOL', pill: '🤖 LOL', color: 0xFFF27416),
     Emote('(mig_cool)', 'mig Cool', pill: '🤖 COOL', color: 0xFF0D6288),
     Emote('(mig_love)', 'mig Love', pill: '🤖 ❤️', color: 0xFFE11D48),
     Emote('(mig_win)', 'mig Win', pill: '🤖 WIN!', color: 0xFF2AA840),
-    Emote('(mig_gg)', 'mig GG', pill: '🤖 GG', color: 0xFF189BD0),
+    Emote('(mig_gg)', 'mig GG', pill: '🤖 GG', color: 0xFFFF2E63),
     Emote('(mig_cry)', 'mig Cry', pill: '🤖 😭', color: 0xFF64748B),
     Emote('(mig_mad)', 'mig Mad', pill: '🤖 GRR!', color: 0xFFDC2626),
     Emote('(mig_rich)', 'mig Rich', pill: '🤖 💳', color: 0xFFD97706),

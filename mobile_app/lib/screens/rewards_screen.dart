@@ -175,7 +175,7 @@ class _SpinPopupState extends State<_SpinPopup> {
   Widget _wheelView(MigPalette pal) {
     final prizes = _list((_d['spin'] as Map?)?['prizes']);
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('🎡 Daily Lucky Spin', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF0A5E9A))),
+      Text('🎡 Daily Lucky Spin', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: pal.ink)),
       const SizedBox(height: 4),
       Text('One free spin every day — win up to 10,000 coins!', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 13)),
       const SizedBox(height: 10),

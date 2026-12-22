@@ -115,7 +115,7 @@ class _RoomGameLauncherState extends State<RoomGameLauncher> {
           FilledButton(
             onPressed: () => widget.onCommand('!start $_bid'),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFF45B69),
+              backgroundColor: const Color(0xFFFF2E63),
               foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

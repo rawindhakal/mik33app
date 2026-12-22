@@ -112,7 +112,7 @@
 .mx-room .mx-messages .sys-line.is-leave::before {
   content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #2fd35a;
 }
-.mx-room .mx-messages .sys-line.is-leave::before { background: #f45b69; }
+.mx-room .mx-messages .sys-line.is-leave::before { background: #ff2e63; }
 .mx-room .mx-messages .mx-room-welcome { display: flex; flex-direction: column; gap: 4px; align-items: center; margin-bottom: 4px; }
 .mx-room .mx-room-welcome .sys-line { border-radius: 12px; white-space: pre-wrap; }
 
@@ -135,7 +135,7 @@
 }
 .mx-room .mx-composer:focus-within { border-color: rgba(43, 184, 236, .65) !important; }
 .mx-room .mx-composer input { color: var(--nx-ink) !important; min-width: 0; }
-.mx-room .mx-send-btn { background: linear-gradient(135deg, #fa8f28, #e4482f); box-shadow: 0 4px 14px rgba(243, 119, 20, .45); }
+.mx-room .mx-send-btn { background: linear-gradient(135deg, #ff2e63, #8b5cf6); box-shadow: 0 4px 14px rgba(255, 46, 99, .4); }
 .mx-room .mx-send-btn:active { transform: scale(.92); }
 
 /* ---------- Hype reactions ---------- */
@@ -277,7 +277,7 @@
 .drw-ic .mi { color: #fff; }
 .mx-comp-ic, .mx-ic-btn { display: inline-flex; align-items: center; justify-content: center; }
 .mx-comp-ic .mi { color: var(--nx-soft); }
-.mx-comp-ic:hover .mi { color: #189bd0; }
+.mx-comp-ic:hover .mi { color: #ff2e63; }
 .mx-send-btn .mi { color: #fff; }
 
 /* In-app camera */
@@ -293,7 +293,7 @@
 .cam-actions { display: flex; align-items: center; justify-content: center; gap: 34px; }
 .cam-actions .cam-shutter { width: 76px; height: 76px; background: #fff; border: 5px solid rgba(255,255,255,.4); background-clip: padding-box; }
 .cam-actions .cam-shutter:active { transform: scale(.92); }
-.cam-actions .cam-use { width: 76px; height: 76px; background: linear-gradient(135deg, #189bd0, #22c55e); }
+.cam-actions .cam-use { width: 76px; height: 76px; background: linear-gradient(135deg, #ff2e63, #22c55e); }
 
 /* Story location */
 .nx-place { width: 100%; margin: 6px 0; }

@@ -610,7 +610,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0x28F59E0B), Color(0x28F45B69)]),
+            gradient: const LinearGradient(colors: [Color(0x28F59E0B), Color(0x28FF2E63)]),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: const Color(0x6BF59E0B)),
           ),
@@ -896,8 +896,11 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [MigColors.skyTop, MigColors.brand, MigColors.brandDark]),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: Theme.of(context).brightness == Brightness.dark ? const [Color(0xFF09090F), Color(0xFF12131E)] : const [MigColors.skyTop, MigColors.skyBottom]),
         ),
         child: SafeArea(
           child: Center(
@@ -942,7 +945,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                         duration: const Duration(milliseconds: 500),
                         curve: Curves.easeOutBack,
                         builder: (_, t, child) => Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, (1 - t) * 24), child: child)),
-                        child: Container(
+                        child: Theme(data: buildMigLightTheme(), child: Material(type: MaterialType.transparency, textStyle: const TextStyle(fontFamily: 'PlusJakartaSans', color: MigColors.ink), child: Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -991,8 +994,8 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                               ),
                             ],
                           ),
-                        ),
-                      ),
+                        )),
+                      )),
                     ),
                     const SizedBox(height: 14),
                     TextButton.icon(

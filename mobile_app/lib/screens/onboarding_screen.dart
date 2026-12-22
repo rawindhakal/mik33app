@@ -245,7 +245,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
             bottom: 14,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-              decoration: BoxDecoration(color: const Color(0xFFFF2D55), borderRadius: BorderRadius.circular(99)),
+              decoration: BoxDecoration(color: const Color(0xFFFF2E63), borderRadius: BorderRadius.circular(99)),
               child: const Text('＋ Follow back', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
             ),
           ),

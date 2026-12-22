@@ -861,7 +861,7 @@ body { background-image: radial-gradient(900px 500px at 85% -10%, rgba(24,155,20
 .adm-nav-btn:hover { transform: translateX(2px); }
 .adm-nav-btn .ni { width: 32px; height: 32px; border-radius: 10px; background: var(--hover); color: var(--muted); }
 .adm-nav-btn.active { background: linear-gradient(90deg, rgba(24,155,208,.22), rgba(24,155,208,.04)); }
-.adm-nav-btn.active .ni { background: linear-gradient(135deg, #34beea, #138bc2); color: #fff; box-shadow: 0 8px 18px -8px #189bd0; }
+.adm-nav-btn.active .ni { background: linear-gradient(135deg, #34beea, #138bc2); color: #fff; box-shadow: 0 8px 18px -8px #ff2e63; }
 .adm-ic-btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; }
 .adm-ic-btn:hover { background: var(--hover); }
 .card, .mx-card { background: linear-gradient(180deg, var(--card), color-mix(in srgb, var(--card) 88%, var(--bg))); border-radius: 18px; box-shadow: var(--shadow); }
@@ -899,3 +899,13 @@ tbody tr:hover { background: var(--hover); }
 .em-test input { flex: 1; min-width: 0; }
 .em-test button { flex: none; white-space: nowrap; }
 
+
+/* Zokko brand */
+:root, :root[data-theme="dark"] { --bg: #09090f; --card: #12131e; --card-2: #1b1d2e; --side: #0d0e17; --topbar: rgba(9, 9, 15, .82); --border: #262942; --accent: #ff2e63; }
+:root[data-theme="light"] { --bg: #f6f7fb; --card: #ffffff; --card-2: #eceef6; --side: #ffffff; --topbar: rgba(255, 255, 255, .86); --border: #e2e5f1; --accent: #e11d48; }
+@font-face { font-family: 'Space Grotesk'; src: url('/fonts/SpaceGrotesk.ttf') format('truetype'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('/fonts/PlusJakartaSans.ttf') format('truetype'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/JetBrainsMono.ttf') format('truetype'); font-weight: 100 800; font-display: swap; }
+body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+h1, h2, h3 { font-family: 'Space Grotesk', system-ui, sans-serif; }
+:root, :root[data-theme="dark"], :root[data-theme="light"] { --blue: #8b5cf6; --grad-blue: linear-gradient(135deg, #ff2e63 0%, #8b5cf6 100%); }

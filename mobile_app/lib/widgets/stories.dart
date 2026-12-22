@@ -115,7 +115,7 @@ class _StoryRailState extends State<StoryRail> {
             onTap: _compose,
             child: Stack(clipBehavior: Clip.none, children: [
               MigAvatar(avatar: me?.avatar ?? const {}, name: me?.username ?? '', size: 44),
-              const Positioned(right: -4, bottom: -4, child: CircleAvatar(radius: 9, backgroundColor: Color(0xFFFF2D55), child: Icon(Icons.add, size: 14, color: Colors.white))),
+              const Positioned(right: -4, bottom: -4, child: CircleAvatar(radius: 9, backgroundColor: Color(0xFFFF2E63), child: Icon(Icons.add, size: 14, color: Colors.white))),
             ]),
           ),
           _bubble(

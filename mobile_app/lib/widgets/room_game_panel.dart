@@ -10,7 +10,7 @@ import 'mig_widgets.dart';
 
 /// Exact MigX palette constants measured from migxapp.com (adaptive via MigPalette)
 class _Mx {
-  static const coral = Color(0xFFF45B69);
+  static const coral = Color(0xFFFF2E63);
   static const red = Color(0xFFDC2626);
   static const redLight = Color(0xFFF87171);
   static const blue = Color(0xFF2563EB);
@@ -603,7 +603,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
-              color: pillGold ? const Color(0x33FBBF24) : const Color(0x2EF45B69),
+              color: pillGold ? const Color(0x33FBBF24) : const Color(0x2EFF2E63),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
@@ -925,7 +925,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 text: TextSpan(
-                                  style: TextStyle(color: pal.ink, fontSize: 13.5),
+                                  style: TextStyle(fontFamily: 'PlusJakartaSans', color: pal.ink, fontSize: 13.5),
                                   children: [
                                     TextSpan(text: nm, style: const TextStyle(fontWeight: FontWeight.w800)),
                                     if (sides.isNotEmpty) TextSpan(text: '  on $sides', style: TextStyle(color: pal.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
@@ -1098,18 +1098,18 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                     decoration: BoxDecoration(
                       color: isMine
-                          ? (pal.isDark ? const Color(0x2EF45B69) : const Color(0xFFFFF1F2))
+                          ? (pal.isDark ? const Color(0x2EFF2E63) : const Color(0xFFFFF1F2))
                           : (pal.isDark ? const Color(0x2438BDF8) : const Color(0xFFEFF6FF)),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: isMine
-                            ? (pal.isDark ? const Color(0x8CF45B69) : const Color(0xFFFDA4AF))
+                            ? (pal.isDark ? const Color(0x8CFF2E63) : const Color(0xFFFDA4AF))
                             : (pal.isDark ? const Color(0x4738BDF8) : const Color(0xFFBFDBFE)),
                       ),
                     ),
                     child: RichText(
                       text: TextSpan(
-                        style: TextStyle(
+                        style: TextStyle(fontFamily: 'PlusJakartaSans', 
                           fontSize: 8.5,
                           fontWeight: FontWeight.w700,
                           color: isMine
@@ -1145,7 +1145,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
         height: 21,
         margin: const EdgeInsets.symmetric(horizontal: 1),
         decoration: BoxDecoration(
-          color: active ? _Mx.coral : const Color(0x1FF45B69),
+          color: active ? _Mx.coral : const Color(0x1FFF2E63),
           borderRadius: BorderRadius.circular(999),
         ),
         alignment: Alignment.center,
@@ -2074,7 +2074,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                   padding: const EdgeInsets.fromLTRB(18, 14, 10, 10),
                   child: Row(
                     children: [
-                      Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0x22F45B69), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.person_add_alt_1_rounded, color: _Mx.coral)),
+                      Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0x22FF2E63), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.person_add_alt_1_rounded, color: _Mx.coral)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -2442,9 +2442,9 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 margin: const EdgeInsets.only(top: 3),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: mine ? const Color(0x33F45B69) : const Color(0x1F94A3B8),
+                  color: mine ? const Color(0x33FF2E63) : const Color(0x1F94A3B8),
                   borderRadius: BorderRadius.circular(10),
-                  border: mine ? Border.all(color: const Color(0x8CF45B69)) : null,
+                  border: mine ? Border.all(color: const Color(0x8CFF2E63)) : null,
                 ),
                 child: Row(
                   children: [
@@ -2542,7 +2542,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: p['id'] == widget.selfUserId ? const Color(0x33F45B69) : const Color(0x2294A3B8),
+                    color: p['id'] == widget.selfUserId ? const Color(0x33FF2E63) : const Color(0x2294A3B8),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text('${p['name']}', style: TextStyle(color: pal.ink, fontSize: 10.5, fontWeight: FontWeight.w800)),

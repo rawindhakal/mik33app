@@ -201,56 +201,58 @@ class _MainShellState extends State<MainShell> {
             body: Stack(children: [
              Column(
               children: [
-                Container(
-                  decoration: BoxDecoration(gradient: acc.gradient),
+                AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: pal.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+                  child: Container(
+                  decoration: BoxDecoration(color: pal.card, border: Border(bottom: BorderSide(color: pal.border))),
                   padding: EdgeInsets.fromLTRB(14, MediaQuery.of(context).padding.top + 8, 14, 8),
                   child: Column(
                     children: [
                       if (inChatRoom)
                         Row(
                           children: [
-                            _roundButton(MigPalette.onAccent, const Icon(Icons.arrow_back_rounded, size: 20), () => app.selectBottomTab(2)),
+                            _roundButton(pal, Icon(Icons.arrow_back_rounded, size: 20, color: pal.ink), () => app.selectBottomTab(2)),
                             const SizedBox(width: 6),
-                            _roundButton(MigPalette.onAccent, MigIcon('menu', size: 20, color: Colors.white), () => openSideMenu(context, app)),
+                            _roundButton(pal, MigIcon('menu', size: 20, color: pal.ink), () => openSideMenu(context, app)),
                             const SizedBox(width: 8),
-                            Expanded(child: _roomStrip(app, openRooms, activeChat, MigPalette.onAccent, acc)),
+                            Expanded(child: _roomStrip(app, openRooms, activeChat, pal, acc)),
                             const SizedBox(width: 6),
                             Badge(
                               isLabelVisible: app.unreadAlerts > 0,
                               label: Text(app.unreadAlerts > 99 ? '99+' : '${app.unreadAlerts}'),
-                              child: _roundButton(MigPalette.onAccent, MigIcon('bell', size: 20, color: Colors.white), () => _pushScreen(NotificationsV2Screen(app: app))),
+                              child: _roundButton(pal, MigIcon('bell', size: 20, color: pal.ink), () => _pushScreen(NotificationsV2Screen(app: app))),
                             ),
                           ],
                         )
                       else
                         Row(
                           children: [
-                            _roundButton(MigPalette.onAccent, MigIcon('menu', size: 21, color: Colors.white), () => openSideMenu(context, app)),
+                            _roundButton(pal, MigIcon('menu', size: 21, color: pal.ink), () => openSideMenu(context, app)),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 const ['mig33', 'Friends', 'Rooms', 'Chats', 'Wallet', 'Me'][curTab],
-                                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5, color: Colors.white),
+                                style: TextStyle(fontFamily: 'SpaceGrotesk', fontVariations: const [FontVariation('wght', 700)], fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: pal.ink),
                               ),
                             ),
                             Badge(
                               isLabelVisible: app.unreadAlerts > 0,
                               label: Text(app.unreadAlerts > 99 ? '99+' : '${app.unreadAlerts}'),
-                              child: _roundButton(MigPalette.onAccent, MigIcon('bell', size: 21, color: Colors.white), () => _pushScreen(NotificationsV2Screen(app: app))),
+                              child: _roundButton(pal, MigIcon('bell', size: 21, color: pal.ink), () => _pushScreen(NotificationsV2Screen(app: app))),
                             ),
                           ],
                         ),
                       if (!inChatRoom && (curTab == 1 || curTab == 3)) ...[
                         const SizedBox(height: 8),
-                        _segment(app, MigPalette.onAccent),
+                        _segment(app, pal),
                       ],
                       if (!inChatRoom && openRooms.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        _roomStrip(app, openRooms, activeChat, MigPalette.onAccent, acc),
+                        _roomStrip(app, openRooms, activeChat, pal, acc),
                       ],
                     ],
                   ),
-                ),
+                )),
                 Expanded(
                   child: inChatRoom
                       ? NotificationListener<ScrollNotification>(
@@ -500,7 +502,8 @@ class _MainShellState extends State<MainShell> {
       margin: const EdgeInsets.only(right: 5),
       height: 38,
       decoration: BoxDecoration(
-        color: isCur ? Colors.white : pal.raised,
+        color: isCur ? null : pal.raised,
+        gradient: isCur ? acc.gradient : null,
         borderRadius: BorderRadius.circular(999),
         border: isCur ? null : Border.all(color: pal.border),
       ),
@@ -526,7 +529,7 @@ class _MainShellState extends State<MainShell> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: isCur ? acc.primary : pal.ink,
+                        color: isCur ? Colors.white : pal.ink,
                         fontWeight: FontWeight.w800,
                         fontSize: 12.5,
                       ),
@@ -548,7 +551,7 @@ class _MainShellState extends State<MainShell> {
             onTap: () => confirmLeaveRoom(context, app, sess.room.id),
             child: Padding(
               padding: const EdgeInsets.only(left: 2, right: 8, top: 4, bottom: 4),
-              child: Icon(Icons.close_rounded, size: 14, color: isCur ? acc.primary : pal.muted),
+              child: Icon(Icons.close_rounded, size: 14, color: isCur ? Colors.white : pal.muted),
             ),
           ),
         ],

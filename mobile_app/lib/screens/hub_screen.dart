@@ -114,7 +114,7 @@ class _HubScreenState extends State<HubScreen> {
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 8),
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _filter == f.$1 ? const Color(0xFFFF2D55) : Colors.transparent, width: 3))),
+                          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _filter == f.$1 ? const Color(0xFFFF2E63) : Colors.transparent, width: 3))),
                           child: Text(f.$2, style: TextStyle(color: _filter == f.$1 ? pal.ink : pal.muted, fontWeight: _filter == f.$1 ? FontWeight.w900 : FontWeight.w600, fontSize: 14)),
                         ),
                       ),
@@ -163,7 +163,7 @@ class _HubScreenState extends State<HubScreen> {
             button: true,
             label: 'New post',
             child: Material(
-              color: const Color(0xFFFF2D55),
+              color: const Color(0xFFFF2E63),
               elevation: 5,
               borderRadius: BorderRadius.circular(16),
               child: InkWell(

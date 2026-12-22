@@ -1,0 +1,102 @@
+/* Zokko brand (Neo-Arcade Social): neutral canvas, one pink action, soft-arcade corners.
+   Loaded after every other sheet. Dark "Obsidian" is the flagship; "Day Pop" is the light one. */
+@font-face { font-family: 'Space Grotesk'; src: url('/fonts/SpaceGrotesk.ttf') format('truetype'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('/fonts/PlusJakartaSans.ttf') format('truetype'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/JetBrainsMono.ttf') format('truetype'); font-weight: 100 800; font-display: swap; }
+:root {
+  --zok-pink: #e11d48; --zok-pink-shadow: #9f1239; --zok-cyan: #0284c7; --zok-lime: #16a34a; --zok-gold: #d97706; --zok-violet: #7c3aed;
+  --zok-grad-pulse: linear-gradient(135deg, #ff2e63 0%, #8b5cf6 100%);
+  --zok-font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --zok-font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --zok-font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+:root[data-theme="light"], :root:not([data-theme="dark"]) {
+  --ui-bg: #f6f7fb; --ui-card: #ffffff; --ui-fill: #eceef6; --ui-line: #e2e5f1; --ui-ink: #0f172a; --ui-soft: #475569;
+  --ui-shadow: 0 1px 2px rgba(15, 23, 42, .06); --aurora-canvas: #f6f7fb;
+}
+:root[data-theme="dark"] {
+  --zok-pink: #ff2e63; --zok-pink-shadow: #b81542; --zok-cyan: #00e5ff; --zok-lime: #a3ff12; --zok-gold: #ffb800; --zok-violet: #8b5cf6;
+  --ui-bg: #09090f; --ui-card: #12131e; --ui-fill: #1b1d2e; --ui-line: #262942; --ui-ink: #f8fafc; --ui-soft: #94a3b8;
+  --ui-shadow: none; --aurora-canvas: #09090f;
+}
+:root, :root[data-theme="dark"], :root[data-theme="light"] {
+  --ui-radius: 18px;
+  --v2-bg: var(--ui-bg); --v2-card: var(--ui-card); --v2-border: var(--ui-line); --v2-shadow: var(--ui-shadow);
+  --bg: var(--ui-bg); --card: var(--ui-card); --border: var(--ui-line); --text: var(--ui-ink); --muted: var(--ui-soft);
+}
+
+body, button, input, select, textarea { font-family: var(--zok-font-body); }
+h1, h2, h3, .shell-title { font-family: var(--zok-font-display); letter-spacing: -.02em; }
+.v2-num, [class*="bal"], [class*="timer"], [class*="pot"], [class*="score"] { font-variant-numeric: tabular-nums; }
+
+/* Calm app bars: the colour belongs to actions, not to the chrome. */
+#app .shell-header, #app .v2-sub-header, #app .view-head { background: var(--ui-card); color: var(--ui-ink); border-bottom: 1px solid var(--ui-line); box-shadow: none; }
+#app .shell-title, #app .v2-sh-row h2, #app .view-head h2 { color: var(--ui-ink); text-shadow: none; }
+#app #shell-title { font-weight: 700; }
+#app .shell-icon-btn, #app .v2-back-btn, #app .v2-sh-act, #app .v2-inline-back { background: var(--ui-fill); color: var(--ui-ink); backdrop-filter: none; border-radius: 14px; }
+#app .view-head .sub { color: var(--ui-soft); }
+#app .spn-room-pill { background: var(--ui-fill); color: var(--ui-ink); }
+#app .spn-room-pill.active { background: var(--zok-grad-pulse); color: #fff; }
+#app .spn-room-pill.active .spn-rp-main, #app .spn-room-pill.active .spn-rp-ic, #app .spn-room-pill.active .spn-rp-name, #app .spn-room-pill.active .spn-rp-x { color: #fff; }
+#app .shell-header .ui-seg { background: var(--ui-fill); }
+#app .shell-header .ui-seg button { color: var(--ui-soft); }
+#app .shell-header .ui-seg button.on { background: var(--ui-card); color: var(--ui-ink); }
+
+/* Soft-arcade corners */
+#app .v2-card, #app .card, .ui-card { border-radius: 18px; }
+#app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), #app select, #app textarea, .modal input, .modal select, .modal textarea { border-radius: 14px; }
+.modal { border-radius: 24px; background: var(--ui-card); color: var(--ui-ink); border: 1px solid var(--ui-line); }
+.modal h3 { background: var(--zok-grad-pulse); }
+
+/* The one primary action: solid pink with a pressable lip. */
+#app .btn-primary, .modal .btn-primary, .ob .ob-main, #app .ui-primary, #app .v2-pill-btn.primary, #app .v2-comp-post-btn, .nt-btn.primary {
+  background: var(--zok-pink); color: #fff; border: 0; border-radius: 14px; box-shadow: 0 3.5px 0 var(--zok-pink-shadow);
+}
+#app .btn-primary:active, .modal .btn-primary:active, .ob .ob-main:active, #app .ui-primary:active, #app .v2-pill-btn.primary:active, .nt-btn.primary:active {
+  transform: translateY(2.5px); box-shadow: 0 1px 0 var(--zok-pink-shadow);
+}
+
+/* Bottom navigation */
+#app .shell-pill-nav { background: var(--ui-card); border-top-color: var(--ui-line); }
+#app .spn-btn.active { color: var(--zok-pink); }
+#app .spn-btn.active > span:first-child { background: var(--zok-grad-pulse); color: #fff; box-shadow: none; }
+
+/* Presence */
+.st-dot.online { background: var(--zok-lime) !important; }
+.st-dot.away { background: var(--zok-gold) !important; }
+.st-dot.dnd, .st-dot.busy { background: var(--zok-pink) !important; }
+.st-dot.offline { background: #64748b !important; }
+
+/* Icon on the gradient pill stays white; the search field is one box, not two. */
+#app .spn-btn.active > span:first-child svg, #app .spn-btn.active > span:first-child * { color: #fff; }
+#app .v2-search-wrap input.v2-search-in { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+code, kbd, pre, [class*="timer"], [class*="countdown"] { font-family: var(--zok-font-mono); }
+:root[data-theme="light"] .rb-hand-tag { color: #92400e; text-shadow: none; }
+
+/* Sign-in page: same canvas, fields and action button as the rest of the app. */
+#auth.auth { background: var(--ui-bg); }
+#auth .auth-card { background: var(--ui-card); color: var(--ui-ink); border: 1px solid var(--ui-line); border-radius: 24px; box-shadow: var(--ui-shadow); }
+#auth .tabs { background: var(--ui-fill); }
+#auth .tab { color: var(--ui-soft); }
+#auth .tab.active { background: var(--zok-grad-pulse); color: #fff; box-shadow: none; }
+#auth .au-f, #auth .au-chip { background: var(--ui-fill); border-color: var(--ui-line); color: var(--ui-ink); border-radius: 14px; }
+#auth .au-chip.on { background: var(--zok-pink); border-color: var(--zok-pink); color: #fff; box-shadow: none; }
+#auth .au-btn { background: var(--zok-pink); border-radius: 14px; box-shadow: 0 3.5px 0 var(--zok-pink-shadow); }
+#auth .au-btn.ghost { background: var(--ui-fill); color: var(--ui-ink); box-shadow: none; }
+#auth .au-btn:active { transform: translateY(2.5px); box-shadow: 0 1px 0 var(--zok-pink-shadow); }
+#auth .au-switch, #auth .au-lbl { color: var(--ui-ink); }
+#auth .auth-dl-box { background: var(--ui-fill); border-color: var(--ui-line); }
+#auth .auth-dl-btn { background: var(--zok-grad-pulse); }
+
+/* Daily spin popup and claim buttons */
+:root[data-theme="dark"] .spp-card { background: var(--ui-card); color: var(--ui-ink); }
+.rw2-claim { background: var(--zok-pink) !important; color: #fff; box-shadow: 0 3.5px 0 var(--zok-pink-shadow); }
+
+/* Store: dark tabs on the dark canvas, pink buy buttons */
+#app .st2-tabs button { background: var(--ui-card); color: var(--ui-ink); border-color: var(--ui-line); }
+#app .st2-tabs button.active { background: var(--zok-grad-pulse); color: #fff; border-color: transparent; }
+#app #store-body .btn-primary { background: var(--zok-pink) !important; box-shadow: 0 3.5px 0 var(--zok-pink-shadow) !important; }
+
+/* Page titles stay on one line with the wider display font */
+#app .v2-sh-row h2, #app .view-head h2 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+:root[data-theme="dark"] .spp-title { color: var(--ui-ink); }
