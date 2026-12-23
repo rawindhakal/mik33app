@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.64 (build 64) — 2026-12-23
+
+Events in the feed: tag an event on your post, share it to chatrooms and your profile, promote it as a Sponsored card, mark Interested and add it to your calendar. Shared events show their name, and swiping between tabs is smoother.
+
 ## v1.0.0-beta.63 (build 63) — 2026-12-22
 
 Events: ticket types (General, Fan Pit, VIP, VVIP and more), cover and extra photos with captions, event location on a map with directions, and a Nearby list of events around you

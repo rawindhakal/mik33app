@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.63",
-  "buildNumber": 63,
+  "version": "1.0.0-beta.64",
+  "buildNumber": 64,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-22T17:59:35.774Z",
-  "notes": "Events: ticket types (General, Fan Pit, VIP, VVIP and more), cover and extra photos with captions, event location on a map with directions, and a Nearby list of events around you",
-  "apkFilename": "mig33-v1.0.0-beta.63.apk",
-  "apkSize": 91400569,
-  "apkSha256": "8b430393b9624a064c1de62c2f5a5c5bf1491f45a6b98f12d3e5d6c9705cb3f9"
+  "releasedAt": "2026-12-23T03:25:13.216Z",
+  "notes": "Events in the feed: tag an event on your post, share it to chatrooms and your profile, promote it as a Sponsored card, mark Interested and add it to your calendar. Shared events show their name, and swiping between tabs is smoother.",
+  "apkFilename": "mig33-v1.0.0-beta.64.apk",
+  "apkSize": 91597561,
+  "apkSha256": "fae9f30d1eb8a4d413d35cb47a4c6e7ba14dba3629483fa85d3fcc3fdfb6c2e0"
 }
