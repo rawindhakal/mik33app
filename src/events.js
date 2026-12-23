@@ -16,6 +16,8 @@ export const QR_PREFIX = 'mig33-ticket:';
 const DAY = 86400000;
 const MAX_TIERS = 8;
 const MAX_PHOTOS = 8;
+// Feed promotion, paid in migCredit to the treasury.
+export const PROMO_PLANS = [{ days: 1, price: 500 }, { days: 3, price: 1200 }, { days: 7, price: 2500 }];
 const UPLOADED = /^\/uploads\/photos\/\d+-[a-f0-9]{32}\.(jpg|png|webp|gif)$/; // only photos sent through the app
 
 export class EventError extends Error {
@@ -84,7 +86,118 @@ export function eventView(ev, user, from = null) {
     myTicket: mine ? { id: mine.id, status: mine.status, tierName: mine.tier_name } : null,
     rating: rating.n ? { average: rating.avg, count: rating.n } : null,
     myRating: db.prepare('SELECT stars FROM event_ratings WHERE event_id = ? AND user_id = ?').get(ev.id, user.id)?.stars || 0,
+    ...interestOf(ev.id, user.id),
+    promo: canManage(ev, user) ? promoView(ev) : null,
   };
+}
+
+// ── Interest ─────────────────────────────────────────────────────────────────────────────────
+function interestOf(eventId, userId) {
+  return {
+    interested: !!db.prepare('SELECT 1 FROM event_interest WHERE event_id = ? AND user_id = ?').get(eventId, userId),
+    interestedCount: db.prepare('SELECT COUNT(*) c FROM event_interest WHERE event_id = ?').get(eventId).c,
+    // Only people the reader follows are named.
+    interestedNames: db.prepare(
+      `SELECT u.username FROM event_interest i JOIN follows f ON f.followee_id = i.user_id AND f.follower_id = ?
+       JOIN users u ON u.id = i.user_id WHERE i.event_id = ? ORDER BY i.created_at DESC LIMIT 3`
+    ).all(userId, eventId).map((r) => r.username),
+  };
+}
+
+export function toggleInterest(user, eventId) {
+  const ev = mustEvent(eventId);
+  if (ev.status !== 'published' || ev.ends_at < iso()) fail('This event is over');
+  const removed = db.prepare('DELETE FROM event_interest WHERE event_id = ? AND user_id = ?').run(ev.id, user.id).changes;
+  if (!removed) db.prepare('INSERT INTO event_interest (event_id, user_id, created_at) VALUES (?, ?, ?)').run(ev.id, user.id, iso());
+  return interestOf(ev.id, user.id);
+}
+
+// ── Promotion: paid events appear in the feed as sponsored cards ─────────────────────────────
+const promoEnd = (eventId) => db.prepare('SELECT MAX(ends_at) e FROM event_promos WHERE event_id = ? AND cancelled_at IS NULL AND ends_at > ?').get(eventId, iso()).e;
+
+/** What one plan would cost now: a promotion never runs past the event, and unused days are not charged. */
+function quote(ev, plan, now = Date.now()) {
+  const from = Math.max(now, Date.parse(promoEnd(ev.id) || 0) || 0);
+  const to = Math.min(from + plan.days * DAY, Date.parse(ev.ends_at));
+  const days = Math.ceil((to - from) / DAY - 0.001);
+  if (days <= 0) return null;
+  // Cut short by the event: pay for the days that will run, never more than a shorter or longer plan would cost.
+  const price = days >= plan.days ? plan.price
+    : Math.min(plan.price, ...PROMO_PLANS.map((p) => (p.days >= days ? p.price : Math.ceil((p.price * days) / p.days))), days * PROMO_PLANS[0].price);
+  return { plan: plan.days, days: Math.min(days, plan.days), price, from, to };
+}
+
+function promoView(ev) {
+  const stats = db.prepare('SELECT COUNT(*) reach, COALESCE(SUM(tapped), 0) taps FROM event_promo_views WHERE event_id = ?').get(ev.id);
+  const open = ev.status === 'published' && ev.ends_at > iso();
+  return {
+    until: promoEnd(ev.id),
+    reach: stats.reach,
+    taps: stats.taps,
+    // Plans that would run the same number of days are one choice.
+    plans: open ? PROMO_PLANS.map((p) => quote(ev, p)).filter((q, i, all) => q && all.findIndex((o) => o?.days === q.days) === i).map(({ plan, days, price }) => ({ plan, days, price })) : [],
+  };
+}
+
+export function promoteEvent(user, eventId, days) {
+  db.transaction(() => {
+    const ev = mustEvent(eventId);
+    if (!isOrganizer(ev, user)) fail('Only the organizer can promote this event', 403);
+    if (ev.status !== 'published' || ev.ends_at < iso()) fail('This event is over');
+    const plan = PROMO_PLANS.find((p) => p.days === Number(days)) || fail('Choose 1, 3 or 7 days');
+    const q = quote(ev, plan) || fail('It is already promoted until the event ends');
+    if (getCredit(user.id) < q.price) fail(`Not enough migCredit — this costs ${q.price.toLocaleString()}`, 402);
+    addCredit(user.id, -q.price, `event promotion: #${ev.id}`);
+    db.prepare('INSERT INTO event_promos (event_id, buyer_id, price, starts_at, ends_at) VALUES (?, ?, ?, ?, ?)')
+      .run(ev.id, user.id, q.price, new Date(q.from).toISOString(), new Date(q.to).toISOString());
+  }).immediate();
+  return getEvent(eventId);
+}
+
+// Called inside the cancel transaction: the unused part of each promotion goes back.
+function refundPromos(eventId) {
+  const now = Date.now();
+  for (const p of db.prepare('SELECT * FROM event_promos WHERE event_id = ? AND cancelled_at IS NULL AND ends_at > ?').all(eventId, iso())) {
+    const start = Date.parse(p.starts_at), end = Date.parse(p.ends_at);
+    const back = Math.floor((p.price * (end - Math.max(now, start))) / (end - start));
+    if (back > 0 && db.prepare('SELECT 1 FROM users WHERE id = ?').get(p.buyer_id)) addCredit(p.buyer_id, back, `event promotion refund: #${eventId}`);
+    db.prepare('UPDATE event_promos SET cancelled_at = ? WHERE id = ?').run(iso(), p.id);
+  }
+}
+
+export function hideEvent(user, eventId) {
+  db.prepare('INSERT OR IGNORE INTO event_hidden (event_id, user_id) VALUES (?, ?)').run(mustEvent(eventId).id, user.id);
+}
+
+export function adTap(user, eventId) {
+  db.prepare('UPDATE event_promo_views SET tapped = 1 WHERE event_id = ? AND user_id = ?').run(Number(eventId), user.id);
+}
+
+/** Event cards to mix into the feed: paid ones marked sponsored, and a random few to discover. */
+export function eventFeed(user, { lat, lon } = {}) {
+  const point = { lat: Number(lat || NaN), lon: Number(lon || NaN) };
+  const from = validPoint(point.lat, point.lon) ? point : null;
+  const open = `e.status = 'published' AND e.ends_at >= ?
+    AND e.id NOT IN (SELECT event_id FROM event_hidden WHERE user_id = ?)
+    AND e.organizer_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
+    AND e.organizer_id NOT IN (SELECT user_id FROM user_blocks WHERE blocked_user_id = ?)`;
+  const args = [iso(), user.id, user.id, user.id];
+  const sponsored = db.prepare(
+    `SELECT e.* FROM events e WHERE ${open} AND EXISTS (SELECT 1 FROM event_promos p WHERE p.event_id = e.id AND p.cancelled_at IS NULL AND p.starts_at <= ? AND p.ends_at > ?)
+     ORDER BY RANDOM() LIMIT 4`
+  ).all(...args, iso(), iso());
+  for (const ev of sponsored) {
+    if (ev.organizer_id !== user.id) db.prepare('INSERT OR IGNORE INTO event_promo_views (event_id, user_id) VALUES (?, ?)').run(ev.id, user.id);
+  }
+  const shown = new Set(sponsored.map((e) => e.id));
+  const pool = db.prepare(
+    `SELECT e.* FROM events e WHERE ${open} AND e.organizer_id != ?
+     AND e.id NOT IN (SELECT event_id FROM tickets WHERE user_id = ? AND status != 'cancelled') ORDER BY RANDOM() LIMIT 60`
+  ).all(...args, user.id, user.id).filter((e) => !shown.has(e.id));
+  // Events close to the reader come first; the order inside each group stays random.
+  const near = (e) => (from && e.lat != null && distanceKm(from, e) <= 100 ? 1 : 0);
+  const suggested = pool.sort((a, b) => near(b) - near(a)).slice(0, 4);
+  return { sponsored: sponsored.map((e) => eventView(e, user, from)), suggested: suggested.map((e) => eventView(e, user, from)) };
 }
 
 export function listEvents(user, { q = '', category = '', scope = 'upcoming', lat, lon, radius } = {}) {
@@ -225,7 +338,7 @@ export function createEvent(user, input) {
   if (f.starts_at <= iso()) fail('The event must start in the future');
   const running = db.prepare("SELECT COUNT(*) c FROM events WHERE organizer_id = ? AND status = 'published' AND ends_at >= ?").get(user.id, iso()).c;
   if (running >= MAX_UPCOMING_PER_ORGANIZER && !can(user, 'content.moderate')) fail(`You can have ${MAX_UPCOMING_PER_ORGANIZER} upcoming events at a time`);
-  return db.transaction(() => {
+  const ev = db.transaction(() => {
     const id = Number(db.prepare(
       `INSERT INTO events (organizer_id, title, description, category, venue, city, cover_url, starts_at, ends_at, price, capacity, created_at, lat, lon, photos)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -238,6 +351,9 @@ export function createEvent(user, input) {
     db.prepare('UPDATE events SET room_id = ? WHERE id = ?').run(roomId, id);
     return getEvent(id);
   })();
+  const fans = db.prepare('SELECT follower_id AS id FROM follows WHERE followee_id = ? LIMIT 1000').all(user.id).map((r) => r.id);
+  tell(fans, ev.id, `🎪 ${user.username} published a new event: ${ev.title}`);
+  return ev;
 }
 
 const holders = (eventId) => db.prepare("SELECT user_id FROM tickets WHERE event_id = ? AND status != 'cancelled'").all(eventId).map((r) => r.user_id);
@@ -274,6 +390,7 @@ export function cancelEvent(user, id) {
       if (t.price_paid > 0) addCredit(t.user_id, t.price_paid, `event refund: #${ev.id}`);
       db.prepare("UPDATE tickets SET status = 'cancelled', cancelled_at = ? WHERE id = ?").run(iso(), t.id);
     }
+    refundPromos(ev.id);
     db.prepare("UPDATE events SET status = 'cancelled' WHERE id = ?").run(ev.id);
     closeRoom(ev.room_id);
   }).immediate();
@@ -493,7 +610,10 @@ export function eventJobs(now = Date.now()) {
   const at = (ms) => new Date(ms).toISOString();
   for (const ev of db.prepare("SELECT * FROM events WHERE status = 'published' AND reminded_at IS NULL AND starts_at > ? AND starts_at <= ?").all(at(now), at(now + DAY))) {
     db.prepare('UPDATE events SET reminded_at = ? WHERE id = ?').run(at(now), ev.id);
-    tell(holders(ev.id), ev.id, `⏰ ${ev.title} starts soon at ${ev.venue}. Have your QR ticket ready.`);
+    const going = holders(ev.id);
+    tell(going, ev.id, `⏰ ${ev.title} starts soon at ${ev.venue}. Have your QR ticket ready.`);
+    const curious = db.prepare('SELECT user_id FROM event_interest WHERE event_id = ?').all(ev.id).map((r) => r.user_id).filter((id) => !going.includes(id));
+    tell(curious, ev.id, `⏰ ${ev.title} starts soon at ${ev.venue}. You marked it as interesting.`);
   }
   // A deleted organizer can't run the event: give everyone their money back.
   for (const ev of db.prepare("SELECT id FROM events WHERE status = 'published' AND paid_out_at IS NULL AND organizer_id NOT IN (SELECT id FROM users)").all()) {

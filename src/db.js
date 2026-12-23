@@ -521,6 +521,26 @@ CREATE INDEX IF NOT EXISTS idx_event_tiers ON event_tiers(event_id);
 ensureColumn('events', 'lat', 'lat REAL');
 ensureColumn('events', 'lon', 'lon REAL');
 ensureColumn('events', 'photos', "photos TEXT NOT NULL DEFAULT '[]'");
+// Social side of events: who is interested, paid promotion (feed ads) and its reach, "not interested".
+db.exec(`
+CREATE TABLE IF NOT EXISTS event_interest (
+  event_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS event_hidden (
+  event_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS event_promos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL, buyer_id INTEGER NOT NULL,
+  price INTEGER NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, cancelled_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_event_promos_event ON event_promos(event_id, ends_at);
+CREATE TABLE IF NOT EXISTS event_promo_views (
+  event_id INTEGER NOT NULL, user_id INTEGER NOT NULL, tapped INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (event_id, user_id)
+);
+`);
 ensureColumn('tickets', 'tier_id', 'tier_id INTEGER');
 ensureColumn('tickets', 'tier_name', "tier_name TEXT NOT NULL DEFAULT 'General'");
 // Events made before ticket types existed get one "General" type.
@@ -542,6 +562,7 @@ ensureColumn('stories', 'place', "place TEXT DEFAULT ''");
 ensureColumn('stories', 'video_url', "video_url TEXT DEFAULT ''");
 ensureColumn('stories', 'stickers', "stickers TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'video_url', "video_url TEXT DEFAULT ''");
+ensureColumn('buzz_feed', 'event_id', 'event_id INTEGER'); // a post can tag one event
 
 db.exec(`CREATE TABLE IF NOT EXISTS buzz_comments (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

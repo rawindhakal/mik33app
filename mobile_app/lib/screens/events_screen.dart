@@ -9,6 +9,10 @@ import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/beam_screen.dart' show myPosition;
 import '../widgets/chat_strip.dart';
+import '../widgets/event_cards.dart';
+import '../widgets/shared_post.dart';
+import 'compose_screen.dart';
+import 'discover_screen.dart' show GridNote, NotesGrid;
 import '../widgets/map_view.dart';
 import '../widgets/photo_tools.dart';
 import 'me_screen.dart';
@@ -33,7 +37,7 @@ const _typeNames = ['General', 'Fan Pit', 'VIP', 'VVIP'];
 String _km(Object? v) => v is! num ? '' : (v < 1 ? '${(v * 1000).round()} m' : '$v km');
 String _priceRange(Map e) => _maps(e['tiers']).any((t) => _n(t['price']) != _n(e['price'])) ? 'From ${_money(e['price'])}' : _money(e['price']);
 /// The position only when the person already allowed it, so browsing never pops up a question.
-Future<(double, double)?> _quietPosition() async {
+Future<(double, double)?> quietPosition() async {
   try {
     final p = await Geolocator.checkPermission();
     return p == LocationPermission.whileInUse || p == LocationPermission.always ? await myPosition() : null;
@@ -131,7 +135,7 @@ class _EventsScreenState extends State<EventsScreen> {
 
   /// Distances are added once a position arrives, if the person already allowed location.
   Future<void> _locate() async {
-    final p = await _quietPosition();
+    final p = await quietPosition();
     if (p == null || !mounted || _here != null) return;
     _here = p;
     _load();
@@ -235,7 +239,7 @@ class _EventsScreenState extends State<EventsScreen> {
                     Text('📍 ${e['distanceKm'] == null ? '' : '${_km(e['distanceKm'])} · '}${_place(e)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12.5)),
                     const SizedBox(height: 4),
                     Text(
-                      '${_priceRange(e)} · ${e['status'] == 'cancelled' ? 'Cancelled' : e['myTicket'] != null ? '✓ Going' : e['isOrganizer'] == true ? 'Your event' : _n(e['seatsLeft']) == 0 ? 'Sold out' : '${_n(e['seatsLeft'])} seats left'}',
+                      '${_priceRange(e)} · ${e['status'] == 'cancelled' ? 'Cancelled' : e['myTicket'] != null ? '✓ Going' : e['isOrganizer'] == true ? 'Your event' : _n(e['seatsLeft']) == 0 ? 'Sold out' : '${_n(e['seatsLeft'])} seats left'}${_n(e['interestedCount']) > 0 ? ' · ☆ ${_n(e['interestedCount'])}' : ''}',
                       style: TextStyle(color: pal.ink, fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ]),
@@ -263,6 +267,7 @@ class _EventScreenState extends State<EventScreen> {
   List<Map<String, dynamic>> _updates = [];
   String _error = '';
   bool _busy = false;
+  List<GridNote> _posts = [];
 
   @override
   void initState() {
@@ -270,10 +275,18 @@ class _EventScreenState extends State<EventScreen> {
     _load();
   }
 
+  Future<void> _loadPosts() async {
+    try {
+      final r = await widget.app.api.get('/buzz?eventId=${widget.eventId}&layout=grid&limit=20');
+      if (mounted) setState(() => _posts = _maps(r['items']).map(GridNote.fromJson).toList());
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     try {
       final res = await widget.app.api.get('/events/${widget.eventId}');
       if (mounted) setState(() { _e = Map<String, dynamic>.from(res['event'] as Map); _updates = _maps(res['updates']); });
+      _loadPosts();
     } catch (e) {
       if (mounted) setState(() => _error = e is ApiException ? e.message : 'Could not load the event');
     }
@@ -374,7 +387,29 @@ class _EventScreenState extends State<EventScreen> {
               ),
           ])),
           const SizedBox(height: 8),
-          OutlinedButton.icon(onPressed: () => _chat(e), icon: const Icon(Icons.forum_outlined), label: const Text('Event chatroom')),
+          Row(children: [
+            if (live) ...[
+              Expanded(child: InterestButton(key: ValueKey('int_${e['interested']}_${e['interestedCount']}'), app: widget.app, event: e)),
+              const SizedBox(width: 8),
+            ],
+            Expanded(child: OutlinedButton.icon(onPressed: () => showShareEventSheet(context, widget.app, e), icon: const Icon(Icons.share_outlined), label: const Text('Share'))),
+          ]),
+          Row(children: [
+            if (live) ...[
+              Expanded(child: OutlinedButton.icon(onPressed: () => addToCalendar(e), icon: const Icon(Icons.event_available_outlined), label: const Text('Calendar'))),
+              const SizedBox(width: 8),
+            ],
+            Expanded(child: OutlinedButton.icon(onPressed: () => _chat(e), icon: const Icon(Icons.forum_outlined), label: const Text('Chatroom'))),
+          ]),
+          if (interestNames(e).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(interestNames(e), textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12))),
+          if (e['isOrganizer'] == true && ((e['promo'] as Map?)?['plans'] as List?)?.isNotEmpty == true)
+            FilledButton.icon(
+              onPressed: () async {
+                if (await promoteEvent(context, widget.app, e) && mounted) _load();
+              },
+              icon: const Icon(Icons.rocket_launch_outlined),
+              label: const Text('Promote in feed'),
+            ),
           if (e['isStaff'] == true || e['canManage'] == true)
             Row(children: [
               Expanded(child: OutlinedButton.icon(onPressed: () => _open(ScanTicketsScreen(app: widget.app, eventId: widget.eventId)), icon: const Icon(Icons.qr_code_scanner_rounded), label: const Text('Scan tickets'))),
@@ -433,10 +468,47 @@ class _EventScreenState extends State<EventScreen> {
                   ),
               ]),
             ])),
+          _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Posts about this event', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
+            if (e['status'] == 'published')
+              TextButton.icon(onPressed: () => _open(ComposeScreen(app: widget.app, event: e)), icon: const Icon(Icons.edit_outlined), label: const Text('Write a post')),
+            if (_posts.isEmpty)
+              Text('No posts yet. Be the first.', textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12.5))
+            else
+              NotesGrid(app: widget.app, notes: _posts),
+          ])),
         ]),
       ),
     );
   }
+}
+
+/// Paid promotion: the event shows as a "Sponsored" card in people's feeds. True when bought.
+Future<bool> promoteEvent(BuildContext context, AppState app, Map e) async {
+  final promo = e['promo'] as Map;
+  final plan = await showModalBottomSheet<Map<String, dynamic>>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Promote this event', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It appears in the feed as a Sponsored card. Paid in migCredit; if you cancel the event, unused days come back.')),
+          if (promo['until'] != null) Text('Already promoted until ${_when(promo['until'])}. A new plan starts after that.'),
+          for (final p in _maps(promo['plans']))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton(onPressed: () => Navigator.pop(ctx, p), child: Text('${p['days']} day${_n(p['days']) > 1 ? 's' : ''} · ${_money(p['price'])}')),
+            ),
+        ]),
+      ),
+    ),
+  );
+  if (plan == null) return false;
+  final ok = await _try(app, () async => await app.api.post('/events/${e['id']}/promote', {'days': plan['plan']}));
+  if (ok) app.showToast('Your event is now promoted');
+  return ok;
 }
 
 // ── My tickets ───────────────────────────────────────────────────────────────
@@ -809,7 +881,7 @@ class _MapPickerState extends State<_MapPicker> {
   }
 
   Future<void> _start() async {
-    final p = await _quietPosition();
+    final p = await quietPosition();
     if (p != null && mounted && !_chosen) _go(p.$1, p.$2, 16);
   }
 
@@ -1033,6 +1105,22 @@ class _EventDashboardScreenState extends State<EventDashboardScreen> {
               Expanded(child: OutlinedButton.icon(onPressed: _copyCsv, icon: const Icon(Icons.copy_rounded), label: const Text('Copy CSV'))),
             ]),
             const SizedBox(height: 10),
+            if (e['promo'] != null)
+              _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                head('Feed promotion'),
+                Text(
+                  '${(e['promo'] as Map)['until'] != null ? 'Running until ${_when((e['promo'] as Map)['until'])}. ' : 'Not running. '}Seen by ${_n((e['promo'] as Map)['reach'])} · opened by ${_n((e['promo'] as Map)['taps'])} · ${_n(e['interestedCount'])} interested',
+                  style: TextStyle(color: pal.muted, fontSize: 12.5),
+                ),
+                if (organizer && ((e['promo'] as Map)['plans'] as List).isNotEmpty)
+                  TextButton.icon(
+                    icon: const Icon(Icons.rocket_launch_outlined),
+                    label: const Text('Promote in feed'),
+                    onPressed: () async {
+                      if (await promoteEvent(context, widget.app, e) && mounted) _load();
+                    },
+                  ),
+              ])),
             if (sales.isNotEmpty)
               _card(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 head('Sales by day'),

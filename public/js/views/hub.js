@@ -6,6 +6,8 @@ import { State, openTab, openRoomTab } from '../app.js';
 import { $, $$, esc, avatarHtml, giftIconHtml, roleBadge, roleColorClass, timeAgo, toast } from '../ui.js';
 import { viewUser } from './usermodal.js';
 import { openComposer, openDrafts } from '../composer.js';
+import { mixEvents, loadEventPlan, eventFeedCardHtml } from '../event-card.js';
+import { getPosition, locationAlreadyAllowed } from '../places-ui.js';
 import { openDiscover, openCollections, openInsights, openHistory, renderGrid, skeletonGrid } from '../discover-ui.js';
 
 let container = null;
@@ -17,6 +19,8 @@ let gridAdd = null;
 let loadingMore = false;
 let exhausted = false;
 let feedItems = [];
+let eventPlan = []; // event cards and where they sit between the posts
+let eventTurn = 0;
 let bound = false;
 
 let feedTag = '';
@@ -157,11 +161,30 @@ async function loadFeed() {
     const data = await api.get(feedUrl());
     feedItems = data.items || [];
     exhausted = feedItems.length < (feedView === 'grid' ? PAGE : 40);
+    eventPlan = [];
     paintFeed();
+    addEventCards();
   } catch (e) {
     const host2 = $('#hm-feed', container);
     if (host2) host2.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`;
   }
+}
+
+const listHtml = (it) => (it.eventCard ? eventFeedCardHtml(it) : postCardHtml(it));
+
+// Cards arrive after the posts, so the feed never waits for them or for a location.
+async function addEventCards() {
+  if (feedTag || !['foryou', 'all', 'following', 'nearby'].includes(feedFilter)) return;
+  const turn = ++eventTurn;
+  try {
+    const pos = (await locationAlreadyAllowed()) ? await getPosition({ quiet: true }) : null;
+    const plan = await loadEventPlan(pos);
+    if (turn !== eventTurn || !plan.length || !feedItems.length || !container?.isConnected) return;
+    // A short feed still shows the first card, after the last post.
+    plan[0].at = Math.min(plan[0].at, feedItems.length);
+    eventPlan = plan;
+    paintFeed();
+  } catch {}
 }
 
 async function loadMore() {
@@ -204,11 +227,11 @@ function paintFeed() {
   }
   if (feedView === 'grid') {
     host.classList.remove('v2-feed-stack');
-    gridAdd = renderGrid(host, feedItems);
+    gridAdd = renderGrid(host, mixEvents(feedItems, eventPlan));
     host.insertAdjacentHTML('beforeend', '');
   } else {
     host.classList.add('v2-feed-stack'); host.classList.remove('dc-grid');
-    host.innerHTML = feedItems.map((it) => postCardHtml(it)).join('');
+    host.innerHTML = mixEvents(feedItems, eventPlan).map(listHtml).join('');
     bindPostCards(host, feedItems, feedHandlers());
   }
   // Infinite scroll: one sentinel below the feed loads the next page.

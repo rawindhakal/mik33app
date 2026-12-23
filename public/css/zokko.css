@@ -200,3 +200,29 @@ code, kbd, pre, [class*="timer"], [class*="countdown"] { font-family: var(--zok-
 .ev-link { border: 0; background: none; color: var(--zok-pink); font-weight: 700; padding: 0 4px; }
 .ev-radius { display: flex; align-items: center; gap: 8px; color: var(--ui-soft); font-size: 13px; }
 .ev-radius select { width: auto; }
+
+/* Events in the feed, on posts and in chats */
+.ev-feed { display: flex; flex-direction: column; gap: 6px; padding: 8px; color: var(--ui-ink); }
+.dc-card.ev-feed { cursor: default; background: var(--ui-card); border-radius: 16px; }
+.ev-feed.is-ad { border: 1px solid var(--zok-gold); }
+.ev-feed-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: var(--ui-soft); text-transform: uppercase; letter-spacing: .04em; }
+.ev-feed-top button { border: 0; background: none; color: var(--ui-soft); font-size: 13px; padding: 2px 6px; }
+#app .ev-feed-main { display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left; border: 0; background: none; padding: 0; color: var(--ui-ink); }
+.ev-feed-main img, .ev-feed-ph { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; }
+.ev-feed-ph { display: grid; place-items: center; font-size: 40px; background: var(--ui-fill); }
+.ev-feed-main small { color: var(--ui-soft); }
+.ev-feed-main small.ev-when { color: var(--zok-pink); font-weight: 700; }
+.ev-feed-acts { display: flex; gap: 6px; }
+.ev-feed-acts button { flex: 1; border: 1px solid var(--ui-line); background: var(--ui-fill); color: var(--ui-ink); border-radius: 999px; padding: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ev-feed-acts button.on, .ev-actions button.on { border-color: var(--zok-gold); color: var(--zok-gold); }
+button.ev-chip { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; margin: 8px 0 2px; padding: 8px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-fill); color: var(--ui-ink); }
+.ev-chip img, .ev-chip i { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; font-style: normal; display: grid; place-items: center; font-size: 24px; }
+.ev-chip span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ev-chip b, .ev-chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-chip small { color: var(--ui-soft); }
+.ev-chip em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--zok-pink); flex: none; }
+.ev-picklist { max-height: 46vh; overflow-y: auto; }
+.ev-picklist .hidden { display: none; }
+.sp-card[data-event] { cursor: pointer; }
+.sp-card[data-event] .sp-body { white-space: normal; }
+.sp-card[data-event] .sp-body b { color: var(--ui-ink); }

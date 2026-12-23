@@ -34,6 +34,15 @@ function hydrate(root) {
     el.dataset.done = '1';
     fetchPost(Number(el.dataset.post)).then((item) => paintCard(el, item));
   });
+  root.querySelectorAll?.('.sp-card[data-event]:not([data-done])').forEach((el) => {
+    el.dataset.done = '1';
+    api.get(`/events/${el.dataset.event}`).then(async ({ event: e }) => {
+      const { eventWhen, eventMoney } = await import('./event-card.js');
+      // One line: chat bubbles keep line breaks, which would show as gaps inside the card.
+      el.innerHTML = `${e.coverUrl ? `<img class="sp-img" src="${esc(e.coverUrl)}" alt="" loading="lazy"/>` : ''}<div class="sp-body"><b>🎟️ ${esc(e.title)}</b><span>${esc(eventWhen(e.startsAt))} · ${esc(e.venue)}</span><small>${e.status === 'cancelled' ? 'Cancelled' : e.ended ? 'Finished' : `${esc(eventMoney(e.price))} · Tap for tickets`}</small></div>`;
+      el.dataset.evopen = e.id;
+    }).catch(() => { el.classList.add('gone'); el.innerHTML = '🎟️ Event unavailable'; });
+  });
 }
 new MutationObserver((muts) => {
   for (const m of muts) m.addedNodes.forEach((n) => { if (n.nodeType === 1) hydrate(n.matches?.('.sp-card') ? n.parentNode : n); });
@@ -41,24 +50,40 @@ new MutationObserver((muts) => {
 
 /** Share sheet: pick people and chats, add a note, send once. Or copy the link / use the phone's share. */
 export async function openSharePost(postId) {
+  const item = await fetchPost(postId);
+  const photo = (item?.images && item.images[0]) || item?.imageUrl || '';
+  const body = String(item?.text || item?.detail || '').trim();
+  return shareSheet({
+    heading: 'Share post', token: `[post:${postId}]`, url: `${location.origin}/p/${postId}`, sent: 'Post sent',
+    preview: item ? { photo, icon: '📝', title: `@${item.actorName || ''}`, text: body.slice(0, 90) || 'Photo post' } : null,
+    logged: () => api.post(`/buzz/${postId}/share`, {}).catch(() => {}),
+  });
+}
+
+/** An event goes to chats as a card, or onto your profile as a post that tags it. */
+export function openShareEvent(event) {
+  return shareSheet({
+    heading: 'Share event', token: `[event:${event.id}]`, url: `${location.origin}/e/${event.id}`, sent: 'Event shared',
+    preview: { photo: event.coverUrl, icon: '🎟️', title: event.title, text: [event.venue, event.city].filter(Boolean).join(', ') },
+    onProfile: async () => (await import('./composer.js')).openComposer({ event, onPosted: () => toast('Posted on your profile', 'ok') }),
+  });
+}
+
+async function shareSheet({ heading, token, url, sent: sentText, preview, logged = () => {}, onProfile }) {
   const open = Tabs.openRooms();
   let friends = [];
   try { friends = (await api.get('/friends')).friends || []; } catch { /* none */ }
-  const item = await fetchPost(postId);
   const openPeers = new Set(open.map((t) => t.room?.peerId).filter(Boolean));
   const people = [
     ...friends.filter((f) => !openPeers.has(f.id)).map((f) => ({ key: `f${f.id}`, friend: f.id, name: f.displayName || f.username, icon: avatarHtml(f.avatar, f.username, 'md', f.activeFrame) })),
     ...open.map((t) => ({ key: `r${t.roomId}`, room: t.roomId, name: t.title, icon: `<span class="sh-room">${t.room?.isDm ? '✉️' : esc(t.icon || '💬')}</span>` })),
   ];
-  const photo = (item?.images && item.images[0]) || item?.imageUrl || '';
-  const body = String(item?.text || item?.detail || '').trim();
-  const url = `${location.origin}/p/${postId}`;
-  const logged = () => api.post(`/buzz/${postId}/share`, {}).catch(() => {});
   bottomSheet(`
-    <h3 class="xs-title">Share post</h3>
-    ${item ? `<div class="sh-preview">${photo ? `<img src="${esc(photo)}" alt=""/>` : '<span>📝</span>'}<div><b>@${esc(item.actorName || '')}</b><small>${esc(body.slice(0, 90) || 'Photo post')}</small></div></div>` : ''}
+    <h3 class="xs-title">${esc(heading)}</h3>
+    ${preview ? `<div class="sh-preview">${preview.photo ? `<img src="${esc(preview.photo)}" alt=""/>` : `<span>${preview.icon}</span>`}<div><b>${esc(preview.title)}</b><small>${esc(preview.text)}</small></div></div>` : ''}
     <div class="sh-people">${people.map((p) => `<button type="button" data-k="${p.key}" aria-pressed="false">${p.icon}<span>${esc(p.name)}</span></button>`).join('') || '<p class="muted sh-empty">Follow people who follow you back to send posts to them.</p>'}</div>
     <div class="sh-tools">
+      ${onProfile ? '<button type="button" data-profile><i>👤</i><span>My profile</span></button>' : ''}
       <button type="button" data-copy><i>🔗</i><span>Copy link</span></button>
       ${navigator.share ? '<button type="button" data-native><i>📤</i><span>More apps</span></button>' : ''}
     </div>
@@ -73,6 +98,8 @@ export async function openSharePost(postId) {
       bg.querySelector('.sh-send').hidden = !picked.size;
       send.textContent = picked.size > 1 ? `Send to ${picked.size}` : 'Send';
     }));
+    const profile = bg.querySelector('[data-profile]');
+    if (profile) profile.onclick = () => { close(); onProfile(); };
     bg.querySelector('[data-copy]').onclick = async () => {
       try { await navigator.clipboard.writeText(url); toast('Link copied', 'ok'); logged(); close(); }
       catch { bg.querySelector('[data-err]').textContent = url; }
@@ -83,7 +110,7 @@ export async function openSharePost(postId) {
     send.onclick = async () => {
       send.disabled = true;
       const note = bg.querySelector('[data-note]').value.trim();
-      const content = note ? `${note} [post:${postId}]` : `[post:${postId}]`;
+      const content = note ? `${note} ${token}` : token;
       let sent = 0, failed = '';
       for (const p of people.filter((x) => picked.has(x.key))) {
         try {
@@ -95,7 +122,7 @@ export async function openSharePost(postId) {
           sent += 1;
         } catch (e) { failed = e.message; }
       }
-      if (sent) { logged(); sheetDone(bg, close, '📤', sent > 1 ? `Sent to ${sent} chats` : 'Post sent', failed); }
+      if (sent) { logged(); sheetDone(bg, close, '📤', sent > 1 ? `Sent to ${sent} chats` : sentText, failed); }
       else { bg.querySelector('[data-err]').textContent = failed || 'Could not send'; send.disabled = false; }
     };
   });

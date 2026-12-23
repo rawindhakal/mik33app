@@ -135,6 +135,9 @@ app.get('/p/:id', (req, res) => {
   res.status(html ? 200 : 404).setHeader('Cache-Control', 'public, max-age=300').type('html').send(html || '<!doctype html><meta charset="utf-8"><title>mig33</title><p>This post is not available. <a href="/">Open mig33</a></p>');
 });
 
+// A shared event link opens the app on that event.
+app.get('/e/:id', (req, res) => res.redirect(`/?event=${Number(req.params.id) || 0}`));
+
 // --- Static PWA with tuned caching ------------------------------------------
 // Built-in gift art ships with the code but uses the gift-image URL the apps already accept.
 app.use('/uploads/gifts', express.static(join(__dirname, 'public', 'img', 'gifts'), { maxAge: '7d' }));

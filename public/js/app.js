@@ -16,7 +16,7 @@ import { renderChats } from './views/chats.js';
 import { renderMarket } from './views/market.js';
 import { renderRewards, maybeSpinPopup } from './views/rewards.js';
 import { renderLeaderboard } from './views/leaderboard.js';
-import { renderEvents } from './views/events.js';
+import { renderEvents, openEvent } from './views/events.js';
 import { renderLounge } from './views/lounge.js';
 import { initDuels } from './lounge-games.js';
 import { renderProfile, renderEditProfile, renderVisitors, promptCompleteProfile, openSideMenu } from './views/profile.js';
@@ -259,6 +259,9 @@ async function onAuthed(user) {
 
   Tabs.open({ id: 'hub', type: 'hub', title: 'Buzz Feed', pinned: true });
   wireShellNav();
+  // Shared event links (/e/:id) land here as /?event=:id.
+  const eid = Number(new URLSearchParams(location.search).get('event'));
+  if (eid) { history.replaceState(null, '', location.pathname); openEvent(eid); }
   // The Android app embeds the Lounge in a WebView (?embed=lounge): no shell chrome, Lounge only.
   if (new URLSearchParams(location.search).get('embed') === 'lounge') {
     document.body.classList.add('embed');

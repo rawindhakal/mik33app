@@ -7,6 +7,10 @@ import { pickPhoto } from '../photo.js';
 import { getPosition, locationAlreadyAllowed, placeApi } from '../places-ui.js';
 import { mapView, directionsUrl } from '../mapview.js';
 import { $, $$, esc, toast, modal } from '../ui.js';
+import { interestLabel, interestNames, calendarUrl } from '../event-card.js';
+import { openShareEvent } from '../shared-post.js';
+import { openComposer } from '../composer.js';
+import { renderGrid } from '../discover-ui.js';
 
 const CATS = { music: '🎵 Music', sports: '⚽ Sports', tech: '💻 Tech', education: '🎓 Education', business: '💼 Business', gaming: '🎮 Gaming', food: '🍜 Food', culture: '🪔 Culture', meetup: '🤝 Meetup', other: '✨ Other' };
 let root = null;
@@ -65,7 +69,7 @@ const card = (e) => `<button type="button" class="v2-card ev-card" data-ev="${e.
   <span class="ev-info"><small class="ev-when">${esc(fmt(e.startsAt))}</small><b>${esc(e.title)}</b><small>📍 ${e.distanceKm != null ? `<b>${km(e.distanceKm)}</b> · ` : ''}${esc(place(e))}</small>
     <span class="ev-tags"><em>${esc(priceRange(e))}</em>
       ${e.status === 'cancelled' ? '<em class="bad">Cancelled</em>' : e.myTicket ? '<em class="ok">✓ Going</em>' : e.isOrganizer ? '<em class="ok">Your event</em>' : e.seatsLeft === 0 ? '<em class="bad">Sold out</em>' : `<em>${e.seatsLeft} seats left</em>`}
-      ${e.rating ? `<em>★ ${e.rating.average}</em>` : ''}</span></span></button>`;
+      ${e.rating ? `<em>★ ${e.rating.average}</em>` : ''}${e.interestedCount ? `<em>☆ ${e.interestedCount}</em>` : ''}</span></span></button>`;
 
 async function paintList(s) {
   shell('Events', `
@@ -134,6 +138,10 @@ async function paintEvent(s) {
     </div>
     ${buy}${types}
     <div class="ev-actions">
+      ${live ? `<button type="button" class="btn-ghost ${e.interested ? 'on' : ''}" data-evint="${e.id}">${interestLabel(e)}</button>` : ''}
+      <button type="button" class="btn-ghost" data-share-ev>↗ Share</button>
+      ${live ? `<a class="btn-ghost ev-directions" href="${calendarUrl(e)}" target="_blank" rel="noopener">🗓️ Add to calendar</a>` : ''}
+      ${e.isOrganizer && e.promo?.plans.length ? '<button type="button" class="btn-ghost" data-promote>🚀 Promote in feed</button>' : ''}
       <button type="button" class="btn-ghost" data-chat>💬 Event chatroom</button>
       ${e.isStaff || e.canManage ? '<button type="button" class="btn-ghost" data-scan>📷 Scan tickets</button><button type="button" class="btn-ghost" data-manage>📊 Dashboard</button>' : ''}
     </div>
@@ -141,7 +149,17 @@ async function paintEvent(s) {
     ${e.photos.length ? `<div class="v2-card"><b>Photos &amp; info</b><div class="ev-gallery">${e.photos.map((p, i) => `<button type="button" data-photo="${i}"><img src="${esc(p.url)}" alt="${esc(p.caption)}" loading="lazy">${p.caption ? `<small>${esc(p.caption)}</small>` : ''}</button>`).join('')}</div></div>` : ''}
     ${e.lat != null ? `<div class="v2-card"><b>Location</b><div data-map></div><a class="btn-ghost ev-directions" href="${directionsUrl(e.lat, e.lon)}" target="_blank" rel="noopener">🧭 Get directions</a></div>` : ''}
     ${data.updates.length ? `<div class="v2-card"><b>Updates from the organizer</b>${data.updates.map((u) => `<p class="ev-update">${esc(u.message)}<small>${esc(fmt(u.createdAt))}</small></p>`).join('')}</div>` : ''}
-    ${stars}`);
+    ${interestNames(e) ? `<p class="ev-note">${esc(interestNames(e))}</p>` : ''}
+    ${stars}
+    <div class="v2-card ev-posts"><b>Posts about this event</b>${e.status === 'published' ? '<button type="button" class="btn-ghost ev-wide" data-write>✍️ Write a post</button>' : ''}<div data-evposts><p class="ev-note">Loading…</p></div></div>`);
+  act('[data-share-ev]', () => openShareEvent(e));
+  act('[data-write]', () => openComposer({ event: e, onPosted: () => { toast('Posted', 'ok'); if (!stale(s)) paintEvent(s); } }));
+  act('[data-promote]', () => promote(e, () => paintEvent(s)));
+  api.get(`/buzz?eventId=${e.id}&layout=grid&limit=20`).then(({ items }) => {
+    const host = $('[data-evposts]', root);
+    if (stale(s) || !host) return;
+    if (items.length) renderGrid(host, items); else host.innerHTML = '<p class="ev-note">No posts yet. Be the first.</p>';
+  }).catch(() => {});
   if (e.lat != null) mapView($('[data-map]', root), { lat: e.lat, lon: e.lon });
   act('[data-photo]', async (b) => { const p = e.photos[Number(b.dataset.photo)]; await modal(p.caption || 'Photo', `<img class="ev-full" src="${esc(p.url)}" alt=""><button type="button" class="btn-primary ev-wide" data-close>Close</button>`); });
   act('[data-buy]', async (b) => {
@@ -158,6 +176,20 @@ async function paintEvent(s) {
   act('[data-scan]', () => go({ page: 'scan', id: e.id }));
   act('[data-manage]', () => go({ page: 'manage', id: e.id }));
   act('[data-star]', async (b) => { await api.post(`/events/${e.id}/rate`, { stars: Number(b.dataset.star) }); toast('Thanks for rating', 'ok'); paintEvent(s); });
+}
+
+// Paid promotion: the event shows as a "Sponsored" card in people's feeds for the days bought.
+function promote(e, done) {
+  return modal('Promote this event', `<p class="ev-note">It appears in the feed as a Sponsored card. Paid in migCredit; if you cancel the event, unused days come back.</p>
+    ${e.promo.until ? `<p class="ev-note">Already promoted until ${esc(fmt(e.promo.until))}. A new plan starts after that.</p>` : ''}
+    ${e.promo.plans.map((p) => `<button type="button" class="btn-primary ev-wide" data-days="${p.plan}">${p.days} day${p.days > 1 ? 's' : ''} · ${esc(money(p.price))}</button>`).join('')}
+    <button type="button" class="btn-ghost ev-wide" data-close>Not now</button>`, (bg, close) => {
+    $$('[data-days]', bg).forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try { await api.post(`/events/${e.id}/promote`, { days: Number(b.dataset.days) }); close(); toast('Your event is now promoted', 'ok'); done(); }
+      catch (err) { toast(err.message, 'err'); b.disabled = false; }
+    }));
+  });
 }
 
 // ── My tickets ───────────────────────────────────────────────────────────────
@@ -362,6 +394,9 @@ async function paintManage(s) {
       ${d.full && live ? '<button type="button" class="btn-ghost" data-edit>✏️ Edit</button>' : ''}
       ${d.full ? '<button type="button" class="btn-ghost" data-csv>⬇️ Export CSV</button>' : ''}</div>
     <div class="v2-card"><b>By ticket type</b>${d.tiers.map((t) => `<div class="ev-row"><span><b>${esc(t.name)}</b></span><small>${t.sold}/${t.capacity} taken · ${t.checkedIn} in${d.full ? ` · ${Number(t.revenue).toLocaleString()} 💳` : ''}</small></div>`).join('')}</div>
+    ${d.full && e.promo ? `<div class="v2-card"><b>Feed promotion</b>
+      <p class="ev-note">${e.promo.until ? `Running until ${esc(fmt(e.promo.until))}. ` : 'Not running. '}Seen by ${e.promo.reach} · opened by ${e.promo.taps} · ${e.interestedCount} interested</p>
+      ${e.isOrganizer && e.promo.plans.length ? '<button type="button" class="btn-ghost ev-wide" data-promote>🚀 Promote in feed</button>' : ''}</div>` : ''}
     ${d.full ? `
     ${d.salesByDay.length ? `<div class="v2-card"><b>Sales by day</b>${d.salesByDay.map((x) => `<div class="ev-bar"><span>${esc(x.day.slice(5))}</span><i style="width:${Math.round((x.sold / most) * 100)}%"></i><em>${x.sold}</em></div>`).join('')}</div>` : ''}
     ${live ? `<div class="v2-card"><b>Send an update to ticket holders</b><textarea class="ev-in" data-update maxlength="300" rows="2" placeholder="Gates open at 5 pm…"></textarea><button type="button" class="btn-ghost" data-send>📣 Send</button></div>` : ''}
@@ -380,6 +415,7 @@ async function paintManage(s) {
   const again = () => paintManage(s);
   act('[data-scan]', () => go({ page: 'scan', id: s.id }));
   act('[data-edit]', () => go({ page: 'form', event: e }));
+  act('[data-promote]', () => promote(e, again));
   act('[data-csv]', async () => {
     const res = await fetch(`/api/events/${s.id}/attendees.csv`, { headers: { Authorization: `Bearer ${auth.token}` } });
     if (!res.ok) throw new Error('Could not export the list');

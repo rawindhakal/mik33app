@@ -20,6 +20,7 @@ buzzRouter.get('/', authRequired, (req, res) => {
     before: Number(req.query.before || 0),
     offset: Number(req.query.offset || 0),
     placeId: Number(req.query.placeId || 0),
+    eventId: Number(req.query.eventId || 0),
   });
   // layout=grid returns only what a card needs: cover, title, author and counts.
   res.json({ items: req.query.layout === 'grid' ? items.map(toGridItem) : items });

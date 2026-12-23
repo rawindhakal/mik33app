@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'done_card.dart';
+import 'event_cards.dart';
+import '../screens/compose_screen.dart';
 import 'mig_widgets.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
@@ -9,6 +11,7 @@ import 'photo_tools.dart';
 
 /// A Buzz post shared into a chat travels as `[post:ID]` (optionally after a short note).
 final _postToken = RegExp(r'\[post:(\d{1,9})\]');
+final _eventToken = RegExp(r'\[event:(\d{1,9})\]');
 
 int? sharedPostId(String content) {
   final m = _postToken.firstMatch(content);
@@ -18,7 +21,52 @@ int? sharedPostId(String content) {
 /// The note that was typed with the post, without the token.
 String sharedPostNote(String content) => content.replaceAll(_postToken, '').trim();
 
-String sharedPostPreview(String text) => text.replaceAll(_postToken, '📰 Shared a post');
+String sharedPostPreview(String text) => text.replaceAll(_postToken, '📰 Shared a post').replaceAll(_eventToken, '🎟️ Shared an event');
+
+/// An event shared into a chat travels as `[event:ID]`.
+int? sharedEventId(String content) {
+  final m = _eventToken.firstMatch(content);
+  return m == null ? null : int.tryParse(m[1]!);
+}
+
+String sharedEventNote(String content) => content.replaceAll(_eventToken, '').trim();
+
+/// Compact card for a shared event inside a chat bubble. Tap for tickets.
+class SharedEventCard extends StatefulWidget {
+  final AppState app;
+  final int eventId;
+  const SharedEventCard({super.key, required this.app, required this.eventId});
+
+  @override
+  State<SharedEventCard> createState() => _SharedEventCardState();
+}
+
+class _SharedEventCardState extends State<SharedEventCard> {
+  Map<String, dynamic>? _e;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.app.api.get('/events/${widget.eventId}').then((r) {
+      if (mounted) setState(() => _e = Map<String, dynamic>.from(r['event'] as Map));
+    }).catchError((_) {
+      if (mounted) setState(() => _failed = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = _e;
+    final pal = MigPalette.of(context);
+    return SizedBox(
+      width: 260,
+      child: e == null
+          ? Text(_failed ? '🎟️ Event unavailable' : '🎟️ Loading event…', style: TextStyle(color: pal.muted, fontSize: 13))
+          : EventChip(app: widget.app, event: e),
+    );
+  }
+}
 
 /// Compact card for a shared post inside a chat bubble. Tap to read the whole post.
 class SharedPostCard extends StatefulWidget {
@@ -140,6 +188,48 @@ Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) 
     if (raw is Map) post = MigBuzzItem.fromJson(Map<String, dynamic>.from(raw));
   } catch (_) {}
   if (!context.mounted) return;
+  final body = post == null ? '' : (post.text.isNotEmpty ? post.text : post.detail).trim();
+  return _shareSheet(
+    context,
+    app,
+    heading: 'Share post',
+    sentTitle: 'Post sent',
+    token: '[post:$postId]',
+    path: '/p/$postId',
+    preview: post == null
+        ? null
+        : (photo: post.images.isNotEmpty ? post.images.first : post.imageUrl, icon: '📝', title: '@${post.actorName}', text: body.isEmpty ? 'Photo post' : body),
+    logged: () => app.api.post('/buzz/$postId/share', {}).ignore(),
+  );
+}
+
+/// An event goes to chats as a card, or onto your profile as a post that tags it.
+Future<void> showShareEventSheet(BuildContext context, AppState app, Map<String, dynamic> event) {
+  final id = (event['id'] as num).toInt();
+  return _shareSheet(
+    context,
+    app,
+    heading: 'Share event',
+    sentTitle: 'Event shared',
+    token: '[event:$id]',
+    path: '/e/$id',
+    preview: (photo: '${event['coverUrl'] ?? ''}', icon: '🎟️', title: '${event['title']}', text: eventPlace(event)),
+    logged: () {},
+    onProfile: () async => await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComposeScreen(app: app, event: event))),
+  );
+}
+
+Future<void> _shareSheet(
+  BuildContext context,
+  AppState app, {
+  required String heading,
+  required String sentTitle,
+  required String token,
+  required String path,
+  required ({String photo, String icon, String title, String text})? preview,
+  required VoidCallback logged,
+  Future<void> Function()? onProfile,
+}) async {
   final pal = MigPalette.of(context);
   final note = TextEditingController();
   final picked = <String>{};
@@ -152,8 +242,6 @@ Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) 
       final chats = app.openChats.values.toList()..sort((a, b) => b.lastActivity.compareTo(a.lastActivity));
       final openPeerIds = chats.where((c) => c.room.isDm).map((c) => c.room.peerId).toSet();
       final friends = app.friends.where((f) => !openPeerIds.contains(f.id)).toList();
-      final body = post == null ? '' : (post.text.isNotEmpty ? post.text : post.detail).trim();
-      final photo = post == null ? '' : (post.images.isNotEmpty ? post.images.first : post.imageUrl);
       var busy = false;
 
       return StatefulBuilder(builder: (ctx, setS) {
@@ -188,7 +276,7 @@ Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) 
         Future<void> send() async {
           setS(() => busy = true);
           final text = note.text.trim();
-          final content = text.isEmpty ? '[post:$postId]' : '$text [post:$postId]';
+          final content = text.isEmpty ? token : '$text $token';
           var sent = 0;
           for (final c in chats.where((c) => picked.contains('r${c.room.id}'))) {
             app.sendMessage(c.room.id, content);
@@ -211,8 +299,8 @@ Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) 
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Share post', style: TextStyle(color: pal.ink, fontSize: 18, fontWeight: FontWeight.w900)),
-                if (post != null)
+                Text(heading, style: TextStyle(color: pal.ink, fontSize: 18, fontWeight: FontWeight.w900)),
+                if (preview != null)
                   Container(
                     margin: const EdgeInsets.only(top: 10),
                     padding: const EdgeInsets.all(10),
@@ -220,15 +308,15 @@ Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) 
                     child: Row(children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: photo.isEmpty
-                            ? Container(width: 48, height: 48, color: pal.card, alignment: Alignment.center, child: const Text('📝', style: TextStyle(fontSize: 22)))
-                            : Image.network(photoUrl(app, photo), width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox(width: 48, height: 48)),
+                        child: preview.photo.isEmpty
+                            ? Container(width: 48, height: 48, color: pal.card, alignment: Alignment.center, child: Text(preview.icon, style: const TextStyle(fontSize: 22)))
+                            : Image.network(photoUrl(app, preview.photo), width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox(width: 48, height: 48)),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('@${post.actorName}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13)),
-                          Text(body.isEmpty ? 'Photo post' : body, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12)),
+                          Text(preview.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text(preview.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12)),
                         ]),
                       ),
                     ]),
@@ -246,26 +334,32 @@ Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) 
                     ]),
                   ),
                 Divider(height: 20, color: pal.border),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () async {
-                      await Clipboard.setData(ClipboardData(text: '${app.api.baseUrl}/p/$postId'));
-                      app.api.post('/buzz/$postId/share', {}).ignore();
+                Row(children: [
+                  for (final (icon, label, tap) in <(IconData, String, Future<void> Function())>[
+                    if (onProfile != null) (Icons.person_rounded, 'My profile', () async {
+                      Navigator.pop(ctx);
+                      await onProfile();
+                    }),
+                    (Icons.link_rounded, 'Copy link', () async {
+                      await Clipboard.setData(ClipboardData(text: '${app.api.baseUrl}$path'));
+                      logged();
                       app.showToast('Link copied');
                       if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                    child: SizedBox(
-                      width: 76,
-                      child: Column(children: [
-                        CircleAvatar(radius: 24, backgroundColor: pal.surfaceSoft, child: Icon(Icons.link_rounded, color: pal.ink)),
-                        const SizedBox(height: 6),
-                        Text('Copy link', style: TextStyle(color: pal.ink, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                      ]),
+                    }),
+                  ])
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: tap,
+                      child: SizedBox(
+                        width: 76,
+                        child: Column(children: [
+                          CircleAvatar(radius: 24, backgroundColor: pal.surfaceSoft, child: Icon(icon, color: pal.ink)),
+                          const SizedBox(height: 6),
+                          Text(label, style: TextStyle(color: pal.ink, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
                     ),
-                  ),
-                ),
+                ]),
                 if (picked.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   TextField(
@@ -288,6 +382,6 @@ Future<void> showSharePostSheet(BuildContext context, AppState app, int postId) 
     },
   );
   if (sentCount == null || sentCount == 0) return;
-  app.api.post('/buzz/$postId/share', {}).ignore();
-  if (context.mounted) await showDoneCard(context, icon: const Icon(Icons.send_rounded, size: 46, color: kActionColor), title: sentCount > 1 ? 'Sent to $sentCount chats' : 'Post sent');
+  logged();
+  if (context.mounted) await showDoneCard(context, icon: const Icon(Icons.send_rounded, size: 46, color: kActionColor), title: sentCount > 1 ? 'Sent to $sentCount chats' : sentTitle);
 }

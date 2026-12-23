@@ -48,6 +48,14 @@ function parseImages(row) {
 // ---- hydration (batched: a handful of queries for the whole list, never one per post) ----------------------
 function marks(ids) { return ids.map(() => '?').join(','); }
 
+// The short form of the events that posts tag. Read directly: events.js sits above this module.
+function taggedEvents(ids) {
+  const list = [...new Set(ids.filter(Boolean))];
+  if (!list.length) return new Map();
+  return new Map(db.prepare(`SELECT id, title, starts_at, ends_at, venue, city, cover_url, price, status FROM events WHERE id IN (${marks(list)})`).all(...list)
+    .map((e) => [e.id, { id: e.id, title: e.title, startsAt: e.starts_at, endsAt: e.ends_at, venue: e.venue, city: e.city, coverUrl: e.cover_url, price: e.price, status: e.status, ended: e.ends_at < new Date().toISOString() }]));
+}
+
 function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
@@ -79,6 +87,7 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
   const saveCount = savedCounts(ids);
   const mySaves = savedByMe(viewerId, ids);
   const viewCount = count('SELECT buzz_id AS k, COUNT(*) c FROM buzz_views WHERE buzz_id IN (%IDS%) GROUP BY buzz_id');
+  const eventMap = taggedEvents(rows.map((r) => r.event_id));
 
   let originals = new Map();
   if (withOriginal) {
@@ -133,6 +142,7 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
       place: row.place || '',
       placeId: row.place_id || null,
       placeInfo: row.place_id ? placeMap.get(row.place_id) || null : null,
+      event: eventMap.get(row.event_id) || null,
       tags: tagMap.get(row.id) || [],
       saves: saveCount.get(row.id) || 0,
       savedByMe: mySaves.has(row.id),
@@ -224,6 +234,7 @@ export function postBuzz({
   place = '',
   placeId = 0,
   cardStyle = '',
+  eventId = 0,
 }) {
   try {
     // Buzz is a social feed: only real posts. Gift, game, level-up and credit events never appear here.
@@ -278,6 +289,7 @@ export function postBuzz({
     // Check-in: a real place from the map data. Its name is kept on the post so the label survives edits to the map.
     const pl = !repostOf && Number(placeId) > 0 ? rawPlace(placeId) : null;
     if (pl) db.prepare('UPDATE buzz_feed SET place_id = ?, place = ? WHERE id = ?').run(pl.id, pl.name.slice(0, 40), info.lastInsertRowid);
+    if (eventId) db.prepare('UPDATE buzz_feed SET event_id = ? WHERE id = ?').run(eventId, info.lastInsertRowid);
     if (!repostOf) syncTags(Number(info.lastInsertRowid), detail, Number(u.id) > 0 ? u.id : 0);
 
     // Keep the table bounded; pinned posts and the newest 5000 stay.
@@ -308,7 +320,13 @@ export function createPost(user, body = {}) {
   const images = rawImages.map((u) => ownPhotoUrl(u, user.id)).filter(Boolean).slice(0, MAX_PHOTOS);
   const videoUrl = ''; // video sharing is switched off
   const title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
-  if (!images.length && !videoUrl && text.length < 2 && title.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
+  let event = null;
+  if (Number(body.eventId) > 0) {
+    event = db.prepare("SELECT id, title, organizer_id FROM events WHERE id = ? AND status = 'published'").get(Number(body.eventId));
+    if (!event) return { error: 'That event is not available.' };
+  }
+  // Sharing an event needs no words of its own.
+  if (!event && !images.length && !videoUrl && text.length < 2 && title.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
   const audience = AUDIENCES.includes(body.audience) ? body.audience : 'public';
   const item = postBuzz({
     kind: 'post',
@@ -325,15 +343,19 @@ export function createPost(user, body = {}) {
     place: body.place,
     placeId: body.placeId,
     cardStyle: String(body.cardStyle || ''),
+    eventId: event?.id || 0,
   });
+  if (item && event && audience === 'public' && event.organizer_id !== user.id && !isBlockedEitherWay(user.id, event.organizer_id)) {
+    pushAlert(event.organizer_id, 'event', { message: `📝 @${user.username} posted about ${event.title}`, eventId: event.id });
+  }
   return item ? { item } : { error: 'Could not post right now.' };
 }
 
 // ---- feeds ---------------------------------------------------------------------------------------------
-export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', before = 0, offset = 0, placeId = 0 } = {}) {
+export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', before = 0, offset = 0, placeId = 0, eventId = 0 } = {}) {
   const lim = Math.min(80, Math.max(5, Number(limit) || 50));
   // A tag page is always newest-first; ranked and nearby feeds only apply without a tag.
-  const tagged = !!cleanTagName(tag) || Number(placeId) > 0;
+  const tagged = !!cleanTagName(tag) || Number(placeId) > 0 || Number(eventId) > 0;
   if (!tagged && (filter === 'foryou' || filter === 'explore')) return listForYou({ viewer, limit: lim, offset });
   if (!tagged && filter === 'nearby') return listNearby({ viewer, limit: lim, before });
   const vid = viewer?.id || 0;
@@ -361,6 +383,7 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', 
     params.push(vid, vid, vid, vid);
   }
   if (Number(placeId) > 0) { where.push('b.place_id = ?'); params.push(Number(placeId)); }
+  if (Number(eventId) > 0) { where.push('b.event_id = ?'); params.push(Number(eventId)); }
   const cleanTagLc = cleanTagName(tag);
   if (cleanTagLc) {
     where.push('b.id IN (SELECT pt.buzz_id FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE t.name = ? AND t.is_banned = 0)');
@@ -882,10 +905,11 @@ export function toGridItem(it) {
   return {
     id: it.id,
     title: it.title || firstLine.slice(0, 60),
-    cover: it.images[it.coverIndex] || it.images[0] || '',
+    cover: it.images[it.coverIndex] || it.images[0] || it.event?.coverUrl || '',
+    event: it.event,
     ratio: Math.round(ratio * 1000) / 1000,
     imageCount: it.images.length,
-    text: it.images.length ? '' : String(it.text || '').slice(0, 140),
+    text: it.images.length ? '' : String(it.text || (it.event ? `🎟️ ${it.event.title}` : '')).slice(0, 140),
     actorId: it.actorId, actorName: it.actorName, actorAvatar: it.actorAvatar, actorFrame: it.actorFrame,
     likes: it.likes, saves: it.saves, comments: it.comments, likedByMe: it.likedByMe, savedByMe: it.savedByMe,
     createdAt: it.createdAt, place: it.place, cardStyle: it.cardStyle,

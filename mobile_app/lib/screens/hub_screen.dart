@@ -4,10 +4,13 @@ import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/buzz_post_card.dart';
 import '../widgets/card_style.dart';
+import '../widgets/event_cards.dart';
 import '../widgets/like_state.dart';
 import '../widgets/stories.dart';
 import 'compose_screen.dart';
 import 'discover_screen.dart';
+import 'events_screen.dart' show quietPosition;
+import 'dart:math';
 
 /// Home tab: a slim story row, the feed tabs with search and a menu, the notes grid and a "+" button.
 class HubScreen extends StatefulWidget {
@@ -32,6 +35,42 @@ class _HubScreenState extends State<HubScreen> {
   bool _grid = true;
   List<GridNote> _notes = [];
   bool _gridLoading = false;
+  // Event cards and the number of posts above each one; picked at random on every refresh.
+  List<(int, Map<String, dynamic>, bool)> _events = [];
+  int _eventTurn = 0;
+
+  Future<void> _loadEvents() async {
+    final turn = ++_eventTurn;
+    if (!const ['foryou', 'following', 'nearby'].contains(_filter)) {
+      setState(() => _events = []);
+      return;
+    }
+    try {
+      final at = await quietPosition();
+      final r = await widget.app.api.get('/events/feed${at == null ? '' : '?lat=${at.$1.toStringAsFixed(3)}&lon=${at.$2.toStringAsFixed(3)}'}');
+      if (!mounted || turn != _eventTurn) return;
+      final random = Random();
+      var place = 1 + random.nextInt(3);
+      final ads = ((r['sponsored'] as List?) ?? const []).whereType<Map>().toList();
+      final finds = ((r['suggested'] as List?) ?? const []).whereType<Map>().toList();
+      final out = <(int, Map<String, dynamic>, bool)>[];
+      for (var i = 0; i < max(ads.length, finds.length); i++) {
+        for (final (list, paid) in [(ads, true), (finds, false)]) {
+          if (i >= list.length) continue;
+          out.add((place, Map<String, dynamic>.from(list[i]), paid));
+          place += 5 + random.nextInt(4);
+        }
+      }
+      setState(() => _events = out);
+    } catch (_) {}
+  }
+
+  /// The cards placed for a feed of `posts` posts; a short feed still shows the first one.
+  List<(int, Widget)> _eventCards(int posts) => [
+        for (final (i, (at, e, paid)) in _events.indexed)
+          if (posts > 0 && (i == 0 || at <= posts))
+            (min(at, posts), EventFeedCard(key: ValueKey('ev_${e['id']}'), app: widget.app, event: e, sponsored: paid, onHidden: () => setState(() => _events.removeWhere((x) => x.$2['id'] == e['id'])))),
+      ];
 
   Future<void> _loadGrid() async {
     setState(() => _gridLoading = true);
@@ -46,7 +85,10 @@ class _HubScreenState extends State<HubScreen> {
     if (mounted) setState(() => _gridLoading = false);
   }
 
-  Future<void> _reload() => _grid ? _loadGrid() : widget.app.refreshBuzz(filter: _filter);
+  Future<void> _reload() {
+    _loadEvents(); // the feed never waits for these
+    return _grid ? _loadGrid() : widget.app.refreshBuzz(filter: _filter);
+  }
 
   @override
   void initState() {
@@ -140,16 +182,24 @@ class _HubScreenState extends State<HubScreen> {
                   ? const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
                   : _notes.isEmpty
                       ? Padding(padding: const EdgeInsets.all(26), child: Center(child: Text('Nothing here yet.', style: TextStyle(color: pal.muted))))
-                      : NotesGrid(app: app, notes: _notes)
+                      : NotesGrid(app: app, notes: _notes, inserts: _eventCards(_notes.length))
             else if (app.buzzItems.isEmpty)
               Padding(padding: const EdgeInsets.all(26), child: Center(child: Text('No posts yet — be the first to share something!', textAlign: TextAlign.center, style: TextStyle(color: pal.muted))))
             else
               ValueListenableBuilder(
                 valueListenable: hiddenPosts,
-                builder: (_, hidden, _) => Column(children: [
-                  for (final b in app.buzzItems.where((b) => !hidden.contains(b.id)))
-                    BuzzPostCard(key: ValueKey('hub_${b.id}'), app: app, item: b, onDeleted: () => setState(() {}), onChanged: () => app.refreshBuzz(filter: _filter)),
-                ]),
+                builder: (_, hidden, _) {
+                  final posts = app.buzzItems.where((b) => !hidden.contains(b.id)).toList();
+                  final cards = _eventCards(posts.length);
+                  return Column(children: [
+                    for (var i = 0; i <= posts.length; i++) ...[
+                      for (final (at, card) in cards)
+                        if (at == i) card,
+                      if (i < posts.length)
+                        BuzzPostCard(key: ValueKey('hub_${posts[i].id}'), app: app, item: posts[i], onDeleted: () => setState(() {}), onChanged: () => app.refreshBuzz(filter: _filter)),
+                    ],
+                  ]);
+                },
               ),
           ],
         ),

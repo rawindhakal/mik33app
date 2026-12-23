@@ -6,6 +6,7 @@ import { pickPhotoLocal, uploadPhoto, progressRing } from './photo.js';
 import { pickPlace, getPosition, locationAlreadyAllowed, placeApi } from './places-ui.js';
 import { overlay } from './discover-ui.js';
 import { CARD_STYLES } from './card-style.js';
+import { pickEvent, eventWhen } from './event-card.js';
 
 const CARD_MAX = 200; // longer text posts read better as ordinary text
 const draftKey = () => `mig33_drafts_${State.me?.id || 0}`;
@@ -14,7 +15,7 @@ const storeDrafts = (list) => { try { localStorage.setItem(draftKey(), JSON.stri
 export const deleteDraft = (id) => storeDrafts(listDrafts().filter((d) => d.id !== id));
 
 /** Opens the composer. `onPosted` runs after a successful post. Closing with something written keeps it as a draft. */
-export function openComposer({ text = '', draft = null, onPosted } = {}) {
+export function openComposer({ text = '', draft = null, event = null, onPosted } = {}) {
   const { bg, close } = overlay(`
     <div class="dc-bar"><button class="dc-back" data-x aria-label="Close">✕</button><b>New post</b>
       <button type="button" class="cp-drafts" data-drafts></button><button type="button" class="cp-post" data-post disabled>Post</button></div>
@@ -29,11 +30,13 @@ export function openComposer({ text = '', draft = null, onPosted } = {}) {
         <div class="cp-styles" role="radiogroup" aria-label="Card style">${CARD_STYLES.map((s) => `<button type="button" role="radio" class="tc-${s}" data-style="${s}" title="${s}" aria-label="${s} card"></button>`).join('')}</div>
       </div>
       <div data-place></div>
+      <div data-event></div>
       <div class="cp-tools">
         <button type="button" class="nx-comp-tool" data-photo><i>🖼️</i><span>Photo</span></button>
         <label class="nx-comp-tool nx-aud-wrap" title="Who can see this"><select class="nx-aud" data-aud aria-label="Who can see this">
           <option value="public">🌍 Public</option><option value="followers">👥 Followers</option><option value="friends">🤝 Friends</option><option value="private">🔒 Only me</option></select></label>
         <button type="button" class="nx-comp-tool" data-checkin><i>📍</i><span>Check in</span></button>
+        <button type="button" class="nx-comp-tool" data-tagevent><i>🎟️</i><span>Event</span></button>
       </div>
     </div>`, 'cp-overlay');
 
@@ -42,6 +45,7 @@ export function openComposer({ text = '', draft = null, onPosted } = {}) {
   let place = draft?.place || null;
   let style = draft?.style || CARD_STYLES[Math.floor(Math.random() * 6)];
   let cover = draft?.cover || 0;
+  let tagged = event ? { id: event.id, title: event.title, startsAt: event.startsAt } : draft?.event || null;
   let photos = (draft?.photos || []).map((p) => ({ local: p.url, url: p.url, w: p.w, h: p.h }));
   let posted = false, sending = false;
 
@@ -50,10 +54,10 @@ export function openComposer({ text = '', draft = null, onPosted } = {}) {
   aud.value = draft?.audience || 'public';
 
   const say = (t) => { msg.textContent = t || ''; msg.classList.toggle('hidden', !t); };
-  const hasContent = () => !!(area.value.trim() || title.value.trim() || photos.length);
+  const hasContent = () => !!(area.value.trim() || title.value.trim() || photos.length || tagged);
   const sync = () => {
     const t = area.value.trim();
-    $('[data-post]', bg).disabled = sending || !(t.length >= 2 || photos.length || title.value.trim().length >= 2);
+    $('[data-post]', bg).disabled = sending || !(t.length >= 2 || photos.length || tagged || title.value.trim().length >= 2);
     const card = !photos.length && t.length >= 2 && t.length <= CARD_MAX;
     $('[data-cardwrap]', bg).classList.toggle('hidden', !card);
     if (card) {
@@ -70,6 +74,18 @@ export function openComposer({ text = '', draft = null, onPosted } = {}) {
     box.innerHTML = place ? `<span class="pl-chip">📍 ${place.icon ? `${esc(place.icon)} ` : ''}${esc(place.name || place.text)}<button type="button" aria-label="Remove place">✕</button></span>` : '';
     const x = box.querySelector('button');
     if (x) x.onclick = () => { place = null; paintPlace(); };
+  };
+
+  const paintEvent = () => {
+    const box = $('[data-event]', bg);
+    box.innerHTML = tagged ? `<span class="pl-chip">🎟️ ${esc(tagged.title)} · ${esc(eventWhen(tagged.startsAt))}<button type="button" aria-label="Remove event">✕</button></span>` : '';
+    const x = box.querySelector('button');
+    if (x) x.onclick = () => { tagged = null; paintEvent(); };
+    sync();
+  };
+  $('[data-tagevent]', bg).onclick = async () => {
+    const e = await pickEvent();
+    if (e) { tagged = { id: e.id, title: e.title, startsAt: e.startsAt }; paintEvent(); }
   };
 
   const startUpload = (d) => {
@@ -111,7 +127,7 @@ export function openComposer({ text = '', draft = null, onPosted } = {}) {
     if (posted) return;
     const rest = listDrafts().filter((d) => d.id !== id);
     if (!hasContent()) return storeDrafts(rest);
-    storeDrafts([{ id, at: new Date().toISOString(), text: area.value, title: title.value, audience: aud.value, style, cover, place,
+    storeDrafts([{ id, at: new Date().toISOString(), text: area.value, title: title.value, audience: aud.value, style, cover, place, event: tagged,
       photos: photos.filter((p) => p.url).map((p) => ({ url: p.url, w: p.w, h: p.h })) }, ...rest]);
   };
   const leave = () => { saveDraft(); close(); };
@@ -174,6 +190,7 @@ export function openComposer({ text = '', draft = null, onPosted } = {}) {
       await api.post('/buzz', {
         text: t, images: photos.map((d) => d.url), audience: aud.value, title: title.value.trim(),
         ...(place?.id ? { placeId: place.id } : place?.text ? { place: place.text } : {}),
+        ...(tagged ? { eventId: tagged.id } : {}),
         coverIndex: cover, imagesMeta: photos.map((d) => ({ w: d.w || 0, h: d.h || 0 })),
         ...(!photos.length && t.length <= CARD_MAX ? { cardStyle: style } : {}),
       });
@@ -188,6 +205,7 @@ export function openComposer({ text = '', draft = null, onPosted } = {}) {
 
   paintPlace();
   paintPhotos();
+  paintEvent();
   area.focus();
   // If location is already allowed, offer the nearest business. Nothing is attached until it is tapped.
   (async () => {

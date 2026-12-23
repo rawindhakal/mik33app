@@ -22,6 +22,8 @@ eventsRouter.get('/', handle((req) => ({ events: E.listEvents(req.user, req.quer
 eventsRouter.post('/', writeLimiter, handle((req) => view(E.createEvent(req.user, req.body || {}), req.user)));
 eventsRouter.get('/tickets/mine', handle(async (req) => ({ tickets: await E.myTickets(req.user.id) })));
 
+eventsRouter.get('/feed', handle((req) => E.eventFeed(req.user, req.query)));
+
 eventsRouter.get('/:id', handle((req) => {
   const ev = E.getEvent(req.params.id);
   if (!ev) throw new E.EventError('Event not found', 404);
@@ -29,6 +31,11 @@ eventsRouter.get('/:id', handle((req) => {
 }));
 eventsRouter.patch('/:id', writeLimiter, handle((req) => view(E.updateEvent(req.user, req.params.id, req.body || {}), req.user)));
 eventsRouter.post('/:id/cancel', writeLimiter, handle((req) => view(E.cancelEvent(req.user, req.params.id), req.user)));
+
+eventsRouter.post('/:id/interest', writeLimiter, handle((req) => E.toggleInterest(req.user, req.params.id)));
+eventsRouter.post('/:id/promote', writeLimiter, handle((req) => view(E.promoteEvent(req.user, req.params.id, req.body?.days), req.user)));
+eventsRouter.post('/:id/hide', writeLimiter, handle((req) => E.hideEvent(req.user, req.params.id)));
+eventsRouter.post('/:id/tap', writeLimiter, handle((req) => E.adTap(req.user, req.params.id)));
 
 eventsRouter.post('/:id/tickets', writeLimiter, handle(async (req) => {
   const ticketId = E.buyTicket(req.user, req.params.id, req.body?.tierId);

@@ -2021,6 +2021,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     if (sharedPostNote(m.content).isNotEmpty) TextSpan(text: '${sharedPostNote(m.content)}\n'),
                     WidgetSpan(child: SharedPostCard(app: widget.app, postId: sharedPostId(m.content)!)),
                   ]
+                  else if (sharedEventId(m.content) != null) ...[
+                    if (sharedEventNote(m.content).isNotEmpty) TextSpan(text: '${sharedEventNote(m.content)}\n'),
+                    WidgetSpan(child: SharedEventCard(app: widget.app, eventId: sharedEventId(m.content)!)),
+                  ]
                   else if (isBetTable)
                     TextSpan(
                       text: _formatEmotes(m.content),

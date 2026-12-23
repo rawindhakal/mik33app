@@ -1,3 +1,4 @@
+import '../widgets/event_cards.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -34,7 +35,8 @@ class ComposeScreen extends StatefulWidget {
   final AppState app;
   final Map<String, dynamic>? draft;
   final String text;
-  const ComposeScreen({super.key, required this.app, this.draft, this.text = ''});
+  final Map<String, dynamic>? event; // an event to tag
+  const ComposeScreen({super.key, required this.app, this.draft, this.text = '', this.event});
 
   @override
   State<ComposeScreen> createState() => _ComposeState();
@@ -53,6 +55,7 @@ class _ComposeState extends State<ComposeScreen> {
   late String _style = (_d['cardStyle'] ?? 'paper').toString();
   bool _posting = false;
   bool _done = false;
+  late Map<String, dynamic>? _event = widget.event ?? (_d['event'] is Map ? Map<String, dynamic>.from(_d['event'] as Map) : null);
 
   @override
   void initState() {
@@ -84,12 +87,12 @@ class _ComposeState extends State<ComposeScreen> {
   int get _photoCount => _saved.length + _photos.length;
   String get _text => _ctrl.text.trim();
   bool get _asCard => _photoCount == 0 && _text.isNotEmpty && _text.length <= 200;
-  bool get _ready => _text.length >= 2 || _photoCount > 0 || _titleCtrl.text.trim().length >= 2;
+  bool get _ready => _text.length >= 2 || _photoCount > 0 || _event != null || _titleCtrl.text.trim().length >= 2;
 
   Future<void> _keepDraft() async {
     if (_done) return;
     final images = [..._saved, for (final p in _photos) ?p.url];
-    if (_text.isEmpty && _titleCtrl.text.trim().isEmpty && images.isEmpty) return _removeDraft(widget.app, _draftId);
+    if (_text.isEmpty && _titleCtrl.text.trim().isEmpty && images.isEmpty && _event == null) return _removeDraft(widget.app, _draftId);
     final list = (await loadDrafts(widget.app)).where((d) => d['id'] != _draftId).toList();
     list.insert(0, {
       'id': _draftId,
@@ -98,6 +101,7 @@ class _ComposeState extends State<ComposeScreen> {
       'images': images,
       'audience': _audience,
       'cardStyle': _style,
+      if (_event != null) 'event': {'id': _event!['id'], 'title': _event!['title'], 'startsAt': _event!['startsAt']},
       if (_place != null) 'place': {'id': _place!.id, 'name': _place!.name, 'icon': _place!.icon},
     });
     await _storeDrafts(widget.app, list);
@@ -115,6 +119,7 @@ class _ComposeState extends State<ComposeScreen> {
         'audience': _audience,
         if (_titleCtrl.text.trim().isNotEmpty) 'title': _titleCtrl.text.trim(),
         if (_asCard) 'cardStyle': _style,
+        if (_event != null) 'eventId': _event!['id'],
         if (_place?.id != null) 'placeId': _place!.id else if (_place != null) 'place': _place!.name,
       });
       _done = true;
@@ -205,6 +210,8 @@ class _ComposeState extends State<ComposeScreen> {
                   Align(alignment: Alignment.centerLeft, child: InputChip(label: Text('📍 ${_place!.id != null ? '${_place!.icon} ' : ''}${_place!.name}'), onDeleted: () => setState(() => _place = null)))
                 else if (_suggested != null)
                   Align(alignment: Alignment.centerLeft, child: ActionChip(label: Text('📍 Check in at ${_suggested!.icon} ${_suggested!.name}?'), onPressed: () => setState(() { _place = _suggested; _suggested = null; }))),
+                if (_event != null)
+                  Align(alignment: Alignment.centerLeft, child: InputChip(label: Text('🎟️ ${_event!['title']} · ${eventWhen(_event!['startsAt'])}', overflow: TextOverflow.ellipsis), onDeleted: () => setState(() => _event = null))),
                 const SizedBox(height: 20),
               ]),
             ),
@@ -220,6 +227,14 @@ class _ComposeState extends State<ComposeScreen> {
                   },
                   icon: const Icon(Icons.place_outlined),
                   label: const Text('Check in'),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final e = await pickEvent(context, widget.app);
+                    if (e != null && mounted) setState(() => _event = e);
+                  },
+                  icon: const Icon(Icons.confirmation_number_outlined),
+                  label: const Text('Event'),
                 ),
                 PopupMenuButton<String>(
                   onSelected: (v) => setState(() => _audience = v),

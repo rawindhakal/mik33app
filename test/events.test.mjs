@@ -154,5 +154,56 @@ await t('bad types, photos and locations are refused', () => {
     { photos: [{ url: 'https://evil.example/x.png' }] }, { lat: 200, lon: 1 }, { lat: 26 }]) assert.throws(() => make(org, bad), E.EventError);
 });
 
+const B = await import('../src/buzz.js');
+const fan = mk('fanfollower'), pro = mk('promoter'), seer = mk('adviewer');
+db.prepare('INSERT INTO follows (follower_id, followee_id) VALUES (?, ?)').run(fan.id, pro.id);
+db.prepare('INSERT INTO follows (follower_id, followee_id) VALUES (?, ?)').run(seer.id, fan.id);
+const show = make(pro, { title: 'Promo Night', startsAt: soon(100), endsAt: soon(104) });
+const alerts = (u) => db.prepare('SELECT COUNT(*) c FROM alerts WHERE user_id = ?').get(u.id).c;
+await t('followers hear about a new event', () => { assert.equal(alerts(fan), 1); });
+await t('interest is a toggle, and only followed people are named', () => {
+  assert.equal(E.toggleInterest(fan, show.id).interestedCount, 1);
+  assert.deepEqual(E.eventView(show, seer).interestedNames, ['fanfollower']);
+  assert.deepEqual(E.eventView(show, ana).interestedNames, []);
+  assert.equal(E.toggleInterest(fan, show.id).interested, false);
+});
+await t('a paid promotion is charged once, shown as sponsored, and counted', () => {
+  assert.throws(() => E.promoteEvent(ana, show.id, 1), /Only the organizer/);
+  assert.throws(() => E.promoteEvent(pro, show.id, 2), /1, 3 or 7/);
+  assert.throws(() => E.promoteEvent(pro, show.id, 7), /Not enough/);
+  assert.ok(!E.eventFeed(seer).sponsored.some((e) => e.id === show.id));
+  E.promoteEvent(pro, show.id, 1);
+  assert.equal(getCredit(pro.id), 500);
+  const feed = E.eventFeed(seer);
+  assert.deepEqual(feed.sponsored.map((e) => e.id), [show.id]);
+  assert.ok(!feed.suggested.some((e) => e.id === show.id));
+  E.eventFeed(seer); E.adTap(seer, show.id); E.eventFeed(pro);
+  const promo = E.eventView(E.getEvent(show.id), pro).promo;
+  assert.deepEqual([promo.reach, promo.taps], [1, 1]);
+  assert.equal(E.eventView(show, seer).promo, null);
+});
+await t('a hidden event stays out of the feed', () => {
+  E.hideEvent(seer, show.id);
+  const feed = E.eventFeed(seer);
+  assert.ok(![...feed.sponsored, ...feed.suggested].some((e) => e.id === show.id));
+});
+await t('posts can tag an event and are listed with it', () => {
+  const r = B.createPost(fan, { eventId: show.id });
+  assert.equal(r.item.event.title, 'Promo Night');
+  assert.deepEqual(B.listBuzz({ viewer: ana, eventId: show.id }).map((p) => p.id), [r.item.id]);
+  assert.equal(B.toGridItem(r.item).event.id, show.id);
+  assert.ok(B.createPost(fan, { eventId: 999999, text: 'hi there' }).error);
+});
+await t('a promotion cut short by the event costs less, and longer never looks cheaper', () => {
+  const short = make(pro, { title: 'Soon Night', startsAt: soon(30), endsAt: soon(40) });
+  const plans = E.eventView(short, pro).promo.plans;
+  assert.deepEqual(plans.map((p) => [p.plan, p.days, p.price]), [[1, 1, 500], [3, 2, 1000]]);
+});
+await t('cancelling refunds the unused promotion', () => {
+  E.cancelEvent(pro, show.id);
+  assert.ok(getCredit(pro.id) >= 999, String(getCredit(pro.id)));
+  assert.equal(verifyLedger().ok, true);
+});
+
 console.log(`${pass} events tests passed`);
 process.exit(0);

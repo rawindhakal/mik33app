@@ -6,6 +6,7 @@ import { isPhotoUrl } from './photo.js';
 import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, timeAgo, toast, modal } from './ui.js';
 import { viewUser } from './views/usermodal.js';
 import { openSharePost } from './shared-post.js';
+import { eventChipHtml } from './event-card.js';
 import { toggleSave, pickCollection, renderGrid } from './discover-ui.js';
 import { REACTIONS, linkify, bindLinks, openReactors, openReport, openRepost, openTip, openTippers, loadSocialStrip } from './social-ui.js';
 
@@ -55,6 +56,7 @@ function embeddedHtml(o) {
     <div class="bz-embed-head">${avatarHtml(o.actorAvatar, o.actorName, 'sm', o.actorFrame)} <b class="uname ${roleColorClass({ id: o.actorId, role: o.actorRole })}" data-view="${o.actorId || ''}">@${esc(o.actorName)}</b> <span class="muted">· ${esc(timeAgo(o.createdAt))}</span></div>
     ${o.text ? `<div class="bz-text">${linkify(o.text)}</div>` : ''}
     ${photosHtml({ ...o, id: `e${o.id}` })}
+    ${eventChipHtml(o.event)}
   </div>`;
 }
 
@@ -99,6 +101,7 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
       ${it.title && !isRepost ? `<h4 class="bz-title">${esc(it.title)}</h4>` : ''}
       ${text && !isRepost && it.cardStyle && !it.images?.length ? `<div class="dc-textcover bz-quote tc-${it.cardStyle}"><p>${linkify(text)}</p></div>` : text ? `<div class="bz-text ${isLongText(text) ? 'long' : ''}" data-text>${linkify(text)}</div>${isLongText(text) ? '<button type="button" class="bz-seemore" data-seemore>See more</button>' : ''}` : ''}
       ${isRepost ? embeddedHtml(it.original || { missing: true }) : (it.videoUrl ? `<video class="bz-video" src="${esc(it.videoUrl)}" controls playsinline preload="metadata" muted loop></video>` : '') + photosHtml(it)}
+      ${isRepost ? '' : eventChipHtml(it.event)}
       <div class="bz-summary" data-rsum="${t.id}">${summaryHtml(t)}</div>
       <div class="v2-post-foot bz-foot">
         ${reactBtn}

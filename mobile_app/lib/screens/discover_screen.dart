@@ -24,7 +24,8 @@ class GridNote {
   final String cardStyle;
   final bool pinned, reposted;
   final Map<String, dynamic> actorAvatar;
-  const GridNote({required this.id, required this.title, required this.cover, required this.ratio, required this.imageCount, required this.text, required this.actorName, required this.actorId, required this.actorAvatar, required this.likes, required this.likedByMe, required this.createdAt, this.cardStyle = '', this.pinned = false, this.reposted = false});
+  final String eventTitle;
+  const GridNote({required this.id, required this.title, required this.cover, required this.ratio, required this.imageCount, required this.text, required this.actorName, required this.actorId, required this.actorAvatar, required this.likes, required this.likedByMe, required this.createdAt, this.cardStyle = '', this.pinned = false, this.reposted = false, this.eventTitle = ''});
 
   factory GridNote.fromJson(Map<String, dynamic> j) => GridNote(
         id: (j['id'] as num).toInt(),
@@ -42,6 +43,7 @@ class GridNote {
         cardStyle: (j['cardStyle'] ?? '').toString(),
         pinned: j['pinned'] == true,
         reposted: j['reposted'] == true,
+        eventTitle: j['event'] is Map ? '${(j['event'] as Map)['title']}' : '',
       );
 }
 
@@ -63,7 +65,9 @@ List<List<GridNote>> splitColumns(List<GridNote> notes, [int count = 2]) {
 class NotesGrid extends StatelessWidget {
   final AppState app;
   final List<GridNote> notes;
-  const NotesGrid({super.key, required this.app, required this.notes});
+  /// Other cards placed among the notes: (after how many notes, the card).
+  final List<(int, Widget)> inserts;
+  const NotesGrid({super.key, required this.app, required this.notes, this.inserts = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -71,18 +75,44 @@ class NotesGrid extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final count = (box.maxWidth / 200).floor().clamp(2, 4);
       return ValueListenableBuilder(valueListenable: hiddenPosts, builder: (context, hidden, _) {
-      final cols = splitColumns(notes.where((n) => !hidden.contains(n.id)).toList(), count);
+      final shown = notes.where((n) => !hidden.contains(n.id)).toList();
+      final cols = inserts.isEmpty
+          ? [for (final col in splitColumns(shown, count)) [for (final n in col) _NoteCard(app: app, note: n) as Widget]]
+          : _mixed(shown, count);
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var c = 0; c < count; c++) ...[
             if (c > 0) const SizedBox(width: 8),
-            Expanded(child: Column(children: [for (final n in cols[c]) _NoteCard(app: app, note: n)])),
+            Expanded(child: Column(children: cols[c])),
           ],
         ],
       );
       });
     });
+  }
+
+  /// Same shortest-column rule, with the extra cards in their places.
+  List<List<Widget>> _mixed(List<GridNote> shown, int count) {
+    final cols = List.generate(count, (_) => <Widget>[]);
+    final h = List.filled(count, 0.0);
+    void put(Widget w, double height) {
+      var i = 0;
+      for (var c = 1; c < count; c++) {
+        if (h[c] < h[i]) i = c;
+      }
+      cols[i].add(w);
+      h[i] += height + 0.32;
+    }
+    for (var at = 0; at <= shown.length; at++) {
+      for (final (place, card) in inserts) {
+        if (place == at) put(card, 1.2);
+      }
+      if (at == shown.length) break;
+      final n = shown[at];
+      put(_NoteCard(app: app, note: n), n.cover.isNotEmpty ? 1 / (n.ratio <= 0 ? 1 : n.ratio) : 1.0);
+    }
+    return cols;
   }
 }
 
@@ -165,6 +195,8 @@ class _NoteCardState extends State<_NoteCard> {
             picture,
             if (note.pinned || note.reposted)
               Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(note.pinned ? '📌 Pinned' : '🔁 Reposted', style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
+            if (note.eventTitle.isNotEmpty)
+              Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text('🎟️ ${note.eventTitle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
             if (note.cover.isNotEmpty && note.title.isNotEmpty)
               Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(note.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.35))),
           ]),

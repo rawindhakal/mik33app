@@ -5,6 +5,7 @@ import { $, $$, el, esc, avatarHtml, toast, modal } from './ui.js';
 import { postCardHtml, bindPostCards } from './buzz-card.js';
 import { viewUser } from './views/usermodal.js';
 import { cardClass } from './card-style.js';
+import { eventFeedCardHtml } from './event-card.js';
 
 const RECENT_KEY = 'mig33_recent_searches';
 const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').slice(0, 8); } catch { return []; } };
@@ -59,6 +60,7 @@ document.addEventListener('mik:buzz:liked', (e) => {
 });
 
 export function gridCardHtml(it) {
+  if (it.eventCard) return eventFeedCardHtml(it, { grid: true });
   const body = it.cover
     ? `<div class="dc-cover" style="aspect-ratio:${it.ratio || 1}"><img src="${esc(it.cover)}" alt="" loading="lazy" decoding="async"/>${it.imageCount > 1 ? `<span class="dc-multi">▦ ${it.imageCount}</span>` : ''}</div>`
     : `<div class="dc-cover dc-textcover ${cardClass(it)}"><p>${esc(it.title || it.text || '')}</p></div>`;
@@ -68,6 +70,7 @@ export function gridCardHtml(it) {
     ${it.pinned ? '<div class="dc-place">📌 Pinned</div>' : it.reposted ? '<div class="dc-place">🔁 Reposted</div>' : ''}
     ${title ? `<h4 class="dc-title">${esc(title)}</h4>` : ''}
     ${it.place ? `<div class="dc-place">📍 ${esc(it.place)}</div>` : ''}
+    ${it.event ? `<div class="dc-place">🎟️ ${esc(it.event.title)}</div>` : ''}
     <div class="dc-meta">
       <span class="dc-who" data-who="${it.actorId || ''}">${avatarHtml(it.actorAvatar, it.actorName, 'xs', it.actorFrame)}<span>${esc(it.actorName)}</span></span>
       <button type="button" class="dc-like" data-glike="${it.id}" aria-label="Like" aria-pressed="${!!it.likedByMe}">${likeInner(it.likedByMe, it.likes)}</button>
@@ -99,7 +102,7 @@ export function renderGrid(host, items, { onOpen } = {}) {
       seen.add(it.id);
       const i = heights.indexOf(Math.min(...heights));
       cols[i].insertAdjacentHTML('beforeend', gridCardHtml(it));
-      heights[i] += (it.cover ? 1 / (it.ratio || 1) : 0.9) + 0.32;
+      heights[i] += (it.eventCard ? 1.2 : it.cover ? 1 / (it.ratio || 1) : 0.9) + 0.32;
     }
     $$('[data-open]', host).forEach((c) => {
       if (c._b) return; c._b = true;
