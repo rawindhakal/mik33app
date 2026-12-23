@@ -218,7 +218,8 @@ code, kbd, pre, [class*="timer"], [class*="countdown"] { font-family: var(--zok-
 button.ev-chip { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; margin: 8px 0 2px; padding: 8px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-fill); color: var(--ui-ink); }
 .ev-chip img, .ev-chip i { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; font-style: normal; display: grid; place-items: center; font-size: 24px; }
 .ev-chip span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.ev-chip b, .ev-chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-chip b { overflow-wrap: anywhere; }
+.ev-chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-chip small { color: var(--ui-soft); }
 .ev-chip em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--zok-pink); flex: none; }
 .ev-picklist { max-height: 46vh; overflow-y: auto; }

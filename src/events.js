@@ -630,3 +630,13 @@ export function eventJobs(now = Date.now()) {
   }
   for (const ev of db.prepare("SELECT room_id FROM events WHERE ends_at <= ? AND room_id IN (SELECT id FROM rooms WHERE is_private = 0)").all(at(now - 7 * DAY))) closeRoom(ev.room_id);
 }
+
+/** `[event:ID]` in a chat message carries the event's name, so previews and older apps can show it. */
+export const nameEvents = (text) => text.replace(/\[event:(\d{1,9})(?:\|[^\]]*)?\]/g, (token, id) => {
+  const title = db.prepare("SELECT title FROM events WHERE id = ? AND status != 'draft'").get(Number(id))?.title;
+  const name = title?.replace(/[[\]|\s]+/g, ' ').trim();
+  return name ? `[event:${id}|${name}]` : `[event:${id}]`;
+});
+
+/** The same message as plain words, for alerts. */
+export const plainEvents = (text) => text.replace(/\[event:\d{1,9}(?:\|([^\]]*))?\]/g, (_t, name) => `🎟️ ${name || 'Shared an event'}`);

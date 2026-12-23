@@ -196,7 +196,7 @@ class _NoteCardState extends State<_NoteCard> {
             if (note.pinned || note.reposted)
               Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(note.pinned ? '📌 Pinned' : '🔁 Reposted', style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
             if (note.eventTitle.isNotEmpty)
-              Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text('🎟️ ${note.eventTitle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
+              Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text('🎟️ ${note.eventTitle}', maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
             if (note.cover.isNotEmpty && note.title.isNotEmpty)
               Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(note.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.35))),
           ]),

@@ -350,7 +350,8 @@ class _MainShellState extends State<MainShell> {
   Widget _swipeTabs(AppState app, int curTab) {
     final idx = _tabOrder.indexOf(curTab == 1 ? 3 : curTab).clamp(0, _tabOrder.length - 1);
     final ctrl = _tabPageCtrl ??= PageController(initialPage: idx);
-    if (ctrl.hasClients) {
+    // Never pull the page back while a finger (or the settle animation) is still moving it.
+    if (ctrl.hasClients && !ctrl.position.isScrollingNotifier.value) {
       final shown = (ctrl.page ?? idx.toDouble()).round();
       if (shown != idx) {
         // Changed from the bottom bar (or elsewhere): slide to it, or jump if it is far away.
@@ -365,22 +366,31 @@ class _MainShellState extends State<MainShell> {
         });
       }
     }
-    return PageView.builder(
-      controller: ctrl,
-      physics: const PageScrollPhysics(),
-      itemCount: _tabOrder.length,
-      onPageChanged: (i) {
-        final tab = _tabOrder[i];
+    return NotificationListener<ScrollEndNotification>(
+      // The tab is selected once the page has settled: doing it halfway rebuilt the whole
+      // app in the middle of the swipe.
+      onNotification: (n) {
+        if (n.depth != 0 || !ctrl.hasClients) return false;
+        final tab = _tabOrder[ctrl.page!.round()];
         final now = app.bottomTab;
-        if (tab == now || (tab == 3 && now == 1)) return;
-        HapticFeedback.selectionClick();
-        app.selectBottomTab(tab);
+        if (tab != now && !(tab == 3 && now == 1)) {
+          HapticFeedback.selectionClick();
+          app.selectBottomTab(tab);
+        }
+        return false;
       },
-      itemBuilder: (_, i) {
-        final tab = _tabOrder[i];
-        final body = tab == 3 && curTab == 1 ? 1 : tab;
-        return KeyedSubtree(key: ValueKey('tab_$body'), child: _tabBody(app, body));
-      },
+      child: PageView.builder(
+        controller: ctrl,
+        physics: const PageScrollPhysics(),
+        // The next tab is ready before the finger reaches it.
+        allowImplicitScrolling: true,
+        itemCount: _tabOrder.length,
+        itemBuilder: (_, i) {
+          final tab = _tabOrder[i];
+          final body = tab == 3 && curTab == 1 ? 1 : tab;
+          return _KeptPage(key: ValueKey('tab_$body'), active: i == idx, builder: () => _tabBody(app, body));
+        },
+      ),
     );
   }
 
@@ -561,5 +571,30 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
     );
+  }
+}
+
+/// A tab that stays built after you swipe away, so coming back doesn't load it again.
+/// While it is off screen it isn't rebuilt either.
+class _KeptPage extends StatefulWidget {
+  final bool active;
+  final Widget Function() builder;
+  const _KeptPage({super.key, required this.active, required this.builder});
+
+  @override
+  State<_KeptPage> createState() => _KeptPageState();
+}
+
+class _KeptPageState extends State<_KeptPage> with AutomaticKeepAliveClientMixin {
+  Widget? _child;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    if (widget.active || _child == null) _child = widget.builder();
+    return _child!;
   }
 }

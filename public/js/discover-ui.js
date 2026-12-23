@@ -70,7 +70,7 @@ export function gridCardHtml(it) {
     ${it.pinned ? '<div class="dc-place">📌 Pinned</div>' : it.reposted ? '<div class="dc-place">🔁 Reposted</div>' : ''}
     ${title ? `<h4 class="dc-title">${esc(title)}</h4>` : ''}
     ${it.place ? `<div class="dc-place">📍 ${esc(it.place)}</div>` : ''}
-    ${it.event ? `<div class="dc-place">🎟️ ${esc(it.event.title)}</div>` : ''}
+    ${it.event ? `<div class="dc-place dc-event">🎟️ ${esc(it.event.title)}</div>` : ''}
     <div class="dc-meta">
       <span class="dc-who" data-who="${it.actorId || ''}">${avatarHtml(it.actorAvatar, it.actorName, 'xs', it.actorFrame)}<span>${esc(it.actorName)}</span></span>
       <button type="button" class="dc-like" data-glike="${it.id}" aria-label="Like" aria-pressed="${!!it.likedByMe}">${likeInner(it.likedByMe, it.likes)}</button>

@@ -1,4 +1,5 @@
 import { db, getSetting } from './db.js';
+import { nameEvents, plainEvents } from './events.js';
 import { verifyToken, getUserById, isTokenRevoked, isSessionEnded } from './auth.js';
 import { mustVerifyEmail } from './middleware.js';
 import { allowSocketEvent, clearSocketBuckets } from './security.js';
@@ -543,6 +544,7 @@ export function registerSocketHandlers(io) {
       const badSticker = stickerError(userId, content);
       if (badSticker) return ack?.({ error: badSticker });
       roomId = Number(roomId);
+      content = nameEvents(content);
 
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
       if (!room) return ack?.({ error: 'Room not found' });
@@ -689,7 +691,7 @@ export function registerSocketHandlers(io) {
         .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(roomId, userId, content, repId, repUser, repText, photo);
       // Alerts and DM popups show words, not the sticker token.
-      const preview = content.startsWith('[st:') ? '🎭 Sticker' : content || '📷 Photo';
+      const preview = content.startsWith('[st:') ? '🎭 Sticker' : plainEvents(content) || '📷 Photo';
       const hydrated = hydrateMessage(info.lastInsertRowid);
       if (hydrated && !isDm) {
         hydrated.syncSeq = nextSyncSeq();
@@ -730,8 +732,8 @@ export function registerSocketHandlers(io) {
                 fromName: u.username,
                 roomId,
                 roomName: room.name,
-                snippet: content.slice(0, 80),
-                message: `🏷️ @${u.username} tagged you in ${room.name}: "${content.slice(0, 70)}"`,
+                snippet: preview.slice(0, 80),
+                message: `🏷️ @${u.username} tagged you in ${room.name}: "${preview.slice(0, 70)}"`,
               });
             }
           }

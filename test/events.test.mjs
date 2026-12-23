@@ -204,6 +204,13 @@ await t('cancelling refunds the unused promotion', () => {
   assert.ok(getCredit(pro.id) >= 999, String(getCredit(pro.id)));
   assert.equal(verifyLedger().ok, true);
 });
+await t('a shared event carries its name in chat messages and alerts', () => {
+  const sent = E.nameEvents(`come [event:${ev.id}]`);
+  assert.equal(sent, `come [event:${ev.id}|Momo Fest]`);
+  assert.equal(E.nameEvents(`[event:${ev.id}|Fake name]`), `[event:${ev.id}|Momo Fest]`);
+  assert.equal(E.plainEvents(sent), 'come 🎟️ Momo Fest');
+  assert.equal(E.nameEvents('[event:999999]'), '[event:999999]');
+});
 
 console.log(`${pass} events tests passed`);
 process.exit(0);

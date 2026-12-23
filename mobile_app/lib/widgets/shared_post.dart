@@ -11,7 +11,7 @@ import 'photo_tools.dart';
 
 /// A Buzz post shared into a chat travels as `[post:ID]` (optionally after a short note).
 final _postToken = RegExp(r'\[post:(\d{1,9})\]');
-final _eventToken = RegExp(r'\[event:(\d{1,9})\]');
+final _eventToken = RegExp(r'\[event:(\d{1,9})(?:\|([^\]]*))?\]');
 
 int? sharedPostId(String content) {
   final m = _postToken.firstMatch(content);
@@ -21,7 +21,7 @@ int? sharedPostId(String content) {
 /// The note that was typed with the post, without the token.
 String sharedPostNote(String content) => content.replaceAll(_postToken, '').trim();
 
-String sharedPostPreview(String text) => text.replaceAll(_postToken, '📰 Shared a post').replaceAll(_eventToken, '🎟️ Shared an event');
+String sharedPostPreview(String text) => text.replaceAll(_postToken, '📰 Shared a post').replaceAllMapped(_eventToken, (m) => '🎟️ ${m[2] ?? 'Shared an event'}');
 
 /// An event shared into a chat travels as `[event:ID]`.
 int? sharedEventId(String content) {

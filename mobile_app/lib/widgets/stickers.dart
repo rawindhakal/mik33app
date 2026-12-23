@@ -46,7 +46,8 @@ String stickerPrice(dynamic price) => '${(price as num) ~/ 100000} lakh';
 String stickerText(String text) => emojiText(text
     .replaceAll(_customToken, '🎭 Sticker')
     .replaceAll(_token, '🎭 Sticker')
-    .replaceAll(RegExp(r'\[post:\d{1,9}\]'), '📰 Shared a post'));
+    .replaceAll(RegExp(r'\[post:\d{1,9}\]'), '📰 Shared a post')
+    .replaceAllMapped(RegExp(r'\[event:\d{1,9}(?:\|([^\]]*))?\]'), (m) => '🎟️ ${m[1] ?? 'Shared an event'}'));
 
 String stickerUrl(String id) {
   final parts = id.split('_');

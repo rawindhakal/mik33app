@@ -211,7 +211,7 @@ class _ComposeState extends State<ComposeScreen> {
                 else if (_suggested != null)
                   Align(alignment: Alignment.centerLeft, child: ActionChip(label: Text('📍 Check in at ${_suggested!.icon} ${_suggested!.name}?'), onPressed: () => setState(() { _place = _suggested; _suggested = null; }))),
                 if (_event != null)
-                  Align(alignment: Alignment.centerLeft, child: InputChip(label: Text('🎟️ ${_event!['title']} · ${eventWhen(_event!['startsAt'])}', overflow: TextOverflow.ellipsis), onDeleted: () => setState(() => _event = null))),
+                  Align(alignment: Alignment.centerLeft, child: InputChip(label: Text('🎟️ ${_event!['title']} · ${eventWhen(_event!['startsAt'])}', softWrap: true, maxLines: 4), onDeleted: () => setState(() => _event = null))),
                 const SizedBox(height: 20),
               ]),
             ),

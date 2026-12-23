@@ -73,7 +73,7 @@ class EventChip extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${event['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                  Text('${event['title']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 13.5)),
                   Text('${eventWhen(event['startsAt'])} · ${eventPlace(event)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12)),
                 ]),
               ),
@@ -173,7 +173,7 @@ class EventFeedCard extends StatelessWidget {
             ClipRRect(borderRadius: BorderRadius.circular(12), child: AspectRatio(aspectRatio: 16 / 10, child: _picture(app, event['coverUrl']))),
             const SizedBox(height: 6),
             Text(eventWhen(event['startsAt']), style: const TextStyle(color: MigColors.brand, fontWeight: FontWeight.w800, fontSize: 12)),
-            Text('${event['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 14)),
+            Text('${event['title']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 14)),
             Text('📍 ${eventPlace(event)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12)),
             Text(eventMoney(event['price']), style: TextStyle(color: pal.muted, fontSize: 12)),
             if (interestNames(event).isNotEmpty) Text(interestNames(event), maxLines: 2, style: TextStyle(color: pal.muted, fontSize: 11.5)),
