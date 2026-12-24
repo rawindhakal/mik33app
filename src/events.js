@@ -4,7 +4,7 @@
 import crypto from 'crypto';
 import QRCode from 'qrcode';
 import { db } from './db.js';
-import { addCredit, getCredit } from './leveling.js';
+import { addCredit, getCredit, awardXpOnce } from './leveling.js';
 import { pushAlert } from './alerts.js';
 import { sendMail, smtpReady, ticketEmail } from './mailer.js';
 import { can } from './perms.js';
@@ -353,6 +353,7 @@ export function createEvent(user, input) {
   })();
   const fans = db.prepare('SELECT follower_id AS id FROM follows WHERE followee_id = ? LIMIT 1000').all(user.id).map((r) => r.id);
   tell(fans, ev.id, `🎪 ${user.username} published a new event: ${ev.title}`);
+  awardXpOnce(user.id, 30, `event published #${ev.id}`);
   return ev;
 }
 
@@ -418,6 +419,7 @@ export function buyTicket(user, eventId, tierId) {
       .run(ev.id, user.id, newCode(), tier.price, iso(), tier.id, tier.name).lastInsertRowid);
   }).immediate();
   const ev = getEvent(eventId);
+  awardXpOnce(user.id, tiersOf(ev.id).some((r) => r.price > 0) ? 25 : 10, `event ticket #${ev.id}`);
   pushAlert(ev.organizer_id, 'event', { message: `🎟️ ${user.username} got a ticket for ${ev.title}`, eventId: ev.id });
   return ticketId;
 }
@@ -515,6 +517,7 @@ export function checkIn(user, eventId, rawCode) {
   const who = attendee(t.id);
   const person = { ticketId: who.ticketId, username: who.username, displayName: who.displayName, tierName: who.tierName, checkedInAt: who.checkedInAt, checkedInBy: who.checkedInBy };
   if (!changed) return { ok: false, result: 'already_used', message: `Already checked in: ${who.username}`, attendee: person };
+  awardXpOnce(t.user_id, 40, `event attended #${ev.id}`);
   return { ok: true, result: 'admitted', message: `Welcome, ${who.displayName || who.username}! · ${who.tierName}`, attendee: person };
 }
 
@@ -603,6 +606,7 @@ export function rateEvent(user, eventId, stars) {
   const n = Number(stars);
   if (!Number.isInteger(n) || n < 1 || n > 5) fail('Choose 1 to 5 stars');
   db.prepare('INSERT INTO event_ratings (event_id, user_id, stars) VALUES (?, ?, ?) ON CONFLICT(event_id, user_id) DO UPDATE SET stars = excluded.stars').run(ev.id, user.id, n);
+  awardXpOnce(user.id, 5, `event rated #${ev.id}`);
 }
 
 // ── Hourly jobs: day-before reminders, organizer payouts, closing old event rooms ────────────

@@ -1742,7 +1742,11 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .dc-actions button { border: 0; background: none; color: var(--nx-soft, #64748b); display: inline-flex; align-items: center; gap: 5px; font: 600 13px system-ui; padding: 8px 9px; cursor: pointer; }
 .dc-actions button.hidden { display: none; }
 .dc-actions [data-bl].liked { color: #ff2e63; } .dc-actions [data-bs].liked { color: #f59e0b; } .dc-actions [data-bs].liked .bz-ic { fill: currentColor; }
-.dc-actions .dc-say { flex: 1; min-width: 0; justify-content: flex-start; border-radius: 999px; background: rgba(100,116,139,.12); padding: 10px 14px; }
+.dc-dock { flex: 1; min-width: 0; }
+.dc-overlay .dc-dock .nx-comment-form[data-main] { position: static; display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.dc-dock input { flex: 1; min-width: 0; height: 40px; line-height: 1.5; border-radius: 999px; border: 0; background: rgba(100,116,139,.16); color: inherit; font: inherit; font-size: 16px; padding: 0 14px; }
+.dc-actions .dc-dock button { background: var(--accent, #ff2e63); color: #fff; border-radius: 999px; padding: 8px 14px; }
+.dc-dock input:placeholder-shown + button { display: none; }
 
 /* ---- comments: flat and quiet ---- */
 .bz-c .bz-c-bubble { background: none; padding: 0; border: 0; box-shadow: none; font-size: 12.5px; }
@@ -1976,3 +1980,6 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 .fc textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .fc-ask { display: flex; align-items: center; gap: 12px; padding: 12px; }
 .fc-list .fc-row { padding: 10px 12px; }
+
+/* Room for letters that hang below the line (g, y, j) while typing. */
+.mx-composer input, .composer input { line-height: 1.5 !important; height: 40px !important; }

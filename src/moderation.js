@@ -1,5 +1,6 @@
 // AutoMod — a self-contained heuristic engine (no external API) that scores
 // each chat message for abuse and spam, then escalates warn -> mute -> kick.
+import { dropRoomEverywhere } from './held.js';
 import { db, getSetting } from './db.js';
 import { io } from './realtime.js';
 import { botWhisper } from './bot.js';
@@ -78,6 +79,7 @@ function mute(roomId, userId, minutes) {
 }
 function kick(roomId, userId) {
   db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').run(roomId, userId);
+  dropRoomEverywhere(userId, roomId);
   io?.to(`user:${userId}`).emit('room:kicked', { roomId });
 }
 

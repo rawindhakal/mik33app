@@ -49,14 +49,16 @@ class _MainShellState extends State<MainShell> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Exit mig33?'),
-        content: const Text('Do you really want to exit?'),
+        content: const Text('You will leave your chatrooms. To stay in them, press the home button instead.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Exit')),
         ],
       ),
     );
-    if (leave == true) await SystemNavigator.pop();
+    if (leave != true) return;
+    await widget.app.leaveAllRooms();
+    await SystemNavigator.pop();
   }
 
   @override

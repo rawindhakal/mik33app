@@ -1,4 +1,5 @@
 // 24-hour stories: a photo or a short text, visible to the author and their friends.
+import { awardXpOnce } from '../leveling.js';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -153,6 +154,7 @@ storiesRouter.post('/', authRequired, writeLimiter, (req, res) => {
   const place = String(req.body?.place || '').trim().slice(0, 40);
   const id = db.prepare('INSERT INTO stories (user_id, image_url, text, lat, lng, place, video_url, stickers) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(req.user.id, imageUrl, text, lat, lng, place, videoUrl, sticker ? JSON.stringify(sticker) : '').lastInsertRowid;
   for (const fid of friendIds(req.user.id)) io?.to(`user:${fid}`).emit('story:new', { userId: req.user.id });
+  awardXpOnce(req.user.id, 5, `added story #${id}`);
   res.json({ ok: true, id });
 });
 

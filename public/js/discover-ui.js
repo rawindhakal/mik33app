@@ -1,4 +1,5 @@
 // Discover: search, trending, the two-column notes grid, post detail, saves and collections.
+import { openThread } from './comments.js';
 import { api } from './api.js';
 import { State } from './app.js';
 import { $, $$, el, esc, avatarHtml, toast, modal } from './ui.js';
@@ -172,7 +173,7 @@ export async function openPostDetail(id) {
     <div class="dc-bar"><button class="dc-back" data-back aria-label="Back">←</button><div class="dc-author" data-author><b>Post</b></div><button class="dc-saved" data-link title="Share link" aria-label="Share link">🔗</button></div>
     <div class="dc-scroll" data-body><div class="dc-loading">Loading…</div></div>
     <div class="dc-actions hidden" data-actions>
-      <button type="button" class="dc-say" data-say>✎ Say something…</button>
+      <div class="dc-dock" data-dock></div>
       <button type="button" data-bl aria-label="Like"></button>
       <button type="button" data-bs aria-label="Save"></button>
       <button type="button" data-bc aria-label="Comments"></button>
@@ -198,8 +199,6 @@ export async function openPostDetail(id) {
     const bc = $('[data-bc]', bar);
     if (n && bc.querySelector('span')?.textContent !== String(n)) { bc.querySelector('span')?.remove(); bc.insertAdjacentHTML('beforeend', `<span>${n}</span>`); }
   };
-  const focusComment = () => { const i = bg.querySelector('[data-main-in]'); i?.scrollIntoView({ block: 'center' }); i?.focus(); };
-  $('[data-say]', bar).onclick = focusComment;
   $('[data-bc]', bar).onclick = () => bg.querySelector('[data-cbox]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   $('[data-bl]', bar).onclick = () => bg.querySelector('[data-react]')?.click();
   $('[data-bs]', bar).onclick = () => bg.querySelector('[data-save]')?.click();
@@ -217,12 +216,12 @@ export async function openPostDetail(id) {
     const items = [item];
     const paint = () => {
       body.innerHTML = `<div class="dc-detail-card">${postCardHtml(item)}</div>`;
+      openThread(item.id); // comments open straight away
       bindPostCards(body, items, {
         onDeleted: () => bg.querySelector('[data-back]').click(),
         onChanged: async () => { Object.assign(item, (await api.get(`/buzz/${id}`)).item); paint(); },
         onTag: (t) => { bg.querySelector('[data-back]').click(); openTag(t); },
       });
-      body.querySelector(`[data-cmt="${item.id}"]`)?.click(); // comments open straight away
       splitMedia();
       bar.classList.remove('hidden');
       mirror();

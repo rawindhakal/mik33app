@@ -2,7 +2,8 @@
 import { api } from './api.js';
 import { State } from './app.js';
 import { el, esc, avatarHtml, timeAgo } from './ui.js';
-import { snapPhoto, isPhotoUrl } from './photo.js';
+import { isPhotoUrl } from './photo.js';
+import { openStoryStudio } from './story-studio.js';
 import { icon } from './icons.js';
 import { openBeam } from './beam.js';
 
@@ -34,83 +35,8 @@ function paint() {
   host.querySelectorAll('[data-story]').forEach((b) => (b.onclick = () => view(groups.findIndex((g) => g.userId === Number(b.dataset.story)))));
 }
 
-const myPosition = () => new Promise((resolve) => {
-  if (!navigator.geolocation) return resolve(null);
-  navigator.geolocation.getCurrentPosition(
-    (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-    () => resolve(null),
-    { timeout: 8000, maximumAge: 300000 },
-  );
-});
-
-function compose() {
-  let photo = '';
-  let sticker = null;
-  let spot = null;
-  const sheet = el(`<div class="nx-sheet-bg"><div class="nx-sheet" role="dialog" aria-label="Add a story">
-    <b>New story · friends see it for 24 hours</b>
-    <div class="nx-draft hidden"><img alt="Story photo"/></div>
-    <textarea maxlength="200" rows="3" placeholder="Say something…"></textarea>
-    <button data-act="photo"><span>${icon('camera')}</span>Open camera</button>
-    <button data-act="sticker"><span>🏷️</span><em data-stk>Add a sticker (poll · question · slider)</em></button>
-    <div class="nx-stk hidden"></div>
-    <button data-act="where"><span>${icon('pin')}</span><em data-where>Add my location</em></button>
-    <input class="nx-place hidden" maxlength="40" placeholder="Name this place (optional)"/>
-    <button data-act="share" class="nx-primary">Share story</button>
-    <div class="nx-error" role="alert"></div>
-    <button data-act="cancel" class="nx-cancel">Cancel</button>
-  </div></div>`);
-  document.body.appendChild(sheet);
-  sheet.onclick = async (e) => {
-    const act = e.target.closest('button')?.dataset.act;
-    if (act === 'cancel' || e.target === sheet) return sheet.remove();
-    if (act === 'where') {
-      const text = sheet.querySelector('[data-where]');
-      if (spot) {
-        spot = null;
-        text.textContent = 'Add my location';
-      } else {
-        text.textContent = 'Finding you…';
-        spot = await myPosition();
-        text.textContent = spot ? 'Location added (about 1 km) · tap to remove' : 'Could not get your location';
-      }
-      sheet.querySelector('.nx-place').classList.toggle('hidden', !spot);
-    }
-    if (act === 'sticker') {
-      const box = sheet.querySelector('.nx-stk');
-      box.classList.remove('hidden');
-      box.innerHTML = `<select data-st><option value="">No sticker</option><option value="poll">📊 Poll</option><option value="ask">❓ Question box</option><option value="slider">😍 Emoji slider</option></select>
-        <input data-q maxlength="80" placeholder="Question / title"/><input data-a maxlength="24" placeholder="Option A" class="hidden"/><input data-b maxlength="24" placeholder="Option B" class="hidden"/><input data-e maxlength="2" value="😍" class="hidden"/>`;
-      const sel = box.querySelector('[data-st]');
-      sel.onchange = () => {
-        box.querySelector('[data-a]').classList.toggle('hidden', sel.value !== 'poll');
-        box.querySelector('[data-b]').classList.toggle('hidden', sel.value !== 'poll');
-        box.querySelector('[data-e]').classList.toggle('hidden', sel.value !== 'slider');
-      };
-    }
-    if (act === 'photo') {
-      const url = await snapPhoto();
-      if (!url) return;
-      photo = url;
-      sheet.querySelector('.nx-draft').classList.remove('hidden');
-      sheet.querySelector('.nx-draft img').src = url;
-    }
-    if (act === 'share') {
-      const btn = sheet.querySelector('[data-act="share"]');
-      btn.disabled = true;
-      try {
-        const box = sheet.querySelector('.nx-stk');
-        const kind = box?.querySelector('[data-st]')?.value;
-        if (kind) sticker = { t: kind, q: box.querySelector('[data-q]').value, a: box.querySelector('[data-a]').value, b: box.querySelector('[data-b]').value, e: box.querySelector('[data-e]').value };
-        await api.post('/stories', { imageUrl: photo, sticker, text: sheet.querySelector('textarea').value.trim(), ...(spot ? { ...spot, place: sheet.querySelector('.nx-place').value.trim() } : {}) });
-        sheet.remove();
-        renderStoryRail(host);
-      } catch (err) {
-        sheet.querySelector('.nx-error').textContent = err.message;
-        btn.disabled = false;
-      }
-    }
-  };
+async function compose() {
+  if (await openStoryStudio()) renderStoryRail(host);
 }
 
 function view(groupIndex) {

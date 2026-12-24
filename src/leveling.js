@@ -165,11 +165,13 @@ export function grantAchievement(userId, code) {
 // Award XP (and optionally coins), recompute level, fire events on level-up.
 // Activity XP that can be farmed (chat, reactions, gift showers, game wins) has a daily cap, so
 // levels come from showing up every day (missions, streak, spin) and not from spamming.
-const XP_DAILY_CAPS = { chat: 150, reaction: 20, gift: 100, game: 100 };
+const XP_DAILY_CAPS = { chat: 150, reaction: 20, gift: 100, game: 100, social: 60, event: 120 };
 function xpKind(reason) {
   if (reason === 'message') return 'chat';
   if (reason === 'reaction received') return 'reaction';
   if (/^(sent|received) gift/.test(reason)) return 'gift';
+  if (/^(posted|commented on|added story|followed) #/.test(reason)) return 'social';
+  if (/^event /.test(reason)) return 'event';
   if (/ win$/.test(reason) && !/^daily|^admin/.test(reason)) return 'game';
   return null;
 }
@@ -186,6 +188,12 @@ function capActivityXp(userId, amount, reason) {
                 ON CONFLICT(user_id, day, kind) DO UPDATE SET used = used + excluded.used`).run(userId, day, kind, give);
   }
   return give;
+}
+
+/** XP for something that only counts once: the reason names the thing, e.g. `event ticket #4`. */
+export function awardXpOnce(userId, amount, reason) {
+  if (db.prepare('SELECT 1 FROM xp_log WHERE user_id = ? AND reason = ?').get(userId, reason)) return null;
+  return awardXp(userId, amount, reason);
 }
 
 export function awardXp(userId, amount, reason = '') {

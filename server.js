@@ -155,6 +155,9 @@ app.use(
   })
 );
 
+// A missing upload is missing, not the app's home page.
+app.use('/uploads', (req, res) => res.sendStatus(404));
+
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api')) return next();
   res.setHeader('Cache-Control', 'no-cache');

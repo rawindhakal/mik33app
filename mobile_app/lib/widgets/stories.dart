@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../screens/story_studio.dart';
 import 'mig_icons.dart';
 import 'mig_widgets.dart';
 import 'photo_tools.dart';
@@ -42,14 +43,7 @@ class _StoryRailState extends State<StoryRail> {
   }
 
   Future<void> _compose() async {
-    final posted = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: MigPalette.of(context).card,
-      builder: (_) => _StoryComposer(app: widget.app),
-    );
-    if (posted == true) await _load();
+    if (await StoryStudio.open(context, widget.app) == true) await _load();
   }
 
   Future<void> _view(int index) async {
@@ -128,108 +122,6 @@ class _StoryRailState extends State<StoryRail> {
           for (var i = 0; i < _groups.length; i++)
             _bubble(pal, label: _groups[i]['mine'] == true ? 'Your story' : '${_groups[i]['username']}', unseen: (_groups[i]['unseen'] ?? 0) > 0, onTap: () => _view(i), child: avatarOf(_groups[i])),
         ],
-      ),
-    );
-  }
-}
-
-class _StoryComposer extends StatefulWidget {
-  final AppState app;
-  const _StoryComposer({required this.app});
-
-  @override
-  State<_StoryComposer> createState() => _StoryComposerState();
-}
-
-class _StoryComposerState extends State<_StoryComposer> {
-  final _ctrl = TextEditingController();
-  String _photo = '';
-  String _error = '';
-  bool _busy = false;
-  bool _locating = false;
-  (double, double)? _spot;
-  final _place = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    _place.dispose();
-    super.dispose();
-  }
-
-  Future<void> _share() async {
-    setState(() {
-      _busy = true;
-      _error = '';
-    });
-    try {
-      await widget.app.api.post('/stories', {
-        'text': _ctrl.text.trim(),
-        'imageUrl': _photo,
-        if (_spot != null) ...{'lat': _spot!.$1, 'lng': _spot!.$2, 'place': _place.text.trim()},
-      });
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = e.toString();
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = MigPalette.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('New story · friends see it for 24 hours', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 10),
-              if (_photo.isNotEmpty) MigPhoto(app: widget.app, url: _photo, maxHeight: 180),
-              TextField(controller: _ctrl, maxLength: 200, maxLines: 3, minLines: 1, decoration: const InputDecoration(hintText: 'Say something…')),
-              TextButton.icon(
-                onPressed: _locating
-                    ? null
-                    : () async {
-                        if (_spot != null) return setState(() => _spot = null);
-                        setState(() => _locating = true);
-                        final spot = await myPosition();
-                        if (!mounted) return;
-                        setState(() {
-                          _locating = false;
-                          _spot = spot;
-                          _error = spot == null ? 'Could not get your location' : '';
-                        });
-                      },
-                icon: const MigIcon('pin', size: 18),
-                label: Text(_locating ? 'Finding you…' : _spot == null ? 'Add my location' : 'Location added (about 1 km) · remove'),
-              ),
-              if (_spot != null) TextField(controller: _place, maxLength: 40, decoration: const InputDecoration(hintText: 'Name this place (optional)')),
-              if (_error.isNotEmpty) Text(_error, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12.5)),
-              Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: () async {
-                      final url = await snapAndUploadPhoto(context, widget.app);
-                      if (url != null && mounted) setState(() => _photo = url);
-                    },
-                    icon: const MigIcon('camera', size: 18),
-                    label: const Text('Camera'),
-                  ),
-                  const Spacer(),
-                  FilledButton(onPressed: _busy ? null : _share, child: Text(_busy ? '…' : 'Share story')),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -380,6 +272,17 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                     ],
                   ),
                 ),
+                if (_story['sticker'] is Map)
+                  _StickerAnswer(
+                    key: ValueKey(_story['id']),
+                    app: widget.app,
+                    story: _story,
+                    mine: group['mine'] == true,
+                    onBusy: _timer.stop,
+                    onDone: () {
+                      if (mounted) _timer.forward();
+                    },
+                  ),
                 if (group['mine'] == true)
                   Row(
                     children: [
@@ -397,4 +300,112 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
       ),
     );
   }
+}
+
+/// The poll, question or slider on a story.
+class _StickerAnswer extends StatefulWidget {
+  final AppState app;
+  final Map story;
+  final bool mine;
+  final VoidCallback onBusy;
+  final VoidCallback onDone;
+  const _StickerAnswer({super.key, required this.app, required this.story, required this.mine, required this.onBusy, required this.onDone});
+
+  @override
+  State<_StickerAnswer> createState() => _StickerAnswerState();
+}
+
+class _StickerAnswerState extends State<_StickerAnswer> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  double _slide = 50;
+
+  Map get _k => widget.story['sticker'] as Map;
+
+  @override
+  void initState() {
+    super.initState();
+    // The story waits while an answer is being typed.
+    _focus.addListener(() => _focus.hasFocus ? widget.onBusy() : widget.onDone());
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(String value) async {
+    if (value.isEmpty) return;
+    try {
+      final res = await widget.app.api.post('/stories/${widget.story['id']}/sticker', {'value': value});
+      if (!mounted) return;
+      _focus.unfocus();
+      setState(() => widget.story['sticker'] = res['sticker']);
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+    widget.onDone();
+  }
+
+  Widget _body() {
+    final k = _k;
+    final answered = k['mine'] != null;
+    if (k['t'] == 'poll') {
+      final a = (k['a_n'] as num?)?.toInt() ?? 0, b = (k['b_n'] as num?)?.toInt() ?? 0;
+      Widget option(String key, String label, int n) => Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: FilledButton.tonal(
+                onPressed: widget.mine || answered ? null : () => _send(key),
+                child: Text(widget.mine || answered ? '$label · ${a + b == 0 ? 0 : (n * 100 / (a + b)).round()}%' : label),
+              ),
+            ),
+          );
+      return Row(children: [option('a', '${k['a']}', a), option('b', '${k['b']}', b)]);
+    }
+    if (k['t'] == 'slider') {
+      if (widget.mine || answered) return Text('${k['e']}  Average ${k['avg'] ?? 0}% · ${k['count'] ?? 0} answered');
+      return Row(children: [
+        Text('${k['e']}', style: const TextStyle(fontSize: 24)),
+        Expanded(
+          child: Slider(
+            value: _slide,
+            max: 100,
+            onChangeStart: (_) => widget.onBusy(),
+            onChanged: (v) => setState(() => _slide = v),
+            onChangeEnd: (v) => _send('${v.round()}'),
+          ),
+        ),
+      ]);
+    }
+    if (widget.mine) return Text('${k['count'] ?? 0} answers (in your notifications)');
+    if (answered) return const Text('Answer sent ✓');
+    return Row(children: [
+      Expanded(child: TextField(controller: _text, focusNode: _focus, maxLength: 200, decoration: const InputDecoration(hintText: 'Type your answer…', counterText: ''))),
+      IconButton(onPressed: () => _send(_text.text.trim()), icon: const Icon(Icons.send_rounded)),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        // Taps here answer the sticker; they must not move to the next story.
+        onTap: () {},
+        child: Theme(
+          data: ThemeData.light(useMaterial3: true),
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${_k['q']}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                _body(),
+              ]),
+            ),
+          ),
+        ),
+      );
 }

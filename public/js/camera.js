@@ -17,7 +17,7 @@ export const FILTERS = [
 const VERT = 'attribute vec2 p;uniform float flip;varying vec2 uv;void main(){uv=vec2((p.x*flip+1.)/2.,(1.-p.y)/2.);gl_Position=vec4(p,0.,1.);}';
 const FRAG = 'precision mediump float;varying vec2 uv;uniform sampler2D img;uniform mat3 m;uniform vec3 off;void main(){vec3 c=texture2D(img,uv).rgb;gl_FragColor=vec4(clamp(m*c+off,0.,1.),1.);}';
 
-function painter(canvas) {
+export function painter(canvas) {
   const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true });
   if (!gl) return null;
   const prog = gl.createProgram();

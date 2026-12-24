@@ -845,7 +845,21 @@ class AppState extends ChangeNotifier {
 
   Future<void> finishSession(Map<String, dynamic> res) => _startSession(res, true);
 
+  /// Exit (or sign out): the only time the app takes you out of all your rooms.
+  Future<void> leaveAllRooms() async {
+    if (_socket == null || !_socket!.connected) return;
+    final done = Completer<void>();
+    _socket!.emitWithAck('rooms:exit', {}, ack: (_) {
+      if (!done.isCompleted) done.complete();
+    });
+    await done.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+    openChats.clear();
+    activeChatRoomId = null;
+    notifyListeners();
+  }
+
   Future<void> logout({bool notifyServer = true, bool keepNotice = false}) async {
+    if (notifyServer) await leaveAllRooms();
     if (notifyServer && api.token != null && api.token!.isNotEmpty) {
       try {
         await PushService.instance.unregister(api);
@@ -1559,6 +1573,14 @@ class AppState extends ChangeNotifier {
 
     socket.on('gift:received', (_) => refreshMe());
     socket.on('profile-updated', (_) => refreshMe());
+
+    // Rooms this device is still in (after the app was closed by the system or restarted).
+    socket.on('rooms:held', (data) async {
+      if (data is! List) return;
+      for (final raw in data.whereType<Map>()) {
+        await openRoom(MigRoom.fromJson(Map<String, dynamic>.from(raw)), activate: false);
+      }
+    });
 
     socket.on('dm:incoming', (data) {
       if (data is Map && data['room'] is Map && data['message'] is Map) {

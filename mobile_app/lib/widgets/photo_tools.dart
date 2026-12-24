@@ -215,3 +215,6 @@ class MigPhoto extends StatelessWidget {
     );
   }
 }
+
+/// Upload a picture that is already on the device. Returns the server path, or null (the error is shown).
+Future<String?> uploadPhotoBytes(AppState app, List<int> bytes) => _upload(app, bytes);

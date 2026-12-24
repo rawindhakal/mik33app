@@ -563,6 +563,14 @@ ensureColumn('stories', 'video_url', "video_url TEXT DEFAULT ''");
 ensureColumn('stories', 'stickers', "stickers TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'video_url', "video_url TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'event_id', 'event_id INTEGER'); // a post can tag one event
+db.exec(`CREATE TABLE IF NOT EXISTS held_rooms (
+  user_id INTEGER NOT NULL, session_id TEXT NOT NULL, room_id INTEGER NOT NULL, seen_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, session_id, room_id))`);
+
+// Posts made before a photo change still pointed at the deleted file.
+db.exec(`UPDATE buzz_feed SET actor_avatar = (SELECT avatar FROM users WHERE users.id = buzz_feed.actor_id)
+  WHERE actor_avatar LIKE '%/uploads/avatars/%'
+    AND EXISTS (SELECT 1 FROM users u WHERE u.id = buzz_feed.actor_id AND u.avatar IS NOT buzz_feed.actor_avatar)`);
 
 db.exec(`CREATE TABLE IF NOT EXISTS buzz_comments (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

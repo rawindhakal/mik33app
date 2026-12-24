@@ -33,7 +33,9 @@ function commentHtml(c, { reply = false, postAuthorId = 0 } = {}) {
 function render(root, id, list, postAuthorId) {
   const box = root.querySelector(`[data-cbox="${id}"]`);
   if (!box) return;
-  const draft = box.querySelector('[data-main-in]')?.value || '';
+  // On a post's own page the comment field sits in the bottom bar, next to like and save.
+  const dock = root.closest('.dc-overlay')?.querySelector('[data-dock]');
+  const draft = (box.querySelector('[data-main-in]') || dock?.querySelector('[data-main-in]'))?.value || '';
   box.classList.remove('hidden');
   const top = list.filter((c) => !c.parentId);
   const kids = new Map();
@@ -42,7 +44,10 @@ function render(root, id, list, postAuthorId) {
     ${top.length > 1 ? `<div class="bz-sort"><button type="button" data-sort="top" class="${sortMode === 'top' ? 'on' : ''}">Top</button><button type="button" data-sort="new" class="${sortMode === 'new' ? 'on' : ''}">Newest</button></div>` : ''}
     ${top.map((c) => commentHtml(c, { postAuthorId }) + (kids.get(c.id) || []).map((r) => commentHtml(r, { reply: true, postAuthorId })).join('')).join('') || '<div class="muted">No comments yet — be the first.</div>'}
     <form class="nx-comment-form" data-main><input data-main-in maxlength="220" placeholder="Add a comment…" aria-label="Add a comment"/><button class="btn-primary btn-sm">Send</button></form>`;
-  box.querySelector('[data-main-in]').value = draft;
+  const form = box.querySelector('[data-main]');
+  const field = form.querySelector('[data-main-in]');
+  field.value = draft;
+  dock?.replaceChildren(form);
   bindLinks(box);
 
   const refresh = async () => render(root, id, (await api.get(`/buzz/${id}/comments?sort=${sortMode}`)).comments, postAuthorId);
@@ -56,11 +61,10 @@ function render(root, id, list, postAuthorId) {
       render(root, id, r.comments, postAuthorId);
     } catch (err) { toast(err.message, 'err'); }
   };
-  box.querySelector('[data-main]').onsubmit = (e) => {
+  form.onsubmit = (e) => {
     e.preventDefault();
-    const input = box.querySelector('[data-main-in]');
-    const text = input.value.trim();
-    if (text) { input.value = ''; send(text, null); }
+    const text = field.value.trim();
+    if (text) { field.value = ''; send(text, null); }
   };
   box.querySelectorAll('[data-vu]').forEach((n) => (n.onclick = () => viewUser(Number(n.dataset.vu))));
   box.querySelectorAll('[data-clike]').forEach((b) => (b.onclick = async () => {
@@ -93,6 +97,9 @@ async function show(root, id) {
     render(root, id, (await api.get(`/buzz/${id}/comments?sort=${sortMode}`)).comments, authorId);
   } catch (e) { toast(e.message, 'err'); }
 }
+
+/** Have this thread open the next time its card is wired. */
+export const openThread = (id) => open.add(Number(id));
 
 // Wire every [data-cmt] button inside root; threads left open are restored after a repaint.
 export function bindComments(root) {

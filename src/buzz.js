@@ -1,4 +1,5 @@
 // Buzz: the mig33 social feed — posts, reactions, threaded comments, reposts, pins, edits, tips, reports.
+import { awardXpOnce } from './leveling.js';
 import { rawPlace, placesByIds, brief as placeBrief } from './places.js';
 import { ownVideoUrl } from './videos.js';
 import { db } from './db.js';
@@ -348,6 +349,7 @@ export function createPost(user, body = {}) {
   if (item && event && audience === 'public' && event.organizer_id !== user.id && !isBlockedEitherWay(user.id, event.organizer_id)) {
     pushAlert(event.organizer_id, 'event', { message: `📝 @${user.username} posted about ${event.title}`, eventId: event.id });
   }
+  if (item) awardXpOnce(user.id, 5, `posted #${item.id}`);
   return item ? { item } : { error: 'Could not post right now.' };
 }
 
@@ -602,6 +604,7 @@ export function addComment(buzzRow, user, content, parentId = null) {
     pushAlert(toId, 'buzz_comment', { fromId: user.id, fromName: user.username, buzzId: buzzRow.id, commentId: Number(info.lastInsertRowid), message });
   };
   if (parent) note(parent._repliedTo || parent.user_id, `↩️ @${user.username} replied to your comment: "${content.slice(0, 60)}"`);
+  awardXpOnce(user.id, 2, `commented on #${buzzRow.id}`);
   note(buzzRow.actor_id, `💬 @${user.username} commented on your post: "${content.slice(0, 60)}"`);
   notifyMentions(content, user, buzzRow.id, 'a comment');
   return { id: Number(info.lastInsertRowid), count: comments };

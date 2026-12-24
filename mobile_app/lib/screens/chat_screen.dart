@@ -1435,7 +1435,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         child: TextField(
                           controller: _inputCtrl,
                           focusNode: _inputFocus,
-                          style: TextStyle(color: pal.ink, fontSize: 14),
+                          // Line height leaves room for letters that hang below (g, y, j).
+                          style: TextStyle(color: pal.ink, fontSize: 14, height: 1.5),
+                          strutStyle: StrutStyle.disabled,
+                          minLines: 1,
+                          maxLines: 4,
+                          keyboardType: TextInputType.text,
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
                           onChanged: (v) {

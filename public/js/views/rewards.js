@@ -115,7 +115,7 @@ export async function maybeSpinPopup() {
   shownThisSession = true;
   try {
     const d = await api.get('/store/rewards');
-    if (!d.spin?.claimed) setTimeout(() => openSpinPopup({ data: d }), 900);
+    if (!d.spin?.claimed) setTimeout(() => { if (!document.querySelector(".st")) openSpinPopup({ data: d }); }, 900);
   } catch {}
 }
 

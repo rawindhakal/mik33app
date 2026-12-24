@@ -253,15 +253,6 @@ export async function pickPhoto() {
   }
 }
 
-// Straight to the camera, for stories.
-export async function snapPhoto() {
-  const raw = await openCamera();
-  if (!raw) return null;
-  const local = await editPhoto(raw);
-  if (!local) return null;
-  try { return await uploadPhoto(local); } catch (e) { toast(e.message || 'Could not upload that photo', 'err'); return null; }
-}
-
 // Full-screen viewer: tap the photo to zoom, tap outside, ✕ or Esc to close.
 export function viewPhoto(url) {
   const box = el('<div class="nx-lightbox"><button type="button" class="nx-lb-x" aria-label="Close">✕</button><img alt="Shared photo"/></div>');

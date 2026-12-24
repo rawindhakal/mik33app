@@ -1,5 +1,6 @@
 // Server-side room moderation rules, shared by slash-commands, REST routes and the socket layer.
 // Everything that decides "may this person act on / enter / speak" lives here so clients stay thin.
+import { dropRoomEverywhere } from './held.js';
 import { db } from './db.js';
 import { io, leaveRoomPresence } from './realtime.js';
 import { botWhisper } from './bot.js';
@@ -75,6 +76,7 @@ export function modRateError(room, actor) {
 export function removeFromRoom(room, targetId) {
   db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').run(room.id, targetId);
   leaveRoomPresence(room.id, targetId);
+  dropRoomEverywhere(targetId, room.id);
   io?.to(`user:${targetId}`).emit('room:kicked', { roomId: room.id });
   io?.in(`user:${targetId}`).fetchSockets().then((list) => list.forEach((s) => {
     s.leave(`room:${room.id}`);

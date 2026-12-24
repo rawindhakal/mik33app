@@ -358,6 +358,8 @@ function handleSessionKicked(reason) {
 window.addEventListener('mik:session-kicked', (e) => handleSessionKicked(e.detail?.reason));
 
 async function logout() {
+  // Signing out is the one thing that takes you out of your rooms.
+  if (State.socket?.connected) await new Promise((done) => { State.socket.timeout(2000).emit('rooms:exit', {}, done); });
   try { await api.post('/auth/logout'); } catch {}
   auth.token = null;
   State.socket?.disconnect();
@@ -464,12 +466,15 @@ function connectSocket() {
   });
   State.socket = socket;
   initDuels(socket);
-  // Closing the tab or window ends the session: say goodbye so the server can take this person
-  // out of their rooms soon (a refresh reconnects within the grace period and is unaffected).
+  // Say goodbye when the page unloads, so friends see the right status. Rooms are kept.
   if (!window.__mikPageHide) {
     window.__mikPageHide = true;
     window.addEventListener('pagehide', (e) => { if (!e.persisted) try { State.socket?.disconnect(); } catch {} });
   }
+  // Rooms this device is still in (after a refresh): put their tabs back without switching to them.
+  socket.on('rooms:held', (rooms) => {
+    for (const room of rooms || []) openRoomTab(room, { activate: false });
+  });
   let hasConnectedOnce = false;
   socket.on('connect', () => {
     if (hasConnectedOnce) rejoinOpenRooms();

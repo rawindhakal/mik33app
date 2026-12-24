@@ -211,6 +211,18 @@ await t('a shared event carries its name in chat messages and alerts', () => {
   assert.equal(E.plainEvents(sent), 'come 🎟️ Momo Fest');
   assert.equal(E.nameEvents('[event:999999]'), '[event:999999]');
 });
+await t('events, posts and comments give XP, once each', () => {
+  const xp = (id) => db.prepare('SELECT xp FROM users WHERE id = ?').get(id).xp;
+  const reasons = db.prepare("SELECT reason FROM xp_log WHERE reason LIKE 'event %'").all().map((r) => r.reason);
+  assert.ok(reasons.some((r) => r.startsWith('event ticket #')));
+  assert.ok(reasons.some((r) => r.startsWith('event published #')));
+  const before = xp(fan.id);
+  const post = B.createPost(fan, { text: 'xp for posting' }).item;
+  assert.equal(xp(fan.id) - before, 5);
+  B.addComment({ id: post.id, actor_id: fan.id }, fan, 'one');
+  B.addComment({ id: post.id, actor_id: fan.id }, fan, 'two');
+  assert.equal(xp(fan.id) - before, 7);
+});
 
 console.log(`${pass} events tests passed`);
 process.exit(0);

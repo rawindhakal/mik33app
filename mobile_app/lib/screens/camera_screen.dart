@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../widgets/mig_icons.dart';
 
 /// Colour matrices shared with the web camera (public/js/camera.js).
-const _filters = <(String, List<double>)>[
+const cameraFilters = <(String, List<double>)>[
   ('Original', [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0]),
   ('Glow', [1.12, 0.04, 0, 0, 12, 0.02, 1.08, 0.02, 0, 10, 0, 0.04, 1.06, 0, 12]),
   ('Golden', [1.2, 0.1, 0, 0, 8, 0.05, 1.05, 0, 0, 4, 0, 0, 0.82, 0, 0]),
@@ -18,9 +18,9 @@ const _filters = <(String, List<double>)>[
   ('Sunset', [1.15, 0.12, 0.05, 0, 14, 0, 0.9, 0.08, 0, 0, 0.1, 0, 0.95, 0, 12]),
 ];
 
-ColorFilter _colorFilter(int i) => ColorFilter.matrix([..._filters[i].$2, 0, 0, 0, 1, 0]);
+ColorFilter cameraColorFilter(int i) => ColorFilter.matrix([...cameraFilters[i].$2, 0, 0, 0, 1, 0]);
 
-Uint8List _encodeJpeg((Uint8List, int, int) a) => img.encodeJpg(
+Uint8List encodeRgbaJpeg((Uint8List, int, int) a) => img.encodeJpg(
       img.Image.fromBytes(width: a.$2, height: a.$3, bytes: a.$1.buffer, numChannels: 4, order: img.ChannelOrder.rgba),
       quality: 82,
     );
@@ -155,12 +155,12 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
         Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
         Paint()
-          ..colorFilter = _colorFilter(_filter)
+          ..colorFilter = cameraColorFilter(_filter)
           ..filterQuality = FilterQuality.medium,
       );
       final out = await recorder.endRecording().toImage(w, h);
       final raw = (await out.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
-      final jpeg = await compute(_encodeJpeg, (raw, w, h));
+      final jpeg = await compute(encodeRgbaJpeg, (raw, w, h));
       source.dispose();
       out.dispose();
       if (mounted) Navigator.pop(context, jpeg);
@@ -217,18 +217,18 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                 ],
               ),
             ),
-            Expanded(child: Center(child: ColorFiltered(colorFilter: _colorFilter(_filter), child: _view()))),
+            Expanded(child: Center(child: ColorFiltered(colorFilter: cameraColorFilter(_filter), child: _view()))),
             SizedBox(
               height: 52,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 children: [
-                  for (var i = 0; i < _filters.length; i++)
+                  for (var i = 0; i < cameraFilters.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(_filters[i].$1),
+                        label: Text(cameraFilters[i].$1),
                         selected: i == _filter,
                         showCheckmark: false,
                         selectedColor: Colors.white,

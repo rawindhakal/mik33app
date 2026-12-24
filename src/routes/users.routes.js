@@ -231,6 +231,8 @@ usersRouter.post('/me/avatar-upload', authRequired, writeLimiter, (req, res) => 
   fs.writeFileSync(destPath, buf);
   const avatarObj = { type: 'image', value: `/uploads/avatars/${fileName}` };
   db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(JSON.stringify(avatarObj), req.user.id);
+  // Posts keep a copy of the avatar, and the old file is gone.
+  db.prepare('UPDATE buzz_feed SET actor_avatar = ? WHERE actor_id = ?').run(JSON.stringify(avatarObj), req.user.id);
   const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   res.json({ ok: true, avatar: avatarObj, user: serialize(fresh) });
 });

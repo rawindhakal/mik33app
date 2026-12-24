@@ -4,6 +4,7 @@
 //   friend  = two people who follow each other. There are no requests: "follow back" makes you friends.
 //             Only friends can send each other Direct Messages. The `friendships` table is a copy of
 //             the mutual follows, kept in step here, so the rest of the app can keep reading it.
+import { awardXpOnce } from './leveling.js';
 import { db, getSetting, setSetting } from './db.js';
 import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
@@ -133,6 +134,7 @@ export function followUser(followerId, followeeId, { notify = true } = {}) {
   const back = isFollowing(followeeId, followerId) && followeeId !== officialId && followerId !== officialId;
   if (back) setFriends(followerId, followeeId, true);
   if (info.changes && notify && followeeId !== officialId) {
+    awardXpOnce(followerId, 2, `followed #${followeeId}`);
     const me = db.prepare('SELECT username FROM users WHERE id = ?').get(followerId);
     if (me) {
       pushAlert(followeeId, 'follow', {
