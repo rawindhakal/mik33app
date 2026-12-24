@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.64",
-  "buildNumber": 64,
+  "version": "1.0.0-beta.65",
+  "buildNumber": 65,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-23T03:25:13.216Z",
-  "notes": "Events in the feed: tag an event on your post, share it to chatrooms and your profile, promote it as a Sponsored card, mark Interested and add it to your calendar. Shared events show their name, and swiping between tabs is smoother.",
-  "apkFilename": "mig33-v1.0.0-beta.64.apk",
-  "apkSize": 91597561,
-  "apkSha256": "fae9f30d1eb8a4d413d35cb47a4c6e7ba14dba3629483fa85d3fcc3fdfb6c2e0"
+  "releasedAt": "2026-12-24T06:17:29.773Z",
+  "notes": "New story camera with filters, effects and Christmas and New Year stickers. Chatrooms stay joined until you exit. Fixed broken profile pictures, cut-off letters in chat and the doubled comment box. Earn XP from tickets, events, posts and stories.",
+  "apkFilename": "mig33-v1.0.0-beta.65.apk",
+  "apkSize": 91909117,
+  "apkSha256": "59a10a8e8462702d9c69eee407dc23ed6b1cbe41eba483169b6e1f945a4d8a26"
 }

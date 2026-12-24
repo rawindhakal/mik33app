@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.65 (build 65) — 2026-12-24
+
+New story camera with filters, effects and Christmas and New Year stickers. Chatrooms stay joined until you exit. Fixed broken profile pictures, cut-off letters in chat and the doubled comment box. Earn XP from tickets, events, posts and stories.
+
 ## v1.0.0-beta.64 (build 64) — 2026-12-23
 
 Events in the feed: tag an event on your post, share it to chatrooms and your profile, promote it as a Sponsored card, mark Interested and add it to your calendar. Shared events show their name, and swiping between tabs is smoother.
