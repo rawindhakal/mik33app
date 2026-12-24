@@ -15,3 +15,6 @@ mobile_app/.flutter-plugins*
 REVISION
 *.bundle
 mobile_app/android/build/
+
+# launch video: screenshots, audio and renders stay local
+marketing/

@@ -191,6 +191,7 @@ rsync -az --delete \
   --exclude 'mig33.db*' \
   --exclude '.env*' \
   --exclude 'mobile_app' \
+  --exclude 'marketing' \
   --exclude '*.apk' \
   --exclude 'public/uploads' \
   --exclude 'public/downloads' \
