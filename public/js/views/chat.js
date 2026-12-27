@@ -124,6 +124,38 @@ function applySyncPayload(roomId, payload = {}) {
   if (latest > (v.lastSyncSeq || 0)) v.lastSyncSeq = latest;
 }
 
+// Removed for being quiet too long: the tab stays, covered, until the person rejoins.
+const idleRooms = new Map(); // roomId -> minutes
+
+export function roomWentIdle(roomId, minutes = 45) {
+  idleRooms.set(roomId, minutes);
+  const v = views.get(roomId);
+  if (v) coverIdle(v, roomId);
+}
+
+function coverIdle(view, roomId) {
+  if (view.root.querySelector('.mx-idle')) return;
+  view.messagesEl.innerHTML = '';
+  document.activeElement?.blur();
+  const cover = document.createElement('div');
+  cover.className = 'mx-idle';
+  cover.innerHTML = `<div class="mx-idle-card">
+    <div class="mx-idle-ic">💤</div>
+    <b>Disconnected for inactivity</b>
+    <p>You were quiet for ${idleRooms.get(roomId) || 45} minutes. Rejoin to see new messages.</p>
+    <button data-rejoin>Rejoin room</button>
+    <button class="ghost" data-close-room>Close</button>
+  </div>`;
+  (view.root.querySelector('.mx-room') || view.root).appendChild(cover);
+  const tabId = 'room:' + roomId;
+  cover.querySelector('[data-close-room]').onclick = () => Tabs.close(tabId);
+  cover.querySelector('[data-rejoin]').onclick = () => {
+    const room = view.room;
+    Tabs.close(tabId); // a clean tab: old messages go, and the join is announced again
+    openRoomTab({ id: room.id, slug: room.slug, name: room.name, icon: room.icon });
+  };
+}
+
 export function rejoinOpenRooms() {
   const roomIds = [...views.keys()];
   if (!roomIds.length || !State.socket?.connected) return;
@@ -137,6 +169,7 @@ export function rejoinOpenRooms() {
   State.socket.emit('room:rejoin', { roomIds, sinceSeqs, sinceIds }, (ack) => {
     if (!ack?.ok) return;
     for (const rid of roomIds) {
+      if (ack.idle?.[rid]) { roomWentIdle(rid); continue; }
       applySyncPayload(rid, {
         game: ack.games?.[rid],
         history: ack.histories?.[rid],
@@ -229,6 +262,7 @@ export function teardownRoomView(roomId) {
   v?.gamePanel?.destroy();
   State.socket?.emit('room:leave', { roomId });
   views.delete(roomId);
+  idleRooms.delete(roomId);
 }
 
 function scrollToBottom(view, force = false) {
@@ -418,6 +452,8 @@ export function mountRoomView(root, room) {
     paintParticipants(view, room.initialParticipants, room.capacity, room.initialCount ?? room.initialParticipants.length);
   }
   scrollToBottom(view, true);
+
+  if (idleRooms.has(room.id)) coverIdle(view, room.id);
 
   const input = $('[data-input]', root);
   $('[data-send]', root).onclick = () => send(room.id);

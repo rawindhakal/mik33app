@@ -1438,8 +1438,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           // Line height leaves room for letters that hang below (g, y, j).
                           style: TextStyle(color: pal.ink, fontSize: 14, height: 1.5),
                           strutStyle: StrutStyle.disabled,
-                          minLines: 1,
-                          maxLines: 4,
+                          // One line that follows the cursor, the same as the web.
+                          maxLines: 1,
+                          textAlignVertical: TextAlignVertical.center,
                           keyboardType: TextInputType.text,
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
@@ -1461,7 +1462,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                             focusedBorder: InputBorder.none,
                             filled: false,
                             isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                           ),
                         ),
                       ),
@@ -1550,10 +1551,35 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return Stack(
       children: [
         Positioned.fill(child: screen),
+        if (s.idleMinutes > 0) Positioned.fill(child: _idleCover(s)),
         if (party != null && party.roomId == room.id) Positioned.fill(child: CelebrationOverlay(party)),
       ],
     );
   }
+
+  /// Removed for being quiet too long: rejoining is a new visit, with only new messages.
+  Widget _idleCover(OpenChatSession s) => ColoredBox(
+        color: const Color(0xEB080B12),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('💤', style: TextStyle(fontSize: 40)),
+              const SizedBox(height: 8),
+              const Text('Disconnected for inactivity', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text('You were quiet for ${s.idleMinutes} minutes. Rejoin to see new messages.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 13)),
+              const SizedBox(height: 16),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _mxCoral, foregroundColor: Colors.white, minimumSize: const Size(200, 46)),
+                onPressed: () => widget.app.openRoom(s.room),
+                child: const Text('Rejoin room'),
+              ),
+              TextButton(onPressed: () => widget.app.closeRoom(s.room.id), child: const Text('Close', style: TextStyle(color: Color(0xFFCBD5E1)))),
+            ]),
+          ),
+        ),
+      );
 
   /// A small white card (rank over suit) for tokens like K♠ or 10♥, same look as the web chat.
   WidgetSpan _miniCard(String rank, String suit) {

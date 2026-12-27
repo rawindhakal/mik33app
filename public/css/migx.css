@@ -280,3 +280,12 @@ body, #app .tabarea, #app .view-body { background: var(--page) !important; backg
 .auth-card { position: relative; }
 .auth-theme { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 .auth-theme .theme-seg { transform: scale(.92); transform-origin: right center; }
+
+/* Removed for inactivity: the room stays behind a Rejoin card. */
+.mx-room { position: relative; }
+.mx-idle { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 11, 18, .82); }
+.mx-idle-card { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 300px; text-align: center; color: #fff; }
+.mx-idle-ic { font-size: 40px; }
+.mx-idle-card p { margin: 0 0 8px; color: #cbd5e1; font-size: 13px; }
+.mx-idle-card button { min-width: 180px; padding: 11px 18px; border: 0; border-radius: 999px; background: #ff2e63; color: #fff; font-weight: 800; }
+.mx-idle-card button.ghost { background: transparent; color: #cbd5e1; }

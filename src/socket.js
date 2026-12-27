@@ -1,6 +1,7 @@
 import { db, getSetting } from './db.js';
 import { holdRoom, touchRooms, dropRoom, dropRoomEverywhere, heldRooms, heldByAny, pruneHeld, allHeld } from './held.js';
 import { nameEvents, plainEvents } from './events.js';
+import { IDLE_MINUTES, touchActivity, forgetActivity, wasIdledOut, takeIdle } from './idle.js';
 import { verifyToken, getUserById, isTokenRevoked, isSessionEnded } from './auth.js';
 import { mustVerifyEmail } from './middleware.js';
 import { allowSocketEvent, clearSocketBuckets } from './security.js';
@@ -305,6 +306,20 @@ export function registerSocketHandlers(io) {
     pruneHeld();
     for (const h of before) if (!heldByAny(h.user_id, h.room_id) && !heldElsewhere(io, h.user_id, h.room_id, null)) exitRoom(io, h.room_id, h.user_id, null);
   }, 10 * 60 * 1000).unref?.();
+  // Quiet for too long: out of the chatroom, on every device, until they tap Rejoin.
+  setInterval(() => {
+    const chatrooms = allHeld().filter((h) => !db.prepare('SELECT slug FROM rooms WHERE id = ?').get(h.room_id)?.slug?.startsWith('dm-'));
+    for (const { userId, roomId } of takeIdle(chatrooms)) {
+      dropRoomEverywhere(userId, roomId);
+      for (const s of io.sockets.sockets.values()) {
+        if (s.userId !== userId || !s.roomIds?.has(roomId)) continue;
+        s.leave(`room:${roomId}`);
+        s.roomIds.delete(roomId);
+      }
+      exitRoom(io, roomId, userId, null);
+      io.to(`user:${userId}`).emit('room:idle', { roomId, minutes: IDLE_MINUTES });
+    }
+  }, 30 * 1000).unref?.();
 
   io.on('connection', (socket) => {
     const userId = socket.userId;
@@ -370,11 +385,13 @@ export function registerSocketHandlers(io) {
       const counts = {};
       const latestSyncSeqs = {};
       const resets = {};
+      const idle = {};
       for (const rid of list) {
         const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(rid);
         if (!room) continue;
         const isDm = !!room.slug?.startsWith('dm-');
         const isPriv = !!(room.is_private || isDm);
+        if (!isDm && wasIdledOut(userId, rid)) { idle[rid] = true; continue; }
         if (!isDm && joinBlock(room, getUserById(userId))) {
           leaveRoomPresence(rid, userId);
           dropRoomEverywhere(userId, rid);
@@ -411,7 +428,7 @@ export function registerSocketHandlers(io) {
         participants[rid] = participantList(rid);
         counts[rid] = displayRoomCount(rid, isPriv);
       }
-      ack?.({ ok: true, games, histories, participants, counts, latestSyncSeqs, resets });
+      ack?.({ ok: true, games, histories, participants, counts, latestSyncSeqs, resets, idle });
     });
 
     // Incremental sync endpoint while minimized/backgrounded or checking for missed messages
@@ -467,6 +484,8 @@ export function registerSocketHandlers(io) {
       socket.join(`room:${roomId}`);
       socket.roomIds.add(roomId);
       holdRoom(userId, socket.sessionId, roomId);
+      forgetActivity(userId, roomId); // clears a past idle removal
+      touchActivity(userId, roomId);
       db.prepare('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)').run(roomId, userId);
 
       const isDm = !!room.slug?.startsWith('dm-');
@@ -538,6 +557,7 @@ export function registerSocketHandlers(io) {
       ack?.({ ok: true, ...baccaratState(userId) });
     });
     socket.on('baccarat:deal', ({ roomId, bets } = {}, ack) => {
+      if (socket.roomIds.has(Number(roomId))) touchActivity(userId, Number(roomId));
       const rid = Number(roomId);
       if (!rid || !socket.roomIds.has(rid) || !isBaccaratTable(rid)) return ack?.({ error: 'No Baccarat table here.' });
       if (!allowSocketEvent(socket.id, 'baccarat', 14, 10000)) return ack?.({ error: 'Too fast — slow down a little.' });
@@ -551,6 +571,7 @@ export function registerSocketHandlers(io) {
     socket.on('room:leave', ({ roomId } = {}) => {
       const rid = Number(roomId);
       dropRoom(userId, socket.sessionId, rid);
+      forgetActivity(userId, rid);
       const wasOpen = socket.roomIds?.has(rid);
       exitRoom(io, rid, userId, socket);
       if (wasOpen && !heldElsewhere(io, userId, rid, socket) && !heldByAny(userId, rid)) markCleared(rid, userId); // after exit, so the "has left" line is covered too
@@ -592,6 +613,7 @@ export function registerSocketHandlers(io) {
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
       if (!room) return ack?.({ error: 'Room not found' });
       if (!roomParticipants(roomId).includes(userId)) return ack?.({ error: 'Join the room first' });
+      touchActivity(userId, roomId);
 
       const membership = db.prepare('SELECT * FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, userId);
       const sil = userSilence(roomId, userId);
@@ -893,6 +915,7 @@ export function registerSocketHandlers(io) {
       if (!msg) return;
       // Security: only allow reacting to messages in rooms the user is currently in.
       if (!socket.roomIds.has(msg.room_id)) return;
+      touchActivity(userId, msg.room_id);
       const existing = db.prepare('SELECT id FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').get(mid, userId, emoji);
       if (existing) {
         db.prepare('DELETE FROM reactions WHERE id = ?').run(existing.id);

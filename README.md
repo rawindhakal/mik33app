@@ -64,6 +64,9 @@ defaults with env vars: `PORT`, `JWT_SECRET`, `ADMIN_USER`, `ADMIN_EMAIL`,
 - **Ephemeral by design:** no message history is loaded on join, and when you
   leave (close the tab) your messages are purged from the room.
 
+Someone who sends nothing in a chatroom for 45 minutes (`ROOM_IDLE_MINUTES`)
+is disconnected and offered **Rejoin**, which starts a fresh view. DMs are exempt.
+
 ### Leveling economy (1 → 1000)
 - Earn **XP** from sending messages, daily logins (with streak bonuses),
   reactions received, and selling items. Smooth quadratic curve to level 1000.

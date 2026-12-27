@@ -35,7 +35,7 @@ import { renderTransfer } from './views/transfer.js';
 import { fx } from './fx.js';
 import { stickerText } from './stickers.js';
 import { initBackGuard } from './back.js';
-import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms } from './views/chat.js';
+import { mountRoomView, teardownRoomView, chatSocketHandlers, openRoomTab, receiveDmIncoming, rejoinOpenRooms, roomWentIdle } from './views/chat.js';
 import { viewUser } from './views/usermodal.js';
 
 // --- Global app state -------------------------------------------------------
@@ -548,6 +548,7 @@ function connectSocket() {
   socket.on('room:created', () => emit('rooms-changed'));
   socket.on('room:deleted', ({ roomId }) => { emit('rooms-changed'); Tabs.close('room:' + roomId); });
   socket.on('room:count', (d) => emit('room:count', d));
+  socket.on('room:idle', ({ roomId, minutes }) => { roomWentIdle(roomId, minutes); emit('rooms-changed'); });
   socket.on('room:kicked', ({ roomId }) => { Tabs.close('room:' + roomId); emit('rooms-changed'); toast('👢 You were removed from the room (you can rejoin after the cooldown)', 'err'); });
   socket.on('room:muted', (d) => toast(`🔇 You have been silenced${d?.minutes ? ` for ${d.minutes} min` : ''}${d?.by ? ` by @${d.by}` : ''}. You can read but not send messages.`, 'err'));
   socket.on('room:unmuted', () => toast('🔊 You can chat again', 'ok'));

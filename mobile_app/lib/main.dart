@@ -109,7 +109,18 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
           builder: (ctx, child) => MediaQuery(
             data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(_app.textScale)),
             child: Stack(children: [
-              DuelHost(app: _app, child: DmBannerHost(app: _app, navigatorKey: _navKey, child: child ?? const SizedBox.shrink())),
+              // With the three-button bar, every screen ends above it so no button hides underneath.
+              // Gesture navigation (a thin handle) keeps the full height.
+              ColoredBox(
+                color: Theme.of(ctx).scaffoldBackgroundColor,
+                child: SafeArea(
+                  top: false,
+                  left: false,
+                  right: false,
+                  bottom: MediaQuery.viewPaddingOf(ctx).bottom >= 40,
+                  child: DuelHost(app: _app, child: DmBannerHost(app: _app, navigatorKey: _navKey, child: child ?? const SizedBox.shrink())),
+                ),
+              ),
               if (_app.eyeComfort)
                 Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Color(Theme.of(ctx).brightness == Brightness.dark ? 0x12FF963C : 0x1AFFAA46)))),
             ]),

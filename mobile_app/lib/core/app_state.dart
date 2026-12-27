@@ -35,6 +35,9 @@ class OpenChatSession {
   int lastSyncSeq = 0;
   int lastMsgId = 0;
 
+  /// Minutes of quiet after which the server removed us; 0 while we are inside.
+  int idleMinutes = 0;
+
   /// Last time a message arrived or the chat was opened; Chats lists the most recent first.
   DateTime lastActivity = DateTime.now();
 
@@ -583,9 +586,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  void _markIdle(int? roomId, int minutes) {
+    final sess = openChats[roomId];
+    if (sess == null) return;
+    sess.idleMinutes = minutes;
+    sess.messages.clear();
+    sess.gameState = null;
+    notifyListeners();
+  }
+
   void _rejoinOpenRoomsSilently() {
     if (_socket == null || !_socket!.connected || openChats.isEmpty) return;
-    final ids = openChats.keys.toList();
+    final ids = openChats.keys.where((id) => openChats[id]!.idleMinutes == 0).toList();
     final sinceSeqs = <String, int>{};
     final sinceIds = <String, int>{};
     for (final rid in ids) {
@@ -606,6 +618,12 @@ class AppState extends ChangeNotifier {
           if (rid != null && openChats.containsKey(rid) && entry.value is Map) {
             openChats[rid]!.gameState = _stampGame(entry.value as Map);
           }
+        }
+      }
+      final idle = resp['idle'];
+      if (idle is Map) {
+        for (final key in idle.keys) {
+          _markIdle(int.tryParse('$key'), 45);
         }
       }
       // Dropped from a room while away and let back in: a new visit, so the old messages go.
@@ -1258,7 +1276,7 @@ class AppState extends ChangeNotifier {
 
   /// [activate] false opens the chat in the background, without leaving the current screen.
   Future<bool> openRoom(MigRoom room, {bool activate = true}) async {
-    if (openChats.containsKey(room.id)) {
+    if (openChats.containsKey(room.id) && openChats[room.id]!.idleMinutes == 0) {
       if (activate) switchToChat(room.id);
       return true;
     }
@@ -1890,6 +1908,10 @@ class AppState extends ChangeNotifier {
     socket.on('room:game:hand', handleTpHand);
     socket.on('teenpatti:hand', handleTpHand);
 
+    socket.on('room:idle', (data) {
+      if (data is! Map) return;
+      _markIdle(int.tryParse('${data['roomId']}'), (data['minutes'] as num?)?.toInt() ?? 45);
+    });
     socket.on('room:kicked', (data) {
       if (data is Map && data['roomId'] is num) {
         closeRoom((data['roomId'] as num).toInt());
