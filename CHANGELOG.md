@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.66 (build 66) — 2026-12-27
+
+Go live with up to 2 guests, with chat and animated gifts. Share your gifts to chats and your profile. Chatrooms disconnect you after 45 quiet minutes, with one tap to rejoin. Fixed game buttons hiding under the Android navigation bar, and the message box is now one line.
+
 ## v1.0.0-beta.65 (build 65) — 2026-12-24
 
 New story camera with filters, effects and Christmas and New Year stickers. Chatrooms stay joined until you exit. Fixed broken profile pictures, cut-off letters in chat and the doubled comment box. Earn XP from tickets, events, posts and stories.
