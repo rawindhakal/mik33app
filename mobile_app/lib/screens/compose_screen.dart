@@ -36,7 +36,8 @@ class ComposeScreen extends StatefulWidget {
   final Map<String, dynamic>? draft;
   final String text;
   final Map<String, dynamic>? event; // an event to tag
-  const ComposeScreen({super.key, required this.app, this.draft, this.text = '', this.event});
+  final Map<String, dynamic>? gift; // a gift to show off
+  const ComposeScreen({super.key, required this.app, this.draft, this.text = '', this.event, this.gift});
 
   @override
   State<ComposeScreen> createState() => _ComposeState();
@@ -87,7 +88,7 @@ class _ComposeState extends State<ComposeScreen> {
   int get _photoCount => _saved.length + _photos.length;
   String get _text => _ctrl.text.trim();
   bool get _asCard => _photoCount == 0 && _text.isNotEmpty && _text.length <= 200;
-  bool get _ready => _text.length >= 2 || _photoCount > 0 || _event != null || _titleCtrl.text.trim().length >= 2;
+  bool get _ready => _text.length >= 2 || _photoCount > 0 || _event != null || widget.gift != null || _titleCtrl.text.trim().length >= 2;
 
   Future<void> _keepDraft() async {
     if (_done) return;
@@ -120,6 +121,7 @@ class _ComposeState extends State<ComposeScreen> {
         if (_titleCtrl.text.trim().isNotEmpty) 'title': _titleCtrl.text.trim(),
         if (_asCard) 'cardStyle': _style,
         if (_event != null) 'eventId': _event!['id'],
+        if (widget.gift != null) 'giftId': widget.gift!['id'],
         if (_place?.id != null) 'placeId': _place!.id else if (_place != null) 'place': _place!.name,
       });
       _done = true;
@@ -212,6 +214,8 @@ class _ComposeState extends State<ComposeScreen> {
                   Align(alignment: Alignment.centerLeft, child: ActionChip(label: Text('📍 Check in at ${_suggested!.icon} ${_suggested!.name}?'), onPressed: () => setState(() { _place = _suggested; _suggested = null; }))),
                 if (_event != null)
                   Align(alignment: Alignment.centerLeft, child: InputChip(label: Text('🎟️ ${_event!['title']} · ${eventWhen(_event!['startsAt'])}', softWrap: true, maxLines: 4), onDeleted: () => setState(() => _event = null))),
+                if (widget.gift != null)
+                  Align(alignment: Alignment.centerLeft, child: Chip(label: Text('🎁 ${widget.gift!['name']} · @${widget.gift!['from']} → @${widget.gift!['to']}'))),
                 const SizedBox(height: 20),
               ]),
             ),

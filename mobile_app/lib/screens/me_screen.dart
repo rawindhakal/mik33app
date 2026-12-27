@@ -1,3 +1,4 @@
+import '../widgets/shared_post.dart';
 import '../widgets/daily_cards.dart';
 import '../widgets/chat_strip.dart';
 import '../widgets/level_mascot.dart';
@@ -45,6 +46,7 @@ List<(String, List<_MenuItem>)> _menuSections(BuildContext context, AppState app
     ('Style', [
       _MenuItem('palette', 'Avatar maker', '', () => _storeScreen(context, app, maker: true)),
       _MenuItem('gift', 'Daily rewards', 'Spin, streak & missions', () => _push(context, RewardsScreen(app: app))),
+      _MenuItem('gift', 'My gifts', 'Received, sent and share', () => showMyGifts(context, app)),
       _MenuItem('store', 'Store', 'Frames, emotes and wardrobe', () => _storeScreen(context, app)),
     ]),
     ('App', [

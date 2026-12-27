@@ -6,14 +6,17 @@ import { isPhotoUrl } from './photo.js';
 import { openStoryStudio } from './story-studio.js';
 import { icon } from './icons.js';
 import { openBeam } from './beam.js';
+import { onLives, currentLives, refreshLives, goLive, watchLive } from './live.js';
 
 let groups = [];
 let host = null;
+onLives(() => paint());
 
 export async function renderStoryRail(root) {
   host = root;
   try { groups = (await api.get('/stories')).groups || []; } catch { /* keep the last list */ }
   paint();
+  refreshLives();
 }
 
 function paint() {
@@ -28,8 +31,12 @@ function paint() {
     <div class="nx-rail nx-slim">
       <button type="button" class="nx-story add" data-add><span class="nx-story-ring">${avatarHtml(State.me?.avatar, State.me?.username, 'sm')}<i>+</i></span><span class="nx-story-name">Add story</span></button>
       <button type="button" class="nx-story beam" data-radar title="Who is near you?"><span class="nx-story-ring"><em>${icon('radar', 24)}</em></span><span class="nx-story-name">BuzzBeam</span></button>
+      <button type="button" class="nx-story live" data-golive><span class="nx-story-ring"><em>🔴</em></span><span class="nx-story-name">Go live</span></button>
+      ${currentLives().map((l) => `<button type="button" class="nx-story live" data-live="${esc(l.id)}" title="${esc(l.title || 'Live')}"><span class="nx-story-ring">${avatarHtml(l.host.avatar, l.host.username, 'sm')}<i>LIVE ${l.viewers}</i></span><span class="nx-story-name">${esc(l.host.username)}</span></button>`).join('')}
       ${mine ? ring(mine) : ''}${others.map(ring).join('')}
     </div>`;
+  host.querySelector('[data-golive]').onclick = goLive;
+  host.querySelectorAll('[data-live]').forEach((b) => (b.onclick = () => watchLive(b.dataset.live)));
   host.querySelector('[data-add]').onclick = compose;
   host.querySelector('[data-radar]').onclick = openBeam;
   host.querySelectorAll('[data-story]').forEach((b) => (b.onclick = () => view(groups.findIndex((g) => g.userId === Number(b.dataset.story)))));

@@ -1,4 +1,5 @@
 // Buzz: the mig33 social feed — posts, reactions, threaded comments, reposts, pins, edits, tips, reports.
+import { giftCard, giftCards } from './gifts.js';
 import { awardXpOnce } from './leveling.js';
 import { rawPlace, placesByIds, brief as placeBrief } from './places.js';
 import { ownVideoUrl } from './videos.js';
@@ -89,6 +90,7 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
   const mySaves = savedByMe(viewerId, ids);
   const viewCount = count('SELECT buzz_id AS k, COUNT(*) c FROM buzz_views WHERE buzz_id IN (%IDS%) GROUP BY buzz_id');
   const eventMap = taggedEvents(rows.map((r) => r.event_id));
+  const giftMap = giftCards(rows.map((r) => r.gift_id));
 
   let originals = new Map();
   if (withOriginal) {
@@ -144,6 +146,7 @@ function hydrateMany(rows, viewerId, { withOriginal = true } = {}) {
       placeId: row.place_id || null,
       placeInfo: row.place_id ? placeMap.get(row.place_id) || null : null,
       event: eventMap.get(row.event_id) || null,
+      gift: giftMap.get(row.gift_id) || null,
       tags: tagMap.get(row.id) || [],
       saves: saveCount.get(row.id) || 0,
       savedByMe: mySaves.has(row.id),
@@ -236,6 +239,7 @@ export function postBuzz({
   placeId = 0,
   cardStyle = '',
   eventId = 0,
+  giftId = 0,
 }) {
   try {
     // Buzz is a social feed: only real posts. Gift, game, level-up and credit events never appear here.
@@ -290,6 +294,7 @@ export function postBuzz({
     // Check-in: a real place from the map data. Its name is kept on the post so the label survives edits to the map.
     const pl = !repostOf && Number(placeId) > 0 ? rawPlace(placeId) : null;
     if (pl) db.prepare('UPDATE buzz_feed SET place_id = ?, place = ? WHERE id = ?').run(pl.id, pl.name.slice(0, 40), info.lastInsertRowid);
+    if (giftId) db.prepare('UPDATE buzz_feed SET gift_id = ? WHERE id = ?').run(giftId, info.lastInsertRowid);
     if (eventId) db.prepare('UPDATE buzz_feed SET event_id = ? WHERE id = ?').run(eventId, info.lastInsertRowid);
     if (!repostOf) syncTags(Number(info.lastInsertRowid), detail, Number(u.id) > 0 ? u.id : 0);
 
@@ -326,8 +331,13 @@ export function createPost(user, body = {}) {
     event = db.prepare("SELECT id, title, organizer_id FROM events WHERE id = ? AND status = 'published'").get(Number(body.eventId));
     if (!event) return { error: 'That event is not available.' };
   }
-  // Sharing an event needs no words of its own.
-  if (!event && !images.length && !videoUrl && text.length < 2 && title.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
+  let gift = null;
+  if (Number(body.giftId) > 0) {
+    gift = giftCard(body.giftId);
+    if (!gift || (gift.fromId !== user.id && gift.toId !== user.id)) return { error: 'You can only post gifts you sent or received.' };
+  }
+  // Sharing an event or a gift needs no words of its own.
+  if (!event && !gift && !images.length && !videoUrl && text.length < 2 && title.length < 2) return { error: 'Write at least 2 characters or add a photo.' };
   const audience = AUDIENCES.includes(body.audience) ? body.audience : 'public';
   const item = postBuzz({
     kind: 'post',
@@ -345,6 +355,7 @@ export function createPost(user, body = {}) {
     placeId: body.placeId,
     cardStyle: String(body.cardStyle || ''),
     eventId: event?.id || 0,
+    giftId: gift?.id || 0,
   });
   if (item && event && audience === 'public' && event.organizer_id !== user.id && !isBlockedEitherWay(user.id, event.organizer_id)) {
     pushAlert(event.organizer_id, 'event', { message: `📝 @${user.username} posted about ${event.title}`, eventId: event.id });
@@ -912,7 +923,7 @@ export function toGridItem(it) {
     event: it.event,
     ratio: Math.round(ratio * 1000) / 1000,
     imageCount: it.images.length,
-    text: it.images.length ? '' : String(it.text || (it.event ? `🎟️ ${it.event.title}` : '')).slice(0, 140),
+    text: it.images.length ? '' : String(it.text || (it.event ? `🎟️ ${it.event.title}` : it.gift ? `🎁 ${it.gift.name} · @${it.gift.from} → @${it.gift.to}` : '')).slice(0, 140),
     actorId: it.actorId, actorName: it.actorName, actorAvatar: it.actorAvatar, actorFrame: it.actorFrame,
     likes: it.likes, saves: it.saves, comments: it.comments, likedByMe: it.likedByMe, savedByMe: it.savedByMe,
     createdAt: it.createdAt, place: it.place, cardStyle: it.cardStyle,

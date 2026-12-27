@@ -5,6 +5,7 @@ import { showOnboarding } from './onboarding.js';
 import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
 import { initPush } from './push.js';
 import './shared-post.js';
+import { initLive } from './live.js';
 import './pwa-install.js';
 import { initTheme, themeSwitcherHtml, bindThemeSwitcher } from './theme.js';
 import { gateEmail } from './verify-gate.js';
@@ -466,6 +467,7 @@ function connectSocket() {
   });
   State.socket = socket;
   initDuels(socket);
+  initLive(socket);
   // Say goodbye when the page unloads, so friends see the right status. Rooms are kept.
   if (!window.__mikPageHide) {
     window.__mikPageHide = true;

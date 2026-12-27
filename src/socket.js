@@ -16,7 +16,7 @@ import { handleLowcardCommand, ensureBigGameRunning, isBigGameRoom } from './low
 import { roomStartGame } from './botlabel.js';
 import { MIN_START_BID } from './botlabel.js';
 import { handleEmote } from './emotes.js';
-import { handleGift } from './gifts.js';
+import { handleGift, nameGifts, plainGifts } from './gifts.js';
 import { handleDiceCommand } from './dice.js';
 import { handleCricketCommand } from './cricket.js';
 import { handleGameControl, getRoomGameState, gameActive, bootContinuousGames, flappyReport } from './games.js';
@@ -33,6 +33,7 @@ import { areFriends } from './social.js';
 import { beamLinked } from './routes/beam.routes.js';
 import { registerCrashSocket } from './crash.js';
 import { registerDuelSocket } from './duel.js';
+import { registerLiveSocket } from './live.js';
 import { touchFriendStreak } from './engage.js';
 import {
   markOnline, markOffline, isOnline,
@@ -358,6 +359,7 @@ export function registerSocketHandlers(io) {
     socket.on('session:ping', (_d, ack) => ack?.({ ok: true, serverNow: Date.now() }));
     registerCrashSocket(io, socket, userId, (k, n, ms) => allowSocketEvent(socket.id, k, n, ms));
     registerDuelSocket(io, socket, userId, (k, n, ms) => allowSocketEvent(socket.id, k, n, ms));
+    registerLiveSocket(io, socket);
 
     // Silent rejoin & continuous sync after reconnect / resume from background (BOTH public chatrooms AND DMs!).
     socket.on('room:rejoin', ({ roomIds, sinceSeqs = {}, sinceIds = {} } = {}, ack) => {
@@ -585,7 +587,7 @@ export function registerSocketHandlers(io) {
       const badSticker = stickerError(userId, content);
       if (badSticker) return ack?.({ error: badSticker });
       roomId = Number(roomId);
-      content = nameEvents(content);
+      content = nameGifts(nameEvents(content));
 
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
       if (!room) return ack?.({ error: 'Room not found' });
@@ -732,7 +734,7 @@ export function registerSocketHandlers(io) {
         .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(roomId, userId, content, repId, repUser, repText, photo);
       // Alerts and DM popups show words, not the sticker token.
-      const preview = content.startsWith('[st:') ? '🎭 Sticker' : plainEvents(content) || '📷 Photo';
+      const preview = content.startsWith('[st:') ? '🎭 Sticker' : plainGifts(plainEvents(content)) || '📷 Photo';
       const hydrated = hydrateMessage(info.lastInsertRowid);
       if (hydrated && !isDm) {
         hydrated.syncSeq = nextSyncSeq();

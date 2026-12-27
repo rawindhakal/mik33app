@@ -10,6 +10,7 @@ import android.media.SoundPool
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -37,6 +38,13 @@ class MainActivity : FlutterActivity() {
                 "read" -> if (granted) sendContacts(result) else result.error("denied", "Contacts permission was not given", null)
                 else -> result.notImplemented()
             }
+        }
+        // The screen stays on while a live is open.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mig33/screen").setMethodCallHandler { call, result ->
+            if (call.method != "keepOn") return@setMethodCallHandler result.notImplemented()
+            if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            result.success(null)
         }
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME)

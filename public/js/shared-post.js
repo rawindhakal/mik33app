@@ -3,7 +3,7 @@
 import { api } from './api.js';
 import { State, openRoomTab } from './app.js';
 import { Tabs } from './tabs.js';
-import { esc, toast, modal, avatarHtml } from './ui.js';
+import { esc, toast, modal, avatarHtml, giftIconHtml } from './ui.js';
 import { bottomSheet, sheetDone } from './social-ui.js';
 
 const cache = new Map();
@@ -29,7 +29,15 @@ function paintCard(el, item) {
   };
 }
 
+/** A gift someone sent or received, drawn on posts and inside chats. */
+export const giftChipHtml = (g) => (g ? `<div class="gf-chip">${giftIconHtml(g.icon, 46)}<div><b>${esc(g.name)}</b><small>@${esc(g.from)} → @${esc(g.to)}</small></div></div>` : '');
+
 function hydrate(root) {
+  root.querySelectorAll?.('.sp-card[data-gift]:not([data-done])').forEach((el) => {
+    el.dataset.done = '1';
+    api.get(`/store/gifts/${el.dataset.gift}`).then(({ gift }) => { el.innerHTML = giftChipHtml(gift); })
+      .catch(() => { el.classList.add('gone'); el.innerHTML = '🎁 Gift unavailable'; });
+  });
   root.querySelectorAll?.('.sp-card[data-post]:not([data-done])').forEach((el) => {
     el.dataset.done = '1';
     fetchPost(Number(el.dataset.post)).then((item) => paintCard(el, item));
@@ -66,6 +74,24 @@ export function openShareEvent(event) {
     heading: 'Share event', token: `[event:${event.id}]`, url: `${location.origin}/e/${event.id}`, sent: 'Event shared',
     preview: { photo: event.coverUrl, icon: '🎟️', title: event.title, text: [event.venue, event.city].filter(Boolean).join(', ') },
     onProfile: async () => (await import('./composer.js')).openComposer({ event, onPosted: () => toast('Posted on your profile', 'ok') }),
+  });
+}
+
+/** A gift goes to chats as a card, or onto your profile as a post. */
+export function openShareGift(g) {
+  return shareSheet({
+    heading: 'Share gift', token: `[gift:${g.id}]`, url: location.origin, sent: 'Gift shared',
+    preview: { photo: '', icon: giftIconHtml(g.icon, 30), title: g.name, text: `@${g.from} → @${g.to}` },
+    onProfile: async () => (await import('./composer.js')).openComposer({ gift: g, onPosted: () => toast('Posted on your profile', 'ok') }),
+  });
+}
+
+/** Your latest gifts, each one shareable. */
+export async function openMyGifts() {
+  let list = [];
+  try { list = (await api.get('/store/gifts/mine')).gifts; } catch (e) { return toast(e.message, 'err'); }
+  bottomSheet(`<h3 class="xs-title">My gifts</h3><div class="gf-list">${list.map((g, i) => `<div class="gf-row">${giftIconHtml(g.icon, 36)}<div><b>${esc(g.name)}</b><small>${g.toId === State.me.id ? `from @${esc(g.from)}` : `to @${esc(g.to)}`}</small></div><button type="button" data-i="${i}">Share</button></div>`).join('') || '<p class="muted">No gifts yet.</p>'}</div>`, (bg, close) => {
+    bg.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { close(); openShareGift(list[Number(b.dataset.i)]); }));
   });
 }
 

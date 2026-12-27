@@ -446,6 +446,8 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
           ],
           if (!_it.isRepost && _it.place.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: GestureDetector(onTap: _it.placeId == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlaceScreen(app: app, placeId: _it.placeId!))), child: Text('📍 ${_it.placeIcon.isNotEmpty ? '${_it.placeIcon} ' : ''}${_it.place}', style: TextStyle(fontSize: 12.5, color: _it.placeId != null ? const Color(0xFF0EA5E9) : pal.muted, fontWeight: FontWeight.w700)))),
           if (!_it.isRepost && _it.event != null) EventChip(app: app, event: _it.event!),
+          if (!_it.isRepost && _it.gift != null) GiftChip(app: app, gift: _it.gift!),
+          if (_it.isRepost && _it.original?.gift != null) GiftChip(app: app, gift: _it.original!.gift!),
           if (_it.isRepost && _it.original?.event != null) EventChip(app: app, event: _it.original!.event!),
           if (_it.isRepost)
             _embedded(_it.original, pal)

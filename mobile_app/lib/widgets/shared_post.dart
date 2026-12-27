@@ -13,6 +13,119 @@ import 'photo_tools.dart';
 final _postToken = RegExp(r'\[post:(\d{1,9})\]');
 final _eventToken = RegExp(r'\[event:(\d{1,9})(?:\|([^\]]*))?\]');
 
+/// A gift shared into a chat travels as `[gift:ID]`.
+final _giftToken = RegExp(r'\[gift:(\d{1,12})(?:\|([^\]]*))?\]');
+
+int? sharedGiftId(String content) {
+  final m = _giftToken.firstMatch(content);
+  return m == null ? null : int.tryParse(m[1]!);
+}
+
+String sharedGiftNote(String content) => content.replaceAll(_giftToken, '').trim();
+
+/// A gift someone sent or received, drawn on posts and inside chats.
+class GiftChip extends StatelessWidget {
+  final AppState app;
+  final Map<String, dynamic> gift;
+  const GiftChip({super.key, required this.app, required this.gift});
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: pal.surfaceSoft, borderRadius: BorderRadius.circular(16), border: Border.all(color: pal.border)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        GiftIconWidget(icon: '${gift['icon']}', size: 44, baseUrl: app.api.baseUrl),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${gift['name']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900)),
+            Text('@${gift['from']} → @${gift['to']}', style: TextStyle(color: pal.muted, fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class SharedGiftCard extends StatefulWidget {
+  final AppState app;
+  final int giftId;
+  const SharedGiftCard({super.key, required this.app, required this.giftId});
+
+  @override
+  State<SharedGiftCard> createState() => _SharedGiftCardState();
+}
+
+class _SharedGiftCardState extends State<SharedGiftCard> {
+  late final Future<Map<String, dynamic>> _gift = widget.app.api.get('/store/gifts/${widget.giftId}');
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+        future: _gift,
+        builder: (context, s) {
+          final g = s.data?['gift'];
+          if (g is Map) return GiftChip(app: widget.app, gift: Map<String, dynamic>.from(g));
+          return Text(s.hasError ? '🎁 Gift unavailable' : '🎁 Loading gift…', style: TextStyle(color: MigPalette.of(context).muted, fontSize: 13));
+        },
+      );
+}
+
+/// A gift goes to chats as a card, or onto your profile as a post.
+Future<void> showShareGiftSheet(BuildContext context, AppState app, Map<String, dynamic> gift) {
+  final id = (gift['id'] as num).toInt();
+  final icon = '${gift['icon']}';
+  final image = isGiftImageUrl(icon);
+  return _shareSheet(
+    context,
+    app,
+    heading: 'Share gift',
+    sentTitle: 'Gift shared',
+    token: '[gift:$id]',
+    path: '/',
+    preview: (photo: image ? icon : '', icon: image ? '🎁' : icon, title: '${gift['name']}', text: '@${gift['from']} → @${gift['to']}'),
+    logged: () {},
+    onProfile: () async => await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComposeScreen(app: app, gift: gift))),
+  );
+}
+
+/// Your latest gifts, each one shareable.
+Future<void> showMyGifts(BuildContext context, AppState app) async {
+  List<Map<String, dynamic>> gifts;
+  try {
+    final r = await app.api.get('/store/gifts/mine');
+    gifts = ((r['gifts'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  } catch (e) {
+    return app.showToast('$e', isError: true);
+  }
+  if (!context.mounted) return;
+  final picked = await showModalBottomSheet<Map<String, dynamic>>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .7),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [
+          const Text('My gifts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          if (gifts.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No gifts yet.')),
+          for (final g in gifts)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: GiftIconWidget(icon: '${g['icon']}', size: 36, baseUrl: app.api.baseUrl),
+              title: Text('${g['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(g['toId'] == app.me?.id ? 'from @${g['from']}' : 'to @${g['to']}'),
+              trailing: TextButton(onPressed: () => Navigator.pop(ctx, g), child: const Text('Share')),
+            ),
+        ]),
+      ),
+    ),
+  );
+  if (picked != null && context.mounted) await showShareGiftSheet(context, app, picked);
+}
+
 int? sharedPostId(String content) {
   final m = _postToken.firstMatch(content);
   return m == null ? null : int.tryParse(m[1]!);
@@ -21,7 +134,7 @@ int? sharedPostId(String content) {
 /// The note that was typed with the post, without the token.
 String sharedPostNote(String content) => content.replaceAll(_postToken, '').trim();
 
-String sharedPostPreview(String text) => text.replaceAll(_postToken, '📰 Shared a post').replaceAllMapped(_eventToken, (m) => '🎟️ ${m[2] ?? 'Shared an event'}');
+String sharedPostPreview(String text) => text.replaceAll(_postToken, '📰 Shared a post').replaceAllMapped(_giftToken, (m) => '🎁 ${m[2] ?? 'Shared a gift'}').replaceAllMapped(_eventToken, (m) => '🎟️ ${m[2] ?? 'Shared an event'}');
 
 /// An event shared into a chat travels as `[event:ID]`.
 int? sharedEventId(String content) {

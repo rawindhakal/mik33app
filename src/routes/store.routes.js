@@ -3,7 +3,7 @@ import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
 import { addCredit, getCredit, awardXp } from '../leveling.js';
 import { postBuzz } from '../buzz.js';
-import { GIFTS, sendGiftDirect } from '../gifts.js';
+import { GIFTS, sendGiftDirect, giftCard, myGifts } from '../gifts.js';
 import { writeLimiter } from '../security.js';
 import { readFileSync } from 'node:fs';
 
@@ -134,6 +134,13 @@ storeRouter.post('/equip-frame', authRequired, (req, res) => {
   }
   db.prepare('UPDATE users SET active_frame = ? WHERE id = ?').run(frame, req.user.id);
   res.json({ ok: true, activeFrame: frame });
+});
+
+storeRouter.get('/gifts/mine', authRequired, (req, res) => res.json({ gifts: myGifts(req.user.id) }));
+storeRouter.get('/gifts/:id', authRequired, (req, res) => {
+  const gift = giftCard(req.params.id);
+  if (!gift) return res.status(404).json({ error: 'Gift not found' });
+  res.json({ gift });
 });
 
 // Send a gift from the UI (in-room gift picker or Store).

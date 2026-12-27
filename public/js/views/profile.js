@@ -126,6 +126,7 @@ export function openSideMenu() {
         <h4 class="sx-h">Play &amp; earn</h4>
         <section class="sx-play">
           <button type="button" class="sx-streak" data-go="rewards"><span class="sx-pic fire">${icon('flame', 20)}</span><span class="sx-tx"><b data-streak>Daily streak</b><small data-missions>Missions and bonuses</small></span><em data-claim></em><i class="sx-bar"><u data-bar></u></i></button>
+          <button type="button" class="sx-tile gold" data-mygifts><span class="sx-pic">🎁</span><b>My gifts</b><small>Received · Sent · Share</small></button>
           <button type="button" class="sx-tile gold" data-go="events"><span class="sx-pic">${icon('ticket', 20)}</span><b>Events</b><small>Tickets · Organize · Chat</small></button>
           <button type="button" class="sx-tile violet" data-go="lounge"><span class="sx-pic">${icon('game', 20)}</span><b>Game Lounge</b><small>Crash · Duels · Clans</small></button>
         </section>
@@ -157,6 +158,7 @@ export function openSideMenu() {
     if (bar) bar.style.width = `${d.missions.length ? (done / d.missions.length) * 100 : 0}%`;
   }).catch(() => {});
 
+  $('[data-mygifts]', root).onclick = () => close(async () => (await import('../shared-post.js')).openMyGifts());
   $('[data-status-msg]', root).onclick = async () => {
     const v = prompt('Status message', State.me.statusMessage || '');
     if (v === null) return;

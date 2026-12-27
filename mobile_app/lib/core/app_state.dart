@@ -168,6 +168,22 @@ class AppState extends ChangeNotifier {
   final _storyController = StreamController<void>.broadcast();
   Stream<void> get storyPosted => _storyController.stream;
 
+  // --- Live video: the list of who is live, and one-shot requests to the server ---
+  final _liveController = StreamController<void>.broadcast();
+  Stream<void> get liveChanged => _liveController.stream;
+  sio.Socket? get socket => _socket;
+  void refreshLives() => _liveController.add(null);
+
+  Future<Map<String, dynamic>> liveEmit(String event, [Map<String, dynamic> data = const {}]) {
+    final s = _socket;
+    if (s == null || !s.connected) return Future.value({'error': 'You are offline'});
+    final done = Completer<Map<String, dynamic>>();
+    s.emitWithAck(event, data, ack: (r) {
+      if (!done.isCompleted) done.complete(r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{});
+    });
+    return done.future.timeout(const Duration(seconds: 8), onTimeout: () => {'error': 'No answer from the server'});
+  }
+
 
   final Map<int, DateTime> _dmOsAt = {};
   /// True the first time a DM in this room asks for an OS notification within 6 s (alert + message arrive together).
@@ -1458,6 +1474,7 @@ class AppState extends ChangeNotifier {
     });
 
     socket.onConnect((_) {
+      refreshLives();
       // Silently re-attach any open rooms & refresh alerts after reconnect / resume!
       _rejoinOpenRoomsSilently();
       refreshAlerts();
@@ -1602,6 +1619,7 @@ class AppState extends ChangeNotifier {
     });
 
     socket.on('story:new', (_) => _storyController.add(null));
+    socket.on('live:changed', (_) => refreshLives());
 
     socket.on('room:entry', (data) {
       if (data is! Map || data['roomId'] is! num) return;

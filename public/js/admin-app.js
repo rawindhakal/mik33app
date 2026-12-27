@@ -1203,6 +1203,9 @@ async function messages(q = '', roomId = 0) {
 // ============================================================================
 // 6. VIRTUAL GIFTS CATALOG
 // ============================================================================
+const effectOptions = (cur) => [['', 'Auto (by price)'], ['float', 'Float'], ['burst', 'Burst'], ['rain', 'Rain'], ['royal', 'Royal (big)']]
+  .map(([v, l]) => `<option value="${v}" ${v === (cur || '') ? 'selected' : ''}>${l}</option>`).join('');
+
 async function gifts() {
   const host = $('#adm-content');
   host.innerHTML = '<div class="muted">Loading gifts…</div>';
@@ -1245,6 +1248,7 @@ async function gifts() {
         <div class="field" style="width:125px;margin:0"><label>Category</label>
           <select id="g-cat"><option>Popular</option><option>Special</option><option>Event</option><option>Premium</option></select>
         </div>
+        <div class="field" style="width:135px;margin:0"><label>Live effect</label><select id="g-effect">${effectOptions('')}</select></div>
         <button class="btn-grad btn-sm" id="g-create">＋ Add Gift</button>
       </div>
       <div class="muted" style="font-size:11.5px;margin-top:8px">Tip: Upload a transparent PNG, WebP, JPG, or animated GIF (max 2 MB) in place of an emoji icon, or type any emoji directly.</div>
@@ -1295,7 +1299,7 @@ async function gifts() {
       try {
         await api.post('/admin/gifts', {
           icon: $('#g-icon').value.trim(), name: $('#g-name').value.trim(), code: $('#g-code').value.trim(),
-          price: Number($('#g-price').value), reward: Number($('#g-rew').value) || 0, category: $('#g-cat').value,
+          price: Number($('#g-price').value), reward: Number($('#g-rew').value) || 0, category: $('#g-cat').value, effect: $('#g-effect').value,
         });
         toast('Gift added!', 'ok'); gifts();
       } catch (e) { toast(e.message, 'err'); }
@@ -1342,6 +1346,7 @@ function openEditGiftModal(g) {
       </div>
     </div>
     <div class="field"><label>Name</label><input id="eg-name" value="${esc(g.name)}"/></div>
+    <div class="field"><label>Live effect</label><select id="eg-effect">${effectOptions(g.effect)}</select></div>
     <div class="flex"><div class="field" style="flex:1"><label>Price</label><input id="eg-price" type="number" min="1" value="${g.price}"/></div>
       <div class="field" style="flex:1"><label>Bonus</label><input id="eg-rew" type="number" min="0" value="${g.reward || 0}"/></div></div>
     <div class="field"><label>Category</label><select id="eg-cat">${['Popular', 'Special', 'Event', 'Premium', 'Country'].map((c) => `<option ${g.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
@@ -1376,7 +1381,8 @@ function openEditGiftModal(g) {
   $('#eg-save', bg).onclick = async () => {
     try {
       await api.patch(`/admin/gifts/${encodeURIComponent(g.code)}`, {
-        icon: $('#eg-icon', bg).value.trim(), name: $('#eg-name', bg).value.trim(),
+        icon: $('#eg-icon', bg).value.trim(), effect: bg.querySelector('#eg-effect').value,
+        name: $('#eg-name', bg).value.trim(),
         price: Number($('#eg-price', bg).value), reward: Number($('#eg-rew', bg).value) || 0, category: $('#eg-cat', bg).value,
       });
       toast('Gift saved!', 'ok'); close(); gifts();

@@ -418,6 +418,7 @@ ensureColumn('rooms', 'announcement', "announcement TEXT DEFAULT ''");
 ensureColumn('rooms', 'category', "category TEXT DEFAULT 'general'");
 ensureColumn('rooms', 'country_code', "country_code TEXT DEFAULT ''");
 ensureColumn('gift_catalog', 'country', "country TEXT DEFAULT ''");
+ensureColumn('gift_catalog', 'effect', "effect TEXT DEFAULT ''");
 ensureColumn('rooms', 'silenced_until', "silenced_until TEXT DEFAULT ''");
 ensureColumn('rooms', 'min_level', 'min_level INTEGER DEFAULT 0');
 db.exec(`
@@ -563,6 +564,7 @@ ensureColumn('stories', 'video_url', "video_url TEXT DEFAULT ''");
 ensureColumn('stories', 'stickers', "stickers TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'video_url', "video_url TEXT DEFAULT ''");
 ensureColumn('buzz_feed', 'event_id', 'event_id INTEGER'); // a post can tag one event
+ensureColumn('buzz_feed', 'gift_id', 'gift_id INTEGER'); // a post can show off one gift
 db.exec(`CREATE TABLE IF NOT EXISTS held_rooms (
   user_id INTEGER NOT NULL, session_id TEXT NOT NULL, room_id INTEGER NOT NULL, seen_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, session_id, room_id))`);

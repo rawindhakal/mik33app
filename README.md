@@ -46,6 +46,17 @@ defaults with env vars: `PORT`, `JWT_SECRET`, `ADMIN_USER`, `ADMIN_EMAIL`,
   emoji, or a custom image URL (image avatars unlock at level 5).
 - Achievements/badges, daily-login streaks, and a personal coin wallet.
 
+### Live video
+- **Go live** from the feed (web and Android); live people show first in the
+  story row. Up to **2 guests**, live chat, likes, animated gifts and sharing.
+- **Peer to peer (WebRTC):** the server only introduces devices to each other.
+  Nothing is recorded; only gift transactions are stored. Because the host
+  uploads one copy per viewer, a live is capped at 20 viewers
+  (`live_max_viewers`; also `live_enabled`, `live_min_level`).
+- Some mobile networks block direct connections. Set `LIVE_TURN_URL`,
+  `LIVE_TURN_USER` and `LIVE_TURN_PASS` to use a TURN server (`LIVE_STUN`
+  overrides the STUN list). Without TURN, participants can see each other's IP.
+
 ### Ephemeral rooms with XP-based capacity
 - Each room's **member capacity scales with its creator's level** (10 + level×5).
 - Joining opens a new tab; you see **live participants** (not stale membership)

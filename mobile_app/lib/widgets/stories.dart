@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../screens/live_screen.dart';
 import '../screens/story_studio.dart';
 import 'mig_icons.dart';
 import 'mig_widgets.dart';
@@ -20,17 +21,22 @@ class StoryRail extends StatefulWidget {
 class _StoryRailState extends State<StoryRail> {
   List<Map<String, dynamic>> _groups = const [];
   StreamSubscription? _sub;
+  StreamSubscription? _liveSub;
+  List<Map<String, dynamic>> _lives = const [];
 
   @override
   void initState() {
     super.initState();
     _load();
     _sub = widget.app.storyPosted.listen((_) => _load());
+    _liveSub = widget.app.liveChanged.listen((_) => _loadLives());
+    _loadLives();
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _liveSub?.cancel();
     super.dispose();
   }
 
@@ -40,6 +46,12 @@ class _StoryRailState extends State<StoryRail> {
       final list = ((res['groups'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       if (mounted) setState(() => _groups = list);
     } catch (_) {}
+  }
+
+  Future<void> _loadLives() async {
+    final r = await widget.app.liveEmit('live:list');
+    final list = r['lives'];
+    if (list is List && mounted) setState(() => _lives = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList());
   }
 
   Future<void> _compose() async {
@@ -119,6 +131,31 @@ class _StoryRailState extends State<StoryRail> {
             onTap: _radar,
             child: const CircleAvatar(radius: 22, backgroundColor: Color(0xFF0F766E), child: MigIcon('radar', color: Colors.white, size: 20)),
           ),
+          _bubble(
+            pal,
+            label: 'Go live',
+            unseen: false,
+            onTap: () => startLive(context, widget.app),
+            child: const CircleAvatar(radius: 22, backgroundColor: Color(0xFFFF2E63), child: Icon(Icons.videocam_rounded, color: Colors.white, size: 22)),
+          ),
+          for (final l in _lives)
+            _bubble(
+              pal,
+              label: '${(l['host'] as Map)['username']}',
+              unseen: true,
+              onTap: () => watchLive(context, widget.app, l),
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                avatarOf(Map<String, dynamic>.from(l['host'] as Map)),
+                Positioned(
+                  bottom: -6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: const Color(0xFFFF2E63), borderRadius: BorderRadius.circular(5)),
+                    child: Text('LIVE ${l['viewers'] ?? 0}', style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ]),
+            ),
           for (var i = 0; i < _groups.length; i++)
             _bubble(pal, label: _groups[i]['mine'] == true ? 'Your story' : '${_groups[i]['username']}', unseen: (_groups[i]['unseen'] ?? 0) > 0, onTap: () => _view(i), child: avatarOf(_groups[i])),
         ],

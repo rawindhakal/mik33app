@@ -15,7 +15,7 @@ const storeDrafts = (list) => { try { localStorage.setItem(draftKey(), JSON.stri
 export const deleteDraft = (id) => storeDrafts(listDrafts().filter((d) => d.id !== id));
 
 /** Opens the composer. `onPosted` runs after a successful post. Closing with something written keeps it as a draft. */
-export function openComposer({ text = '', draft = null, event = null, onPosted } = {}) {
+export function openComposer({ text = '', draft = null, event = null, gift = null, onPosted } = {}) {
   const { bg, close } = overlay(`
     <div class="dc-bar"><button class="dc-back" data-x aria-label="Close">✕</button><b>New post</b>
       <button type="button" class="cp-drafts" data-drafts></button><button type="button" class="cp-post" data-post disabled>Post</button></div>
@@ -31,6 +31,7 @@ export function openComposer({ text = '', draft = null, event = null, onPosted }
       </div>
       <div data-place></div>
       <div data-event></div>
+      ${gift ? `<span class="pl-chip">🎁 ${esc(gift.name)} · @${esc(gift.from)} → @${esc(gift.to)}</span>` : ''}
       <div class="cp-tools">
         <button type="button" class="nx-comp-tool" data-photo><i>🖼️</i><span>Photo</span></button>
         <label class="nx-comp-tool nx-aud-wrap" title="Who can see this"><select class="nx-aud" data-aud aria-label="Who can see this">
@@ -54,10 +55,10 @@ export function openComposer({ text = '', draft = null, event = null, onPosted }
   aud.value = draft?.audience || 'public';
 
   const say = (t) => { msg.textContent = t || ''; msg.classList.toggle('hidden', !t); };
-  const hasContent = () => !!(area.value.trim() || title.value.trim() || photos.length || tagged);
+  const hasContent = () => !!(area.value.trim() || title.value.trim() || photos.length || tagged || gift);
   const sync = () => {
     const t = area.value.trim();
-    $('[data-post]', bg).disabled = sending || !(t.length >= 2 || photos.length || tagged || title.value.trim().length >= 2);
+    $('[data-post]', bg).disabled = sending || !(t.length >= 2 || photos.length || tagged || gift || title.value.trim().length >= 2);
     const card = !photos.length && t.length >= 2 && t.length <= CARD_MAX;
     $('[data-cardwrap]', bg).classList.toggle('hidden', !card);
     if (card) {
@@ -191,6 +192,7 @@ export function openComposer({ text = '', draft = null, event = null, onPosted }
         text: t, images: photos.map((d) => d.url), audience: aud.value, title: title.value.trim(),
         ...(place?.id ? { placeId: place.id } : place?.text ? { place: place.text } : {}),
         ...(tagged ? { eventId: tagged.id } : {}),
+        ...(gift ? { giftId: gift.id } : {}),
         coverIndex: cover, imagesMeta: photos.map((d) => ({ w: d.w || 0, h: d.h || 0 })),
         ...(!photos.length && t.length <= CARD_MAX ? { cardStyle: style } : {}),
       });

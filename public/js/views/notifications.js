@@ -95,6 +95,8 @@ function renderRow(a, archived) {
     ? `<button type="button" class="nt-btn" data-unarch="${a.id}">Restore</button>`
     : isFollow
       ? (b.followingBack ? '<span class="nt-done">Following</span>' : `<button type="button" class="nt-btn primary" data-fback="${b.fromId}" data-al="${a.id}">Follow back</button>`)
+      : a.type === 'gift' && b.giftId
+        ? `<span class="nt-gift">${giftIconHtml(b.giftIcon, 30)}</span><button type="button" class="nt-btn" data-gshare="${Number(b.giftId)}">Share</button>`
       : a.type === 'gift' && b.giftIcon
         ? `<span class="nt-gift">${giftIconHtml(b.giftIcon, 34)}</span>`
         : a.type === 'beam_buzz' ? '<button type="button" class="nt-btn primary" data-go>View</button>' : '';
@@ -206,6 +208,11 @@ function paintList() {
     e.stopPropagation();
     await unarchiveAlert(Number(b.dataset.unarch));
     paintList();
+  }));
+  $$('[data-gshare]', container).forEach((b) => (b.onclick = async (e) => {
+    e.stopPropagation();
+    try { const { gift } = await api.get(`/store/gifts/${b.dataset.gshare}`); (await import('../shared-post.js')).openShareGift(gift); }
+    catch (err) { toast(err.message, 'err'); }
   }));
   $$('[data-fback]', container).forEach((b) => (b.onclick = async (e) => {
     e.stopPropagation();
