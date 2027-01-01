@@ -1,4 +1,5 @@
 // Events: browse, get one QR ticket, show it at the door; organizers publish, scan and track.
+import '../widgets/safety_sheets.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -401,6 +402,8 @@ class _EventScreenState extends State<EventScreen> {
             ],
             Expanded(child: OutlinedButton.icon(onPressed: () => _chat(e), icon: const Icon(Icons.forum_outlined), label: const Text('Chatroom'))),
           ]),
+          if (e['isOrganizer'] != true)
+            TextButton.icon(onPressed: () => reportThing(context, widget.app, 'event', (e['id'] as num).toInt(), 'Report this event'), icon: const Icon(Icons.flag_outlined, size: 18), label: const Text('Report event')),
           if (interestNames(e).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(interestNames(e), textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12))),
           if (e['isOrganizer'] == true && ((e['promo'] as Map?)?['plans'] as List?)?.isNotEmpty == true)
             FilledButton.icon(

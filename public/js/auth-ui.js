@@ -1,4 +1,5 @@
 // Animated sign-in / sign-up / forgot-password flow with email OTP verification.
+import { appealDialog } from './safety-ui.js';
 import { api, collectClientMeta } from './api.js';
 import { COUNTRIES, flagFor } from './countries.js';
 import { DIAL } from './dialcodes.js';
@@ -102,7 +103,15 @@ export function mountAuth({ onSession, showError }) {
       if (!login || !password) return setErr('Enter your username/email and password');
       busy(btn, true, 'Signing in…');
       try { const r = await api.post('/auth/login', { login, password, remember: S.remember, client: collectClientMeta() }); onSession(r, S.remember); }
-      catch (err) { setErr(err.message); busy(btn, false, true); }
+      catch (err) {
+        setErr(err.message); busy(btn, false, true);
+        if (err.code === 'BANNED') {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'au-link'; b.textContent = ' Appeal this ban';
+          b.onclick = () => appealDialog(login, password);
+          errEl.appendChild(b);
+        }
+      }
     };
   }
 
@@ -174,7 +183,7 @@ export function mountAuth({ onSession, showError }) {
       <div class="au-chips">${[['male', '♂ Male'], ['female', '♀ Female'], ['other', '⚧ Other'], ['', 'Skip']].map(([v, l]) => `<button type="button" class="au-chip ${r.gender === v ? 'on' : ''}" data-g="${v}">${l}</button>`).join('')}</div>
       <label class="au-lbl">Invite code <small>(optional — you both get bonus credits)</small></label>
       <label class="au-f"><span class="au-ic">🤝</span><input name="ref" type="text" placeholder="Friend’s invite code" autocomplete="off" autocapitalize="characters" maxlength="16" value="${esc(r.ref || localStorage.getItem('mik_ref') || '')}"/></label>
-      <p class="au-note">By creating an account you agree to the Terms of Use and Privacy Policy.</p>
+      <p class="au-note">By creating an account you agree to the Terms of Use and Privacy Policy. <a href="/child-safety.html" target="_blank" rel="noopener">Child safety</a></p>
       <div class="au-two"><button type="button" class="au-btn ghost" id="au-back"><span>← Back</span></button>${submitBtn(S.cfg.emailVerification ? 'Send code' : 'Create account')}</div>
     </form>`, dir);
     const cs = $('[name=country]', stage), ds = $('[name=dial]', stage);

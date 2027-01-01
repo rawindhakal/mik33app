@@ -1,3 +1,4 @@
+import { opsSchema } from './ops-schema.js';
 import Database from 'better-sqlite3';
 import { config } from './config.js';
 
@@ -866,3 +867,5 @@ export function getAllSettings() {
   const rows = db.prepare('SELECT key, value FROM settings').all();
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
+
+opsSchema(db, ensureColumn);

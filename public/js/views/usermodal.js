@@ -1,4 +1,5 @@
 // A person's profile as its own full page — yours and everyone else's look the same.
+import { reportSheet } from '../safety-ui.js';
 import { api } from '../api.js';
 import { State, openTab } from '../app.js';
 import { openRoomTab } from './chat.js';
@@ -128,12 +129,14 @@ export async function viewUser(userId) {
     sheet.innerHTML = `<div class="modal xs"><i class="xs-grip"></i>
       ${r.official ? '' : `<button type="button" class="xs-row" data-a="mute">${r.muted ? '🔔 Show their posts' : '🔕 Mute their posts'}</button>`}
       <button type="button" class="xs-row danger" data-a="block">${data.isBlocked ? 'Unblock' : '🚫 Block'} @${esc(u.username)}</button>
+      <button type="button" class="xs-row" data-a="report">🚩 Report @${esc(u.username)}</button>
       <button type="button" class="xs-row" data-a="x">Cancel</button></div>`;
     $('#modal-root').appendChild(sheet);
     sheet.onclick = async (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (!a && e.target !== sheet) return;
       sheet.remove();
+      if (a === 'report') reportSheet('user', u.id, `Report @${u.username}`);
       if (a === 'block') await block(!data.isBlocked);
       if (a === 'mute') {
         try {

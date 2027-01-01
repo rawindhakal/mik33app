@@ -124,6 +124,10 @@ export const transfer = db.transaction(({ from, to, amount, type = 'transfer', r
     if (bal === undefined) throw new LedgerError('Sender not found', 'NO_SENDER');
     if (bal < amount) throw new LedgerError('Not enough migCredit', 'INSUFFICIENT');
   }
+  // A frozen wallet can receive but not spend while the team looks into it.
+  if (from !== TREASURY && db.prepare('SELECT wallet_frozen FROM users WHERE id = ?').get(from)?.wallet_frozen) {
+    throw new LedgerError('Your wallet is frozen. Contact support from Help.', 'FROZEN');
+  }
   if (to !== TREASURY && userBalance(to) === undefined) throw new LedgerError('Recipient not found', 'NO_RECEIVER');
 
   const row = appendRow(from, to, amount, type, ref);

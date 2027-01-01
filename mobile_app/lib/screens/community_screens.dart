@@ -1,3 +1,5 @@
+import '../widgets/safety_sheets.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'discover_screen.dart';
 import 'events_screen.dart';
 import '../widgets/done_card.dart';
@@ -2014,6 +2016,16 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   Text('How can we help?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink)),
                   Text('Try a quick fix, browse a topic or get in touch.', style: TextStyle(fontSize: 13, color: pal.muted)),
                   const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupportScreen(app: widget.app))),
+                    icon: const Icon(Icons.headset_mic_outlined),
+                    label: const Text('Contact support'),
+                  ),
+                  TextButton(
+                    onPressed: () => launchUrl(Uri.parse('${widget.app.api.baseUrl}/child-safety.html'), mode: LaunchMode.externalApplication),
+                    child: const Text('Child safety standards'),
+                  ),
+                  const SizedBox(height: 8),
                   Container(
                     decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
                     child: Column(

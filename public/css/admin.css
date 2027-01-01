@@ -927,3 +927,15 @@ h1, h2, h3 { font-family: 'Space Grotesk', system-ui, sans-serif; }
 .sx-attn button.hot b { color: var(--danger); }
 /* Phones: the theme switch and search box were drawn over each other. */
 @media (max-width: 600px) { .adm-topbar .adm-theme-seg { display: none; } }
+
+.sx-check { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
+.sx-check input { width: 16px; height: 16px; }
+.sx-staff { border-left-color: var(--blue); }
+.sx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.sx-grid figure { margin: 0; padding: 8px; }
+.sx-grid img, .sx-grid video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; background: #000; }
+.sx-grid figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; font-size: 12px; }
+.sx-bars { display: flex; align-items: flex-end; gap: 2px; height: 110px; margin-bottom: 6px; }
+.sx-bars i { flex: 1; background: var(--blue); border-radius: 3px 3px 0 0; min-width: 2px; }
+.sx-key { font-size: 16px; letter-spacing: 1px; word-break: break-all; white-space: pre-wrap; user-select: all; }
+.sx-save { position: sticky; bottom: 0; z-index: 2; }

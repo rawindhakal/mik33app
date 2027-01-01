@@ -1,4 +1,5 @@
 import { safetyViews } from './admin-safety.js';
+import { opsViews } from './admin-ops.js';
 import { icon, hydrateIcons } from './icons.js';
 hydrateIcons();
 // Standalone mig33 Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
@@ -20,14 +21,54 @@ hydrateIcons();
 const TOKEN_KEY = 'mig33_admin_token';
 const THEME_KEY = 'mig33_admin_theme';
 
+// The second sign-in step, when it is on: ask for the code once, then carry the pass.
+const PASS_KEY = 'mig33_admin_pass';
+let asking = null;
+function askCode() {
+  asking ||= new Promise((resolve) => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal"><h3>Two-step code</h3><p class="muted">Enter the 6-digit code from your authenticator, or a recovery code.</p>
+      <input id="tf-in" inputmode="numeric" autocomplete="one-time-code" style="width:100%"/><p id="tf-err" class="adm-err"></p><button class="btn-primary" id="tf-go" style="width:100%">Continue</button></div>`;
+    document.querySelector('#adm-modal').appendChild(bg);
+    const go = async () => {
+      try {
+        const r = await api.req('POST', '/admin/2fa/verify', { code: bg.querySelector('#tf-in').value });
+        sessionStorage.setItem(PASS_KEY, r.pass);
+        bg.remove(); asking = null; resolve();
+      } catch (e) { bg.querySelector('#tf-err').textContent = e.message; }
+    };
+    bg.querySelector('#tf-go').onclick = go;
+    bg.querySelector('#tf-in').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    bg.querySelector('#tf-in').focus();
+  });
+  return asking;
+}
+// Files that need the sign-in headers can't be plain links.
+async function download(path, name) {
+  const r = await fetch('/api' + path, { headers: api.headers() });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Download failed');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 const api = {
+  headers() {
+    const h = { 'Content-Type': 'application/json' };
+    if (this.token) h.Authorization = 'Bearer ' + this.token;
+    const pass = sessionStorage.getItem(PASS_KEY);
+    if (pass) h['X-Admin-Pass'] = pass;
+    return h;
+  },
   get token() { return localStorage.getItem(TOKEN_KEY) || localStorage.getItem('mig33_token'); },
   set token(v) { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); },
   async req(method, path, body) {
-    const h = { 'Content-Type': 'application/json' };
-    if (this.token) h.Authorization = 'Bearer ' + this.token;
-    const r = await fetch('/api' + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch('/api' + path, { method, headers: this.headers(), body: body ? JSON.stringify(body) : undefined });
     const d = await r.json().catch(() => ({}));
+    if (d.code === 'TOTP_REQUIRED') { await askCode(); return this.req(method, path, body); }
     if (!r.ok) throw new Error(d.error || 'Request failed');
     return d;
   },
@@ -111,7 +152,7 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 let PERMS = [];
 const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
 // Sections that need more than basic panel access.
-const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', queue: 'content.moderate', lives: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
+const TAB_PERM = { appeals: 'users.ban', evasion: 'users.ban', support: 'content.moderate', media: 'content.moderate', chatcontrols: 'content.moderate', events: 'content.moderate', merchants: 'users.manage', wallets: 'users.credit', schedule: 'broadcast', platform: 'settings.edit', moderation: 'content.moderate', messages: 'content.moderate', queue: 'content.moderate', lives: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
@@ -123,6 +164,18 @@ const TAB_META = {
   buzz:       { title: 'Social Feed',  sub: 'Buzz Posts & Official Announcements' },
   queue:      { title: 'Action Center', sub: 'Everything people have reported, ready to act on' },
   lives:      { title: 'Moderation',   sub: 'Live video on air now' },
+  media:      { title: 'Moderation',   sub: 'Newest photos and videos' },
+  appeals:    { title: 'Moderation',   sub: 'Banned people asking to come back' },
+  support:    { title: 'Support',      sub: 'Questions and problems from users' },
+  evasion:    { title: 'Safety',       sub: 'Shadow mutes, shared devices and blocked sign-ups' },
+  chatcontrols: { title: 'Safety',     sub: 'Slow mode, locked rooms and link rules' },
+  events:     { title: 'Community',    sub: 'Events, ticket sales and refunds' },
+  merchants:  { title: 'Economy',      sub: 'Merchant accounts and their sales' },
+  wallets:    { title: 'Economy',      sub: 'Unusual transfers and frozen wallets' },
+  schedule:   { title: 'Operations',   sub: 'Announcements sent later' },
+  growth:     { title: 'Dashboard',    sub: 'Growth and retention' },
+  platform:   { title: 'System',       sub: 'Maintenance, switches, deletions and backups' },
+  security:   { title: 'System',       sub: 'Your two-step sign-in' },
   messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
   lounge:     { title: 'Game Lounge',  sub: 'Clans, Collectibles, Confessions & Engagement Stats' },
   games:         { title: 'Games',        sub: 'All-Game Win Rates, Game Arena Control & Room Games' },
@@ -147,7 +200,7 @@ async function boot() {
   if (api.token) {
     try {
       const { user } = await api.get('/auth/me');
-      if (['platform_admin', 'super_admin'].includes(user.role)) {
+      if (await mayOpen(user)) {
         ME = user;
         return showShell();
       }
@@ -155,6 +208,14 @@ async function boot() {
   }
   $('#admin-auth').classList.remove('hidden');
 }
+
+// Platform and super admins, and any role given report access.
+async function mayOpen(user) {
+  if (['platform_admin', 'super_admin'].includes(user.role)) return true;
+  try { return (await api.get('/admin/me-permissions')).permissions.includes('panel.reports'); } catch { return false; }
+}
+const reportsOnly = () => !['platform_admin', 'super_admin'].includes(ME?.role);
+const REPORT_TABS = ['queue', 'lives', 'media'];
 
 function wireLogin() {
   $('#adm-login-form').onsubmit = async (e) => {
@@ -201,7 +262,7 @@ async function showShell() {
   try { PERMS = (await api.get('/admin/me-permissions')).permissions || []; } catch { PERMS = []; }
   $$('[data-tab]').forEach((b) => {
     const need = TAB_PERM[b.dataset.tab];
-    const hidden = (need && !has(need)) || (b.dataset.tab === 'roles' && ME.role !== 'super_admin');
+    const hidden = (need && !has(need)) || (b.dataset.tab === 'roles' && ME.role !== 'super_admin') || (reportsOnly() && !REPORT_TABS.includes(b.dataset.tab));
     b.classList.toggle('hidden', !!hidden);
   });
   $('#admin-auth').classList.add('hidden');
@@ -233,16 +294,31 @@ async function showShell() {
   $('#adm-refresh').onclick = () => route();
   $('#adm-quick-broadcast').onclick = () => { TAB = 'broadcast'; route(); };
   $('#adm-quick-settings').onclick = () => { TAB = 'settings'; route(); };
-  $('#adm-logout').onclick = () => { api.token = null; location.reload(); };
+  $('#adm-logout').onclick = () => { api.token = null; sessionStorage.removeItem(PASS_KEY); location.reload(); };
 
-  wireGlobalSearch();
+  if (reportsOnly()) {
+    TAB = 'queue';
+    $('.adm-search-wrap').classList.add('hidden');
+    ['#adm-quick-broadcast', '#adm-quick-settings', '#adm-live-chip'].forEach((s) => $(s)?.classList.add('hidden'));
+  } else wireGlobalSearch();
   route();
   safety.badge();
   setInterval(() => { if (!document.hidden) safety.badge(); }, 30000);
 }
 
 const go = (tab) => { TAB = tab; route(); };
-const safety = safetyViews({ api, $, $$, esc, toast, has, openUser: (id) => openUserDossier(id) });
+// Report-only roles get the moderation record without the full private dossier.
+function openUser(id, name) {
+  if (!reportsOnly()) return openUserDossier(id);
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal"><div class="two-col"></div><button class="btn-ghost" style="width:100%">Close</button></div>`;
+  $('#adm-modal').appendChild(bg);
+  bg.querySelector(':scope .modal > button').onclick = () => bg.remove();
+  safety.recordSection(bg.querySelector('.modal'), id, name || 'user').catch((e) => toast(e.message, 'err'));
+}
+const safety = safetyViews({ api, $, $$, esc, toast, has, openUser });
+const ops = opsViews({ api, $, $$, esc, toast, has, openUser, download });
 
 function wireGlobalSearch() {
   const inp = $('#adm-global-search');
@@ -305,10 +381,11 @@ async function route() {
   $('#adm-page-title').textContent = meta.title;
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
-    overview, users, audience, rooms, bots, buzz, queue: () => safety.queue(), lives: () => safety.lives(), lounge, messages, games, gifts, rewards,
+    overview, users, audience, rooms, bots, buzz, queue: () => safety.queue(), lives: () => safety.lives(), media: () => ops.media(), appeals: () => ops.appeals(), support: () => ops.support(), evasion: () => ops.evasion(), chatcontrols: () => ops.chatControls(), events: () => ops.events(), merchants: () => ops.merchants(), wallets: () => ops.wallets(), schedule: () => ops.schedule(), growth: () => ops.growth(), platform: () => ops.platform(), security: () => ops.security(), lounge, messages, games, gifts, rewards,
     accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles, badges,
   };
-  await (views[TAB] || overview)();
+  try { await (views[TAB] || overview)(); }
+  catch (e) { $('#adm-content').innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; }
   if (TAB === 'overview') await safety.attentionStrip(go);
   else if (TAB === 'moderation') await safety.wordsCard();
 }

@@ -9,7 +9,7 @@ import { db, getAllSettings, setSetting, getSetting } from '../db.js';
 import { publicSmtpSettings, saveAuthSettings, smtpReady, sendMail, otpEmail } from '../mailer.js';
 import { authRequired, superAdminOnly } from '../middleware.js';
 import {
-  requirePerm, can, outranks, panelOnly, rankOf, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
+  requirePerm, can, outranks, rankOf, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
 } from '../perms.js';
 import { publicUser, hashPassword, ageFromDob, checkPassword } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
@@ -24,6 +24,8 @@ import {
   sanction, queue, history, resolveTarget, userRecord, blockedWords, saveBlockedWords,
 } from '../safety.js';
 import { adminLives, adminEndLive } from '../live.js';
+import { panelGate, secondStep } from '../totp.js';
+import { adminOps } from './admin-ops.routes.js';
 import { postBuzz } from '../buzz.js';
 import { getActiveGamesSummary, forceStopGame, getRoyaleControl, setRoyaleControl } from '../games.js';
 import { getAllWinRates, setAllWinRates } from '../game-rates.js';
@@ -47,7 +49,8 @@ fs.mkdirSync(GIFT_IMG_DIR, { recursive: true });
 export const adminRouter = Router();
 
 // Only Platform Admin and Super Admin may use anything under /api/admin.
-adminRouter.use(authRequired, panelOnly);
+// With two-step sign-in on, the code is asked for as well.
+adminRouter.use(authRequired, panelGate, secondStep);
 
 // Any write aimed at a specific account requires outranking it (Super Admin excepted).
 adminRouter.param('id', (req, res, next, id) => {
@@ -61,7 +64,7 @@ adminRouter.param('id', (req, res, next, id) => {
   });
 });
 
-adminRouter.get('/me-permissions', authRequired, requirePerm('panel.view'), (req, res) => {
+adminRouter.get('/me-permissions', authRequired, requirePerm('content.moderate'), (req, res) => {
   res.json({ role: req.user.role, permissions: permissionsOf(req.user) });
 });
 
@@ -994,13 +997,16 @@ adminRouter.post('/queue/resolve', authRequired, requirePerm('content.moderate')
 });
 
 // What is waiting right now, for the sidebar badge and the dashboard.
-adminRouter.get('/attention', authRequired, requirePerm('panel.view'), (_req, res) => {
+adminRouter.get('/attention', authRequired, requirePerm('content.moderate'), (_req, res) => {
   const n = (sql) => { try { return db.prepare(sql).get().c; } catch { return 0; } };
   res.json({
     reports: n("SELECT COUNT(*) c FROM (SELECT 1 FROM content_reports WHERE status = 'open' GROUP BY kind, target_id)"),
     confessions: n("SELECT COUNT(DISTINCT c.id) c FROM confessions c JOIN confession_reports r ON r.confession_id = c.id WHERE c.status = 'ok'"),
     lives: adminLives().length,
     suspended: n('SELECT COUNT(*) c FROM users WHERE is_banned = 1 AND banned_until IS NOT NULL'),
+    appeals: n("SELECT COUNT(*) c FROM appeals WHERE status = 'open'"),
+    support: n("SELECT COUNT(*) c FROM support_tickets WHERE status = 'open'"),
+    deletions: n('SELECT COUNT(*) c FROM deletion_requests'),
   });
 });
 
@@ -1801,3 +1807,6 @@ adminRouter.get('/activity', authRequired, requirePerm('panel.view'), (req, res)
     .all();
   res.json({ xp, gifts });
 });
+
+// Platform tools (support, media, events, wallets, backups, two-step sign-in …).
+adminRouter.use(adminOps(logAudit));

@@ -35,6 +35,7 @@ import { beamLinked } from './routes/beam.routes.js';
 import { registerCrashSocket } from './crash.js';
 import { registerDuelSocket } from './duel.js';
 import { registerLiveSocket } from './live.js';
+import { roomProblem, featureOn, blockedByMaintenance } from './switches.js';
 import { touchFriendStreak } from './engage.js';
 import {
   markOnline, markOffline, isOnline,
@@ -289,6 +290,7 @@ export function registerSocketHandlers(io) {
     if (!user || user.is_banned || isTokenRevoked(payload, user)) return next(new Error('unauthorized'));
     if (isSessionEnded(payload.sid, user.id)) return next(new Error('session_replaced'));
     if (mustVerifyEmail(user)) return next(new Error('email_unverified'));
+    if (blockedByMaintenance(user)) return next(new Error('maintenance'));
     socket.userId = user.id;
     socket.username = user.username;
     socket.userRole = user.role || 'user';
@@ -700,6 +702,7 @@ export function registerSocketHandlers(io) {
       // Game commands (!d, !bat, !j, /dice …) are never posted to the room: only the sender sees
       // what they typed. The game bot still announces the results to everyone.
       if (!isDm && u && GAME_CMDS.includes(cmd0)) {
+        if (!featureOn('games')) { botWhisper(roomId, userId, '⏸️ Games are turned off right now.'); return ack?.({ ok: true }); }
         botWhisper(roomId, userId, `⌨️ You: ${content.slice(0, 80)}`);
         // "!start <bid>" opens the game this room is for (LowCard / Cricket / Teen Patti) with that bid.
         if (cmd0 === '!start') {
@@ -739,6 +742,11 @@ export function registerSocketHandlers(io) {
         return ack?.({ ok: false, blocked: true });
       }
 
+      // Slow mode, locked rooms and link rules.
+      if (!isDm && u && !/^[/!]/.test(content)) {
+        const why = roomProblem(room, u, content);
+        if (why) { botWhisper(roomId, userId, `⏳ ${why}`); return ack?.({ ok: false, blocked: true, error: why }); }
+      }
       let repId = replyTo && Number.isFinite(Number(replyTo.id)) ? Number(replyTo.id) : null;
       let repUser = replyTo?.username ? String(replyTo.username).trim().replace(/^@/, '').toLowerCase().slice(0, 32) : '';
       let repText = replyTo?.text ? String(replyTo.text).trim().slice(0, 140) : '';
@@ -755,6 +763,13 @@ export function registerSocketHandlers(io) {
       const info = db
         .prepare('INSERT INTO messages (room_id, user_id, content, reply_to_id, reply_to_user, reply_to_text, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(roomId, userId, content, repId, repUser, repText, photo);
+      // A shadow-muted person sees their message; nobody else does, and it is not kept in the room.
+      if (!isDm && u?.shadow_muted) {
+        const mine = hydrateMessage(info.lastInsertRowid);
+        db.prepare('UPDATE messages SET is_deleted = 1 WHERE id = ?').run(info.lastInsertRowid);
+        if (mine) socket.emit('message:new', mine);
+        return ack?.({ ok: true, id: info.lastInsertRowid, syncSeq: 0 });
+      }
       // Alerts and DM popups show words, not the sticker token.
       const preview = content.startsWith('[st:') ? '🎭 Sticker' : plainGifts(plainEvents(content)) || '📷 Photo';
       const hydrated = hydrateMessage(info.lastInsertRowid);

@@ -31,6 +31,7 @@ export const PERMISSIONS = [
   ['dm.review', 'Direct messages', 'Read other people’s private messages', []],
   ['credits.unlimited', 'Credits', 'Transfer without the daily limit', []],
   ['panel.view', 'Admin panel', 'Open the admin panel (Platform Admin and Super Admin only)', ['platform_admin']],
+  ['panel.reports', 'Admin panel', 'Open only Action Center, Live Monitor and Media Review (for moderators)', []],
   ['users.manage', 'Admin panel', 'Create, edit, delete users, reset passwords, set roles', ADMINS],
   ['users.ban', 'Admin panel', 'Ban and unban users', STAFF],
   ['users.xp', 'Admin panel', 'Grant XP', STAFF],

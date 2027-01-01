@@ -126,6 +126,19 @@ is disconnected and offered **Rejoin**, which starts a fresh view. DMs are exemp
 - **Live Monitor:** who is on air, and End live. Viewers can report a live.
 - **Blocked words:** extra words and phrases for AutoMod, applied to chatrooms and live chat.
 - Chat logs: tick several messages and delete them together.
+- **Reports** cover posts, comments, stories, private chats, events, profiles and lives. "A child is at risk" goes to the top. A post or story with enough reports is hidden until reviewed, and reporters are told the outcome.
+- **Appeals:** a banned person can appeal from the sign-in screen.
+- **Ban evasion:** block a banned person's devices and network, see accounts sharing a device, shadow mute.
+- **Chat controls:** slow mode, locked rooms, links only from a chosen level, blocked web addresses.
+- **Media Review:** newest photos and videos, removed with one click.
+- **Moderators:** give a role the `panel.reports` permission (Role Access) and it sees only Action Center, Live Monitor and Media Review.
+
+### Platform tools (admin panel)
+- **Platform Control:** maintenance mode, oldest Android build allowed, feature switches, account deletion queue, database backups, alerts, child safety contact (shown on `/child-safety.html`).
+- **Two-step sign-in:** authenticator app code for the panel, with recovery codes. Each admin turns it on for themselves.
+- **Support Inbox, Scheduled Push, Growth** (with CSV), **Events** (hide, cancel and refund), **Merchants**, **Wallets & Fraud** (large transfers, freeze).
+- Account deletion requests are carried out automatically after the waiting period (30 days by default, counted from when the server first sees the request).
+- Backups are written daily to `backups/` next to the database and the last 3 are kept. Copy one off the server now and then.
 
 ## Project layout
 

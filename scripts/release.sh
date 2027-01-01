@@ -188,7 +188,7 @@ write_revision
 rsync -az --delete \
   --exclude 'node_modules' \
   --exclude '.git' \
-  --exclude 'mig33.db*' \
+  --exclude 'mig33.db*' --exclude 'backups' \
   --exclude '.env*' \
   --exclude 'mobile_app' \
   --exclude 'marketing' \

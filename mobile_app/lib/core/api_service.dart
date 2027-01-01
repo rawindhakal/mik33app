@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +20,10 @@ class ApiService {
   static const _serverKey = 'mig33_server_url';
   static const _refreshKey = 'mig33_refresh_token';
   static const _persistKey = 'mig33_persist';
+  static const _deviceKey = 'mig33_device';
+  String _device = '';
+  /// Called when the server says it is under maintenance.
+  void Function(String message)? onMaintenance;
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
   final http.Client _client = http.Client();
@@ -38,6 +43,13 @@ class ApiService {
   String? get token => _token;
 
   Future<void> init() async {
+    // A random id for this install, so a ban can't be dodged by just making another account.
+    _device = await _storage.read(key: _deviceKey) ?? '';
+    if (_device.isEmpty) {
+      final random = Random.secure();
+      _device = 'and-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+      await _storage.write(key: _deviceKey, value: _device);
+    }
     _token = await _storage.read(key: _tokenKey);
     _refresh = await _storage.read(key: _refreshKey);
     // Signed in without "Remember me": the session ends when the app is restarted.
@@ -124,6 +136,7 @@ class ApiService {
     final h = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      if (_device.isNotEmpty) 'X-Device-Id': _device,
     };
     if (_token != null && _token!.isNotEmpty) {
       h['Authorization'] = 'Bearer $_token';
@@ -181,6 +194,7 @@ class ApiService {
     if (res.statusCode >= 400) {
       final errMsg = (data['error'] ?? 'Request failed (${res.statusCode})').toString();
       final errCode = data['code']?.toString();
+      if (errCode == 'MAINTENANCE') onMaintenance?.call(errMsg);
       if (res.statusCode == 401 && errCode == 'SESSION_REPLACED') {
         onSessionReplaced?.call(errMsg);
       } else if (res.statusCode == 403 && errCode == 'EMAIL_UNVERIFIED') {

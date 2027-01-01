@@ -1,3 +1,4 @@
+import { blockedByMaintenance } from './switches.js';
 import { verifyToken, getUserById, isTokenRevoked, isSessionEnded } from './auth.js';
 import { authSettings, smtpReady } from './mailer.js';
 
@@ -33,6 +34,10 @@ export function authRequired(req, res, next) {
   }
   if (mustVerifyEmail(user) && !String(req.originalUrl || '').startsWith('/api/auth/')) {
     return res.status(403).json({ error: 'Please verify your email to continue', code: 'EMAIL_UNVERIFIED' });
+  }
+  const closed = blockedByMaintenance(user);
+  if (closed && !/^\/api\/(auth|admin|app)\b/.test(String(req.originalUrl || ''))) {
+    return res.status(503).json({ error: closed, code: 'MAINTENANCE' });
   }
   req.user = user;
   req.sessionId = payload.sid || '';

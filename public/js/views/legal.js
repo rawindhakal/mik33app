@@ -49,6 +49,7 @@ function renderLegalDoc(root, kind) {
           </div>
         </div>
         <div style="font-size:13.8px;line-height:1.62;white-space:pre-wrap;color:var(--ink)">${esc(bodyText || '')}</div>
+        <p><a href="/child-safety.html" target="_blank" rel="noopener">Child safety standards</a></p>
       </div>`;
   });
 }

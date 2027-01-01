@@ -10,6 +10,7 @@ import { $, $$, esc, toast, modal } from '../ui.js';
 import { interestLabel, interestNames, calendarUrl } from '../event-card.js';
 import { openShareEvent } from '../shared-post.js';
 import { openComposer } from '../composer.js';
+import { reportSheet } from '../safety-ui.js';
 import { renderGrid } from '../discover-ui.js';
 
 const CATS = { music: '🎵 Music', sports: '⚽ Sports', tech: '💻 Tech', education: '🎓 Education', business: '💼 Business', gaming: '🎮 Gaming', food: '🍜 Food', culture: '🪔 Culture', meetup: '🤝 Meetup', other: '✨ Other' };
@@ -140,6 +141,7 @@ async function paintEvent(s) {
     <div class="ev-actions">
       ${live ? `<button type="button" class="btn-ghost ${e.interested ? 'on' : ''}" data-evint="${e.id}">${interestLabel(e)}</button>` : ''}
       <button type="button" class="btn-ghost" data-share-ev>↗ Share</button>
+      ${e.isOrganizer ? '' : '<button type="button" class="btn-ghost" data-report-ev>🚩 Report</button>'}
       ${live ? `<a class="btn-ghost ev-directions" href="${calendarUrl(e)}" target="_blank" rel="noopener">🗓️ Add to calendar</a>` : ''}
       ${e.isOrganizer && e.promo?.plans.length ? '<button type="button" class="btn-ghost" data-promote>🚀 Promote in feed</button>' : ''}
       <button type="button" class="btn-ghost" data-chat>💬 Event chatroom</button>
@@ -153,6 +155,7 @@ async function paintEvent(s) {
     ${stars}
     <div class="v2-card ev-posts"><b>Posts about this event</b>${e.status === 'published' ? '<button type="button" class="btn-ghost ev-wide" data-write>✍️ Write a post</button>' : ''}<div data-evposts><p class="ev-note">Loading…</p></div></div>`);
   act('[data-share-ev]', () => openShareEvent(e));
+  act('[data-report-ev]', () => reportSheet('event', e.id, 'Report this event'));
   act('[data-write]', () => openComposer({ event: e, onPosted: () => { toast('Posted', 'ok'); if (!stale(s)) paintEvent(s); } }));
   act('[data-promote]', () => promote(e, () => paintEvent(s)));
   api.get(`/buzz?eventId=${e.id}&layout=grid&limit=20`).then(({ items }) => {

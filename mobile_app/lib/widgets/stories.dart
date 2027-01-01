@@ -1,3 +1,4 @@
+import 'safety_sheets.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_state.dart';
@@ -319,6 +320,18 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                     onDone: () {
                       if (mounted) _timer.forward();
                     },
+                  ),
+                if (group['mine'] != true)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () async {
+                        _timer.stop();
+                        await reportThing(context, widget.app, 'story', (_story['id'] as num).toInt(), 'Report this story');
+                        if (mounted) _timer.forward();
+                      },
+                      child: const Text('Report', style: TextStyle(color: Colors.white70)),
+                    ),
                   ),
                 if (group['mine'] == true)
                   Row(

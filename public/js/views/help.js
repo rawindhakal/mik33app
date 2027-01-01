@@ -1,4 +1,5 @@
 // Help & Support Screen — exact match to Screenshot 21 (Help / Game guides / Commands).
+import { supportDialog } from '../safety-ui.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, toast } from '../ui.js';
 
@@ -133,7 +134,7 @@ function paint() {
   `;
 
   $('#hp-back', container).onclick = () => Tabs.goBack();
-  $('#hp-contact', container).onclick = () => toast('Reach any Admin live in Peoples → Staff & Admins!', 'ok');
+  $('#hp-contact', container).onclick = () => supportDialog();
   $$('[data-ht]', container).forEach((b) => (b.onclick = () => { tab = b.dataset.ht; paint(); }));
   $('#hp-search', container).oninput = (e) => { q = e.target.value; paint(); };
   $$('[data-faq]', container).forEach((b) => (b.onclick = () => {

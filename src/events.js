@@ -201,7 +201,7 @@ export function eventFeed(user, { lat, lon } = {}) {
 }
 
 export function listEvents(user, { q = '', category = '', scope = 'upcoming', lat, lon, radius } = {}) {
-  const where = [];
+  const where = [scope === 'mine' ? '1 = 1' : 'hidden = 0'];
   const args = [];
   // The reader's position is used for this answer only, never stored.
   const point = { lat: Number(lat || NaN), lon: Number(lon || NaN) };

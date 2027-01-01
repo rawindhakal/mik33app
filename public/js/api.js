@@ -80,8 +80,17 @@ export function collectClientMeta() {
   }
 }
 
+// A random id for this browser, so a ban can't be dodged by just making another account.
+export function deviceId() {
+  try {
+    let id = localStorage.getItem('mig33_device');
+    if (!id) { id = `web-${crypto.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`; localStorage.setItem('mig33_device', id); }
+    return id;
+  } catch { return ''; }
+}
+
 async function request(method, path, body, retried = false) {
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', 'X-Device-Id': deviceId() };
   if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
   const res = await fetch(`/api${path}`, {
     method,
@@ -96,6 +105,7 @@ async function request(method, path, body, retried = false) {
     } else if (res.status === 401 && !retried && !path.startsWith('/auth/') && auth.refresh) {
       if (await refreshSession()) return request(method, path, body, true); // silent auto-login
     }
+    if (data.code === 'MAINTENANCE') window.dispatchEvent(new CustomEvent('mik:maintenance', { detail: { message: data.error } }));
     if (res.status === 403 && data.code === 'EMAIL_UNVERIFIED' && !window.__vgReload) { window.__vgReload = true; location.reload(); }
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.code = data.code; err.status = res.status; err.retryAfter = data.retryAfter;

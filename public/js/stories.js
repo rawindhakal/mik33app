@@ -1,5 +1,6 @@
 // 24-hour stories rail, viewer and composer (friends only).
 import { api } from './api.js';
+import { reportSheet } from './safety-ui.js';
 import { State } from './app.js';
 import { el, esc, avatarHtml, timeAgo } from './ui.js';
 import { isPhotoUrl } from './photo.js';
@@ -74,7 +75,9 @@ function view(groupIndex) {
         ${s.text ? `<p class="${s.imageUrl ? 'caption' : 'solo'}">${esc(s.text)}</p>` : ''}
       </div>
       ${s.sticker ? stickerHtml(s, group.mine) : ''}
-      <div class="nx-viewer-foot">${group.mine ? `<span>${icon('eye', 16)} ${s.views || 0}</span><button data-del>Delete</button>` : ''}</div>`;
+      <div class="nx-viewer-foot">${group.mine ? `<span>${icon('eye', 16)} ${s.views || 0}</span><button data-del>Delete</button>` : '<button data-report>Report</button>'}</div>`;
+    const rep = box.querySelector('[data-report]');
+    if (rep) rep.onclick = (e) => { e.stopPropagation(); clearTimeout(timer); reportSheet('story', s.id, 'Report this story', () => { if (box.isConnected) show(); }); };
     box.querySelector('[data-x]').onclick = close;
     const del = box.querySelector('[data-del]');
     if (del) del.onclick = async (e) => {

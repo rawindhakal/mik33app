@@ -1,3 +1,5 @@
+import { isStaff } from '../perms.js';
+import { isBlockedId, deviceIdOf, blockedByMaintenance } from '../switches.js';
 import { applyReferral } from '../engage.js';
 import crypto from 'crypto';
 import { autoFollowOfficial, followEachOther } from '../social.js';
@@ -223,6 +225,10 @@ authRouter.get('/check', lightLimiter, (req, res) => {
 authRouter.post('/register', authLimiter, async (req, res) => {
   try {
     if (getSetting('registration_open', '1') !== '1') return res.status(403).json({ error: 'Registration is currently closed' });
+    // Devices and addresses of banned accounts may not open new ones.
+    if (isBlockedId('device', deviceIdOf(req)) || isBlockedId('ip', extractClientIp(req))) {
+      return res.status(403).json({ error: 'New accounts are not available from this device. Contact support.' });
+    }
     const d = cleanSignup(req.body);
     assertAvailable(d);
     const hash = hashPassword(d.password);
@@ -311,7 +317,9 @@ authRouter.post('/login', authLimiter, (req, res) => {
     }
     return res.status(401).json({ error: 'Invalid credentials' });
   }
-  if (user.is_banned) return res.status(403).json({ error: 'You are banned', reason: user.ban_reason });
+  if (user.is_banned) return res.status(403).json({ error: 'You are banned', reason: user.ban_reason, code: 'BANNED' });
+  if (blockedByMaintenance(user)) return res.status(503).json({ error: blockedByMaintenance(user), code: 'MAINTENANCE' });
+  if (isBlockedId('device', deviceIdOf(req)) && !isStaff(user)) return res.status(403).json({ error: 'This device is blocked. Contact support.' });
   if (user.failed_logins || user.locked_until) db.prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE id = ?').run(user.id);
   applyDailyReward(user);
   res.json(issueSession(user, req, { remember: !!remember, client: client || {} }));

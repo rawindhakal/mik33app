@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { State } from './app.js';
 import { viewUser } from './views/usermodal.js';
 import { openTransferModal } from './views/transfer.js';
+import { reportSheet } from './safety-ui.js';
 import { THEMES, chatTheme, loadChatTheme, saveChatTheme } from './chat-extras.js';
 
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } };
@@ -264,6 +265,7 @@ async function openDmMenu(view, { onExit, onGift }) {
     </div>
     <div class="rm-card">
       ${row(blocked ? '✅' : '⛔', blocked ? `Unblock @${esc(peer)}` : `Block @${esc(peer)}`, blocked ? 'They can message you again' : "They won't be able to message you", 'data-a="block"', '', blocked ? '' : 'danger')}
+      ${row('🚩', `Report @${esc(peer)}`, 'Send this chat to the safety team', 'data-a="report"')}
       ${row('✕', 'Close chat', 'Your messages stay saved', 'data-a="exit"')}
     </div>`;
   return sheet(`<div data-body>${draw()}</div>`, (bg, close) => {
@@ -275,6 +277,7 @@ async function openDmMenu(view, { onExit, onGift }) {
       else if (a === 'gift') { close(); onGift?.(); }
       else if (a === 'credit') { close(); openTransferModal(peer); }
       else if (a === 'look') { close(); appearance(view); }
+      else if (a === 'report') { close(); reportSheet('dm', peerId, `Report @${peer}`); }
       else if (a === 'block') {
         try {
           if (blocked) await api.del(`/community/blocks/${peerId}`); else await api.post('/community/blocks', { userId: peerId });

@@ -1,3 +1,4 @@
+import { deviceIdOf } from './switches.js';
 import { db } from './db.js';
 import { ageFromDob } from './auth.js';
 
@@ -269,6 +270,8 @@ export function recordLoginTelemetry({ userId, sessionId, req, clientMeta = {}, 
       d.ua
     );
   const histId = Number(histInfo.lastInsertRowid);
+  const device = deviceIdOf(req);
+  if (device) db.prepare('UPDATE user_login_history SET device_id = ? WHERE id = ?').run(device, histId);
 
   // Update user's active session + structured telemetry immediately
   db.prepare(

@@ -17,6 +17,9 @@ import { bootContinuousGames } from './src/games.js';
 import { bootChatBots } from './src/chatbots.js';
 import { securityHeaders, apiLimiter, writeLimiter, isAllowedOrigin } from './src/security.js';
 import { authRequired } from './src/middleware.js';
+import { featureGate } from './src/switches.js';
+import { opsRouter } from './src/routes/ops.routes.js';
+import { startOpsJobs, noteServerError } from './src/platform.js';
 import { saveImage, removePhoto } from './src/uploads.js';
 import { storiesRouter, pruneStories } from './src/routes/stories.routes.js';
 import { eventJobs } from './src/events.js';
@@ -94,6 +97,8 @@ app.use('/api/releases', releasesRouter);
 app.use('/api/admin/releases', adminReleasesRouter);
 
 app.use('/api', apiLimiter);
+app.use('/api', featureGate);
+app.use('/api', opsRouter);
 app.post('/api/uploads/image', authRequired, writeLimiter, (req, res) => {
   const out = saveImage(req.user.id, req.body?.data);
   if (out.error) return res.status(400).json(out);
@@ -121,6 +126,9 @@ app.use('/api/stories', storiesRouter);
 app.use('/api/beam', beamRouter);
 app.use('/api/push', pushRouter);
 app.use('/api/events', eventsRouter);
+
+// Count failures so the team hears about a bad patch.
+app.use((err, _req, _res, next) => { noteServerError(); next(err); });
 
 // --- Separated Standalone Super Admin Panel (/admin) ------------------------
 app.get(['/admin', '/admin/*'], (_req, res) => {
@@ -202,6 +210,7 @@ setIo(io);
 registerSocketHandlers(io);
 bootContinuousGames();
 bootChatBots();
+startOpsJobs();
 
 function pruneRoomHistory() {
   // Only messages written since history was introduced expire; older rows are left alone.

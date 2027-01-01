@@ -1,3 +1,4 @@
+import 'safety_sheets.dart';
 import 'package:flutter/material.dart';
 import 'package:mig33_app/widgets/mig_widgets.dart';
 import '../core/app_state.dart';
@@ -176,6 +177,16 @@ class _ProfilePageState extends State<ProfilePage> {
                 _act(() => muted ? api.delete('/social/mute/${u.id}') : api.post('/social/mute/${u.id}'), () => muted ? 'Unmuted' : 'Their posts are muted');
               },
             ),
+          ListTile(
+            leading: const Icon(Icons.flag_outlined),
+            title: Text('Report @${u.username}'),
+            onTap: () {
+              final nav = Navigator.of(ctx);
+              final outer = nav.context;
+              nav.pop();
+              reportThing(outer, widget.app, 'user', u.id, 'Report @${u.username}');
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.block_rounded, color: Color(0xFFDC2626)),
             title: Text(blocked ? 'Unblock @${u.username}' : 'Block @${u.username}', style: const TextStyle(color: Color(0xFFDC2626))),

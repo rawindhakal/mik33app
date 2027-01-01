@@ -93,7 +93,7 @@ export async function openMessageReactors(msg, roomId, emoji) {
   });
 }
 
-const REASONS = [['spam', 'Spam or fake'], ['abuse', 'Harassment or hate'], ['adult', 'Adult or violent content'], ['scam', 'Scam or fraud'], ['other', 'Something else']];
+const REASONS = [['spam', 'Spam or fake'], ['abuse', 'Harassment or hate'], ['adult', 'Adult or violent content'], ['scam', 'Scam or fraud'], ['minor_safety', 'A child is at risk'], ['other', 'Something else']];
 
 /** A bottom sheet. `close()` removes it. */
 export function bottomSheet(html, onMount) {

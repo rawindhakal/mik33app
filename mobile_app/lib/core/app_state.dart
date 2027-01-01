@@ -57,6 +57,34 @@ class AppState extends ChangeNotifier {
   sio.Socket? _socket;
 
   bool initialized = false;
+  /// Set while the server is under maintenance (staff are let through).
+  String? maintenanceMessage;
+  /// This build is older than the server still accepts.
+  bool mustUpdate = false;
+
+  Future<void> checkAppStatus() async {
+    try {
+      final r = await api.get('/app/status');
+      final m = r['maintenance'] as Map?;
+      final down = m?['on'] == true && !(me?.isStaff ?? false);
+      final old = AppVersion.buildNumber < ((r['minBuild'] as num?)?.toInt() ?? 0);
+      final message = down ? '${m?['message'] ?? ''}' : null;
+      if (message != maintenanceMessage || old != mustUpdate) {
+        final wasDown = maintenanceMessage != null;
+        maintenanceMessage = message;
+        mustUpdate = old;
+        notifyListeners();
+        if (wasDown && !down && me != null) _connectSocket();
+      }
+    } catch (_) {}
+  }
+
+  void _enterMaintenance(String message) {
+    if (me?.isStaff ?? false) return;
+    maintenanceMessage = message;
+    closePages?.call();
+    notifyListeners();
+  }
   bool onboardingSeen = false;
   /// The person's choice about usage analytics; off until they allow it.
   bool analyticsAllowed = false;
@@ -393,6 +421,7 @@ class AppState extends ChangeNotifier {
     EmojiStore.I.addListener(notifyListeners);
     unawaited(EmojiStore.I.load(api.baseUrl));
     api.onSessionReplaced = (reason) => _handleSessionKicked(reason);
+    api.onMaintenance = _enterMaintenance;
     api.onEmailUnverified = () {
       if (me != null && !emailGate) {
         emailGate = true;
@@ -533,6 +562,7 @@ class AppState extends ChangeNotifier {
       refreshAlerts();
       refreshFriends();
       checkForUpdate();
+      checkAppStatus();
     }
   }
 
@@ -1513,6 +1543,8 @@ class AppState extends ChangeNotifier {
         logout(notifyServer: false);
       }
     });
+
+    socket.on('maintenance', (data) => _enterMaintenance(data is Map ? '${data['message'] ?? ''}' : ''));
 
     socket.on('session:kicked', (data) {
       final reason = (data is Map && data['reason'] != null)

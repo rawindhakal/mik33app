@@ -11,6 +11,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/verify_email_screen.dart';
 import 'widgets/dm_banner.dart';
 import 'widgets/mig_widgets.dart';
+import 'widgets/safety_sheets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +39,10 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _app.closePages = () => _navKey.currentState?.popUntil((r) => r.isFirst);
     _app.addListener(_maybeShowUpdate);
-    _app.bootstrap().then((_) => _app.checkForUpdate());
+    _app.bootstrap().then((_) {
+      _app.checkForUpdate();
+      _app.checkAppStatus();
+    });
   }
 
   bool _updateOpen = false;
@@ -131,6 +135,8 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
           themeMode: _app.themeMode,
           home: !_app.initialized
               ? const _SplashScreen()
+              : _app.maintenanceMessage != null || _app.mustUpdate
+              ? AppBlockedScreen(app: _app)
               : !_app.onboardingSeen
                   ? OnboardingScreen(app: _app)
                   : _app.me == null

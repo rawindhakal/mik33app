@@ -459,6 +459,7 @@ const _reasons = [
   ('abuse', 'Harassment or hate'),
   ('adult', 'Adult or explicit content'),
   ('scam', 'Scam or fraud'),
+  ('minor_safety', 'A child is at risk'),
   ('other', 'Something else'),
 ];
 

@@ -9,6 +9,7 @@ import { isBlockedEitherWay } from './social.js';
 import { sendGiftDirect, GIFTS } from './gifts.js';
 import { can } from './perms.js';
 import { reportUser } from './safety.js';
+import { linkProblem, blockedByMaintenance } from './switches.js';
 import { detectAbuse } from './moderation.js';
 
 export const MAX_GUESTS = 2;
@@ -216,7 +217,11 @@ export function registerLiveSocket(io, socket) {
     if (!live || !clean) return ack?.({ error: 'Not in a live' });
     if (limited('chat', 8, 8000)) return ack?.({ error: 'Slow down a little.' });
     if (getSetting('automod_enabled', '1') === '1' && detectAbuse(clean)) return ack?.({ error: 'Please keep the chat friendly.' });
-    say(io, live, { kind: 'chat', from: person(userId), text: clean });
+    const me = getUserById(userId);
+    const why = linkProblem(me, clean);
+    if (why) return ack?.({ error: why });
+    if (me?.shadow_muted) socket.emit('live:chat', { liveId: live.id, kind: 'chat', from: person(userId), text: clean });
+    else say(io, live, { kind: 'chat', from: person(userId), text: clean });
     ack?.({ ok: true });
   });
 

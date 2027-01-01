@@ -1,3 +1,4 @@
+import { showMaintenance } from './safety-ui.js';
 import { hydrateIcons, icon } from './icons.js';
 import { api, auth, collectClientMeta, refreshSession } from './api.js';
 import { mountAuth } from './auth-ui.js';
@@ -78,6 +79,7 @@ async function boot() {
   const at = document.getElementById('auth-theme');
   if (at) { at.innerHTML = themeSwitcherHtml(true); bindThemeSwitcher(at); }
   loadReleaseInfo();
+  api.get('/app/status').then((s) => { if (s.maintenance.on && !localStorage.getItem('mig33_staff')) showMaintenance(s.maintenance.message); }).catch(() => {});
   await showOnboarding(); // first launch only: welcome, location and analytics choices
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   wireAuth();
@@ -199,6 +201,8 @@ function mountSwipeNav() {
 
 // --- After login ------------------------------------------------------------
 async function onAuthed(user) {
+  // Staff keep the app during maintenance; remember who they are for the next start.
+  try { if (['super_admin', 'platform_admin', 'admin', 'staff', 'moderator'].includes(user.role)) localStorage.setItem('mig33_staff', '1'); else localStorage.removeItem('mig33_staff'); } catch {}
   State.me = user;
   initPush();
   if (!user.emailVerified && !user.isBot) {
@@ -489,6 +493,7 @@ function connectSocket() {
       logout();
     }
   });
+  socket.on('maintenance', (m) => showMaintenance(m?.message));
   socket.on('session:kicked', (d) => {
     handleSessionKicked(d?.reason || 'You were signed out. Please log in again.');
   });

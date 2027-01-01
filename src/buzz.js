@@ -4,6 +4,7 @@ import { awardXpOnce } from './leveling.js';
 import { rawPlace, placesByIds, brief as placeBrief } from './places.js';
 import { ownVideoUrl } from './videos.js';
 import { db } from './db.js';
+import { afterReport } from './safety.js';
 import { io } from './realtime.js';
 import { pushAlert } from './alerts.js';
 import { can } from './perms.js';
@@ -17,7 +18,7 @@ export const EDIT_WINDOW_MS = 15 * 60 * 1000;
 export const AUDIENCES = ['public', 'followers', 'friends', 'private'];
 // Paper styles for text-only posts. '' lets the client pick one from the post id.
 export const CARD_STYLES = ['paper', 'sky', 'rose', 'mint', 'lilac', 'peach', 'memo', 'night'];
-export const REPORT_REASONS = ['spam', 'abuse', 'adult', 'scam', 'other'];
+export const REPORT_REASONS = ['spam', 'abuse', 'adult', 'scam', 'minor_safety', 'other'];
 
 export function friendIds(userId) {
   return db.prepare(
@@ -169,7 +170,7 @@ function visibilitySql(viewer, alias = 'b') {
   const vid = viewer?.id || 0;
   if (can(viewer, 'content.moderate')) return { sql: '1 = 1', params: [] };
   return {
-    sql: `(${alias}.actor_id = ? OR (
+    sql: `(${alias}.hidden = 0 OR ${alias}.actor_id = ${Number(vid)}) AND (${alias}.actor_id = ? OR (
         ${alias}.audience IN ('public', '') OR ${alias}.audience IS NULL
         OR (${alias}.audience = 'followers' AND (
               EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.followee_id = ${alias}.actor_id)
@@ -735,6 +736,7 @@ export function reportContent(kind, targetId, user, { reason, note = '' } = {}) 
   const info = db.prepare(
     'INSERT OR IGNORE INTO content_reports (kind, target_id, reporter_id, reason, note) VALUES (?, ?, ?, ?, ?)'
   ).run(kind, targetId, user.id, reason, String(note || '').slice(0, 200));
+  if (info.changes) afterReport(kind, targetId, reason);
   return { ok: true, already: info.changes === 0 };
 }
 
@@ -746,8 +748,10 @@ export function listReports(status = 'open') {
   return rows.map((r) => {
     let preview = '';
     let author = '';
-    if (r.kind === 'user') {
-      author = db.prepare('SELECT username FROM users WHERE id = ?').get(r.target_id)?.username || '';
+    if (!['post', 'comment'].includes(r.kind)) {
+      const owner = r.kind === 'story' ? db.prepare('SELECT user_id id FROM stories WHERE id = ?').get(r.target_id)?.id
+        : r.kind === 'event' ? db.prepare('SELECT organizer_id id FROM events WHERE id = ?').get(r.target_id)?.id : r.target_id;
+      author = db.prepare('SELECT username FROM users WHERE id = ?').get(owner || 0)?.username || '';
       preview = r.note;
     } else if (r.kind === 'post') {
       const p = db.prepare('SELECT actor_name, detail, headline FROM buzz_feed WHERE id = ?').get(r.target_id);
@@ -766,7 +770,7 @@ export function resolveReport(reportId, action, admin) {
   const r = db.prepare('SELECT * FROM content_reports WHERE id = ?').get(reportId);
   if (!r) return { error: 'Report not found', status: 404 };
   if (action === 'remove') {
-    if (r.kind === 'user') return { error: 'There is no post to remove here.', status: 400 };
+    if (r.kind !== 'post' && r.kind !== 'comment') return { error: 'There is no post to remove here.', status: 400 };
     if (r.kind === 'post') dropPost(r.target_id);
     else {
       const c = db.prepare('SELECT buzz_id FROM buzz_comments WHERE id = ?').get(r.target_id);

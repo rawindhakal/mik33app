@@ -1,3 +1,4 @@
+import 'safety_sheets.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
@@ -762,6 +763,19 @@ Future<void> _showDmMenu(BuildContext context, AppState app, OpenChatSession ses
                       } catch (e) {
                         app.showToast(e.toString(), isError: true);
                       }
+                    },
+                  ),
+                  _Row(
+                    icon: Icons.flag_outlined,
+                    title: 'Report @$peer',
+                    sub: 'Send this chat to the safety team',
+                    color: const Color(0xFFE5484D),
+                    onTap: () {
+                      if (peerId == null) return;
+                      final nav = Navigator.of(ctx);
+                      final outer = nav.context;
+                      nav.pop();
+                      reportThing(outer, app, 'dm', (peerId as num).toInt(), 'Report @$peer');
                     },
                   ),
                   _Row(

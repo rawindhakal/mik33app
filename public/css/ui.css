@@ -1983,3 +1983,17 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 
 /* Room for letters that hang below the line (g, y, j) while typing. */
 .mx-composer input, .composer input { line-height: 1.5 !important; height: 40px !important; }
+
+/* Reporting, appeals, support and maintenance */
+.sf-bg { z-index: 12000; }
+.modal.sf { max-height: 86vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.sf-err { color: #ef4444; margin: 0; min-height: 1em; }
+.sf-list details { border-bottom: 1px solid rgba(128,128,128,.25); padding: 6px 0; }
+.sf-msg { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sf-msg small { display: block; opacity: .65; }
+.sf-msg.staff { border-left: 3px solid #7b4dff; padding-left: 8px; }
+.sf-reply { display: flex; gap: 6px; }
+.sf-reply input { flex: 1; min-width: 0; }
+.sf-maint { position: fixed; inset: 0; z-index: 13000; display: grid; place-items: center; padding: 24px; text-align: center; background: #0b0a14; color: #fff; }
+.sf-maint b { font-size: 24px; }
+.nx-viewer-foot [data-report] { margin-left: auto; }

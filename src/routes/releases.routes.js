@@ -1,4 +1,5 @@
 // Beta Version Control, Release History & Android APK Distribution Router
+import { secondStep } from '../totp.js';
 import fs from 'fs';
 import crypto from 'crypto';
 import { dirname, join } from 'path';
@@ -17,7 +18,7 @@ fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 
 export const releasesRouter = Router();
 export const adminReleasesRouter = Router();
-adminReleasesRouter.use(authRequired, panelOnly);
+adminReleasesRouter.use(authRequired, panelOnly, secondStep);
 
 function safeVersionSlug(v) {
   return String(v || '').trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 40);

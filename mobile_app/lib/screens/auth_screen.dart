@@ -8,6 +8,7 @@ import '../core/countries.dart';
 import '../core/theme.dart';
 import '../core/version.dart';
 import '../widgets/mig_widgets.dart';
+import '../widgets/safety_sheets.dart';
 
 enum _V { login, reg1, reg2, reg3, forgot1, forgot2, done }
 
@@ -173,6 +174,9 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
       await widget.app.login(_loginCtrl.text.trim().toLowerCase(), _passCtrl.text, remember: _remember);
     } catch (e) {
       if (mounted) _fail(_msg(e));
+      if (mounted && e is ApiException && e.code == 'BANNED') {
+        showAppealDialog(context, widget.app, _loginCtrl.text.trim().toLowerCase(), _passCtrl.text);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

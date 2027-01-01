@@ -72,12 +72,13 @@ export function safetyViews({ api, $, $$, esc, toast, has, openUser }) {
           </div>
           <span class="muted">${esc(when(g.latest))}</span>
         </div>
+        ${g.urgent ? '<div class="pill bad" style="margin-top:8px">Child safety: look at this first</div>' : ''}
         <div class="sx-quote">${esc(g.preview || '(no text)')}</div>
         <div class="muted sx-reasons">${g.reports.slice(0, 4).map((r) => `<div>@${esc(r.by)}: ${esc(r.reason)}${r.note && g.kind !== 'user' ? ` · ${esc(r.note)}` : g.kind === 'user' && r.note !== g.preview ? ` · ${esc(r.note)}` : ''}</div>`).join('')}</div>
         <div class="flex sx-acts">
           <button class="btn-ghost btn-sm" data-a="dismiss">Dismiss</button>
-          ${g.kind !== 'user' ? '<button class="btn-orange btn-sm" data-a="remove">Remove content</button>' : ''}
-          ${g.author ? `<button class="btn-ghost btn-sm" data-a="warn">Warn${g.kind !== 'user' ? ' + remove' : ''}</button>` : ''}
+          ${['post', 'comment', 'story', 'event'].includes(g.kind) ? '<button class="btn-orange btn-sm" data-a="remove">Remove content</button>' : ''}
+          ${g.author ? `<button class="btn-ghost btn-sm" data-a="warn">Warn${['post', 'comment', 'story', 'event'].includes(g.kind) ? ' + remove' : ''}</button>` : ''}
           ${g.author && has('users.ban') ? `<button class="btn-danger btn-sm" data-a="suspend">Suspend</button>
           <button class="btn-danger btn-sm" data-a="ban">Ban</button>` : ''}
         </div>
@@ -166,6 +167,8 @@ export function safetyViews({ api, $, $$, esc, toast, has, openUser }) {
         <div class="flex" style="gap:6px;flex-wrap:wrap">
           <button class="btn-ghost btn-sm" data-k="note">Add note</button>
           <button class="btn-ghost btn-sm" data-k="warn">Warn</button>
+          ${has('users.ban') ? '<button class="btn-orange btn-sm" data-k="shadow">Shadow mute</button><button class="btn-ghost btn-sm" data-k="devices">Block devices</button>' : ''}
+          ${has('users.credit') ? '<button class="btn-ghost btn-sm" data-k="freeze">Freeze wallet</button>' : ''}
           ${has('users.ban') ? '<button class="btn-danger btn-sm" data-k="suspend">Suspend</button><button class="btn-danger btn-sm" data-k="ban">Ban</button><button class="btn-ok btn-sm" data-k="unban">Unban</button>' : ''}
         </div>
       </div>
@@ -183,6 +186,15 @@ export function safetyViews({ api, $, $$, esc, toast, has, openUser }) {
     };
     $$('[data-k]', box).forEach((b) => (b.onclick = () => {
       const k = b.dataset.k;
+      const direct = {
+        shadow: () => confirm(`Shadow mute @${username}? Only they will see their chat messages.`) && api.post(`/admin/users/${userId}/shadow`, { on: true }),
+        devices: () => confirm(`Block @${username}'s devices from opening new accounts?`) && api.post(`/admin/users/${userId}/block-devices`, {}),
+        freeze: () => confirm(`Freeze @${username}'s wallet?`) && api.post(`/admin/users/${userId}/freeze`, { frozen: true }),
+      }[k];
+      if (direct) {
+        Promise.resolve(direct()).then((r) => { if (r) { toast('Done', 'ok'); recordSection(modal, userId, username); } }).catch((e) => toast(e.message, 'err'));
+        return;
+      }
       if (k === 'unban') send(k).catch((e) => toast(e.message, 'err'));
       else ask(k, username, (extra) => send(k, extra));
     }));
@@ -194,6 +206,8 @@ export function safetyViews({ api, $, $$, esc, toast, has, openUser }) {
     try { a = await api.get('/admin/attention'); } catch { return null; }
     const set = (id, n) => { const el = $(id); if (!el) return; el.textContent = n; el.classList.toggle('hidden', !n); };
     set('#nav-queue-cnt', a.reports + a.confessions);
+    set('#nav-appeal-cnt', a.appeals);
+    set('#nav-support-cnt', a.support);
     set('#nav-live-cnt', a.lives);
     return a;
   }
@@ -206,6 +220,8 @@ export function safetyViews({ api, $, $$, esc, toast, has, openUser }) {
     const tile = (tab, n, label, hot) => `<button data-go="${tab}" class="${hot && n ? 'hot' : ''}"><b>${n}</b><span>${label}</span></button>`;
     strip.innerHTML = tile('queue', a.reports, 'reports waiting', true)
       + tile('lounge', a.confessions, 'reported confessions', true)
+      + tile('appeals', a.appeals, 'appeals', true)
+      + tile('support', a.support, 'support requests', true)
       + tile('lives', a.lives, 'live right now')
       + tile('moderation', a.suspended, 'suspended accounts');
     host().prepend(strip);

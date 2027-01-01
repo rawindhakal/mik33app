@@ -18,3 +18,6 @@ mobile_app/android/build/
 
 # launch video: screenshots, audio and renders stay local
 marketing/
+
+# database backups made by the admin panel: never commit or deploy
+backups/

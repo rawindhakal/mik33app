@@ -23,12 +23,12 @@ done
 
 echo "💾 Backing up current server code to /root/mig33-code-${STAMP}.tgz (code only)..."
 ssh -o ControlMaster=auto -o ControlPath=/tmp/mig33-%r@%h -o ControlPersist=120 "$REMOTE_HOST" \
-  "tar czf /root/mig33-code-${STAMP}.tgz -C ${REMOTE_DIR} --exclude=node_modules --exclude='mig33.db*' --exclude=public/uploads --exclude=public/downloads --exclude='*.apk' ."
+  "tar czf /root/mig33-code-${STAMP}.tgz -C ${REMOTE_DIR} --exclude=node_modules --exclude='mig33.db*' --exclude=backups --exclude=public/uploads --exclude=public/downloads --exclude='*.apk' ."
 
 echo "☁️ Syncing code..."
 write_revision
 rsync -az --delete -e "ssh -o ControlPath=/tmp/mig33-%r@%h" \
-  --exclude 'node_modules' --exclude '.git' --exclude 'mig33.db*' --exclude '.env*' \
+  --exclude 'node_modules' --exclude '.git' --exclude 'mig33.db*' --exclude 'backups' --exclude '.env*' \
   --exclude 'mobile_app' --exclude '*.apk' --exclude 'public/uploads' --exclude 'public/downloads' \
   --exclude '.DS_Store' \
   "${ROOT_DIR}/" "${REMOTE_HOST}:${REMOTE_DIR}/"

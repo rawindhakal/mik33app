@@ -14,7 +14,7 @@ import { io } from '../realtime.js';
 export const storiesRouter = Router();
 
 const MAX_ACTIVE = 20;
-const LIVE = "s.created_at > datetime('now','-24 hours')";
+const LIVE = "s.created_at > datetime('now','-24 hours') AND s.hidden = 0";
 
 // Two decimals is roughly a kilometre: enough for "nearby", not enough to find a door.
 function coarse(lat, lng) {
