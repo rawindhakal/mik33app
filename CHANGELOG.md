@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.67 (build 67) — 2027-01-01
+
+Get notified when someone you follow goes live, and about posts you may like. Tapping a notification opens it. New account safety tools: your devices, your reports, download your data, report profiles and stories, and contact support. Security fixes.
+
 ## v1.0.0-beta.66 (build 66) — 2026-12-27
 
 Go live with up to 2 guests, with chat and animated gifts. Share your gifts to chats and your profile. Chatrooms disconnect you after 45 quiet minutes, with one tap to rejoin. Fixed game buttons hiding under the Android navigation bar, and the message box is now one line.

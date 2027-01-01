@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.66",
-  "buildNumber": 66,
+  "version": "1.0.0-beta.67",
+  "buildNumber": 67,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2026-12-27T08:20:10.332Z",
-  "notes": "Go live with up to 2 guests, with chat and animated gifts. Share your gifts to chats and your profile. Chatrooms disconnect you after 45 quiet minutes, with one tap to rejoin. Fixed game buttons hiding under the Android navigation bar, and the message box is now one line.",
-  "apkFilename": "mig33-v1.0.0-beta.66.apk",
-  "apkSize": 128203658,
-  "apkSha256": "255dbe46b91adadc479ff0afb52b49c776bff034b208095a850805f717b1fbd9"
+  "releasedAt": "2027-01-01T19:28:48.693Z",
+  "notes": "Get notified when someone you follow goes live, and about posts you may like. Tapping a notification opens it. New account safety tools: your devices, your reports, download your data, report profiles and stories, and contact support. Security fixes.",
+  "apkFilename": "mig33-v1.0.0-beta.67.apk",
+  "apkSize": 128253346,
+  "apkSha256": "e40f8e7e6133733bacd1b9efcdfe5ce2325884119e91d70cbd821be0d31123b0"
 }
