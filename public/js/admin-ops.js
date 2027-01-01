@@ -188,12 +188,15 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
         <div class="field"><label>Child safety contact email (shown on the public safety page)</label><input id="pf-safety" type="email" value="${esc(d.safetyEmail)}"/></div>
         <div class="field"><label>Alert the team when this many items wait for review</label><input id="pf-alert" type="number" min="1" value="${d.alertReports}"/></div>
         ${check('pf-mail', 'Send alerts by email too', d.alertEmail)}`)
+      + card('Who can sign up', `
+        <div class="field"><label>Extra email domains to refuse, one per line (well-known temporary ones are already refused)</label><textarea id="pf-domains" rows="3">${esc(d.emailDomains.join('\n'))}</textarea></div>
+        <div class="field"><label>Usernames nobody may take, one per line</label><textarea id="pf-names" rows="3">${esc(d.reservedNames.join('\n'))}</textarea></div>`)
       + card(`Account deletion (${d.deletions.length} waiting)`, `
         ${check('pf-auto', 'Delete automatically after the waiting period', d.autoDelete)}
         <div class="field"><label>Waiting period in days</label><input id="pf-grace" type="number" min="7" max="90" value="${d.graceDays}"/></div>
         ${table(['User', 'Asked', 'Deletes on', ''], d.deletions.map((x) => `<tr><td>${who(x.userId, x.username)}<div class="muted">${esc(x.email)}</div></td><td class="muted">${esc(when(x.asked))}</td><td class="muted">${esc(when(x.due))}</td>
           <td>${has('users.manage') ? btn(`del:${x.userId}`, 'Delete now', 'danger') : ''}</td></tr>`), 'Nobody is waiting.')}`,
-        'Deleting removes the account, posts and chat messages for good. Sold event tickets are refunded.')
+        'Deleting removes the account, posts and chat messages for good. Sold event tickets are refunded. Signing in during the waiting period cancels the request.')
       + card('Database backups', `
         ${check('pf-backup', 'Back up every day (the last 3 are kept on the server)', d.backupAuto)}
         ${d.backupError ? `<div class="pill bad">Last backup failed: ${esc(d.backupError)}</div>` : ''}
@@ -206,6 +209,7 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
       maintenanceOn: $('#pf-maint').checked, maintenanceMessage: $('#pf-msg').value, minBuild: $('#pf-build').value,
       features: Object.fromEntries(d.features.map((f) => [f.key, $(`#pf-f-${f.key}`).checked])),
       safetyEmail: $('#pf-safety').value, alertReports: $('#pf-alert').value, alertEmail: $('#pf-mail').checked,
+      emailDomains: $('#pf-domains').value.split(/[\n,]/), reservedNames: $('#pf-names').value.split(/[\n,]/),
       autoDelete: $('#pf-auto').checked, graceDays: $('#pf-grace').value, backupAuto: $('#pf-backup').checked,
     });
     wire({

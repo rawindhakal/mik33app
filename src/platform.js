@@ -12,6 +12,7 @@ import { cancelEvent } from './events.js';
 import { removePhoto } from './uploads.js';
 import { removeVideo } from './videos.js';
 import { isStaff } from './perms.js';
+import { cancelDeletion, deletionGraceDays } from './account.js';
 
 const num = (key, fallback) => { const n = Number(getSetting(key, String(fallback))); return Number.isFinite(n) ? n : fallback; };
 const DAY = 86400000;
@@ -22,14 +23,21 @@ export function syncDeletions() {
   const asking = db.prepare('SELECT user_id, security_json FROM user_preferences WHERE security_json LIKE \'%delete_requested_at%\'').all()
     .filter((r) => { try { return !!JSON.parse(r.security_json).delete_requested_at; } catch { return false; } })
     .map((r) => r.user_id);
-  for (const id of asking) db.prepare('INSERT OR IGNORE INTO deletion_requests (user_id, first_seen) VALUES (?, ?)').run(id, Date.now());
+  for (const id of [...asking]) {
+    if (db.prepare('SELECT 1 FROM deletion_requests WHERE user_id = ?').get(id)) continue;
+    // Asked before this server was counting: someone who has signed in since has already taken it back.
+    const back = db.prepare(`SELECT 1 FROM user_login_history h JOIN user_preferences p ON p.user_id = h.user_id
+      WHERE h.user_id = ? AND datetime(h.created_at) > datetime(json_extract(p.security_json, '$.delete_requested_at'))`).get(id);
+    if (back) { cancelDeletion(id, { notify: false }); asking.splice(asking.indexOf(id), 1); }
+    else db.prepare('INSERT INTO deletion_requests (user_id, first_seen) VALUES (?, ?)').run(id, Date.now());
+  }
   for (const r of db.prepare('SELECT user_id FROM deletion_requests').all()) {
     if (!asking.includes(r.user_id)) db.prepare('DELETE FROM deletion_requests WHERE user_id = ?').run(r.user_id);
   }
 }
 export function deletionQueue() {
   syncDeletions();
-  const grace = num('deletion_grace_days', 30) * DAY;
+  const grace = deletionGraceDays() * DAY;
   return db.prepare('SELECT d.user_id AS userId, d.first_seen AS asked, u.username, u.email, u.role FROM deletion_requests d JOIN users u ON u.id = d.user_id ORDER BY d.first_seen').all()
     .map((r) => ({ ...r, due: r.asked + grace }));
 }

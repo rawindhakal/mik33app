@@ -142,6 +142,50 @@ try {
     assert.equal(db.prepare('SELECT 1 FROM users WHERE id = ?').get(gone), undefined);
   });
 
+  await t('signing in takes a deletion request back', async () => {
+    const id = mk('opsback');
+    const first = await login('opsback');
+    await call('PATCH', '/community/settings', { token: first.token, body: { security: { delete_requested_at: new Date().toISOString() } } });
+    P.syncDeletions();
+    assert.ok(P.deletionQueue().some((d) => d.userId === id));
+    await new Promise((r) => setTimeout(r, 1100));
+    await login('opsback');
+    assert.ok(!P.deletionQueue().some((d) => d.userId === id));
+    assert.equal((await call('GET', '/app/status')).deletionDays, 7);
+  });
+
+  await t('devices: a new one is announced, and the others can be signed out', async () => {
+    mk('opsdev');
+    const a = (await login('opsdev', { 'X-Device-Id': 'dev-a' })).token;
+    const b = (await login('opsdev', { 'X-Device-Id': 'dev-b' })).token;
+    const id = db.prepare("SELECT id FROM users WHERE username = 'opsdev'").get().id;
+    assert.ok(db.prepare("SELECT 1 FROM alerts WHERE user_id = ? AND body LIKE '%New sign-in%'").get(id));
+    assert.equal((await call('GET', '/me/sessions', { token: b })).sessions.length, 2);
+    assert.equal((await call('POST', '/me/sessions/sign-out-others', { token: b, body: {} })).signedOut, 1);
+    assert.equal((await call('GET', '/me/sessions', { token: a })).code, 'SESSION_REPLACED');
+    assert.equal((await call('GET', '/me/sessions', { token: b })).sessions.length, 1);
+  });
+
+  await t('your data holds your own things and no secrets', async () => {
+    const d = await call('GET', '/me/export', { token: U });
+    assert.equal(d.profile.username, 'opssam');
+    assert.ok(d.reportsYouMade.length && d.support.length);
+    assert.ok(!/password_hash|transfer_pin|\$2[aby]\$/.test(JSON.stringify(d)));
+    const link = (await call('POST', '/me/export-link', { token: U, body: {} })).path.replace('/api', '');
+    assert.equal((await call('GET', link)).profile.username, 'opssam');
+    assert.equal((await call('GET', link)).status, 404, 'the link works once');
+  });
+
+  await t('throwaway emails and reserved names cannot sign up; a private notice arrives', async () => {
+    await call('POST', '/admin/platform', { token: B, body: { reservedNames: ['kathmandu'], emailDomains: ['bad.example'] } });
+    const reg = (username, email) => call('POST', '/auth/register', { headers: { 'X-Device-Id': 'fresh-1' }, body: { username, email, password: PW } });
+    assert.match((await reg('newperson1', 'a@mailinator.com')).error, /temporary/);
+    assert.match((await reg('newperson1', 'a@bad.example')).error, /temporary/);
+    assert.match((await reg('kathmandu', 'a@t.local')).error, /reserved/);
+    assert.ok((await call('POST', `/admin/users/${sam}/notice`, { token: B, body: { message: 'Please read the rules' } })).ok);
+    assert.ok(db.prepare("SELECT 1 FROM alerts WHERE user_id = ? AND body LIKE '%read the rules%'").get(sam));
+  });
+
   await t('backups, scheduled announcements, growth and wallet signals', async () => {
     assert.ok((await call('POST', '/admin/backups', { token: B, body: {} })).ok);
     assert.equal(P.listBackups().length, 1);

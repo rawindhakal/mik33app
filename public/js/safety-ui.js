@@ -71,6 +71,44 @@ export async function supportDialog() {
   };
 }
 
+export function devicesDialog() {
+  const { bg } = dialog(`<h3>Your devices</h3><p class="muted">Where you signed in during the last 30 days.</p><div data-list class="sf-list"><p class="muted">Loading…</p></div>
+    <div class="row"><button type="button" class="btn-ghost" data-x style="flex:1">Close</button><button type="button" class="btn-primary" data-out style="flex:1">Sign out the others</button></div>`);
+  const list = bg.querySelector('[data-list]');
+  const load = async () => {
+    const { sessions } = await api.get('/me/sessions');
+    list.innerHTML = sessions.map((s) => `<p class="sf-msg ${s.current ? 'staff' : ''}"><small>${s.current ? 'This device' : esc(String(s.at).slice(0, 16))}</small>${esc(s.device)}<br><span class="muted">${esc(s.place)}</span></p>`).join('') || '<p class="muted">Nothing to show.</p>';
+  };
+  load().catch((e) => { list.innerHTML = `<p class="muted">${esc(e.message)}</p>`; });
+  bg.querySelector('[data-out]').onclick = async () => {
+    if (!confirm('Sign out every other device?')) return;
+    try { const r = await api.post('/me/sessions/sign-out-others'); toast(`Signed out ${r.signedOut} other sign-in(s)`, 'ok'); await load(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+export async function reportsDialog() {
+  const { bg } = dialog('<h3>Your reports</h3><div data-list class="sf-list"><p class="muted">Loading…</p></div><button type="button" class="btn-ghost" data-x>Close</button>');
+  const list = bg.querySelector('[data-list]');
+  const what = { post: 'Post', comment: 'Comment', story: 'Story', dm: 'Private chat', event: 'Event', user: 'Profile' };
+  try {
+    const { reports } = await api.get('/me/reports');
+    list.innerHTML = reports.map((r) => `<p class="sf-msg"><small>${esc(String(r.at).slice(0, 10))} · ${what[r.kind] || 'Report'}</small>${esc(r.outcome)}</p>`).join('') || '<p class="muted">You have not reported anything.</p>';
+  } catch (e) { list.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+
+export async function downloadMyData() {
+  try {
+    const data = await api.get('/me/export');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = 'mig33-my-data.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Your data was saved to your downloads.', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 // Covers the app during maintenance; staff are never sent here.
 let cover = null;
 export function showMaintenance(message) {

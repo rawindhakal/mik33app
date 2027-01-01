@@ -1,5 +1,6 @@
 import { isStaff } from '../perms.js';
-import { isBlockedId, deviceIdOf, blockedByMaintenance } from '../switches.js';
+import { isBlockedId, deviceIdOf, blockedByMaintenance, blockedEmail, reservedName } from '../switches.js';
+import { cancelDeletion, warnNewDevice } from '../account.js';
 import { applyReferral } from '../engage.js';
 import crypto from 'crypto';
 import { autoFollowOfficial, followEachOther } from '../social.js';
@@ -111,8 +112,9 @@ function cleanSignup(body) {
   const gender = ['male', 'female', 'other', 'prefer_not'].includes(body?.gender) ? body.gender : '';
   const fail = (m) => { const e = new Error(m); e.status = 400; throw e; };
   if (!USERNAME_RE.test(username)) fail('Username must be lowercase only and at least 6 characters (a–z, 0–9, _)');
-  if (RESERVED.has(username)) fail('That username is reserved');
+  if (RESERVED.has(username) || reservedName(username)) fail('That username is reserved');
   if (!EMAIL_RE.test(email) || email.length > 254) fail('Invalid email address');
+  if (blockedEmail(email)) fail('Please use your everyday email address, not a temporary one');
   const pwErr = checkPassword(password, { username, email });
   if (pwErr) fail(pwErr);
   if (!COUNTRY_CODES.has(country)) fail('Please choose your country');
@@ -215,7 +217,7 @@ authRouter.get('/check', lightLimiter, (req, res) => {
   const out = {};
   if (req.query.username !== undefined) {
     const u = String(req.query.username).trim().toLowerCase();
-    out.username = !USERNAME_RE.test(u) ? 'invalid' : RESERVED.has(u) ? 'reserved'
+    out.username = !USERNAME_RE.test(u) ? 'invalid' : RESERVED.has(u) || reservedName(u) ? 'reserved'
       : db.prepare('SELECT 1 FROM users WHERE username = ? COLLATE NOCASE').get(u) ? 'taken' : 'free';
   }
   res.json(out);
@@ -322,6 +324,8 @@ authRouter.post('/login', authLimiter, (req, res) => {
   if (isBlockedId('device', deviceIdOf(req)) && !isStaff(user)) return res.status(403).json({ error: 'This device is blocked. Contact support.' });
   if (user.failed_logins || user.locked_until) db.prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE id = ?').run(user.id);
   applyDailyReward(user);
+  cancelDeletion(user.id);
+  warnNewDevice(user.id, req);
   res.json(issueSession(user, req, { remember: !!remember, client: client || {} }));
 });
 

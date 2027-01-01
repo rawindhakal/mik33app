@@ -10,6 +10,8 @@ import * as P from '../platform.js';
 import * as S from '../safety.js';
 import { FEATURES, appStatus } from '../switches.js';
 import { cancelEvent } from '../events.js';
+import { pushAlert } from '../alerts.js';
+import { deletionGraceDays } from '../account.js';
 
 export function adminOps(logAudit) {
   const r = Router();
@@ -48,6 +50,16 @@ export function adminOps(logAudit) {
     logAudit(req.user, '2fa:off', `@${req.user.username}`, '');
     res.json({ ok: true });
   });
+
+  // A private official message to one person.
+  act(requirePerm('users.manage'), '/users/:id/notice', (req) => {
+    const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(uid(req));
+    const message = String(req.body?.message || '').trim().slice(0, 300);
+    if (!u) return { error: 'User not found', status: 404 };
+    if (!message) return { error: 'Write a message.' };
+    pushAlert(u.id, 'system', { message: `📢 mig33 team: ${message}` });
+    return { ok: true, username: u.username };
+  }, 'user:notice');
 
   // --- Appeals and banned people coming back ---
   r.get('/appeals', requirePerm('users.ban'), (_q, res) => res.json({ appeals: S.appeals() }));
@@ -130,7 +142,8 @@ export function adminOps(logAudit) {
   r.get('/platform', settings, (req, res) => res.json({
     ...appStatus(), features: Object.entries(FEATURES).map(([key, label]) => ({ key, label, on: appStatus().features[key] })),
     maintenanceMessage: getSetting('maintenance_message', ''),
-    graceDays: Number(getSetting('deletion_grace_days', '30')), autoDelete: getSetting('auto_delete', '1') !== '0',
+    graceDays: deletionGraceDays(),
+    emailDomains: JSON.parse(getSetting('blocked_email_domains', '[]') || '[]'), reservedNames: JSON.parse(getSetting('reserved_usernames', '[]') || '[]'), autoDelete: getSetting('auto_delete', '1') !== '0',
     deletions: P.deletionQueue(),
     backups: P.listBackups(), backupAuto: getSetting('backup_auto', '1') !== '0', backupError: getSetting('backup_error', ''),
     canDownload: isSuperAdmin(req.user),
@@ -147,6 +160,9 @@ export function adminOps(logAudit) {
     for (const key of Object.keys(FEATURES)) flag(key === 'live' ? 'live_enabled' : `feature_${key}`, b.features?.[key]);
     flag('auto_delete', b.autoDelete); int('deletion_grace_days', b.graceDays, 7, 90);
     flag('backup_auto', b.backupAuto); flag('alert_email', b.alertEmail); int('alert_reports', b.alertReports, 1, 1000);
+    const list = (v, ok) => JSON.stringify((Array.isArray(v) ? v : []).map((x) => String(x).toLowerCase().trim()).filter(ok).slice(0, 500));
+    if (b.emailDomains !== undefined) setSetting('blocked_email_domains', list(b.emailDomains, (d) => d.includes('.') && !d.includes(' ')));
+    if (b.reservedNames !== undefined) setSetting('reserved_usernames', list(b.reservedNames, (n) => /^[a-z0-9._-]{2,24}$/.test(n)));
     if (b.safetyEmail !== undefined) setSetting('safety_email', String(b.safetyEmail).trim().slice(0, 120));
     if (b.maintenanceOn) for (const s of io?.sockets.sockets.values() || []) if (!['super_admin', 'platform_admin', 'admin', 'staff', 'moderator'].includes(s.userRole)) { s.emit('maintenance', appStatus().maintenance); s.disconnect(true); }
     return { ok: true };

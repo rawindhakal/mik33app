@@ -137,7 +137,12 @@ is disconnected and offered **Rejoin**, which starts a fresh view. DMs are exemp
 - **Platform Control:** maintenance mode, oldest Android build allowed, feature switches, account deletion queue, database backups, alerts, child safety contact (shown on `/child-safety.html`).
 - **Two-step sign-in:** authenticator app code for the panel, with recovery codes. Each admin turns it on for themselves.
 - **Support Inbox, Scheduled Push, Growth** (with CSV), **Events** (hide, cancel and refund), **Merchants**, **Wallets & Fraud** (large transfers, freeze).
-- Account deletion requests are carried out automatically after the waiting period (30 days by default, counted from when the server first sees the request).
+- Account deletion requests are carried out automatically after the waiting period (7 days by default, counted from when the server first sees the request). Signing in again with the password cancels the request.
+- **Sign-up protection:** temporary email services are refused; add more domains and reserved usernames in Platform Control.
+- **Send message:** a private official notice to one user, from their page.
+
+### Your account (web and Android)
+Settings has **Your devices** (sign out the others), **Your reports** and **Download your data**. A sign-in from a new device sends the owner an alert.
 - Backups are written daily to `backups/` next to the database and the last 3 are kept. Copy one off the server now and then.
 
 ## Project layout

@@ -1,4 +1,5 @@
 // What the apps themselves call: status, reporting, appeals and support.
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -6,6 +7,7 @@ import { writeLimiter } from '../security.js';
 import { getUserByLogin, verifyPassword } from '../auth.js';
 import { appStatus } from '../switches.js';
 import { reportThing, openAppeal } from '../safety.js';
+import { sessions, signOutOthers, myReports, exportData } from '../account.js';
 import { openTicket, replyTicket, ticketsOf, alertTeam } from '../platform.js';
 
 export const opsRouter = Router();
@@ -29,6 +31,30 @@ opsRouter.post('/appeal', writeLimiter, (req, res) => {
   const r = openAppeal(user.id, text);
   if (r.ok) alertTeam('appeals', 'A new ban appeal is waiting.', { cooldownMin: 180 });
   send(res, r);
+});
+
+opsRouter.get('/me/sessions', authRequired, (req, res) => res.json({ sessions: sessions(req.user.id, req.sessionId) }));
+opsRouter.post('/me/sessions/sign-out-others', authRequired, writeLimiter, (req, res) => send(res, signOutOthers(req.user.id, req.sessionId)));
+opsRouter.get('/me/reports', authRequired, (req, res) => res.json({ reports: myReports(req.user.id) }));
+const sendData = (res, userId, username) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.attachment(`mig33-my-data-${username}.json`).send(JSON.stringify(exportData(userId), null, 2));
+};
+opsRouter.get('/me/export', authRequired, writeLimiter, (req, res) => sendData(res, req.user.id, req.user.username));
+
+// The phone app hands the download to the browser, which is not signed in: a link that works once.
+const links = new Map();
+opsRouter.post('/me/export-link', authRequired, writeLimiter, (req, res) => {
+  for (const [k, v] of links) if (v.until < Date.now()) links.delete(k);
+  const key = crypto.randomBytes(24).toString('base64url');
+  links.set(key, { userId: req.user.id, username: req.user.username, until: Date.now() + 2 * 60000 });
+  res.json({ path: `/api/export/${key}` });
+});
+opsRouter.get('/export/:key', (req, res) => {
+  const link = links.get(req.params.key);
+  links.delete(req.params.key);
+  if (!link || link.until < Date.now()) return res.status(404).json({ error: 'This link has expired. Ask for a new one in the app.' });
+  sendData(res, link.userId, link.username);
 });
 
 opsRouter.get('/support', authRequired, (req, res) => res.json({ tickets: ticketsOf(req.user.id) }));

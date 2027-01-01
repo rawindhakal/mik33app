@@ -19,6 +19,7 @@ export const appStatus = () => ({
   minBuild: Number(getSetting('min_build', '0')) || 0,
   features: Object.fromEntries(Object.keys(FEATURES).map((k) => [k, featureOn(k)])),
   safetyEmail: getSetting('safety_email', ''),
+  deletionDays: Math.max(7, Number(getSetting('deletion_grace_days', '7')) || 7),
 });
 
 // Writes under these paths stop when their feature is switched off. Reading still works.
@@ -69,3 +70,12 @@ export function roomProblem(room, user, text) {
   }
   return '';
 }
+
+// Throwaway inboxes, used to make accounts by the dozen. The admin can add more.
+const THROWAWAY = ['mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com', 'trashmail.com', 'getnada.com', 'sharklasers.com', 'maildrop.cc', 'dispostable.com', 'throwawaymail.com', 'fakeinbox.com', 'mintemail.com', 'moakt.com'];
+const listSetting = (key) => { try { const v = JSON.parse(getSetting(key, '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
+export function blockedEmail(email) {
+  const domain = String(email).toLowerCase().split('@')[1] || '';
+  return [...THROWAWAY, ...listSetting('blocked_email_domains')].some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+export const reservedName = (name) => listSetting('reserved_usernames').includes(String(name).toLowerCase());

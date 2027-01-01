@@ -199,6 +199,104 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 }
 
+/// Where you are signed in, what became of your reports, and a copy of your data.
+class AccountSafetyScreen extends StatefulWidget {
+  final AppState app;
+  const AccountSafetyScreen({super.key, required this.app});
+
+  @override
+  State<AccountSafetyScreen> createState() => _AccountSafetyScreenState();
+}
+
+class _AccountSafetyScreenState extends State<AccountSafetyScreen> {
+  List<dynamic> _sessions = [];
+  List<dynamic> _reports = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      _sessions = ((await widget.app.api.get('/me/sessions'))['sessions'] as List?) ?? [];
+      _reports = ((await widget.app.api.get('/me/reports'))['reports'] as List?) ?? [];
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _signOutOthers() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out every other device?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final r = await widget.app.api.post('/me/sessions/sign-out-others', {});
+      widget.app.showToast('Signed out ${r['signedOut']} other sign-in(s)');
+      await _load();
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _downloadData() async {
+    try {
+      final r = await widget.app.api.post('/me/export-link', {});
+      await launchUrl(Uri.parse('${widget.app.api.baseUrl}${r['path']}'), mode: LaunchMode.externalApplication);
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = MigPalette.of(context);
+    Widget title(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 8), child: Text(t, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 16)));
+    return Scaffold(
+      backgroundColor: pal.bg,
+      appBar: AppBar(title: const Text('Devices, reports and data')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(padding: const EdgeInsets.all(14), children: [
+              title('Signed in during the last 30 days'),
+              for (final s in _sessions)
+                Card(
+                  color: pal.card,
+                  child: ListTile(
+                    leading: Icon(s['current'] == true ? Icons.phone_android_rounded : Icons.devices_rounded, color: pal.muted),
+                    title: Text('${s['device']}', style: TextStyle(color: pal.ink)),
+                    subtitle: Text('${s['current'] == true ? 'This device' : '${s['at']}'} · ${s['place']}', style: TextStyle(color: pal.muted)),
+                  ),
+                ),
+              OutlinedButton(onPressed: _signOutOthers, child: const Text('Sign out the others')),
+              title('Your reports'),
+              if (_reports.isEmpty) Text('You have not reported anything.', style: TextStyle(color: pal.muted)),
+              for (final r in _reports)
+                ListTile(
+                  dense: true,
+                  title: Text('${r['outcome']}', style: TextStyle(color: pal.ink)),
+                  subtitle: Text('${r['kind']} · ${'${r['at']}'.split(' ').first}', style: TextStyle(color: pal.muted)),
+                ),
+              title('Your data'),
+              Text('A copy of your profile, posts, messages you sent and history.', style: TextStyle(color: pal.muted)),
+              const SizedBox(height: 8),
+              FilledButton.icon(onPressed: _downloadData, icon: const Icon(Icons.download_rounded), label: const Text('Download my data')),
+            ]),
+    );
+  }
+}
+
 /// Shown instead of the app during maintenance, or when this build is too old to keep using.
 class AppBlockedScreen extends StatelessWidget {
   final AppState app;

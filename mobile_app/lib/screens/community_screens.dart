@@ -1638,6 +1638,14 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                             child: Column(
                               children: [
                                 ListTile(
+                                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountSafetyScreen(app: widget.app))),
+                                  leading: _icBox('📱', const Color(0xFFF1F5F9)),
+                                  title: Text('Devices, reports and data', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                                  subtitle: Text('Sign out other devices, see your reports, copy your data', style: TextStyle(fontSize: 12, color: pal.muted)),
+                                  trailing: Icon(Icons.chevron_right_rounded, color: pal.muted),
+                                ),
+                                Divider(height: 1, color: pal.border),
+                                ListTile(
                                   onTap: _showBlockedDialog,
                                   leading: _icBox('🚫', const Color(0xFFFEE2E2)),
                                   title: Text('Blocked Users', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
@@ -1878,7 +1886,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Account?'),
-        content: const Text('Your mig33 account will be scheduled for deletion in 7 days. Logging back in during those 7 days cancels it.'),
+        content: const Text('Your mig33 account will be erased after a waiting period of at least 7 days. Signing in again during that time cancels it.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           ElevatedButton(

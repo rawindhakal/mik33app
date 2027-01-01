@@ -1,4 +1,5 @@
 // Settings Screen — exact match to Screenshots 19 & 20 in mig33 theme.
+import { devicesDialog, reportsDialog, downloadMyData } from '../safety-ui.js';
 import { paintEntryPicker } from '../entry-fx.js';
 import { openStoreTab } from './market.js';
 import { api, analyticsAllowed, setAnalytics } from '../api.js';
@@ -204,13 +205,19 @@ function paint() {
       </button>
     </div>
 
+    <div class="v2-sec-lbl">Your account and safety</div>
+    <div class="v2-card">
+      ${[['st-devices', '📱', 'Your devices', 'See sign-ins and sign out the others'], ['st-reports', '🚩', 'Your reports', 'What happened to what you reported'], ['st-data', '📦', 'Download your data', 'A copy of your profile, posts and history']]
+        .map(([id, ic, title, sub]) => `<button class="v2-set-row clickable" id="${id}"><span class="v2-set-ic" style="background:#f1f5f9">${ic}</span><span class="v2-set-txt"><b>${title}</b><small>${sub}</small></span><span class="v2-chev">›</span></button>`).join('')}
+    </div>
+
     <div class="v2-sec-lbl">Account</div>
     <div class="v2-card v2-del-card">
       <div class="v2-del-head">
         <span class="v2-set-ic" style="background:#fee2e2">🗑️</span>
         <b>Delete Account</b>
       </div>
-      <p class="v2-del-txt">Delete your mig33 account and your content. It is hidden straight away and erased for good 7 days later — logging back in during those 7 days cancels it.</p>
+      <p class="v2-del-txt">Delete your mig33 account and your content. It is erased for good after a waiting period of at least 7 days — signing in again during that time cancels it.</p>
       <button class="v2-del-btn" id="st-del-acc">🗑️ ${sec.delete_requested_at ? 'Cancel scheduled deletion' : 'Delete my account'}</button>
     </div>
   `;
@@ -260,6 +267,9 @@ function paint() {
   $('#st-secq', body).onclick = openSecQuestionModal;
   $('#st-pw', body).onclick = openPasswordModal;
   $('#st-blocked', body).onclick = openBlockedModal;
+  $('#st-devices', body).onclick = devicesDialog;
+  $('#st-reports', body).onclick = reportsDialog;
+  $('#st-data', body).onclick = downloadMyData;
   $('#st-eula', body).onclick = () => openTab('legal_terms');
   $('#st-priv', body).onclick = () => openTab('legal_privacy');
   $('#st-del-acc', body).onclick = async () => {
@@ -269,7 +279,8 @@ function paint() {
       paint();
       return;
     }
-    if (!confirm('Schedule your mig33 account for deletion in 7 days? Logging back in cancels it.')) return;
+    const days = await api.get('/app/status').then((s) => s.deletionDays).catch(() => 7);
+    if (!confirm(`Schedule your mig33 account for deletion in ${days} days? Signing in again before then cancels it.`)) return;
     const now = new Date().toISOString();
     await api.patch('/community/settings', { security: { delete_requested_at: now } });
     cfg.security.delete_requested_at = now;
