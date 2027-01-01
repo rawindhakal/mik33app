@@ -129,6 +129,12 @@ try {
     const again = await call('POST', '/admin/2fa/verify', { token: B, body: { code: totp.codeAt(s.secret, step - 1) } });
     assert.equal(again.status, 400, 'a code works once');
     assert.ok((await call('POST', '/admin/2fa/verify', { token: B, body: { code: ok.recovery[0] } })).pass);
+    // Guessing is cut off on the switch-off and set-up routes too, not only on sign-in.
+    assert.equal((await call('POST', '/admin/2fa/confirm', { token: B, body: { code: '000000' } })).status, 409, 'set-up cannot be redone');
+    let last;
+    for (let i = 0; i < 6; i++) last = await call('POST', '/admin/2fa/disable', { token: B, body: { code: 'nope' } });
+    assert.equal(last.status, 429);
+    assert.equal((await call('POST', '/admin/2fa/verify', { token: B, body: { code: ok.recovery[1] } })).status, 429);
     totp.disable(boss);
   });
 

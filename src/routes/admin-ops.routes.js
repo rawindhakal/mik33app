@@ -32,24 +32,30 @@ export function adminOps(logAudit) {
   // --- Two-step sign-in (your own account) ---
   r.get('/2fa', (req, res) => res.json({ enabled: totp.enabled(req.user.id) }));
   act((_q, _s, n) => n(), '/2fa/enrol', (req) => (verifyPassword(String(req.body?.password || ''), req.user.password_hash) ? totp.enrol(req.user) : { error: 'Wrong password.', status: 403 }), '2fa:enrol');
-  r.post('/2fa/confirm', (req, res) => {
-    const recovery = totp.confirm(req.user.id, req.body?.code);
-    if (!recovery) return res.status(400).json({ error: 'That code did not match. Check the time on your phone.' });
-    logAudit(req.user, '2fa:on', `@${req.user.username}`, '');
-    res.json({ recovery, pass: totp.mintPass(req.user.id, req.sessionId) });
-  });
+  // A six-digit code can be guessed, so every route that accepts one shares the same few tries.
   const tries = new Map();
-  r.post('/2fa/verify', (req, res) => {
+  const code = (path, fn) => r.post(path, (req, res) => {
     const t = (tries.get(req.user.id) || []).filter((x) => Date.now() - x < 600000);
     if (t.length >= 5) return res.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
-    if (!totp.checkCode(req.user.id, req.body?.code)) { tries.set(req.user.id, [...t, Date.now()]); return res.status(400).json({ error: 'Wrong code.' }); }
-    res.json({ pass: totp.mintPass(req.user.id, req.sessionId) });
+    const out = fn(req);
+    if (out?.already) return res.status(409).json({ error: 'Two-step sign-in is already on.' });
+    if (!out) { tries.set(req.user.id, [...t, Date.now()]); return res.status(400).json({ error: 'That code did not match. Check the time on your phone.' }); }
+    tries.delete(req.user.id);
+    res.json(out);
   });
-  r.post('/2fa/disable', (req, res) => {
-    if (!totp.checkCode(req.user.id, req.body?.code)) return res.status(400).json({ error: 'Wrong code.' });
+  code('/2fa/confirm', (req) => {
+    if (totp.enabled(req.user.id)) return { already: true };
+    const recovery = totp.confirm(req.user.id, req.body?.code);
+    if (!recovery) return null;
+    logAudit(req.user, '2fa:on', `@${req.user.username}`, '');
+    return { recovery, pass: totp.mintPass(req.user.id, req.sessionId) };
+  });
+  code('/2fa/verify', (req) => (totp.checkCode(req.user.id, req.body?.code) ? { pass: totp.mintPass(req.user.id, req.sessionId) } : null));
+  code('/2fa/disable', (req) => {
+    if (!totp.checkCode(req.user.id, req.body?.code)) return null;
     totp.disable(req.user.id);
     logAudit(req.user, '2fa:off', `@${req.user.username}`, '');
-    res.json({ ok: true });
+    return { ok: true };
   });
 
   // A private official message to one person.
