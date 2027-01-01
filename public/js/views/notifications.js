@@ -1,4 +1,5 @@
 // Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mig33 theme.
+import { watchLive } from '../live.js';
 import { openEvent } from './events.js';
 import { openBeam } from '../beam.js';
 import { api } from '../api.js';
@@ -231,6 +232,7 @@ function paintList() {
 function openAlert(a) {
   const b = a.body || {};
   const room = (isDm) => openRoomTab({ id: Number(b.roomId), name: (isDm ? b.fromName : b.roomName) || 'Chat', icon: isDm ? '✉️' : '💬', isDm, peerId: b.fromId || null });
+  if (b.liveId) return watchLive(b.liveId);
   if (b.buzzId) return openPostDetail(Number(b.buzzId));
   if (b.eventId) return openEvent(b.eventId);
   if (a.type === 'announcement') return openTab('announcements');
@@ -291,6 +293,8 @@ async function paintSettings() {
         <div class="v2-card v2-list-card">
           ${sw('comment_like', '❤️', '#fee2e2', 'Likes')}
           ${sw('post_comments', '💬', '#dcfce7', 'Comments')}
+          ${sw('live_started', '🔴', '#fee2e2', 'Live video', 'When someone you follow goes live')}
+          ${sw('post_suggestions', '✨', '#fef9c3', 'Posts you may like', 'Now and then, when you have been away')}
           ${sw('post_reposts', '🔁', '#dcfce7', 'Reposts')}
           ${sw('mentions', '@', '#ede9fe', 'Mentions')}
         </div>

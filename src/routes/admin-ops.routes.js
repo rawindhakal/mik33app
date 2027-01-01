@@ -12,6 +12,7 @@ import { FEATURES, appStatus } from '../switches.js';
 import { cancelEvent } from '../events.js';
 import { pushAlert } from '../alerts.js';
 import { deletionGraceDays } from '../account.js';
+import { nudgeSettings, suggestionStats } from '../nudges.js';
 
 export function adminOps(logAudit) {
   const r = Router();
@@ -130,6 +131,16 @@ export function adminOps(logAudit) {
     return { ok: true };
   }, 'push:schedule');
   act(requirePerm('broadcast'), '/schedule/:id/cancel', (req) => { db.prepare("UPDATE scheduled_pushes SET status = 'cancelled' WHERE id = ? AND status = 'waiting'").run(uid(req)); return { ok: true }; }, 'push:cancel');
+
+  r.get('/nudges', requirePerm('broadcast'), (_q, res) => res.json({ ...nudgeSettings(), ...suggestionStats() }));
+  act(requirePerm('broadcast'), '/nudges', (req) => {
+    const b = req.body || {};
+    setSetting('notify_live', b.live ? '1' : '0');
+    setSetting('suggest_posts', b.posts ? '1' : '0');
+    setSetting('suggest_per_day', Math.max(1, Math.min(4, Math.floor(Number(b.perDay) || 2))));
+    setSetting('suggest_idle_hours', Math.max(1, Math.min(72, Math.floor(Number(b.idleHours) || 6))));
+    return { ok: true };
+  }, 'push:engagement');
 
   r.get('/growth', requirePerm('panel.view'), (_q, res) => res.json(P.growth()));
   r.get('/growth.csv', requirePerm('audience.export'), (req, res) => {

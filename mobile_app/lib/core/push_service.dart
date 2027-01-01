@@ -13,8 +13,9 @@ class PushService {
 
   bool _ready = false;
   String? _token;
+  bool _listening = false;
 
-  Future<void> register(ApiService api) async {
+  Future<void> register(ApiService api, {void Function(Map<String, dynamic> data)? onOpen}) async {
     if (kIsWeb) return;
     try {
       final cfg = await api.get('/push/config');
@@ -33,6 +34,13 @@ class PushService {
         }
         _ready = true;
         FirebaseMessaging.instance.onTokenRefresh.listen((t) => _send(api, t));
+      }
+      if (!_listening && onOpen != null) {
+        _listening = true;
+        // Tapping a push opens what it is about, whether the app was in the background or closed.
+        FirebaseMessaging.onMessageOpenedApp.listen((m) => onOpen(m.data));
+        final first = await FirebaseMessaging.instance.getInitialMessage();
+        if (first != null) onOpen(first.data);
       }
       await FirebaseMessaging.instance.requestPermission();
       final t = await FirebaseMessaging.instance.getToken();

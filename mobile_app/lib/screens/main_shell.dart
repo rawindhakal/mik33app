@@ -1,3 +1,5 @@
+import 'discover_screen.dart';
+import 'live_screen.dart';
 import 'events_screen.dart';
 import '../widgets/beam_screen.dart';
 import '../widgets/leave_room_dialog.dart';
@@ -66,6 +68,11 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _navSub = widget.app.navEvents.listen(_handleNotificationNav);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final waiting = widget.app.pendingNav;
+      widget.app.pendingNav = null;
+      if (waiting != null) _handleNotificationNav(waiting);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) maybeShowSpinPopup(context, widget.app);
     });
     widget.app.addListener(_showOfflineDms);
@@ -77,7 +84,13 @@ class _MainShellState extends State<MainShell> {
     final type = (payload['type'] ?? '').toString();
     final fromId = payload['fromId'] is num ? (payload['fromId'] as num).toInt() : null;
     final eventId = int.tryParse('${payload['eventId'] ?? ''}');
-    if (eventId != null) {
+    final buzzId = int.tryParse('${payload['buzzId'] ?? ''}');
+    final liveId = '${payload['liveId'] ?? ''}';
+    if (liveId.isNotEmpty) {
+      _openLive(liveId);
+    } else if (buzzId != null) {
+      _pushScreen(PostDetailScreen(app: widget.app, postId: buzzId));
+    } else if (eventId != null) {
       _pushScreen(EventScreen(app: widget.app, eventId: eventId));
     } else if (type == 'beam_buzz') {
       _pushScreen(BeamScreen(app: widget.app));
@@ -87,6 +100,26 @@ class _MainShellState extends State<MainShell> {
       showUserProfileSheet(context, widget.app, fromId);
     } else {
       _pushScreen(NotificationsV2Screen(app: widget.app));
+    }
+  }
+
+  Future<void> _openLive(String id) async {
+    try {
+      // Just opened from the notification: give the connection a few seconds to come up.
+      var r = await widget.app.liveEmit('live:list');
+      for (var i = 0; i < 5 && r['lives'] is! List; i++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        r = await widget.app.liveEmit('live:list');
+      }
+      final found = ((r['lives'] as List?) ?? []).whereType<Map>().where((l) => '${l['id']}' == id);
+      if (!mounted) return;
+      if (found.isEmpty) {
+        widget.app.showToast('That live has ended.');
+      } else {
+        await watchLive(context, widget.app, Map<String, dynamic>.from(found.first));
+      }
+    } catch (e) {
+      widget.app.showToast(e.toString(), isError: true);
     }
   }
 

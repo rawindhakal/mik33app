@@ -141,6 +141,12 @@ is disconnected and offered **Rejoin**, which starts a fresh view. DMs are exemp
 - **Sign-up protection:** temporary email services are refused; add more domains and reserved usernames in Platform Control.
 - **Send message:** a private official notice to one user, from their page.
 
+### Bringing people back
+- Followers and friends are told when someone goes live (once every 3 hours per host).
+- People who are away get a post they are likely to like: from those they follow or react to, otherwise what is popular. At most 2 a day, 9 am to 9 pm local time, slowing to one every 3 days when ignored and stopping after 30 days away.
+- Each person can switch both off in Notification Settings; admins control them under Scheduled Push.
+- Needs Firebase push set up on the server.
+
 ### Your account (web and Android)
 Settings has **Your devices** (sign out the others), **Your reports** and **Download your data**. A sign-in from a new device sends the owner an alert.
 - Backups are written daily to `backups/` next to the database and the last 3 are kept. Copy one off the server now and then.

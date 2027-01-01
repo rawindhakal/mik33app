@@ -196,7 +196,7 @@ try {
     assert.equal(g.days.length, 30);
     assert.ok(g.days.at(-1).signups >= 1);
     assert.equal((await call('GET', '/admin/fraud', { token: B })).status, 200);
-    for (const u of ['media?kind=post', 'media?kind=chat', 'media?kind=story', 'media?kind=avatar', 'events', 'merchants', 'evasion', 'chat-controls', 'support', 'attention']) {
+    for (const u of ['media?kind=post', 'media?kind=chat', 'media?kind=story', 'media?kind=avatar', 'events', 'merchants', 'evasion', 'chat-controls', 'support', 'attention', 'nudges']) {
       assert.equal((await call('GET', `/admin/${u}`, { token: B })).status, 200, u);
     }
   });

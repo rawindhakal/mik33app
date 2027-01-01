@@ -9,6 +9,7 @@ import { isBlockedEitherWay } from './social.js';
 import { sendGiftDirect, GIFTS } from './gifts.js';
 import { can } from './perms.js';
 import { reportUser } from './safety.js';
+import { announceLive } from './nudges.js';
 import { linkProblem, blockedByMaintenance } from './switches.js';
 import { detectAbuse } from './moderation.js';
 
@@ -161,6 +162,7 @@ export function registerLiveSocket(io, socket) {
     enter(io, socket, live);
     ack?.({ ok: true, live: publicLive(live), iceServers: iceServers() });
     listChanged(io);
+    try { announceLive(userId, live); } catch (e) { console.error('[live] announce', e.message); }
   });
 
   // Watching, or coming back after a dropped connection (the host takes their seat again).

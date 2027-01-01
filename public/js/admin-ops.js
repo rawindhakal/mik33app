@@ -146,7 +146,14 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
 
   async function schedule() {
     const { items } = await api.get('/admin/schedule');
-    paint(card('New scheduled announcement', `
+    const e = await api.get('/admin/nudges');
+    paint(card('Automatic notifications', `
+        ${check('en-live', 'Tell followers when someone goes live', e.live)}
+        ${check('en-posts', 'Send “posts you may like” to people who are away', e.posts)}
+        <div class="flex"><div class="field" style="flex:1"><label>At most per person per day (1–4)</label><input id="en-day" type="number" min="1" max="4" value="${e.perDay}"/></div>
+        <div class="field" style="flex:1"><label>Only after this many hours away</label><input id="en-idle" type="number" min="1" max="72" value="${e.idleHours}"/></div></div>
+        ${btn('engage', 'Save', 'primary')}`, `Last 7 days: ${e.sent} suggestions sent, ${e.opened} opened. Sent only between 9 am and 9 pm where the person is.`)
+      + card('New scheduled announcement', `
         <div class="field"><label>Title</label><input id="sc-title" maxlength="80"/></div>
         <div class="field"><label>Message</label><textarea id="sc-body" rows="3" maxlength="300"></textarea></div>
         <div class="field"><label>Send at (your time)</label><input id="sc-at" type="datetime-local"/></div>
@@ -157,6 +164,7 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
         <td>${esc(p.country || 'Everyone')}${p.min_level ? ` · level ${p.min_level}+` : ''}</td><td><span class="pill">${esc(p.status)}${p.status === 'sent' ? ` to ${p.sent}` : ''}</span></td>
         <td>${p.status === 'waiting' ? btn(`cancel:${p.id}`, 'Cancel', 'danger') : ''}</td></tr>`), 'Nothing scheduled.'));
     wire({
+      engage: () => api.post('/admin/nudges', { live: $('#en-live').checked, posts: $('#en-posts').checked, perDay: $('#en-day').value, idleHours: $('#en-idle').value }),
       add: () => api.post('/admin/schedule', { title: $('#sc-title').value, body: $('#sc-body').value, sendAt: new Date($('#sc-at').value).getTime(), country: $('#sc-country').value, minLevel: $('#sc-level').value }),
       cancel: (id) => api.post(`/admin/schedule/${id}/cancel`, {}),
     }, schedule);

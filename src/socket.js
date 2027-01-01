@@ -326,6 +326,9 @@ export function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
     const userId = socket.userId;
     socket.roomIds = new Set();
+    // When they were last here decides whether a "new for you" notification makes sense.
+    const seen = () => db.prepare("UPDATE users SET last_seen = datetime('now') WHERE id = ?").run(userId);
+    seen();
 
     // Back after minimizing, a refresh or a restart: they are still in the rooms they had.
     const graceKey = `${userId}:${socket.sessionId}`; // each signed-in device has its own
@@ -943,6 +946,7 @@ export function registerSocketHandlers(io) {
 
     socket.on('disconnect', (reason) => {
       clearSocketBuckets(socket.id);
+      seen();
       const nowOffline = markOffline(userId, socket.id);
       // Signed out: that is leaving. Otherwise the rooms are kept (minimized, refreshed, lost signal).
       if (socket.sessionId && isSessionEnded(socket.sessionId, userId)) {

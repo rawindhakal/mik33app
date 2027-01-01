@@ -33,6 +33,7 @@ const DEFAULT_NOTIF_PREFS = {
   achievements: true,
   mission_reminder: true,
   live_started: true,
+  post_suggestions: true,
 };
 
 const DEFAULT_PRIVACY_PREFS = {

@@ -1,3 +1,5 @@
+import { watchLive } from './live.js';
+import { openPostDetail } from './discover-ui.js';
 import { showMaintenance } from './safety-ui.js';
 import { hydrateIcons, icon } from './icons.js';
 import { api, auth, collectClientMeta, refreshSession } from './api.js';
@@ -494,6 +496,8 @@ function connectSocket() {
     }
   });
   socket.on('maintenance', (m) => showMaintenance(m?.message));
+  // Arrived from a tapped notification.
+  if (pendingOpen) { const t = pendingOpen; pendingOpen = ''; socket.once('connect', () => openTarget(t)); }
   socket.on('session:kicked', (d) => {
     handleSessionKicked(d?.reason || 'You were signed out. Please log in again.');
   });
@@ -621,6 +625,16 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-viewuser]');
   if (t && t.dataset.viewuser) { e.preventDefault(); viewUser(Number(t.dataset.viewuser)); }
 });
+
+// "post:12" or "live:abc" from a notification.
+let pendingOpen = new URLSearchParams(location.search).get('open') || '';
+if (pendingOpen) history.replaceState(null, '', location.pathname);
+function openTarget(target) {
+  const [kind, id] = String(target).split(':');
+  if (kind === 'post') openPostDetail(Number(id));
+  else if (kind === 'live') watchLive(id);
+}
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open && State.me) openTarget(e.data.open); });
 
 boot();
 

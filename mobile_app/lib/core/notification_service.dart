@@ -198,6 +198,10 @@ class NotificationService {
         return fromName.isNotEmpty ? '🤝 You and @$fromName are friends' : 'You are friends now';
       case 'footprint':
         return fromName.isNotEmpty ? '👁 @$fromName visited your profile' : 'New Profile Visit';
+      case 'live_started':
+        return '🔴 Live now';
+      case 'post_suggestion':
+        return '✨ New for you';
       case 'buzz_like':
         return 'New Like on mig33';
       case 'buzz_repost':
@@ -233,6 +237,8 @@ class NotificationService {
       if (alert.body['roomId'] != null) 'roomId': alert.body['roomId'],
       if (alert.body['fromId'] != null) 'fromId': alert.body['fromId'],
       if (alert.body['fromName'] != null) 'fromName': alert.body['fromName'],
+      if (alert.body['buzzId'] != null) 'buzzId': alert.body['buzzId'],
+      if (alert.body['liveId'] != null) 'liveId': alert.body['liveId'],
     };
     await showRaw(
       id: alert.id > 0 ? (alert.id % 1000000) : (++_seq),

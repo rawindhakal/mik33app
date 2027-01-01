@@ -14,6 +14,8 @@ const ALERT_PREF_KEY = {
   buzz_repost: 'post_reposts',
   level_up: 'achievements',
   achievement: 'achievements',
+  live_started: 'live_started',
+  post_suggestion: 'post_suggestions',
 };
 
 function isAlertAllowed(userId, type) {
@@ -32,7 +34,7 @@ function isAlertAllowed(userId, type) {
 // Repeats of the same thing (follow, unfollow, follow again; five visits; a run of DMs) keep
 // only the newest entry instead of stacking up. The value lists what makes two "the same".
 const SAME = {
-  follow: ['fromId'], footprint: ['fromId'], beam_buzz: ['fromId'], dm: ['fromId'],
+  live_started: ['fromId'], follow: ['fromId'], footprint: ['fromId'], beam_buzz: ['fromId'], dm: ['fromId'],
   buzz_like: ['fromId', 'buzzId', 'message'], buzz_repost: ['fromId', 'buzzId'],
 };
 const QUIET_MINUTES = 10; // a repeat this soon is not pushed to the phone again

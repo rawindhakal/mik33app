@@ -184,6 +184,8 @@ class AppState extends ChangeNotifier {
 
   final _navEventController = StreamController<Map<String, dynamic>>.broadcast();
   Stream<Map<String, dynamic>> get navEvents => _navEventController.stream;
+  /// A notification tapped before the main screen was up; it opens as soon as it is.
+  Map<String, dynamic>? pendingNav;
 
   final _dmNoticeController = StreamController<DmNotice>.broadcast();
   Stream<DmNotice> get dmNotices => _dmNoticeController.stream;
@@ -951,7 +953,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _afterAuth() async {
     unawaited(loadFavRooms());
-    unawaited(PushService.instance.register(api));
+    unawaited(PushService.instance.register(api, onOpen: handleNotificationTap));
     unawaited(loadRoleStyles());
     _connectSocket();
     NotificationService.instance.requestPermission().then((_) => _syncBackgroundService());
@@ -1004,13 +1006,21 @@ class AppState extends ChangeNotifier {
       'buzz_repost': 'post_reposts',
       'level_up': 'achievements',
       'achievement': 'achievements',
+      'live_started': 'live_started',
+      'post_suggestion': 'post_suggestions',
     };
     final k = map[type];
     if (k != null && notificationPrefs[k] == false) return false;
     return true;
   }
 
-  Future<void> handleNotificationTap(Map<String, dynamic> payload) async {
+  Future<void> handleNotificationTap(Map<String, dynamic> raw) async {
+    // A push from the server carries its numbers as text.
+    final payload = Map<String, dynamic>.from(raw);
+    for (final key in ['alertId', 'roomId', 'fromId', 'buzzId']) {
+      if (payload[key] is String) payload[key] = int.tryParse(payload[key] as String);
+    }
+    if (payload['dm'] == '1') payload['type'] = 'dm';
     final alertId = payload['alertId'] is num ? (payload['alertId'] as num).toInt() : null;
     if (alertId != null && alertId > 0) {
       markAlertRead(alertId);
@@ -1033,7 +1043,11 @@ class AppState extends ChangeNotifier {
       await openRoomById(roomId);
       return;
     }
-    _navEventController.add(payload);
+    if (_navEventController.hasListener) {
+      _navEventController.add(payload);
+    } else {
+      pendingNav = payload;
+    }
   }
 
   Future<void> refreshRewards() async {

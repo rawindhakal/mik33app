@@ -1,5 +1,5 @@
 // mig33 service worker — app-shell caching for offline launch.
-const CACHE = 'mig33-v217';
+const CACHE = 'mig33-v218';
 const SHELL = [
   '/',
   '/index.html',
@@ -126,16 +126,18 @@ self.addEventListener('push', (e) => {
   const body = d.body || p.notification?.body || 'You have a new notification';
   e.waitUntil(self.registration.showNotification(title, {
     body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: d.tag || undefined, renotify: !!d.tag,
-    data: { roomId: d.roomId || '', dm: d.dm || '', type: d.type || '' },
+    data: { roomId: d.roomId || '', dm: d.dm || '', type: d.type || '', buzzId: d.buzzId || '', liveId: d.liveId || '' },
   }));
 });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const d = e.notification.data || {};
-  const url = d.roomId ? `/#/room/${d.roomId}` : '/';
+  const target = d.liveId ? `live:${d.liveId}` : d.buzzId ? `post:${d.buzzId}` : '';
+  const url = target ? `/?open=${encodeURIComponent(target)}` : '/';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) { if ('focus' in c) { c.navigate?.(url).catch(() => {}); return c.focus(); } }
+    // An open app is told where to go without being reloaded.
+    for (const c of list) { if ('focus' in c && !c.url.includes('/admin')) { if (target) c.postMessage({ open: target }); return c.focus(); } }
     return self.clients.openWindow(url);
   }));
 });

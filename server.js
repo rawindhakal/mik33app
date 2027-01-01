@@ -20,6 +20,7 @@ import { authRequired } from './src/middleware.js';
 import { featureGate } from './src/switches.js';
 import { opsRouter } from './src/routes/ops.routes.js';
 import { startOpsJobs, noteServerError } from './src/platform.js';
+import { startNudgeJobs } from './src/nudges.js';
 import { saveImage, removePhoto } from './src/uploads.js';
 import { storiesRouter, pruneStories } from './src/routes/stories.routes.js';
 import { eventJobs } from './src/events.js';
@@ -211,6 +212,7 @@ registerSocketHandlers(io);
 bootContinuousGames();
 bootChatBots();
 startOpsJobs();
+startNudgeJobs();
 
 function pruneRoomHistory() {
   // Only messages written since history was introduced expire; older rows are left alone.

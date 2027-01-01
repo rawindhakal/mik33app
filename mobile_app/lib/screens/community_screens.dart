@@ -641,6 +641,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       _group(pal, [
                         _row(pal, acc, 'comment_like', '❤️', const Color(0xFFFEE2E2), 'Likes'),
                         _row(pal, acc, 'post_comments', '💬', const Color(0xFFDCFCE7), 'Comments'),
+                        _row(pal, acc, 'live_started', '🔴', const Color(0xFFFEE2E2), 'Live video', 'When someone you follow goes live'),
+                        _row(pal, acc, 'post_suggestions', '✨', const Color(0xFFFEF9C3), 'Posts you may like', 'Now and then, when you have been away'),
                         _row(pal, acc, 'post_reposts', '🔁', const Color(0xFFDCFCE7), 'Reposts'),
                         _row(pal, acc, 'mentions', '@', const Color(0xFFEDE9FE), 'Mentions'),
                       ]),
