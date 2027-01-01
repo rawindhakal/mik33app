@@ -120,6 +120,13 @@ is disconnected and offered **Rejoin**, which starts a fresh view. DMs are exemp
 - Installable with a web app manifest, theme color, and an offline app-shell
   service worker. Fully responsive with a mobile bottom-nav and slide-out sidebar.
 
+### Moderation (admin panel)
+- **Action Center:** every report on a post, comment, person or live in one queue, grouped, with dismiss, remove, warn, suspend (1, 3, 7 or 30 days) and ban. Suspensions lift themselves.
+- **Moderation record:** warnings, suspensions, staff notes and room actions on each user's page.
+- **Live Monitor:** who is on air, and End live. Viewers can report a live.
+- **Blocked words:** extra words and phrases for AutoMod, applied to chatrooms and live chat.
+- Chat logs: tick several messages and delete them together.
+
 ## Project layout
 
 ```

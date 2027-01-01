@@ -5,6 +5,7 @@ import { db, getSetting } from './db.js';
 import { io } from './realtime.js';
 import { botWhisper } from './bot.js';
 import { isStaff } from './perms.js';
+import { blockedWords } from './safety.js';
 
 // Abuse wordlist — English profanity + romanized Nepali slang. Used purely for
 // defensive filtering of chat. Token-matched (and de-spaced for 4+ letters).
@@ -38,6 +39,9 @@ export function detectAbuse(content) {
   // Catch spaced-out evasion ("f u c k") for longer words.
   const compact = norm.replace(/\s+/g, '');
   for (const w of ABUSE_LONG) if (compact.includes(w)) return w;
+  // Words and phrases the team added in the admin panel, matched whole (any script).
+  const plain = ` ${String(content).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `;
+  for (const w of blockedWords()) if (plain.includes(` ${w} `)) return w;
   return null;
 }
 

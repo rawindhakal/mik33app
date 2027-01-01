@@ -1,3 +1,4 @@
+import { safetyViews } from './admin-safety.js';
 import { icon, hydrateIcons } from './icons.js';
 hydrateIcons();
 // Standalone mig33 Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
@@ -110,7 +111,7 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 let PERMS = [];
 const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
 // Sections that need more than basic panel access.
-const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', reports: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
+const TAB_PERM = { moderation: 'content.moderate', messages: 'content.moderate', queue: 'content.moderate', lives: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
@@ -120,7 +121,8 @@ const TAB_META = {
   rooms:         { title: 'Community',    sub: 'Chatrooms, Topics & Live Occupancy' },
   bots:       { title: 'Bot Army',     sub: '5,000 Autonomous 24/7 Nepali & English Community Bots' },
   buzz:       { title: 'Social Feed',  sub: 'Buzz Posts & Official Announcements' },
-  reports:    { title: 'Moderation',   sub: 'Reported Posts & Comments' },
+  queue:      { title: 'Action Center', sub: 'Everything people have reported, ready to act on' },
+  lives:      { title: 'Moderation',   sub: 'Live video on air now' },
   messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
   lounge:     { title: 'Game Lounge',  sub: 'Clans, Collectibles, Confessions & Engagement Stats' },
   games:         { title: 'Games',        sub: 'All-Game Win Rates, Game Arena Control & Room Games' },
@@ -235,7 +237,12 @@ async function showShell() {
 
   wireGlobalSearch();
   route();
+  safety.badge();
+  setInterval(() => { if (!document.hidden) safety.badge(); }, 30000);
 }
+
+const go = (tab) => { TAB = tab; route(); };
+const safety = safetyViews({ api, $, $$, esc, toast, has, openUser: (id) => openUserDossier(id) });
 
 function wireGlobalSearch() {
   const inp = $('#adm-global-search');
@@ -298,10 +305,12 @@ async function route() {
   $('#adm-page-title').textContent = meta.title;
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
-    overview, users, audience, rooms, bots, buzz, reports, lounge, messages, games, gifts, rewards,
+    overview, users, audience, rooms, bots, buzz, queue: () => safety.queue(), lives: () => safety.lives(), lounge, messages, games, gifts, rewards,
     accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles, badges,
   };
   await (views[TAB] || overview)();
+  if (TAB === 'overview') await safety.attentionStrip(go);
+  else if (TAB === 'moderation') await safety.wordsCard();
 }
 
 // --- SVG Sparklines & Donut Builders (Maxton Aesthetic) ---------------------
@@ -832,6 +841,7 @@ async function openUserDossier(userId) {
       </div>`;
 
     $('#dos-close', bg).onclick = close;
+    safety.recordSection(bg.querySelector('.modal'), id.id, id.username).catch(() => {});
     const kickBtn = $('#dos-kick', bg);
     if (kickBtn) {
       kickBtn.onclick = async () => {
@@ -1127,33 +1137,6 @@ async function lounge() {
   $$('[data-cf]', host).forEach((b) => (b.onclick = async () => { try { await api.post(`/admin/lounge/confessions/${b.dataset.cf}`, { status: b.dataset.st }); lounge(); } catch (e) { toast(e.message, 'err'); } }));
 }
 
-async function reports(status = 'open') {
-  const host = $('#adm-content');
-  host.innerHTML = '<div class="muted">Loading reports…</div>';
-  const { reports: list } = await api.get(`/admin/reports?status=${status}`);
-  host.innerHTML = `
-    <div class="card flex" style="margin-bottom:14px">
-      <b>Reported posts &amp; comments</b>
-      <select id="rp-status" style="width:160px">${['open', 'removed', 'dismissed'].map((k) => `<option value="${k}" ${k === status ? 'selected' : ''}>${k.toUpperCase()}</option>`).join('')}</select>
-    </div>
-    <div class="tbl-wrap"><table>
-      <thead><tr><th>Reported</th><th>Reason</th><th>By</th><th>When</th><th>Action</th></tr></thead>
-      <tbody>${list.map((r) => `<tr>
-        <td><span class="pill user">${esc(r.kind)}</span> <b>@${esc(r.author || '?')}</b><div class="muted" style="font-size:11px;max-width:380px">${esc(r.preview || '')}</div></td>
-        <td>${esc(r.reason)}${r.note ? `<div class="muted" style="font-size:11px">${esc(r.note)}</div>` : ''}</td>
-        <td>@${esc(r.reporterName)}</td>
-        <td class="muted">${esc((r.createdAt || '').slice(0, 16))}</td>
-        <td>${status === 'open' ? `<button class="btn-danger btn-sm" data-rm="${r.id}">Remove</button> <button class="btn-ghost btn-sm" data-ds="${r.id}">Dismiss</button>` : esc(r.status)}</td>
-      </tr>`).join('') || '<tr><td colspan="5" class="muted">Nothing here — all clear.</td></tr>'}</tbody></table></div>`;
-  $('#rp-status').onchange = (e) => reports(e.target.value);
-  const resolve = (id, action) => async () => {
-    try { await api.post(`/admin/reports/${id}/resolve`, { action }); toast(action === 'remove' ? 'Content removed' : 'Dismissed', 'ok'); reports(status); }
-    catch (e) { toast(e.message, 'err'); }
-  };
-  $$('[data-rm]', host).forEach((b) => (b.onclick = resolve(b.dataset.rm, 'remove')));
-  $$('[data-ds]', host).forEach((b) => (b.onclick = resolve(b.dataset.ds, 'dismiss')));
-}
-
 // ============================================================================
 // 5. LIVE CHAT MESSAGES & CONTENT MODERATION
 // ============================================================================
@@ -1170,16 +1153,18 @@ async function messages(q = '', roomId = 0) {
       </select>
       <input id="mg-purge-u" placeholder="Purge @username" style="width:160px"/>
       <button class="btn-danger btn-sm" id="mg-purge-btn">Purge User Msgs</button>
+      <button class="btn-danger btn-sm" id="mg-del-sel" disabled>Delete selected</button>
     </div>
     <div class="tbl-wrap"><table>
-      <thead><tr><th>Room</th><th>Author</th><th>Message</th><th>When</th><th>Action</th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="mg-all" aria-label="Select all"/></th><th>Room</th><th>Author</th><th>Message</th><th>When</th><th>Action</th></tr></thead>
       <tbody>${list.map((m) => `<tr>
+        <td><input type="checkbox" data-msel="${m.id}" aria-label="Select message"/></td>
         <td><span class="pill user">${esc(m.room_name)}</span></td>
-        <td><b>@${esc(m.username || 'bot')}</b> ${m.is_bot ? '<span class="pill ok">BOT</span>' : ''}</td>
+        <td><button class="sx-link" data-muser="${m.user_id}">@${esc(m.username || 'bot')}</button> ${m.is_bot ? '<span class="pill ok">BOT</span>' : ''}</td>
         <td style="max-width:440px;white-space:pre-wrap;word-break:break-word">${esc(m.content)}</td>
         <td class="muted" style="white-space:nowrap">${esc((m.created_at || '').slice(0, 16))}</td>
         <td><button class="btn-danger btn-sm" data-mdel="${m.id}">${icon('trash', 15)}</button></td>
-      </tr>`).join('') || '<tr><td colspan="5" class="muted">No messages found.</td></tr>'}</tbody></table></div>`;
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">No messages found.</td></tr>'}</tbody></table></div>`;
 
   let t;
   $('#mg-q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => messages(e.target.value, Number($('#mg-room').value)), 280); };
@@ -1194,6 +1179,17 @@ async function messages(q = '', roomId = 0) {
       messages($('#mg-q').value, Number($('#mg-room').value));
     } catch (e) { toast(e.message, 'err'); }
   };
+  const picked = () => $$('[data-msel]:checked', host).map((c) => Number(c.dataset.msel));
+  const sync = () => { const n = picked().length; $('#mg-del-sel').disabled = !n; $('#mg-del-sel').textContent = n ? `Delete selected (${n})` : 'Delete selected'; };
+  $$('[data-msel]', host).forEach((c) => (c.onchange = sync));
+  $('#mg-all').onchange = (e) => { $$('[data-msel]', host).forEach((c) => (c.checked = e.target.checked)); sync(); };
+  $('#mg-del-sel').onclick = async () => {
+    const ids = picked();
+    if (!confirm(`Delete ${ids.length} messages?`)) return;
+    try { const r = await api.post('/admin/messages/bulk-delete', { ids }); toast(`Deleted ${r.deleted} messages`, 'ok'); messages(q, roomId); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $$('[data-muser]', host).forEach((b) => (b.onclick = () => openUserDossier(Number(b.dataset.muser))));
   $$('[data-mdel]', host).forEach((b) => (b.onclick = async () => {
     try { await api.del(`/admin/messages/${b.dataset.mdel}`); toast('Message removed', 'ok'); messages(q, roomId); }
     catch (e) { toast(e.message, 'err'); }

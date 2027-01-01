@@ -20,6 +20,10 @@ import { pushAlert } from '../alerts.js';
 import { officialUser } from '../social.js';
 import { listReports, resolveReport, deleteBuzzPost } from '../buzz.js';
 import { botSay } from '../bot.js';
+import {
+  sanction, queue, history, resolveTarget, userRecord, blockedWords, saveBlockedWords,
+} from '../safety.js';
+import { adminLives, adminEndLive } from '../live.js';
 import { postBuzz } from '../buzz.js';
 import { getActiveGamesSummary, forceStopGame, getRoyaleControl, setRoyaleControl } from '../games.js';
 import { getAllWinRates, setAllWinRates } from '../game-rates.js';
@@ -472,20 +476,10 @@ adminRouter.get('/mod-actions', authRequired, requirePerm('content.moderate'), (
 });
 
 adminRouter.post('/users/:id/ban', authRequired, requirePerm('users.ban'), (req, res) => {
-  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
-  if (!target) return res.status(404).json({ error: 'User not found' });
-  if (target.role === 'super_admin') return res.status(403).json({ error: 'Cannot ban the super admin' });
-  if (target.role === 'admin' && req.user.role !== 'super_admin') {
-    return res.status(403).json({ error: 'Only the super admin can ban an admin' });
-  }
-  const ban = req.body.banned ? 1 : 0;
-  db.prepare('UPDATE users SET is_banned = ?, ban_reason = ? WHERE id = ?').run(
-    ban,
-    ban ? (req.body.reason || 'Violation of platform rules') : '',
-    target.id
-  );
-  if (ban) io?.to(`user:${target.id}`).emit('banned', { reason: req.body.reason || '' });
-  logAudit(req.user, ban ? 'user:ban' : 'user:unban', `@${target.username}`, ban ? (req.body.reason || '') : 'unbanned');
+  const ban = !!req.body.banned;
+  const r = sanction(req.user, Number(req.params.id), { kind: ban ? 'ban' : 'unban', reason: req.body.reason });
+  if (r.error) return res.status(r.status || 400).json({ error: r.error });
+  logAudit(req.user, ban ? 'user:ban' : 'user:unban', `@${r.username}`, ban ? (req.body.reason || '') : 'unbanned');
   res.json({ ok: true });
 });
 
@@ -981,6 +975,77 @@ adminRouter.post('/moderation/unmute', authRequired, requirePerm('content.modera
   const u = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
   logAudit(req.user, 'user:unmute', `@${u?.username || userId}`, `room #${roomId}`);
   res.json({ ok: true });
+});
+
+// --- Trust & safety: one queue, warnings and suspensions, blocked words, live video ----------
+const failed = (res, r) => res.status(r.status || 400).json({ error: r.error });
+
+adminRouter.get('/queue', authRequired, requirePerm('content.moderate'), (req, res) => {
+  if (req.query.view === 'history') return res.json({ history: history() });
+  res.json({ items: queue() });
+});
+
+adminRouter.post('/queue/resolve', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const { kind, targetId, action, reason, hours } = req.body || {};
+  const r = resolveTarget(req.user, { kind: String(kind), targetId: Number(targetId), action, reason, hours }, can(req.user, 'users.ban'));
+  if (r.error) return failed(res, r);
+  logAudit(req.user, `report:${action}`, `${kind} #${Number(targetId)}`, String(reason || '').slice(0, 80));
+  res.json({ ok: true });
+});
+
+// What is waiting right now, for the sidebar badge and the dashboard.
+adminRouter.get('/attention', authRequired, requirePerm('panel.view'), (_req, res) => {
+  const n = (sql) => { try { return db.prepare(sql).get().c; } catch { return 0; } };
+  res.json({
+    reports: n("SELECT COUNT(*) c FROM (SELECT 1 FROM content_reports WHERE status = 'open' GROUP BY kind, target_id)"),
+    confessions: n("SELECT COUNT(DISTINCT c.id) c FROM confessions c JOIN confession_reports r ON r.confession_id = c.id WHERE c.status = 'ok'"),
+    lives: adminLives().length,
+    suspended: n('SELECT COUNT(*) c FROM users WHERE is_banned = 1 AND banned_until IS NOT NULL'),
+  });
+});
+
+adminRouter.get('/users/:id/record', authRequired, requirePerm('content.moderate'), (req, res) => {
+  res.json(userRecord(Number(req.params.id)));
+});
+
+adminRouter.post('/users/:id/sanction', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const { kind, reason, hours } = req.body || {};
+  if (['suspend', 'ban', 'unban'].includes(kind) && !can(req.user, 'users.ban')) return res.status(403).json({ error: 'You are not allowed to suspend or ban.' });
+  const r = sanction(req.user, Number(req.params.id), { kind, reason, hours });
+  if (r.error) return failed(res, r);
+  logAudit(req.user, `user:${kind}`, `@${r.username}`, `${kind === 'suspend' ? `${hours}h ` : ''}${String(reason || '').slice(0, 80)}`);
+  res.json({ ok: true });
+});
+
+adminRouter.get('/automod/words', authRequired, requirePerm('content.moderate'), (_req, res) => res.json({ words: blockedWords() }));
+
+adminRouter.put('/automod/words', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const words = saveBlockedWords(req.body?.words);
+  logAudit(req.user, 'automod:words', 'blocked list', `${words.length} words`);
+  res.json({ words });
+});
+
+adminRouter.get('/lives', authRequired, requirePerm('content.moderate'), (_req, res) => res.json({ lives: adminLives() }));
+
+adminRouter.post('/lives/:id/end', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const host = adminEndLive(io, req.params.id);
+  if (!host) return res.status(404).json({ error: 'That live has already ended.' });
+  logAudit(req.user, 'live:end', `@${host.username}`, '');
+  res.json({ ok: true });
+});
+
+adminRouter.post('/messages/bulk-delete', authRequired, requirePerm('content.moderate'), (req, res) => {
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((x) => x > 0).slice(0, 200);
+  let deleted = 0;
+  for (const id of ids) {
+    const m = db.prepare('SELECT id, room_id FROM messages WHERE id = ? AND is_deleted = 0').get(id);
+    if (!m) continue;
+    db.prepare("UPDATE messages SET is_deleted = 1, content = '' WHERE id = ?").run(id);
+    io?.to(`room:${m.room_id}`).emit('message:deleted', { id: m.id, roomId: m.room_id });
+    deleted++;
+  }
+  logAudit(req.user, 'msg:bulk-delete', `${deleted} messages`, '');
+  res.json({ ok: true, deleted });
 });
 
 // --- Rewards Analytics & Bulk Coin Drop -------------------------------------

@@ -308,7 +308,7 @@ CREATE INDEX IF NOT EXISTS idx_transactions_buyer ON transactions(buyer_id, crea
 `);
 
 // --- Lightweight migrations (for databases created before a column existed) --
-function ensureColumn(table, column, ddl) {
+export function ensureColumn(table, column, ddl) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all();
   if (!cols.some((c) => c.name === column)) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);

@@ -8,6 +8,8 @@ import { allowSocketEvent } from './security.js';
 import { isBlockedEitherWay } from './social.js';
 import { sendGiftDirect, GIFTS } from './gifts.js';
 import { can } from './perms.js';
+import { reportUser } from './safety.js';
+import { detectAbuse } from './moderation.js';
 
 export const MAX_GUESTS = 2;
 const HOST_GRACE_MS = 20000; // a host who switches apps or loses signal for a moment keeps the live
@@ -74,6 +76,29 @@ function endLive(io, live, reason = 'ended') {
   io.to(roomOf(live)).emit('live:ended', { id: live.id, reason, coins: live.coins, likes: live.likes, peak: live.peak });
   io.in(roomOf(live)).socketsLeave(roomOf(live));
   listChanged(io);
+}
+
+// For the admin panel: every live on air, and the way to take one off.
+export const adminLives = () => [...lives.values()].map((l) => ({ ...publicLive(l), peak: l.peak }));
+
+export function adminEndLive(io, id) {
+  const live = lives.get(String(id));
+  if (!live) return null;
+  endLive(io, live, 'moderator');
+  return person(live.hostId);
+}
+
+// A suspended or banned account goes off air, whether hosting or a guest.
+export function endLivesBy(io, userId) {
+  if (!io) return;
+  for (const live of [...lives.values()]) {
+    if (live.hostId === userId) { endLive(io, live, 'moderator'); continue; }
+    const sid = live.guests.get(userId);
+    if (!sid) continue;
+    live.guests.delete(userId);
+    io.to(sid).emit('live:demoted', { liveId: live.id });
+    sendState(io, live);
+  }
 }
 
 function say(io, live, payload) {
@@ -190,6 +215,7 @@ export function registerLiveSocket(io, socket) {
     const clean = String(text || '').trim().slice(0, 200);
     if (!live || !clean) return ack?.({ error: 'Not in a live' });
     if (limited('chat', 8, 8000)) return ack?.({ error: 'Slow down a little.' });
+    if (getSetting('automod_enabled', '1') === '1' && detectAbuse(clean)) return ack?.({ error: 'Please keep the chat friendly.' });
     say(io, live, { kind: 'chat', from: person(userId), text: clean });
     ack?.({ ok: true });
   });
@@ -199,6 +225,14 @@ export function registerLiveSocket(io, socket) {
     if (!live || limited('like', 10, 5000)) return;
     live.likes += Math.max(1, Math.min(10, Math.floor(Number(n) || 1)));
     socket.to(roomOf(live)).emit('live:like', { liveId: live.id, likes: live.likes });
+  });
+
+  socket.on('live:report', ({ reason } = {}, ack) => {
+    const live = current();
+    if (!live || live.hostId === userId) return ack?.({ error: 'Nothing to report.' });
+    if (limited('report', 3, 60000)) return ack?.({ error: 'Report already sent.' });
+    reportUser(userId, live.hostId, 'live', `Live${live.title ? ` "${live.title}"` : ''}: ${String(reason || 'Breaks the rules').slice(0, 120)}`);
+    ack?.({ ok: true });
   });
 
   // --- Guests: a viewer asks or the host invites; at most MAX_GUESTS at once ------------------

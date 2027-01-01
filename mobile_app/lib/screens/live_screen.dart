@@ -355,6 +355,23 @@ class _LiveScreenState extends State<LiveScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _report() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Report this live?'),
+        content: const Text('The mig33 team will look at it.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Report')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    final r = await app.liveEmit('live:report');
+    app.showToast('${r['error'] ?? 'Reported. Thank you.'}', isError: r['error'] != null);
+  }
+
   Future<void> _confirmClose() async {
     if (_role == 'host') {
       final yes = await showDialog<bool>(
@@ -707,6 +724,7 @@ class _LiveScreenState extends State<LiveScreen> {
               _pill('LIVE', color: _pink),
               _pill('👁 ${_live['viewers'] ?? 0}', onTap: _viewersSheet),
               _pill('🎁 ${_live['coins'] ?? 0}'),
+              if (_role != 'host') IconButton(tooltip: 'Report this live', onPressed: _report, visualDensity: VisualDensity.compact, icon: const Icon(Icons.flag_outlined, color: Colors.white)),
               IconButton(tooltip: 'Close live', onPressed: _confirmClose, icon: const Icon(Icons.close_rounded, color: Colors.white)),
             ]),
           ),

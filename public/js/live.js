@@ -287,7 +287,8 @@ function paintBar() {
     ${s.role === 'viewer' && seats ? btn('join', '🙋', 'Ask to join as a guest') : ''}
     ${s.role === 'guest' ? btn('down', '🚪', 'Leave the guest seat') : ''}
     ${s.role === 'host' && s.live.publishers.length === 1 ? '' : btn('gift', '🎁', 'Send a gift')}
-    ${btn('like', '❤️', 'Like')}`;
+    ${btn('like', '❤️', 'Like')}
+    ${s.role === 'host' ? '' : btn('report', '🚩', 'Report this live')}`;
   const input = bar.querySelector('input');
   input.value = typed;
   input.onkeydown = async (e) => {
@@ -309,6 +310,11 @@ function paintBar() {
     like: () => { floatUp('❤️'); State.socket.emit('live:like', { n: 1 }); },
     join: async () => { const r = await emit('live:request'); toast(r.error || 'Asked the host', r.error ? 'err' : 'ok'); },
     down: () => State.socket.emit('live:unguest', {}),
+    report: async () => {
+      if (!confirm('Report this live to the mig33 team?')) return;
+      const r = await emit('live:report', {});
+      toast(r.error || 'Reported. Thank you.', r.error ? 'err' : 'ok');
+    },
   };
   bar.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => acts[b.dataset.act](b)));
 }

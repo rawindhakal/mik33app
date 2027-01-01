@@ -8,6 +8,7 @@ import { isAdmin } from './perms.js';
 import { memberRole, canModerateRoom } from './routes/rooms.routes.js';
 import { getCredit, levelProgress } from './leveling.js';
 import { pushAlert } from './alerts.js';
+import { reportUser } from './safety.js';
 import { actOnError, modRateError, kickUser, banUser, silenceUser, unsilenceUser, fmtRemaining, logMod } from './modtools.js';
 
 function findUser(token) {
@@ -295,6 +296,7 @@ export function handleRoomCommand({ roomId, user, text }) {
       const reason = parts.slice(2).join(' ').trim().slice(0, 200);
       if (!t || !reason) { botWhisper(roomId, user.id, `⚠️ Usage: /report @username <reason> — e.g. /report @alex spamming`); return true; }
       if (t.id === user.id) { botWhisper(roomId, user.id, `⚠️ You can't report yourself.`); return true; }
+      reportUser(user.id, t.id, 'chat', `In ${room.name}: ${reason}`);
       // Tell the room admin/moderators and the site admins.
       const staff = new Set(db.prepare(`SELECT user_id FROM room_members WHERE room_id = ? AND role IN ('admin','mod')`).all(roomId).map((r) => r.user_id));
       if (room.owner_id) staff.add(room.owner_id);

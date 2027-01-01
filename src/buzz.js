@@ -746,7 +746,10 @@ export function listReports(status = 'open') {
   return rows.map((r) => {
     let preview = '';
     let author = '';
-    if (r.kind === 'post') {
+    if (r.kind === 'user') {
+      author = db.prepare('SELECT username FROM users WHERE id = ?').get(r.target_id)?.username || '';
+      preview = r.note;
+    } else if (r.kind === 'post') {
       const p = db.prepare('SELECT actor_name, detail, headline FROM buzz_feed WHERE id = ?').get(r.target_id);
       preview = p ? (p.detail || p.headline) : '(deleted)';
       author = p?.actor_name || '';
@@ -763,6 +766,7 @@ export function resolveReport(reportId, action, admin) {
   const r = db.prepare('SELECT * FROM content_reports WHERE id = ?').get(reportId);
   if (!r) return { error: 'Report not found', status: 404 };
   if (action === 'remove') {
+    if (r.kind === 'user') return { error: 'There is no post to remove here.', status: 400 };
     if (r.kind === 'post') dropPost(r.target_id);
     else {
       const c = db.prepare('SELECT buzz_id FROM buzz_comments WHERE id = ?').get(r.target_id);
