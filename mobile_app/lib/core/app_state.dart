@@ -1,3 +1,4 @@
+import 'server_files.dart';
 import 'contacts.dart';
 import 'emoji_store.dart';
 import 'theme.dart';
@@ -421,7 +422,11 @@ class AppState extends ChangeNotifier {
             : ThemeMode.system;
     await api.init();
     EmojiStore.I.addListener(notifyListeners);
-    unawaited(EmojiStore.I.load(api.baseUrl));
+    unawaited(EmojiStore.I.load(api.baseUrl).then((_) => ServerFiles.I.prefetch([
+      ...EmojiStore.I.allPaths,
+      for (final r in ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'])
+        for (final s in ['S', 'H', 'D', 'C']) 'cards/$r$s.png',
+    ])));
     api.onSessionReplaced = (reason) => _handleSessionKicked(reason);
     api.onMaintenance = _enterMaintenance;
     api.onEmailUnverified = () {

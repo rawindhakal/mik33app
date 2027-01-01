@@ -28,6 +28,15 @@ android {
         versionName = flutter.versionName
     }
 
+    // Keeps the download small: native code is compressed in the APK, and the x86 copies (only
+    // emulators and a few old tablets use them) are left out.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += listOf("lib/x86/**", "lib/x86_64/**")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/emoji_store.dart';
 import '../core/emoji_index.dart';
 import '../core/emote_packs.dart';
+import '../core/server_files.dart';
 import '../core/theme.dart';
 
 /// mig33's own small emojis. A message holds `:pack_mood:` and it is drawn inline with the text.
@@ -13,12 +14,9 @@ final emojiToken = RegExp(
 final _classicTok = RegExp(r':([a-z]{2}_[a-z]+):');
 final _anyToken = RegExp('${emojiToken.pattern}|${_classicTok.pattern}|(\\([A-Za-z0-9_]+\\))');
 Emote? _emoteOf(Match m) => m[4] == null ? null : emoteByCode[m[4]!.toLowerCase()];
-String emojiAsset(String id) => EmojiStore.I.isBundled(id)
-    ? 'assets/emojis/c/$id.png'
-    : 'assets/emojis/$id.png';
 bool _isMatch(Match m) => m[1] != null || _emoteOf(m) != null || EmojiStore.I.ids.contains(m[3]);
 
-/// One emoji picture: from the app if it shipped with it, otherwise downloaded once from the server.
+/// One emoji picture, downloaded once from the server.
 class EmojiImg extends StatelessWidget {
   final String id;
   final double size;
@@ -33,18 +31,7 @@ class EmojiImg extends StatelessWidget {
     return _img(size);
   }
 
-  Widget _img(double size) {
-    final store = EmojiStore.I;
-    if (store.isBundled(id) || !store.ids.contains(id)) {
-      return Image.asset(emojiAsset(id), width: size, height: size, semanticLabel: id, filterQuality: FilterQuality.medium);
-    }
-    return FutureBuilder(
-      future: store.bytes(id),
-      builder: (_, snap) => snap.data == null
-          ? SizedBox(width: size, height: size)
-          : Image.memory(snap.data!, width: size, height: size, semanticLabel: id, filterQuality: FilterQuality.medium, gaplessPlayback: true),
-    );
-  }
+  Widget _img(double size) => ServerImage(EmojiStore.I.path(id), width: size, height: size, semanticLabel: id);
 }
 
 /// For one-line previews: replies, banners and notifications.
@@ -156,7 +143,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
                               : Colors.transparent,
                         ),
                       ),
-                      child: Image.asset(emojiAsset('${id}_happy')),
+                      child: ServerImage(EmojiStore.I.path('${id}_happy'), width: 30, height: 30),
                     ),
                   ),
                 ),
@@ -173,12 +160,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
                   onTap: () => widget.onPick(':${_last}_$mood:'),
                   borderRadius: BorderRadius.circular(12),
                   child: Center(
-                    child: Image.asset(
-                      emojiAsset('${_last}_$mood'),
-                      width: 30,
-                      height: 30,
-                      filterQuality: FilterQuality.medium,
-                    ),
+                    child: ServerImage(EmojiStore.I.path('${_last}_$mood'), width: 30, height: 30),
                   ),
                 ),
             ],

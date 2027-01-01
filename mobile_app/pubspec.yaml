@@ -37,6 +37,7 @@ dependencies:
   http: ^1.6.0
   socket_io_client: ^3.1.6
   flutter_secure_storage: ^11.2.0
+  path_provider: ^2.1.5
   shared_preferences: ^2.5.6
   image_picker: ^1.2.4
   flutter_local_notifications: ^20.1.0
@@ -74,9 +75,6 @@ flutter:
 
   assets:
     - assets/images/mig33_logo.png
-    - assets/cards/
-    - assets/emojis/
-    - assets/emojis/c/
     - assets/levels/
 
   fonts:

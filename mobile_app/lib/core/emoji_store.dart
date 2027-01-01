@@ -1,37 +1,34 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'classic_emoji_index.dart';
+import 'emoji_index.dart';
+import 'server_files.dart';
 
 typedef EmojiPack = (String, String, List<String>);
 
 /// The emoji packs live on the server (`/emojis/manifest.json`), so new packs and faces reach every
-/// phone that has this version without a new APK. The packs that shipped inside the app are the
-/// fallback while offline, and downloaded pictures are kept on the phone.
+/// phone that has this version without a new APK. The pictures are not inside the APK: they are
+/// downloaded once and kept on the phone (see [ServerFiles]).
 class EmojiStore extends ChangeNotifier {
   EmojiStore._();
   static final EmojiStore I = EmojiStore._();
 
   static const _manifestKey = 'emo_manifest_v1';
-  static const _imgPrefix = 'emo_img_';
 
   List<EmojiPack> packs = List.of(classicPacks);
   Set<String> ids = _idsOf(classicPacks);
   String _base = '';
   String _version = '';
-  final Set<String> _bundled = _idsOf(classicPacks);
-  final Map<String, Future<Uint8List?>> _bytes = {};
 
   static Set<String> _idsOf(List<EmojiPack> packs) => {
     for (final (id, _, keys) in packs)
       for (final k in keys) '${id}_$k',
   };
-
-  bool isBundled(String id) => _bundled.contains(id);
 
   void _apply(Map<String, dynamic> m) {
     final list = <EmojiPack>[];
@@ -50,7 +47,12 @@ class EmojiStore extends ChangeNotifier {
 
   Future<void> load(String baseUrl) async {
     _base = baseUrl.replaceAll(RegExp(r'/$'), '');
+    ServerFiles.I.base = _base;
     final prefs = await SharedPreferences.getInstance();
+    // Older versions kept pictures in preferences; they are files now.
+    for (final k in prefs.getKeys().where((k) => k.startsWith('emo_img_')).toList()) {
+      await prefs.remove(k);
+    }
     final saved = prefs.getString(_manifestKey);
     if (saved != null) {
       try {
@@ -70,22 +72,13 @@ class EmojiStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Picture bytes for faces that did not ship in the APK: from the phone if saved, else downloaded once.
-  Future<Uint8List?> bytes(String id) => _bytes.putIfAbsent(id, () async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('$_imgPrefix$id');
-    if (saved != null) return base64Decode(saved);
-    if (_base.isEmpty) return null;
-    try {
-      final res = await http
-          .get(Uri.parse('$_base/emojis/c/$id.png'))
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
-      await prefs.setString('$_imgPrefix$id', base64Encode(res.bodyBytes));
-      return res.bodyBytes;
-    } catch (_) {
-      _bytes.remove(id);
-      return null;
-    }
-  });
+  /// Where a face lives on the server: the classic packs are in their own folder.
+  String path(String id) => ids.contains(id) ? 'emojis/c/$id.png' : 'emojis/$id.png';
+
+  /// Everything to have on the phone, fetched in the background after the app opens.
+  List<String> get allPaths => [
+    for (final (pack, _) in emojiPacks)
+      for (final mood in emojiMoods) path('${pack}_$mood'),
+    for (final id in ids) path(id),
+  ];
 }

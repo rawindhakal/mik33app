@@ -1,3 +1,4 @@
+import '../core/server_files.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -128,7 +129,10 @@ class PlayingCardWidget extends StatelessWidget {
         boxShadow: [BoxShadow(color: lowest ? const Color(0x99EF4444) : const Color(0x44000000), blurRadius: lowest ? 8 : 4, offset: const Offset(0, 2))],
       ),
       foregroundDecoration: lowest ? BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0xFFEF4444), width: 2)) : null,
-      child: Image.asset('assets/cards/$rank${suitFile[suit] ?? 'S'}.png', fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+      child: ServerImage('cards/$rank${suitFile[suit] ?? 'S'}.png',
+          fit: BoxFit.fill,
+          // Until the picture has arrived the card can still be read.
+          fallback: Center(child: Text('$rank$suit', style: TextStyle(fontWeight: FontWeight.w900, fontSize: width * 0.34, color: suit == '♥' || suit == '♦' ? const Color(0xFFDC2626) : Colors.black)))),
     );
   }
 }

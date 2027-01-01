@@ -124,7 +124,7 @@ node --check server.js src/db.js src/events.js src/buzz.js public/js/mapview.js 
 
 # 3. Analyze & Build Release Android APK
 echo "📱 Building Flutter Android Release APK (v${NEW_VER}+${NEW_BUILD})..."
-(cd mobile_app && flutter analyze --no-pub && flutter build apk --release)
+(cd mobile_app && flutter analyze --no-pub && flutter build apk --release --target-platform android-arm,android-arm64)
 
 mkdir -p public/downloads
 cp mobile_app/build/app/outputs/flutter-apk/app-release.apk "public/downloads/${APK_NAME}"
