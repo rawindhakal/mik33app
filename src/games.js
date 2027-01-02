@@ -1,5 +1,6 @@
 // Unified Room Game Manager for the 5 active mivoo games:
 // LowCard, Dice, Teen Patti, Cricket, and Game Arena (royalebattle).
+import { has as hasAttribute } from './roles.js';
 import { featureOn } from './switches.js';
 import { botWhisper } from './bot.js';
 import { db, getSetting, setSetting } from './db.js';
@@ -51,7 +52,7 @@ export function stopAutoRun(roomId) {
 /** Owner of the room, a room admin, or platform staff. */
 export function canStopRoomGame(user, roomId) {
   if (!user) return false;
-  if (isStaff(user)) return true;
+  if (isStaff(user) || hasAttribute(user, 'game_master')) return true;
   const room = db.prepare('SELECT owner_id FROM rooms WHERE id = ?').get(roomId);
   if (room?.owner_id === user.id) return true;
   return db.prepare("SELECT 1 FROM room_members WHERE room_id = ? AND user_id = ? AND role IN ('admin','owner')").get(roomId, user.id) != null;

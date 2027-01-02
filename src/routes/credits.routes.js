@@ -1,3 +1,4 @@
+import { newUserProblem } from '../roles.js';
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
 import { can } from '../perms.js';
@@ -68,6 +69,8 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
   const recipientKey = to ?? username;
   amount = Math.floor(Number(amount) || 0);
   if (amount <= 0) return res.status(400).json({ error: 'Amount must be positive' });
+  const tooNew = newUserProblem(req.user, 'transfer');
+  if (tooNew) return res.status(403).json({ error: tooNew, code: 'NEW_USER' });
 
   // Mandatory MPIN check for user-to-user safety
   if (!req.user.transfer_pin) {

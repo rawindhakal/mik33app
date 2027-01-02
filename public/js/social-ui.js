@@ -43,7 +43,7 @@ function sheet(html, onMount) {
 const personRow = (u, extra = '') => `
   <div class="v2-fr-row" data-pv="${u.id}">
     <div class="v2-fr-ava">${avatarHtml(u.avatar, u.username, 'sm', u.activeFrame)}</div>
-    <div class="v2-fr-mid"><div class="v2-fr-name uname ${roleColorClass({ id: u.id, role: u.role })}">${roleBadge({ role: u.role })} ${esc(u.username)}</div></div>
+    <div class="v2-fr-mid"><div class="v2-fr-name uname ${roleColorClass({ id: u.id, role: u.role })}">${roleBadge({ id: u.id, role: u.role })} ${esc(u.username)}</div></div>
     ${extra}
   </div>`;
 

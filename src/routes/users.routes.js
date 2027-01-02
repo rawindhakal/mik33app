@@ -58,6 +58,11 @@ function profileStats(u, viewerId) {
   };
 }
 
+usersRouter.get('/by-name/:username', authRequired, (req, res) => {
+  const u = db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(String(req.params.username).slice(0, 40));
+  return u ? res.json({ id: u.id }) : res.status(404).json({ error: 'User not found' });
+});
+
 // Public profile + achievements for any user (records a Footprint when viewed by another user).
 usersRouter.get('/:id', authRequired, (req, res) => {
   const numId = Number(req.params.id);

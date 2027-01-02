@@ -52,7 +52,8 @@ t('a finished suspension lifts itself; a permanent ban stays', () => {
   db.prepare('UPDATE users SET banned_until = ? WHERE id = ?').run(Date.now() - 1000, bad.id);
   assert.equal(S.liftExpired(), 1);
   assert.equal(user(bad.id).is_banned, 0);
-  S.sanction(plat, bad.id, { kind: 'ban', reason: 'x' });
+  assert.equal(S.sanction(plat, bad.id, { kind: 'ban', reason: 'x' }).status, 403, 'only a super admin bans for good');
+  S.sanction(boss, bad.id, { kind: 'ban', reason: 'x' });
   assert.equal(S.liftExpired(), 0);
   assert.equal(user(bad.id).is_banned, 1);
 });

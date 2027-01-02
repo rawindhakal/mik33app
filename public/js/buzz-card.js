@@ -91,7 +91,7 @@ export function postCardHtml(it, { showAuthor = true } = {}) {
         ${showAuthor || isRepost ? `<div class="v2-post-ava clickable" data-view="${it.actorId || ''}">${avatarHtml(it.actorAvatar, it.actorName, 'sm', it.actorFrame)}</div>` : ''}
         <div class="v2-post-meta">
           ${showAuthor || isRepost ? `<div class="v2-post-author">
-            ${roleBadge({ role: it.actorRole })}
+            ${roleBadge({ id: it.actorId, role: it.actorRole })}
             <b class="clickable uname ${roleColorClass({ id: it.actorId, role: it.actorRole })}" data-view="${it.actorId || ''}">@${esc(it.actorName)}</b>
             ${it.official ? '<span class="v2-post-tag bz-official">OFFICIAL</span>' : ''}
           </div>` : ''}

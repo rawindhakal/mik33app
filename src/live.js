@@ -2,6 +2,7 @@
 // people to each other and passes chat, likes and gifts along. Nothing about a live is written to
 // disk: it lives in memory and is gone the moment it ends. (Gifts are still recorded, because
 // mivooCredit changes hands.)
+import { newUserProblem, restrictedFor } from './roles.js';
 import { db, getSetting } from './db.js';
 import { getUserById } from './auth.js';
 import { allowSocketEvent } from './security.js';
@@ -151,6 +152,8 @@ export function registerLiveSocket(io, socket) {
   socket.on('live:start', ({ title } = {}, ack) => {
     if (limited('start', 5, 60000)) return ack?.({ error: 'Wait a moment before going live again.' });
     if (getSetting('live_enabled', '1') !== '1') return ack?.({ error: 'Live is turned off right now.' });
+    const tooNew = newUserProblem(getUserById(userId), 'live') || (restrictedFor(userId) ? 'Your account cannot go live right now.' : '');
+    if (tooNew) return ack?.({ error: tooNew });
     const minLevel = num('live_min_level', 1);
     if ((getUserById(userId)?.level || 1) < minLevel) return ack?.({ error: `Reach level ${minLevel} to go live.` });
     leave(io, socket, { quit: true });

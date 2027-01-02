@@ -323,7 +323,7 @@ export function mountRoomView(root, room) {
             <div class="mx-room-capsule">
               <span class="mx-online-dot"></span>
               <div class="mx-room-title-wrap">
-                <span class="mx-room-name">${dm ? `${roleBadge({ role: peerRole })} <span class="uname clickable ${roleColorClass({ id: peerId, role: peerRole }, State.me.id)}" ${peerId ? `data-viewuser="${peerId}"` : ''}>@${esc(rName)}</span>` : esc(rName)}</span>
+                <span class="mx-room-name">${dm ? `${roleBadge({ id: peerId, role: peerRole })} <span class="uname clickable ${roleColorClass({ id: peerId, role: peerRole }, State.me.id)}" ${peerId ? `data-viewuser="${peerId}"` : ''}>@${esc(rName)}</span>` : esc(rName)}</span>
                 <span class="mx-room-cap" data-cap>${dm ? 'Direct Message' : `1/${room.capacity || 2} online`}</span>
               </div>
               <div class="mx-head-actions">
@@ -688,7 +688,7 @@ function renderMentionPop(view, input) {
       const cls = unameClass({ id: p.id, role: p.role, roomRole: p.roomRole });
       return `<button type="button" class="mx-mp-row ${i === view.mentionIdx ? 'active' : ''}" data-mp-u="${esc(p.username)}">
         ${view.room?.isDm ? avatarHtml(p.avatar, p.username, 'sm', p.activeFrame) : ''}
-        ${roleBadge({ role: p.role, roomRole: p.roomRole })}
+        ${roleBadge({ id: p.id, role: p.role, roomRole: p.roomRole })}
         <span class="mx-mp-name uname ${cls}">@${esc(p.username)}</span>
         <span class="lvl-pill">Lv.${p.level || 1}</span>
       </button>`;
@@ -1024,7 +1024,7 @@ function messageNode(m) {
     }
     return node;
   }
-  const badgeHtml = roleBadge({ role: m.authorRole, roomRole: m.roomRole, isBot: m.isBot });
+  const badgeHtml = roleBadge({ id: m.userId, role: m.authorRole, roomRole: m.roomRole, isBot: m.isBot });
   const isActivity = isGameActivityFlood(m);
   const isBetTable = m.gameTag === 'bet_table';
   const isGaBot = !!(m.isBot && m.gameTag);
@@ -1184,7 +1184,7 @@ function paintParticipants(view, participants, capacity, count) {
       <div class="member">
         <span class="st-dot ${m.status || 'online'}"></span>
         ${room.isDm ? avatarHtml(m.avatar, m.username, 'sm', m.activeFrame) : ''}
-        ${roleBadge({ role: m.role, roomRole: m.roomRole })}
+        ${roleBadge({ id: m.id, role: m.role, roomRole: m.roomRole })}
         <span class="m-name uname ${cls}" data-viewuser="${m.id}">${esc(m.username)}</span>
         <span class="lvl-pill">${m.level}</span>
         ${iCanMod && m.id !== State.me.id && !room.isDm ? `<button class="btn-ghost btn-sm" data-mod="${m.id}" data-name="${esc(m.username)}">⋯</button>` : ''}

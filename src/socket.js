@@ -1,3 +1,4 @@
+import { restrictedFor } from './roles.js';
 import { db, getSetting } from './db.js';
 import { holdRoom, touchRooms, dropRoom, dropRoomEverywhere, heldRooms, heldByAny, pruneHeld, allHeld } from './held.js';
 import { nameEvents, plainEvents } from './events.js';
@@ -622,6 +623,13 @@ export function registerSocketHandlers(io) {
       if (!room) return ack?.({ error: 'Room not found' });
       if (!roomParticipants(roomId).includes(userId)) return ack?.({ error: 'Join the room first' });
       touchActivity(userId, roomId);
+
+      const held = restrictedFor(userId);
+      if (held) {
+        const error = `🔇 Your account cannot send messages for another ${fmtRemaining(held)}.`;
+        botWhisper(roomId, userId, error);
+        return ack?.({ ok: false, blocked: true, error });
+      }
 
       const membership = db.prepare('SELECT * FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, userId);
       const sil = userSilence(roomId, userId);

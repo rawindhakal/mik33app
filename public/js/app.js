@@ -6,7 +6,7 @@ import { hydrateIcons, icon } from './icons.js';
 import { api, auth, collectClientMeta, refreshSession } from './api.js';
 import { mountAuth } from './auth-ui.js';
 import { showOnboarding } from './onboarding.js';
-import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles } from './ui.js';
+import { $, $$, el, esc, avatarHtml, toast, applyRoleStyles, setRoleMembers } from './ui.js';
 import { initPush } from './push.js';
 import './shared-post.js';
 import { initLive } from './live.js';
@@ -76,6 +76,10 @@ async function loadReleaseInfo() {
 
 export { openRoomTab };
 
+function loadRoles() {
+  api.get('/role-styles').then((r) => { setRoleMembers(r.members); applyRoleStyles(r.styles); }).catch(() => {});
+}
+
 // --- Boot -------------------------------------------------------------------
 async function boot() {
   initTheme();
@@ -86,6 +90,7 @@ async function boot() {
   await showOnboarding(); // first launch only: welcome, location and analytics choices
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   wireAuth();
+  if (new URLSearchParams(location.search).has('register')) document.querySelector('[data-tab="register"]')?.click();
   if (!auth.token && auth.refresh) await refreshSession(); // remember-me: silent auto-login
   if (auth.token) {
     try { const { user } = await api.get('/auth/me'); await onAuthed(user); return; }
@@ -226,7 +231,10 @@ async function onAuthed(user) {
     if (pid) { history.replaceState(null, '', location.pathname); import('./discover-ui.js').then((m) => m.openPostDetail(pid)); }
   } catch {}
 
-  api.get('/role-styles').then((r) => applyRoleStyles(r.styles)).catch(() => {});
+  loadRoles();
+  // /u/:name links land here as /?u=name and open that profile.
+  const who = new URLSearchParams(location.search).get('u');
+  if (who) { history.replaceState(null, '', location.pathname); api.get(`/users/by-name/${encodeURIComponent(who)}`).then((r) => viewUser(r.id)).catch(() => toast('That profile is not available.', 'err')); }
   connectSocket();
 
   Tabs.init();
@@ -538,6 +546,7 @@ function connectSocket() {
   });
 
   socket.on('styles:update', applyRoleStyles);
+  socket.on('roles:changed', loadRoles);
   socket.on('xp', (p) => { State.me.progress = p; State.me.xp = p.xp; State.me.level = p.level; emit('me-updated'); });
   socket.on('credit', ({ mikCredit }) => { State.me.mikCredit = mikCredit; emit('me-updated'); });
   socket.on('gift:received', (g) => {

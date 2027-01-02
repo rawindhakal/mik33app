@@ -484,6 +484,7 @@ class AppState extends ChangeNotifier {
     try {
       final res = await api.get('/role-styles');
       MigColors.applyRoleStyles(res['styles'] as Map, api.baseUrl);
+      MigColors.roleMembers = Map<String, dynamic>.from(res['members'] as Map? ?? const {});
       notifyListeners();
     } catch (_) {/* built-in colours and badges stay */}
   }
@@ -1590,6 +1591,7 @@ class AppState extends ChangeNotifier {
     });
 
     socket.on('friend:update', (_) => refreshFriends());
+    socket.on('roles:changed', (_) => loadRoleStyles());
     socket.on('styles:update', (data) {
       if (data is! Map) return;
       MigColors.applyRoleStyles(data, api.baseUrl);

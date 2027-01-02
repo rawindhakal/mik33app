@@ -1,8 +1,9 @@
 // Role hierarchy helpers + Super-Admin-editable permission matrix.
-// user < moderator < staff < admin < platform_admin < super_admin
+// user < support < country_mod < country_admin < moderator < staff < admin < platform_admin < super_admin
+// Support and country roles hold no platform-wide powers; see roles.js for their scope.
 import { db, getSetting, setSetting } from './db.js';
 
-export const ROLES = ['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'];
+export const ROLES = ['user', 'support', 'country_mod', 'country_admin', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'];
 export const isSuperAdmin = (u) => u?.role === 'super_admin';
 export const isPlatformAdmin = (u) => ['platform_admin', 'super_admin'].includes(u?.role);
 export const isAdmin = (u) => ['admin', 'platform_admin', 'super_admin'].includes(u?.role);
@@ -13,7 +14,9 @@ export const hasPanelAccess = (u) => PANEL_ROLES.includes(u?.role);
 export const isStaff = (u) => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(u?.role);
 export const rankOf = (role) => Math.max(0, ROLES.indexOf(role));
 // Super admin can act on anyone; everyone else only on strictly lower ranks.
-export const outranks = (actor, target) => isSuperAdmin(actor) || rankOf(actor?.role) > rankOf(target?.role);
+// Nobody but the founder acts on the founder's account.
+export const outranks = (actor, target) => !(target?.is_founder && target.id !== actor?.id)
+  && (isSuperAdmin(actor) || rankOf(actor?.role) > rankOf(target?.role));
 
 // Roles a Super Admin can configure (super_admin always has everything).
 export const MANAGED_ROLES = ['moderator', 'staff', 'admin', 'platform_admin'];

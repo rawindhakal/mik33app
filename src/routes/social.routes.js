@@ -1,3 +1,4 @@
+import { newUserProblem } from '../roles.js';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -28,6 +29,8 @@ socialRouter.get('/profile/:id', authRequired, (req, res) => {
 });
 
 socialRouter.post('/follow/:id', authRequired, writeLimiter, (req, res) => {
+  const tooMany = newUserProblem(req.user, 'follow');
+  if (tooMany) return res.status(429).json({ error: tooMany, code: 'NEW_USER' });
   const id = Number(req.params.id);
   if (!id || id === req.user.id) return res.status(400).json({ error: 'Invalid user' });
   if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND is_banned = 0').get(id)) return res.status(404).json({ error: 'User not found' });

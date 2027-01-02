@@ -78,6 +78,7 @@ function paint() {
       ${pSwitch('tagging_from_coin_transfers', '🏷️', '#fef3c7', 'Tagging from coin transfers', 'Allow mentors and friends to tag you by sending coins.')}
       ${pSwitch('mentions_in_posts', '@', '#ede9fe', 'Mentions in posts & comments', 'Allow anyone (not just friends) to @mention you.')}
       ${pSwitch('find_by_phone', '📇', '#dcfce7', 'Let people find me by my number', 'People who have your number in their contacts see your profile. Add your number under Friends › From contacts.')}
+      ${pSwitch('public_profile', '🌐', '#e0f2fe', 'Public profile page', 'Anyone with your link (/u/your-name) can see your profile and public posts without logging in.')}
       ${pSwitch('show_joined_chatrooms', '🚪', '#ccfbf1', 'Show joined chatrooms on profile', "Display the rooms you're currently in on your profile.")}
     </div>
 

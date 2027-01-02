@@ -5,7 +5,8 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { getSetting, setSetting } from './db.js';
 
-export const BADGE_TIERS = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator', 'room_mod', 'user', 'bot'];
+export const BADGE_TIERS = ['founder', 'super_admin', 'platform_admin', 'admin', 'staff', 'moderator', 'country_admin', 'country_mod', 'support',
+  'merchant_manager', 'merchant', 'room_owner', 'room_mod', 'game_master', 'ambassador', 'vip_plus', 'vip', 'verified', 'user', 'new_user', 'bot'];
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'uploads', 'badges');
 const MAX_BYTES = 300 * 1024;
 

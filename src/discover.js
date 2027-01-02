@@ -430,7 +430,7 @@ export function savedByMe(userId, ids) {
 }
 
 // ---- public post page (Open Graph) -----------------------------------------------------------------------
-const escHtml = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const escHtml = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** HTML for /p/:id. Only public posts have a page; anything else returns null. */
 export function publicPostPage(id, origin) {

@@ -331,8 +331,11 @@ class RoleBadgeWidget extends StatelessWidget {
   final String? roomRole;
   final bool isBot;
   final bool full;
+  /// Whose badge it is: founder, membership and merchant badges are looked up by account.
+  final int? userId;
 
   const RoleBadgeWidget({
+    this.userId,
     super.key,
     this.role,
     this.roomRole,
@@ -342,14 +345,25 @@ class RoleBadgeWidget extends StatelessWidget {
 
   IconData _icon(String tier) {
     switch (tier) {
+      case 'founder':
+      case 'vip':
+      case 'vip_plus':
       case 'super_admin':
         return Icons.workspace_premium_rounded;
+      case 'verified':
+      case 'merchant':
+      case 'merchant_manager':
       case 'platform_admin':
         return Icons.verified_user_rounded;
       case 'admin':
         return Icons.shield_rounded;
+      case 'game_master':
+      case 'ambassador':
+      case 'support':
       case 'staff':
         return Icons.star_rounded;
+      case 'country_mod':
+      case 'room_owner':
       case 'moderator':
       case 'room_mod':
         return Icons.gavel_rounded;
@@ -362,7 +376,7 @@ class RoleBadgeWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
+    final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot, userId: userId);
     final grad = MigColors.roleBadgeGradient(tier);
     final label = MigColors.roleLabel(tier);
     final picture = MigColors.customBadge(tier);

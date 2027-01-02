@@ -4,11 +4,12 @@
 import { db } from './db.js';
 import { io, roomParticipants } from './realtime.js';
 import { botSay, botWhisper } from './bot.js';
-import { isAdmin } from './perms.js';
+import { isAdmin, can } from './perms.js';
+import { coversCountry } from './roles.js';
 import { memberRole, canModerateRoom } from './routes/rooms.routes.js';
 import { getCredit, levelProgress } from './leveling.js';
 import { pushAlert } from './alerts.js';
-import { reportUser } from './safety.js';
+import { reportUser, sanction } from './safety.js';
 import { actOnError, modRateError, kickUser, banUser, silenceUser, unsilenceUser, fmtRemaining, logMod } from './modtools.js';
 
 function findUser(token) {
@@ -22,13 +23,14 @@ const HELP =
   `*Info:* /users · /mods · /rules · /roominfo · /rank · /balance · /top · /rich · /whois @user · /seen @user · /time\n` +
   `*Mod:* /kick @user [reason] (30 min cooldown) · /ban @user [reason] · /unban @user · /silence @user [min] [reason] · /unsilence @user · /mute · /unmute · /lock · /unlock · /silence [min] (whole room) · /unsilence · /minlevel <n> · /announcement <msg|off>\n` +
   `*Admin:* /promote @user · /demote @user · /topic <text>\n` +
-  `*Help others:* /report @user <reason> — tells the admins\n` +
+  `*Help others:* /report @user <reason> — tells the admins · /block @user · /staff\n` +
+  `*Also for mods:* /warn @user <reason> · /slowmode <seconds> · /pin <text> · /ban @user 2h|7d [reason]\n` +
   `*Games:* /lowcard · /dice · /teenpatti · /gamearena · /cricket · !stop (or use the 🎮 button!)\n` +
   `*Gifts:* /gift @user <gift> · /g all <gift> · /gift list\n` +
   `*Fun:* /rashifal <rashi> · /ask <kura> · /joke · /fact · /suggest · /tod · /poll Q | a | b · /vote n · /quiz · /wordchain\n` +
   `*Emotes:* /me /hug /wave /slap /flames /roll /8ball /sing /findmymatch /getmyluck …`;
 
-const ROLE_LABEL = { super_admin: 'Super Admin', platform_admin: 'Platform Admin', admin: 'Admin', staff: 'Staff', moderator: 'Moderator', user: 'Member' };
+const ROLE_LABEL = { super_admin: 'Super Admin', platform_admin: 'Administrator', admin: 'Administrator', staff: 'Staff', moderator: 'Global Moderator', country_admin: 'Country Administrator', country_mod: 'Country Moderator', support: 'Customer Support', user: 'Member' };
 const fmt = (n) => Number(n || 0).toLocaleString();
 
 // Returns true if the text was a room command (handled).
@@ -43,6 +45,95 @@ export function handleRoomCommand({ roomId, user, text }) {
     case '/commands':
       botWhisper(roomId, user.id, HELP);
       return true;
+
+    case '/warn': {
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't moderate this room.`); return true; }
+      const t = findUser(parts[1]);
+      const reason = parts.slice(2).join(' ').trim();
+      const err = actOnError(room, user, t) || (reason ? '' : 'Say what the warning is for: /warn @name reason');
+      if (err) { botWhisper(roomId, user.id, `⚠️ ${err}`); return true; }
+      logMod(room, user, t, 'warn', reason);
+      pushAlert(t.id, 'system', { message: `⚠️ Warning from @${user.username} in ${room.name}: ${reason}` });
+      botSay(roomId, `⚠️ @${t.username} was warned by @${user.username} — ${reason}.`);
+      return true;
+    }
+
+    case '/slowmode': {
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't change this room.`); return true; }
+      const seconds = Math.max(0, Math.min(600, Math.floor(Number(parts[1]) || 0)));
+      db.prepare('UPDATE rooms SET slow_seconds = ? WHERE id = ?').run(seconds, roomId);
+      botSay(roomId, seconds ? `🐢 Slow mode: one message every ${seconds}s.` : '🐇 Slow mode is off.');
+      return true;
+    }
+
+    // Account-level actions: platform staff, and country administrators inside their own country.
+    case '/suspend':
+    case '/unsuspend':
+    case '/restrict':
+    case '/unrestrict':
+    case '/globalban': {
+      const t = findUser(parts[1]);
+      const local = t && user.role === 'country_admin' && coversCountry(user, room.country_code) && coversCountry(user, t.geo_country_code);
+      if (!can(user, 'users.ban') && !local) { botWhisper(roomId, user.id, `⚠️ You can't use ${cmd}.`); return true; }
+      if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
+      if (t.is_bot) { botWhisper(roomId, user.id, `⚠️ Bots can't be actioned.`); return true; }
+      const time = /^(\d+)([hd])$/i.exec(parts[2] || '');
+      const hours = time ? Number(time[1]) * (time[2].toLowerCase() === 'd' ? 24 : 1) : 0;
+      const reason = parts.slice(time ? 3 : 2).join(' ').trim();
+      const kind = { '/suspend': 'suspend', '/unsuspend': 'unban', '/restrict': 'restrict', '/unrestrict': 'unrestrict', '/globalban': 'ban' }[cmd];
+      const needs = kind === 'suspend' || kind === 'restrict' || kind === 'ban';
+      if (needs && !reason) { botWhisper(roomId, user.id, `⚠️ Give a reason: ${cmd} @name ${kind === 'ban' ? '' : '2d '}reason`); return true; }
+      if (kind === 'suspend' && !(hours >= 24 && hours <= (local && !can(user, 'users.ban') ? 7 : 30) * 24)) {
+        botWhisper(roomId, user.id, `⚠️ Suspend for 1–${can(user, 'users.ban') ? 30 : 7} days, e.g. /suspend @name 3d reason`);
+        return true;
+      }
+      const done = sanction(user, t.id, { kind, reason, hours });
+      botWhisper(roomId, user.id, done.error ? `⚠️ ${done.error}` : `✅ ${cmd.slice(1)}: @${t.username}`);
+      if (!done.error) logMod(room, user, t, kind, reason, hours ? `${hours}h` : '');
+      return true;
+    }
+
+    // A country administrator appoints country moderators for their own country.
+    case '/countrymod':
+    case '/uncountrymod': {
+      const t = findUser(parts[1]);
+      const mine = String(user.role_country || '').toUpperCase();
+      if (user.role !== 'country_admin' || !mine) { botWhisper(roomId, user.id, `⚠️ Only a Country Administrator can use ${cmd}.`); return true; }
+      const appoint = cmd === '/countrymod';
+      if (!t || t.is_bot || (appoint ? t.role !== 'user' || String(t.geo_country_code || '').toUpperCase() !== mine : !(t.role === 'country_mod' && coversCountry(t, mine)))) {
+        botWhisper(roomId, user.id, `⚠️ ${appoint ? 'Pick a regular member from your country.' : 'That is not a moderator of your country.'}`);
+        return true;
+      }
+      db.prepare('UPDATE users SET role = ?, role_country = ? WHERE id = ?').run(appoint ? 'country_mod' : 'user', appoint ? mine : '', t.id);
+      io?.emit('roles:changed');
+      io?.to(`user:${t.id}`).emit('role-changed', { role: appoint ? 'country_mod' : 'user' });
+      logMod(room, user, t, appoint ? 'appoint-country-mod' : 'remove-country-mod', mine);
+      botWhisper(roomId, user.id, `✅ @${t.username} ${appoint ? 'is now a Country Moderator' : 'is no longer a Country Moderator'}.`);
+      return true;
+    }
+
+    case '/pin': {
+      if (!canModerateRoom(room, user)) { botWhisper(roomId, user.id, `⚠️ You can't pin in this room.`); return true; }
+      const msg = parts.slice(1).join(' ').trim().slice(0, 240);
+      db.prepare('UPDATE rooms SET announcement = ? WHERE id = ?').run(msg, roomId);
+      botSay(roomId, msg ? `📌 *Pinned:* ${msg}` : '📌 Pin removed.');
+      return true;
+    }
+
+    case '/block': {
+      const t = findUser(parts[1]);
+      if (!t || t.id === user.id || t.is_bot) { botWhisper(roomId, user.id, `⚠️ Can't block that.`); return true; }
+      db.prepare('INSERT OR IGNORE INTO user_blocks (user_id, blocked_user_id) VALUES (?, ?)').run(user.id, t.id);
+      botWhisper(roomId, user.id, `🚫 @${t.username} is blocked.`);
+      return true;
+    }
+
+    case '/staff': {
+      const staff = db.prepare(`SELECT username, role, is_founder FROM users WHERE is_bot = 0 AND is_banned = 0
+        AND role IN ('super_admin','platform_admin','admin','moderator','country_admin','country_mod','support') ORDER BY is_founder DESC, username LIMIT 40`).all();
+      botWhisper(roomId, user.id, `🛡 *mivoo staff:* ${staff.map((s) => `@${s.username} (${s.is_founder ? 'Founder' : ROLE_LABEL[s.role]})`).join(', ') || 'none listed'}`);
+      return true;
+    }
 
     case '/roominfo': {
       const owner = db.prepare('SELECT username FROM users WHERE id = ?').get(room.owner_id);
@@ -110,9 +201,12 @@ export function handleRoomCommand({ roomId, user, text }) {
         return true;
       }
       { const err = actOnError(room, user, t) || modRateError(room, user); if (err) { botWhisper(roomId, user.id, `⚠️ ${err}`); return true; } }
-      const reason = parts.slice(2).join(' ').trim();
-      banUser(room, user, t, reason);
-      botSay(roomId, `🚫 @${t.username} was banned from this room by @${user.username}${reason ? ` — ${reason}` : ''}.`);
+      // "/ban @name 2h reason" or "7d" is temporary (1 hour to 30 days); without a time it is permanent.
+      const time = /^(\d+)([hd])$/i.exec(parts[2] || '');
+      const minutes = time ? Math.max(60, Math.min(30 * 1440, Number(time[1]) * (time[2].toLowerCase() === 'd' ? 1440 : 60))) : 0;
+      const reason = parts.slice(time ? 3 : 2).join(' ').trim();
+      banUser(room, user, t, reason, minutes);
+      botSay(roomId, `🚫 @${t.username} was banned from this room${minutes ? ` for ${fmtRemaining(minutes * 60000)}` : ''} by @${user.username}${reason ? ` — ${reason}` : ''}.`);
       return true;
     }
 

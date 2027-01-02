@@ -9,7 +9,7 @@ import { db, getAllSettings, setSetting, getSetting } from '../db.js';
 import { publicSmtpSettings, saveAuthSettings, smtpReady, sendMail, otpEmail } from '../mailer.js';
 import { authRequired, superAdminOnly } from '../middleware.js';
 import {
-  requirePerm, can, outranks, rankOf, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
+  requirePerm, can, outranks, rankOf, ROLES, isSuperAdmin, permissionsOf, permissionMatrix, savePermissionMatrix, PERMISSIONS, MANAGED_ROLES,
 } from '../perms.js';
 import { publicUser, hashPassword, ageFromDob, checkPassword } from '../auth.js';
 import { awardXp, addCredit, xpForLevel, MAX_LEVEL } from '../leveling.js';
@@ -41,6 +41,7 @@ import {
 } from '../chatbots.js';
 
 import { saveRoleStyle } from '../role-styles.js';
+import { ROLE_CATALOG, ATTRIBUTES, COUNTRY_ROLES, attributesOf } from '../roles.js';
 
 const __adminDir = dirname(fileURLToPath(import.meta.url));
 const GIFT_IMG_DIR = join(__adminDir, '..', '..', 'public', 'uploads', 'gifts');
@@ -56,7 +57,7 @@ adminRouter.use(authRequired, panelGate, secondStep);
 adminRouter.param('id', (req, res, next, id) => {
   if (!req.path.startsWith('/users/') || req.method === 'GET') return next();
   authRequired(req, res, () => {
-    const target = db.prepare('SELECT role FROM users WHERE id = ?').get(id);
+    const target = db.prepare('SELECT id, role, is_founder FROM users WHERE id = ?').get(id);
     if (target && Number(id) !== req.user.id && !outranks(req.user, target)) {
       return res.status(403).json({ error: 'You can only manage accounts ranked below yours' });
     }
@@ -372,7 +373,7 @@ adminRouter.post('/users', authRequired, requirePerm('users.manage'), (req, res)
   }
   const pwProblem = checkPassword(password, { username, email });
   if (pwProblem) return res.status(400).json({ error: pwProblem });
-  if (!['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(role)) {
+  if (!ROLES.includes(role)) {
     return res.status(400).json({ error: 'Invalid role' });
   }
   if (req.user.role !== 'super_admin' && rankOf(role) >= rankOf(req.user.role)) {
@@ -486,10 +487,50 @@ adminRouter.post('/users/:id/ban', authRequired, requirePerm('users.ban'), (req,
   res.json({ ok: true });
 });
 
+// Founder, commercial, membership, specialist and verification roles, and a country role's country.
+adminRouter.get('/users/:id/badges', authRequired, requirePerm('users.manage'), (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  res.json({
+    catalog: ROLE_CATALOG.filter((r) => ATTRIBUTES.includes(r[1])).map(([id, key, label]) => ({ id, key, label })),
+    badges: attributesOf(u), vipUntil: u.vip_until || '', country: u.role_country || '', isFounder: !!u.is_founder,
+    founderSet: !!db.prepare('SELECT 1 FROM users WHERE is_founder = 1').get(),
+  });
+});
+adminRouter.post('/users/:id/badges', authRequired, requirePerm('users.manage'), (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.id === req.user.id && !isSuperAdmin(req.user)) return res.status(403).json({ error: 'You cannot give yourself a role' });
+  const badges = (Array.isArray(req.body?.badges) ? req.body.badges : []).filter((k) => ATTRIBUTES.includes(k));
+  const country = String(req.body?.country || '').trim().toUpperCase().slice(0, 2);
+  if (COUNTRY_ROLES.includes(target.role) && !/^[A-Z]{2}$/.test(country)) return res.status(400).json({ error: 'Give a two-letter country code, e.g. NP' });
+  const days = Math.max(0, Math.min(3650, Math.floor(Number(req.body?.vipDays) || 0)));
+  const vip = badges.includes('vip') || badges.includes('vip_plus');
+  const until = !vip ? '' : days ? new Date(Date.now() + days * 86400000).toISOString() : target.vip_until || '';
+  db.prepare('UPDATE users SET badges = ?, role_country = ?, vip_until = ? WHERE id = ?').run(badges.join(','), country, until, target.id);
+  io?.emit('roles:changed');
+  logAudit(req.user, 'user:badges', `@${target.username}`, `${badges.join(' ') || 'none'} ${country}`.trim());
+  res.json({ ok: true });
+});
+// The founder: claimed once by a super admin, then only handed on by the founder.
+adminRouter.post('/users/:id/founder', authRequired, superAdminOnly, (req, res) => {
+  const target = db.prepare('SELECT id, username, role, is_bot FROM users WHERE id = ?').get(req.params.id);
+  if (!target || target.is_bot || target.role !== 'super_admin') return res.status(400).json({ error: 'The founder must be a Super Admin account' });
+  const founder = db.prepare('SELECT id FROM users WHERE is_founder = 1').get();
+  if (founder && founder.id !== req.user.id) return res.status(403).json({ error: 'Only the founder can hand over ownership' });
+  db.transaction(() => {
+    db.prepare('UPDATE users SET is_founder = 0').run();
+    db.prepare('UPDATE users SET is_founder = 1 WHERE id = ?').run(target.id);
+  })();
+  io?.emit('roles:changed');
+  logAudit(req.user, 'user:founder', `@${target.username}`, 'founder set');
+  res.json({ ok: true });
+});
+
 // Change global role (admin only).
 adminRouter.post('/users/:id/role', authRequired, requirePerm('users.manage'), (req, res) => {
   const { role } = req.body || {};
-  if (!['user', 'moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(role)) {
+  if (!ROLES.includes(role)) {
     return res.status(400).json({ error: 'Invalid role' });
   }
   if (req.user.role !== 'super_admin' && rankOf(role) >= rankOf(req.user.role)) {
@@ -500,7 +541,14 @@ adminRouter.post('/users/:id/role', authRequired, requirePerm('users.manage'), (
   if (['platform_admin', 'super_admin'].includes(target.role) && req.user.role !== 'super_admin') {
     return res.status(403).json({ error: 'Only a Super Admin can change a Platform Admin or Super Admin' });
   }
+  if (target.is_founder && target.id !== req.user.id) return res.status(403).json({ error: 'The founder cannot be changed' });
+  // Once a founder exists, only the founder appoints or removes super admins.
+  if ((role === 'super_admin') !== (target.role === 'super_admin')) {
+    const founder = db.prepare('SELECT id FROM users WHERE is_founder = 1').get();
+    if (founder && founder.id !== req.user.id) return res.status(403).json({ error: 'Only the founder appoints or removes Super Admins' });
+  }
   db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, target.id);
+  io?.emit('roles:changed');
   io?.to(`user:${target.id}`).emit('role-changed', { role });
   logAudit(req.user, 'user:role', `@${target.username}`, `${target.role} -> ${role}`);
   res.json({ ok: true });

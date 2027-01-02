@@ -1,3 +1,4 @@
+import { restrictedFor, newUserProblem } from '../roles.js';
 import { Router } from 'express';
 import { authRequired } from '../middleware.js';
 import { writeLimiter } from '../security.js';
@@ -34,6 +35,9 @@ buzzRouter.get('/user/:id', authRequired, (req, res) => {
 });
 
 buzzRouter.post('/', authRequired, writeLimiter, (req, res) => {
+  if (restrictedFor(req.user.id)) return res.status(403).json({ error: 'Your account cannot post right now.', code: 'RESTRICTED' });
+  const tooMany = newUserProblem(req.user, 'post');
+  if (tooMany) return res.status(429).json({ error: tooMany, code: 'NEW_USER' });
   const r = createPost(req.user, req.body || {});
   if (r.error) return res.status(400).json({ error: r.error });
   res.json({ ok: true, item: r.item });
@@ -113,6 +117,7 @@ buzzRouter.get('/:id/comments', authRequired, (req, res) => {
 });
 
 buzzRouter.post('/:id/comments', authRequired, writeLimiter, (req, res) => {
+  if (restrictedFor(req.user.id)) return res.status(403).json({ error: 'Your account cannot comment right now.', code: 'RESTRICTED' });
   const row = visibleBuzz(Number(req.params.id), req.user);
   if (!row) return res.status(404).json({ error: 'Buzz item not found' });
   const content = String(req.body?.text || '').trim().slice(0, 220);

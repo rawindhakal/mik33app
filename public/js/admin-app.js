@@ -241,22 +241,17 @@ function wireLogin() {
   };
 }
 
-function roleLabel(r) {
-  return r === 'super_admin' ? 'Super Admin'
-    : r === 'platform_admin' ? 'Platform Admin'
-    : r === 'admin' ? 'Admin'
-    : r === 'staff' ? 'Staff'
-    : r === 'moderator' ? 'Moderator'
-    : 'User';
-}
+const ROLE_NAMES = {
+  user: 'User', support: 'Customer Support', country_mod: 'Country Moderator', country_admin: 'Country Administrator', moderator: 'Global Moderator',
+  staff: 'Staff', admin: 'Administrator (no panel)', platform_admin: 'Administrator', super_admin: 'Super Admin',
+};
+const roleOptions = (selected = '') => Object.entries(ROLE_NAMES).map(([k, n]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${n}</option>`).join('');
+
+function roleLabel(r) { return ROLE_NAMES[r] || 'User'; }
 
 function rolePill(r) {
-  return r === 'super_admin' ? '<span class="pill super">Super Admin</span>'
-    : r === 'platform_admin' ? '<span class="pill padmin">Platform Admin</span>'
-    : r === 'admin' ? '<span class="pill admin">Admin</span>'
-    : r === 'staff' ? '<span class="pill staff">Staff</span>'
-    : r === 'moderator' ? '<span class="pill mod">Moderator</span>'
-    : '<span class="pill user">User</span>';
+  const cls = { super_admin: 'super', platform_admin: 'padmin', admin: 'admin', staff: 'staff', moderator: 'mod', country_admin: 'admin', country_mod: 'mod', support: 'staff' }[r] || 'user';
+  return `<span class="pill ${cls}">${roleLabel(r)}</span>`;
 }
 
 async function showShell() {
@@ -688,12 +683,7 @@ async function users() {
       <input id="u-q" placeholder="Search @username, email, country, city, or IP…" style="flex:2;min-width:220px"/>
       <select id="u-role" style="width:170px">
         <option value="">All roles</option>
-        <option value="user">User</option>
-        <option value="moderator">Moderator</option>
-        <option value="staff">Staff</option>
-        <option value="admin">Admin</option>
-        <option value="platform_admin">Platform Admin</option>
-        <option value="super_admin">Super Admin</option>
+        ${roleOptions()}
       </select>
       <select id="u-ver" style="width:160px"><option value="">Email: all</option><option value="1">✓ Verified</option><option value="0">✗ Not verified</option></select>
       <label class="flex" style="font-size:13px;font-weight:700"><input type="checkbox" id="u-ban" style="width:auto"/> Banned only</label>
@@ -723,12 +713,7 @@ function openAddUserModal() {
     <div class="flex" style="gap:8px">
       <div class="field" style="flex:1"><label>Role</label>
         <select id="nu-role">
-          <option value="user">User</option>
-          <option value="moderator">Chatroom Moderator</option>
-          <option value="staff">Staff</option>
-          <option value="admin">Admin</option>
-          <option value="platform_admin">Platform Admin</option>
-          <option value="super_admin">Super Admin</option>
+          ${roleOptions()}
         </select>
       </div>
       <div class="field" style="width:90px"><label>Level</label><input id="nu-lvl" type="number" min="1" max="1000" value="1"/></div>
@@ -939,6 +924,32 @@ async function openUserDossier(userId) {
   }
 }
 
+// Founder, commercial, membership, specialist and verification roles, which sit beside the global role.
+async function showBadges(u, bg) {
+  const box = $('#m-badges', bg);
+  let d;
+  try { d = await api.get(`/admin/users/${u.id}/badges`); } catch { return; }
+  box.innerHTML = `<label>Badges (a person can hold several)</label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:8px">${d.catalog.map((r) => `<label class="sx-check"><input type="checkbox" data-badge="${r.key}" ${d.badges.includes(r.key) ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
+    <div class="flex" style="gap:6px">
+      <input id="m-vipdays" type="number" min="0" placeholder="${d.vipUntil ? `VIP until ${d.vipUntil.slice(0, 10)}` : 'VIP days (empty = no end)'}" style="flex:1"/>
+      <input id="m-rcountry" value="${esc(d.country)}" maxlength="2" placeholder="Country role: NP" style="width:140px"/>
+      <button class="btn-primary btn-sm" id="m-badges-go">Save Badges</button>
+    </div>
+    ${d.isFounder ? '<div class="muted" style="margin-top:8px">👑 This account is the Founder / Owner.</div>'
+      : ME?.role === 'super_admin' && u.role === 'super_admin' ? '<button class="btn-ghost btn-sm" id="m-founder" style="margin-top:8px">👑 Make Founder / Owner</button>' : ''}`;
+  $('#m-badges-go', bg).onclick = async () => {
+    try {
+      await api.post(`/admin/users/${u.id}/badges`, { badges: $$('[data-badge]', box).filter((b) => b.checked).map((b) => b.dataset.badge), vipDays: $('#m-vipdays', bg).value, country: $('#m-rcountry', bg).value });
+      toast('Badges saved', 'ok'); showBadges(u, bg);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  if ($('#m-founder', bg)) $('#m-founder', bg).onclick = async () => {
+    if (!confirm(`Make @${u.username} the Founder / Owner? Only the founder can hand this on afterwards.`)) return;
+    try { await api.post(`/admin/users/${u.id}/founder`, {}); toast('Founder set', 'ok'); showBadges(u, bg); } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
 function manageUser(u) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
@@ -957,15 +968,11 @@ function manageUser(u) {
     <div class="field"><label>Global Role</label>
       <div class="flex">
         <select id="m-role" style="flex:1">
-          <option value="user" ${u.role === 'user' ? 'selected' : ''}>User</option>
-          <option value="moderator" ${u.role === 'moderator' ? 'selected' : ''}>Chatroom Moderator</option>
-          <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>Staff</option>
-          <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
-          <option value="platform_admin" ${u.role === 'platform_admin' ? 'selected' : ''}>Platform Admin</option>
-          <option value="super_admin" ${u.role === 'super_admin' ? 'selected' : ''}>Super Admin</option>
+          ${roleOptions(u.role)}
         </select>
         <button class="btn-primary btn-sm" id="m-role-go">Save Role</button>
       </div></div>
+    <div class="field" id="m-badges"></div>
     <div class="field"><label>Reset Password (min 6 chars)</label>
       <div class="flex"><input id="m-pw" type="password" placeholder="New password" style="flex:1"/><button class="btn-ghost btn-sm" id="m-pw-go">Reset</button></div></div>
     <div class="field"><label>Edit Profile (Display Name / Email / Country)</label>
@@ -1014,6 +1021,7 @@ function manageUser(u) {
     $('#m-cr-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/credit`, { amount: $('#m-cr', bg).value }));
     $('#m-lv-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/level`, { level: $('#m-lv', bg).value }));
     $('#m-role-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/role`, { role: $('#m-role', bg).value }));
+    showBadges(u, bg);
     $('#m-pw-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/password`, { password: $('#m-pw', bg).value }));
     $('#m-prof-go', bg).onclick = run(() => api.patch(`/admin/users/${u.id}`, {
       displayName: $('#m-dname', bg).value,
@@ -1921,14 +1929,13 @@ async function settings() {
 // BADGES & COLOURS
 // ============================================================================
 const BADGE_ROWS = [
-  ['super_admin', 'Super Admin', '#2ff924'],
-  ['platform_admin', 'Platform Admin', '#6d28d9'],
-  ['admin', 'Admin', '#be185d'],
-  ['staff', 'Staff', '#0f766e'],
-  ['moderator', 'Moderator', '#b45309'],
-  ['room_mod', 'Room owner / room moderator', '#b45309'],
-  ['user', 'Member', '#1269b0'],
-  ['bot', 'Bot', '#0284c7'],
+  ['founder', 'Founder / Owner', '#d4af37'], ['super_admin', 'Super Admin', '#dc2626'], ['platform_admin', 'Administrator', '#ea580c'],
+  ['admin', 'Administrator (no panel)', '#ea580c'], ['staff', 'Staff', '#0f766e'], ['moderator', 'Global Moderator', '#9333ea'],
+  ['country_admin', 'Country Administrator', '#db2777'], ['country_mod', 'Country Moderator', '#0891b2'], ['support', 'Customer Support', '#64748b'],
+  ['merchant_manager', 'Merchant Manager', '#92400e'], ['merchant', 'Merchant', '#16a34a'], ['room_owner', 'Room Owner', '#2563eb'],
+  ['room_mod', 'Room Moderator', '#0d9488'], ['game_master', 'Game Master', '#6366f1'], ['ambassador', 'Ambassador', '#e11d48'],
+  ['vip_plus', 'VIP Plus', '#ca8a04'], ['vip', 'VIP', '#7c3aed'], ['verified', 'Verified User', '#008bcb'],
+  ['user', 'Member', '#1269b0'], ['new_user', 'New User', '#9ca3af'], ['bot', 'Bot', '#475569'],
 ];
 
 async function badges() {

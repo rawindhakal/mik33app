@@ -41,6 +41,7 @@ const DEFAULT_PRIVACY_PREFS = {
   tagging_from_coin_transfers: true,
   mentions_in_posts: true,
   show_joined_chatrooms: true,
+  public_profile: true,
   find_by_phone: false, // off until the person turns it on
 };
 

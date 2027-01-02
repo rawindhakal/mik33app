@@ -473,15 +473,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         : null,
                     title: Row(
                       children: [
-                        RoleBadgeWidget(role: p.role, roomRole: p.roomRole, isBot: p.isBot),
+                        RoleBadgeWidget(userId: p.id, role: p.role, roomRole: p.roomRole, isBot: p.isBot),
                         const SizedBox(width: 6),
                         Text(
                           p.username,
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             color: pal.isDark
-                                ? _darkRoleColor(p.role, p.roomRole, p.isBot, p.id == widget.app.me?.id)
-                                : MigColors.usernameColor(role: p.role, roomRole: p.roomRole, isBot: p.isBot, isSelf: p.id == widget.app.me?.id),
+                                ? _darkRoleColor(p.role, p.roomRole, p.isBot, p.id == widget.app.me?.id, p.id)
+                                : MigColors.usernameColor(role: p.role, roomRole: p.roomRole, isBot: p.isBot, isSelf: p.id == widget.app.me?.id, userId: p.id),
                           ),
                         ),
                       ],
@@ -643,27 +643,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  Color _darkRoleColor(String? role, String? roomRole, bool isBot, bool isSelf) {
-    final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
+  Color _darkRoleColor(String? role, String? roomRole, bool isBot, bool isSelf, [int? userId]) {
+    final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot, userId: userId);
     final custom = MigColors.customColor(tier);
     if (custom != null && !(tier == 'user' && isSelf)) return custom;
-    switch (tier) {
-      case 'bot':
-        return _mxBotGreen;
-      case 'super_admin':
-        return const Color(0xFF2FF924);
-      case 'platform_admin':
-        return const Color(0xFFA78BFA);
-      case 'admin':
-        return const Color(0xFFF472B6);
-      case 'staff':
-        return const Color(0xFF2DD4BF);
-      case 'moderator':
-      case 'room_mod':
-        return const Color(0xFFFBBF24);
-      default:
-        return isSelf ? const Color(0xFF4ADE80) : const Color(0xFF398BD8);
-    }
+    if (tier == 'bot') return _mxBotGreen;
+    // The spec colours, lightened so they read on the dark chat background.
+    final spec = MigColors.specRoles[tier]?.$1;
+    if (spec != null) return Color.lerp(spec, Colors.white, 0.3)!;
+    return isSelf ? const Color(0xFF4ADE80) : const Color(0xFF398BD8);
   }
 
   bool _isGameActivityFlood(MigMessage m) {
@@ -871,8 +859,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         text: s.participants[i].username,
                         style: TextStyle(
                           color: pal.isDark
-                              ? _darkRoleColor(s.participants[i].role, s.participants[i].roomRole, false, s.participants[i].id == widget.app.me?.id)
-                              : MigColors.usernameColor(role: s.participants[i].role, roomRole: s.participants[i].roomRole, isBot: false, isSelf: s.participants[i].id == widget.app.me?.id),
+                              ? _darkRoleColor(s.participants[i].role, s.participants[i].roomRole, false, s.participants[i].id == widget.app.me?.id, s.participants[i].id)
+                              : MigColors.usernameColor(role: s.participants[i].role, roomRole: s.participants[i].roomRole, isBot: false, userId: s.participants[i].id, isSelf: s.participants[i].id == widget.app.me?.id),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1064,7 +1052,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     child: Row(
                       children: [
                         if (room.isDm && room.peerRole != null && room.peerRole!.isNotEmpty) ...[
-                          RoleBadgeWidget(role: room.peerRole),
+                          RoleBadgeWidget(userId: room.peerId, role: room.peerRole),
                           const SizedBox(width: 5),
                         ],
                         Flexible(
@@ -1079,7 +1067,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                               color: room.isDm
                                   ? (pal.isDark
                                       ? _darkRoleColor(room.peerRole, null, false, false)
-                                      : MigColors.usernameColor(role: room.peerRole, isBot: false, isSelf: false))
+                                      : MigColors.usernameColor(userId: room.peerId, role: room.peerRole, isBot: false, isSelf: false))
                                   : pal.ink,
                               fontWeight: FontWeight.w800,
                               fontSize: 13.5,
@@ -1293,7 +1281,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                           MigAvatar(avatar: p.avatar, name: p.username, size: 26),
                                           const SizedBox(width: 8),
                                         ],
-                                        RoleBadgeWidget(role: p.role, roomRole: p.roomRole, isBot: false),
+                                        RoleBadgeWidget(userId: p.id, role: p.role, roomRole: p.roomRole, isBot: false),
                                         const SizedBox(width: 4),
                                         Expanded(
                                           child: Text(
@@ -1886,8 +1874,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final nameColor = isBot
         ? botNameColor
         : (pal.isDark
-            ? _darkRoleColor(a?.role, m.roomRole, false, isSelf)
-            : MigColors.usernameColor(role: a?.role, roomRole: m.roomRole, isBot: false, isSelf: isSelf));
+            ? _darkRoleColor(a?.role, m.roomRole, false, isSelf, a?.id)
+            : MigColors.usernameColor(userId: a?.id, role: a?.role, roomRole: m.roomRole, isBot: false, isSelf: isSelf));
 
     if (m.isAction) {
       final isShower = m.content.contains('*GIFT SHOWER*');
@@ -2013,7 +2001,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       alignment: PlaceholderAlignment.middle,
                       child: Padding(
                         padding: const EdgeInsets.only(right: 4),
-                        child: RoleBadgeWidget(role: a.role, roomRole: m.roomRole, isBot: false),
+                        child: RoleBadgeWidget(userId: a.id, role: a.role, roomRole: m.roomRole, isBot: false),
                       ),
                     ),
                   if (a != null) ...[

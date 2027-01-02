@@ -266,7 +266,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14.5,
-                            color: MigColors.usernameColor(role: friends[i].role),
+                            color: MigColors.usernameColor(userId: friends[i].id, role: friends[i].role),
                           ),
                         ),
                         subtitle: Text(

@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #0f1623; color: #e5e7eb; font: 15px/1.45 system-ui, sans-serif; }
+.pub { max-width: 560px; margin: 0 auto; padding: 14px; }
+.pub-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.pub-top img { height: 40px; display: block; }
+.pub-card { background: #172131; border-radius: 18px; padding: 22px; text-align: center; }
+.pub-card h1 { margin: 10px 0 2px; font-size: 22px; overflow-wrap: anywhere; }
+.pub-card .avatar, div.pub-avatar { width: 104px; height: 104px; border-radius: 26px; overflow: hidden; margin: 0 auto; display: grid; place-items: center; background: #189bd0; font-size: 34px; font-weight: 800; color: #fff; }
+.pub-card .avatar img, .pub-card .avatar svg, div.pub-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pub-handle { color: #94a3b8; margin: 0; }
+.pub-handle b { color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 99px; margin-left: 4px; }
+.pub-bio { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pub-stats { display: flex; justify-content: center; gap: 30px; margin-top: 14px; color: #94a3b8; font-size: 12px; }
+.pub-stats b { display: block; color: #fff; font-size: 18px; }
+.pub-posts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+.pub-post { background: #172131; border-radius: 14px; overflow: hidden; color: inherit; text-decoration: none; }
+.pub-post img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.pub-post span { display: block; padding: 10px; overflow-wrap: anywhere; }
+.pub-empty { grid-column: 1 / -1; text-align: center; color: #94a3b8; }
+.pub-btn { display: block; text-align: center; background: #ff2e63; color: #fff; font-weight: 700; text-decoration: none; border-radius: 12px; padding: 12px 18px; margin-top: 10px; }
+.pub-btn.small { margin: 0; padding: 8px 16px; }
+.pub-btn.ghost { background: transparent; border: 1px solid #475569; }
+.pub-wall { position: fixed; inset: 0; z-index: 10; display: grid; place-items: end center; background: rgba(8, 12, 20, .65); backdrop-filter: blur(6px); padding: 16px; }
+.pub-wall > div { width: 100%; max-width: 420px; background: #172131; border-radius: 20px; padding: 22px; text-align: center; }
+.pub-wall h2 { margin: 0 0 6px; font-size: 20px; }
+.pub-wall p { margin: 0 0 6px; color: #94a3b8; }
+@media (min-width: 600px) { .pub-wall { place-items: center; } }

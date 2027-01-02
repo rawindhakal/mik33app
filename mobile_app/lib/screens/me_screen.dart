@@ -178,7 +178,7 @@ class MeScreen extends StatelessWidget {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text('@${u.username}', style: TextStyle(color: pal.muted, fontSize: 13)),
-                              RoleBadgeWidget(role: u.role, full: true),
+                              RoleBadgeWidget(userId: u.id, role: u.role, full: true),
                             ],
                           ),
                           const SizedBox(height: 6),
@@ -860,7 +860,7 @@ class _SideMenuState extends State<_SideMenu> {
                                   Text(u.displayName.isNotEmpty ? u.displayName : u.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
                                   const SizedBox(height: 2),
                                   Row(children: [
-                                    RoleBadgeWidget(role: u.role),
+                                    RoleBadgeWidget(userId: u.id, role: u.role),
                                     const SizedBox(width: 6),
                                     Flexible(child: Text('@${u.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 15))),
                                   ]),

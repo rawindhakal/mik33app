@@ -1,3 +1,4 @@
+import { specialMembers } from './src/roles.js';
 import { extrasRouter, sweepExpired } from './src/routes/extras.routes.js';
 import { migrateXpCurve, migrateXpPace } from './src/leveling.js';
 import express from 'express';
@@ -90,7 +91,7 @@ app.get('/api/version', (_req, res) => {
 
 app.get('/api/role-styles', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  res.json({ styles: roleStyles() });
+  res.json({ styles: roleStyles(), members: specialMembers() });
 });
 
 // Direct APK downloads & admin APK uploads (before rate limiter / 256kb JSON body cap)
@@ -139,9 +140,16 @@ app.get(['/admin', '/admin/*'], (_req, res) => {
 
 // --- Public post pages: /p/:id has Open Graph tags so a shared link previews well, then opens the app on that post.
 import { publicPostPage } from './src/discover.js';
+import { publicProfilePage } from './src/public-profile.js';
 app.get('/p/:id', (req, res) => {
   const html = publicPostPage(Number(req.params.id), `${req.protocol}://${req.get('host')}`);
   res.status(html ? 200 : 404).setHeader('Cache-Control', 'public, max-age=300').type('html').send(html || '<!doctype html><meta charset="utf-8"><title>mivoo</title><p>This post is not available. <a href="/">Open mivoo</a></p>');
+});
+
+// Public profiles: anyone can look, and is asked to log in after a few seconds.
+app.get('/u/:username', (req, res) => {
+  const { status, html } = publicProfilePage(req.params.username, `${req.protocol}://${req.get('host')}`);
+  res.status(status).setHeader('Cache-Control', 'no-cache').type('html').send(html);
 });
 
 // A shared event link opens the app on that event.

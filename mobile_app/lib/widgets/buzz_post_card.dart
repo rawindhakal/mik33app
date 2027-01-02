@@ -369,7 +369,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
                     if ((widget.showAuthor && !widget.detail) || _it.isRepost)
                       Row(
                         children: [
-                          RoleBadgeWidget(role: _it.actorRole),
+                          RoleBadgeWidget(userId: _it.actorId, role: _it.actorRole),
                           const SizedBox(width: 4),
                           Flexible(
                             child: GestureDetector(

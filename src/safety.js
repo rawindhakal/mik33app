@@ -38,21 +38,28 @@ setInterval(() => { try { liftExpired(); } catch (e) { console.error('[safety]',
 
 // One place that warns, suspends, bans, unbans or leaves a note, whoever asks for it.
 export function sanction(actor, userId, { kind, reason = '', hours = 0 } = {}) {
-  const target = db.prepare('SELECT id, username, role, is_bot FROM users WHERE id = ?').get(userId);
+  const target = db.prepare('SELECT id, username, role, is_bot, is_founder FROM users WHERE id = ?').get(userId);
   if (!target) return { error: 'User not found', status: 404 };
-  if (!['note', 'warn', 'suspend', 'ban', 'unban'].includes(kind)) return { error: 'Unknown action', status: 400 };
+  if (!['note', 'warn', 'restrict', 'unrestrict', 'suspend', 'ban', 'unban'].includes(kind)) return { error: 'Unknown action', status: 400 };
   const why = String(reason || '').trim().slice(0, 300);
   if (kind !== 'note') {
     if (target.role === 'admin' && actor.role !== 'super_admin' && kind !== 'warn') return { error: 'Only the super admin can suspend or ban an admin.', status: 403 };
     if (target.id === actor.id) return { error: "You can't do that to your own account.", status: 400 };
     if (target.role === 'super_admin') return { error: 'The super admin cannot be actioned.', status: 403 };
+    if ((kind === 'ban') && actor.role !== 'super_admin') return { error: 'Only a Super Admin can ban permanently. Suspend the account and recommend a ban.', status: 403 };
     if (!outranks(actor, target)) return { error: 'You can only act on accounts ranked below yours.', status: 403 };
   }
   if ((kind === 'note' || kind === 'warn') && !why) return { error: kind === 'note' ? 'Write the note first.' : 'Write what the warning is for.', status: 400 };
-  const h = kind === 'suspend' ? Math.floor(Number(hours)) : 0;
+  const h = kind === 'suspend' || kind === 'restrict' ? Math.floor(Number(hours)) : 0;
+  if (kind === 'restrict' && !(h >= 1 && h <= 24 * 7)) return { error: 'A restriction lasts 1 hour to 7 days.', status: 400 };
   if (kind === 'suspend' && !(h >= 1 && h <= 24 * 365)) return { error: 'Choose how long to suspend for.', status: 400 };
 
-  if (kind === 'warn') {
+  if (kind === 'restrict') {
+    db.prepare('UPDATE users SET restricted_until = ? WHERE id = ?').run(Date.now() + h * 3600000, target.id);
+    pushAlert(target.id, 'system', { message: `🔇 You cannot message or post for ${h} hour${h === 1 ? '' : 's'}${why ? `: ${why}` : ''}. You can appeal from Help & support.` });
+  } else if (kind === 'unrestrict') {
+    db.prepare('UPDATE users SET restricted_until = 0 WHERE id = ?').run(target.id);
+  } else if (kind === 'warn') {
     pushAlert(target.id, 'system', { message: `⚠️ Warning from the mivoo team: ${why}` });
   } else if (kind === 'suspend' || kind === 'ban') {
     const until = kind === 'suspend' ? Date.now() + h * 3600000 : null;

@@ -1,3 +1,4 @@
+import { coversCountry } from '../roles.js';
 import { actOnError, modRateError, kickUser, silenceUser, unsilenceUser, joinBlock } from '../modtools.js';
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
@@ -35,6 +36,7 @@ export function canModerateRoom(room, user) {
   const isDm = !!room.slug?.startsWith('dm-');
   if (can(user, isDm ? 'dm.review' : 'chat.moderate')) return true;
   if (room.owner_id === user.id) return true;
+  if (!isDm && coversCountry(user, room.country_code)) return true;
   const r = memberRole(room.id, user.id);
   return r === 'admin' || r === 'mod';
 }

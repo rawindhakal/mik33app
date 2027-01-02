@@ -82,26 +82,47 @@ class MigColors {
     }
   }
 
+  /// Founder, membership, merchant and new-user badges by user id, from the server.
+  static Map<String, dynamic> roleMembers = const {};
+
+  /// The role spec's colours and names; an admin can still recolour any of them.
+  static const Map<String, (Color, String)> specRoles = {
+    'founder': (Color(0xFFD4AF37), 'Founder'),
+    'super_admin': (Color(0xFFDC2626), 'Super Admin'),
+    'platform_admin': (Color(0xFFEA580C), 'Administrator'),
+    'admin': (Color(0xFFEA580C), 'Administrator'),
+    'staff': (Color(0xFF0F766E), 'Staff'),
+    'moderator': (Color(0xFF9333EA), 'Global Moderator'),
+    'country_admin': (Color(0xFFDB2777), 'Country Admin'),
+    'country_mod': (Color(0xFF0891B2), 'Country Mod'),
+    'support': (Color(0xFF64748B), 'Support'),
+    'merchant_manager': (Color(0xFF92400E), 'Merchant Manager'),
+    'merchant': (Color(0xFF16A34A), 'Merchant'),
+    'room_owner': (Color(0xFF2563EB), 'Room Owner'),
+    'room_mod': (Color(0xFF0D9488), 'Room Mod'),
+    'game_master': (Color(0xFF6366F1), 'Game Master'),
+    'ambassador': (Color(0xFFE11D48), 'Ambassador'),
+    'vip_plus': (Color(0xFFCA8A04), 'VIP Plus'),
+    'vip': (Color(0xFF7C3AED), 'VIP'),
+    'verified': (Color(0xFF008BCB), 'Verified'),
+    'new_user': (Color(0xFF9CA3AF), 'New'),
+    'bot': (Color(0xFF475569), 'BOT'),
+  };
+  static const _globalRoles = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator', 'country_admin', 'country_mod', 'support'];
+
   static String resolveRoleTier({
     String? role,
     String? roomRole,
     bool isBot = false,
+    int? userId,
   }) {
     if (isBot) return 'bot';
-    switch (role) {
-      case 'super_admin':
-        return 'super_admin';
-      case 'platform_admin':
-        return 'platform_admin';
-      case 'admin':
-        return 'admin';
-      case 'staff':
-        return 'staff';
-      case 'moderator':
-        return 'moderator';
-    }
-    if (roomRole == 'admin' || roomRole == 'mod') return 'room_mod';
-    return 'user';
+    final held = userId == null ? null : roleMembers['$userId']?.toString();
+    if (held == 'founder') return 'founder';
+    if (_globalRoles.contains(role)) return role!;
+    if (roomRole == 'admin') return 'room_owner';
+    if (roomRole == 'mod') return 'room_mod';
+    return held ?? 'user';
   }
 
   static Color usernameColor({
@@ -109,71 +130,20 @@ class MigColors {
     String? roomRole,
     bool isBot = false,
     bool isSelf = false,
+    int? userId,
   }) {
-    final tier = resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot);
+    final tier = resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot, userId: userId);
     final custom = customColor(tier);
     if (custom != null && !(tier == 'user' && isSelf)) return custom;
-    switch (tier) {
-      case 'bot':
-        return roleBot;
-      case 'super_admin':
-        return roleSuperAdmin;
-      case 'platform_admin':
-        return rolePlatformAdmin;
-      case 'admin':
-        return roleAdmin;
-      case 'staff':
-        return roleStaff;
-      case 'moderator':
-      case 'room_mod':
-        return roleMod;
-      default:
-        return isSelf ? roleSelf : roleUser;
-    }
+    return specRoles[tier]?.$1 ?? (isSelf ? roleSelf : roleUser);
   }
 
   static List<Color> roleBadgeGradient(String tier) {
-    final custom = customColor(tier);
-    if (custom != null) return [custom, custom];
-    switch (tier) {
-      case 'super_admin':
-        return const [Color(0xFF2FF924), Color(0xFF2FF924)];
-      case 'platform_admin':
-        return const [Color(0xFF8B5CF6), Color(0xFF5B21B6)];
-      case 'admin':
-        return const [Color(0xFFEC4899), Color(0xFF9D174D)];
-      case 'staff':
-        return const [Color(0xFF14B8A6), Color(0xFF0F766E)];
-      case 'moderator':
-      case 'room_mod':
-        return const [Color(0xFFF59E0B), Color(0xFFC2410C)];
-      case 'bot':
-        return const [Color(0xFF0EA5E9), Color(0xFF0369A1)];
-      default:
-        return const [Color(0xFF38BDF8), Color(0xFF0284C7)];
-    }
+    final color = customColor(tier) ?? specRoles[tier]?.$1;
+    return color == null ? const [Color(0xFF38BDF8), Color(0xFF0284C7)] : [color, color];
   }
 
-  static String roleLabel(String tier) {
-    switch (tier) {
-      case 'super_admin':
-        return 'Super Admin';
-      case 'platform_admin':
-        return 'Platform Admin';
-      case 'admin':
-        return 'Admin';
-      case 'staff':
-        return 'Staff';
-      case 'moderator':
-        return 'Moderator';
-      case 'room_mod':
-        return 'Room Mod';
-      case 'bot':
-        return 'BOT';
-      default:
-        return 'Member';
-    }
-  }
+  static String roleLabel(String tier) => specRoles[tier]?.$2 ?? 'Member';
 
   static List<Color> frameColors(String frame) {
     switch (frame) {

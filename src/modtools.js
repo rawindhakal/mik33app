@@ -5,6 +5,7 @@ import { db } from './db.js';
 import { io, leaveRoomPresence } from './realtime.js';
 import { botWhisper } from './bot.js';
 import { can, isStaff, rankOf } from './perms.js';
+import { coversCountry } from './roles.js';
 
 export const KICK_COOLDOWN_MIN = 30;
 const MOD_RATE = { max: 10, windowMin: 5 }; // room mods only; global staff are exempt
@@ -23,6 +24,7 @@ CREATE TABLE IF NOT EXISTS mod_actions (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_mod_actions_actor ON mod_actions(actor_id, created_at);`);
+if (!db.prepare('PRAGMA table_info(room_bans)').all().some((c) => c.name === 'until')) db.exec("ALTER TABLE room_bans ADD COLUMN until TEXT DEFAULT ''");
 
 const nowIso = () => new Date().toISOString();
 const roomRole = (roomId, userId) => db.prepare('SELECT role FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, userId)?.role || null;
@@ -33,7 +35,9 @@ export function powerOf(room, user) {
   if (user.role === 'super_admin') return 100;
   const global = isStaff(user) ? 10 + rankOf(user.role) : 0;
   const rr = room.owner_id === user.id ? 'admin' : roomRole(room.id, user.id);
-  const local = rr === 'admin' ? 5 : rr === 'mod' ? 3 : 0;
+  // Country staff stand above room roles, inside their own country only.
+  const country = coversCountry(user, room.country_code) ? (user.role === 'country_admin' ? 8 : 7) : 0;
+  const local = Math.max(country, rr === 'admin' ? 5 : rr === 'mod' ? 3 : 0);
   return Math.max(global, local);
 }
 
@@ -66,7 +70,7 @@ export const logMod = (room, actor, target, action, reason = '', detail = '') =>
 
 /** Room mods that kick/ban in bulk get frozen for a while ("room nuking" guard). */
 export function modRateError(room, actor) {
-  if (isStaff(actor) || room.owner_id === actor.id) return null;
+  if (isStaff(actor) || room.owner_id === actor.id || coversCountry(actor, room.country_code)) return null;
   const since = new Date(Date.now() - MOD_RATE.windowMin * 60000).toISOString().replace('T', ' ').slice(0, 19);
   const n = db.prepare("SELECT COUNT(*) c FROM mod_actions WHERE actor_id = ? AND action IN ('kick','ban') AND created_at > ?").get(actor.id, since).c;
   return n >= MOD_RATE.max ? `Too many kicks/bans in a short time — your moderator powers are paused for ${MOD_RATE.windowMin} minutes.` : null;
@@ -92,9 +96,10 @@ export function kickUser(room, actor, target, reason = '') {
   botWhisper(room.id, target.id, `👢 You were kicked from ${room.name} by @${actor.username}${reason ? ` — ${reason}` : ''}. You can come back in ${KICK_COOLDOWN_MIN} minutes.`);
 }
 
-export function banUser(room, actor, target, reason = '') {
-  db.prepare('INSERT OR REPLACE INTO room_bans (room_id, user_id, by_id) VALUES (?, ?, ?)').run(room.id, target.id, actor.id);
-  logMod(room, actor, target, 'ban', reason);
+export function banUser(room, actor, target, reason = '', minutes = 0) {
+  const until = minutes ? new Date(Date.now() + minutes * 60000).toISOString() : '';
+  db.prepare('INSERT OR REPLACE INTO room_bans (room_id, user_id, by_id, until) VALUES (?, ?, ?, ?)').run(room.id, target.id, actor.id, until);
+  logMod(room, actor, target, 'ban', reason, minutes ? `${minutes} min` : 'permanent');
   removeFromRoom(room, target.id);
 }
 
@@ -148,7 +153,12 @@ export function joinBlock(room, user) {
   if (room.is_private && !rr && !enterAny) return 'This room is invite-only';
   if (room.is_locked && !privileged) return '🔒 This room is currently locked by the room admin';
   if (privileged) return null;
-  if (db.prepare('SELECT 1 FROM room_bans WHERE room_id = ? AND user_id = ?').get(room.id, user.id)) return '🚫 You are banned from this room';
+  const ban = db.prepare('SELECT until FROM room_bans WHERE room_id = ? AND user_id = ?').get(room.id, user.id);
+  if (ban) {
+    const left = ban.until ? new Date(ban.until).getTime() - Date.now() : Infinity;
+    if (left > 0) return left === Infinity ? '🚫 You are banned from this room' : `🚫 You are banned from this room for another ${fmtRemaining(left)}.`;
+    db.prepare('DELETE FROM room_bans WHERE room_id = ? AND user_id = ?').run(room.id, user.id);
+  }
   const k = db.prepare('SELECT until FROM room_kicks WHERE room_id = ? AND user_id = ?').get(room.id, user.id);
   if (k) {
     const left = new Date(k.until).getTime() - Date.now();

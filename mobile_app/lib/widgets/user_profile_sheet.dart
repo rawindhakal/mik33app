@@ -262,11 +262,11 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(u.displayName.isNotEmpty ? u.displayName : u.username,
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: MigColors.usernameColor(role: u.role, isBot: u.isBot))),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: MigColors.usernameColor(userId: u.id, role: u.role, isBot: u.isBot))),
             const SizedBox(height: 4),
             Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
               Text('@${u.username}', style: TextStyle(color: pal.muted, fontSize: 13)),
-              RoleBadgeWidget(role: u.role, isBot: u.isBot, full: true),
+              RoleBadgeWidget(userId: u.id, role: u.role, isBot: u.isBot, full: true),
               Text(u.online ? 'Online' : 'Offline', style: TextStyle(color: u.online ? const Color(0xFF16A34A) : pal.muted, fontSize: 12)),
             ]),
             if (bio.isNotEmpty) ...[

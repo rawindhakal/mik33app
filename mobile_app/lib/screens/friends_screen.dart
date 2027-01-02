@@ -278,7 +278,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                             f.username,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: MigColors.usernameColor(role: f.role)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: MigColors.usernameColor(userId: f.id, role: f.role)),
                           ),
                         ],
                       ),
@@ -326,7 +326,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           ),
                           title: Text(
                             filtered[i].username,
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: MigColors.usernameColor(role: filtered[i].role)),
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: MigColors.usernameColor(userId: filtered[i].id, role: filtered[i].role)),
                           ),
                           subtitle: Text(
                             (filtered[i].online && _roomMap.containsKey(filtered[i].id))

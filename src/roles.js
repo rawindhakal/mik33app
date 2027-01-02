@@ -1,0 +1,83 @@
+// The 19 roles of the product spec (R01–R19) and what sets them apart.
+// The administrative role lives in users.role. Founder, commercial, membership, specialist and
+// verification roles are separate attributes, so one account can hold several that fit together.
+import { db, getSetting } from './db.js';
+
+const column = (name, def) => {
+  if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def}`);
+};
+column('is_founder', 'INTEGER DEFAULT 0');
+column('badges', "TEXT DEFAULT ''");
+column('vip_until', "TEXT DEFAULT ''");
+column('role_country', "TEXT DEFAULT ''");
+column('restricted_until', 'INTEGER DEFAULT 0');
+
+// [spec id, key, label, colour, launch phase]
+export const ROLE_CATALOG = [
+  ['R01', 'founder', 'Founder / Owner', '#d4af37', 1], ['R02', 'super_admin', 'Super Admin', '#dc2626', 1],
+  ['R03', 'admin', 'Administrator', '#ea580c', 1], ['R04', 'moderator', 'Global Moderator', '#9333ea', 1],
+  ['R05', 'country_admin', 'Country Administrator', '#db2777', 3], ['R06', 'country_mod', 'Country Moderator', '#0891b2', 3],
+  ['R07', 'support', 'Customer Support', '#64748b', 2], ['R08', 'merchant_manager', 'Merchant Manager', '#92400e', 2],
+  ['R09', 'merchant', 'Merchant', '#16a34a', 2], ['R10', 'room_owner', 'Room Owner', '#2563eb', 1],
+  ['R11', 'room_mod', 'Room Moderator', '#0d9488', 1], ['R12', 'game_master', 'Game Master', '#6366f1', 3],
+  ['R13', 'ambassador', 'Ambassador', '#e11d48', 3], ['R14', 'vip_plus', 'VIP Plus', '#ca8a04', 2],
+  ['R15', 'vip', 'VIP', '#7c3aed', 2], ['R16', 'verified', 'Verified User', '#008bcb', 3],
+  ['R17', 'user', 'Regular User', '', 1], ['R18', 'new_user', 'New User', '#9ca3af', 1], ['R19', 'bot', 'Bot / System', '#475569', 1],
+];
+export const ATTRIBUTES = ['merchant_manager', 'game_master', 'ambassador', 'vip', 'vip_plus', 'verified'];
+export const COUNTRY_ROLES = ['country_admin', 'country_mod'];
+
+const row = (u) => (u?.badges === undefined || u?.created_at === undefined ? db.prepare('SELECT * FROM users WHERE id = ?').get(u?.id) : u) || {};
+export function attributesOf(user) {
+  const u = row(user);
+  const list = String(u.badges || '').split(',').filter((k) => ATTRIBUTES.includes(k));
+  const expired = u.vip_until && u.vip_until < new Date().toISOString();
+  return list.filter((k) => !(expired && (k === 'vip' || k === 'vip_plus')));
+}
+export const has = (user, key) => attributesOf(user).includes(key);
+
+/** Country staff act only inside their own country. */
+export const coversCountry = (user, code) => COUNTRY_ROLES.includes(user?.role)
+  && !!code && String(row(user).role_country || '').toUpperCase() === String(code).toUpperCase();
+
+// --- New users (R18): a short trust period with tighter limits ------------------
+const newHours = () => Math.max(0, Number(getSetting('new_user_hours', '24')) || 0);
+export function isNewUser(user) {
+  const u = row(user);
+  if (u.role !== 'user' || u.is_bot || u.is_merchant || attributesOf(u).length || (u.phone && u.phone === u.phone_verified)) return false;
+  const made = Date.parse(`${String(u.created_at || '').replace(' ', 'T')}Z`);
+  return Number.isFinite(made) && Date.now() - made < newHours() * 3600000;
+}
+const DAY = "datetime('now', '-1 day')";
+const LIMITS = {
+  transfer: { text: 'send credits' },
+  live: { text: 'go live' },
+  post: { max: 5, text: 'posts', count: (id) => db.prepare(`SELECT COUNT(*) c FROM buzz_feed WHERE actor_id = ? AND kind = 'post' AND created_at > ${DAY}`).get(id).c },
+  follow: { max: 20, text: 'follows', count: (id) => db.prepare(`SELECT COUNT(*) c FROM follows WHERE follower_id = ? AND created_at > ${DAY}`).get(id).c },
+};
+/** Why a new account may not do this yet, or ''. */
+export function newUserProblem(user, action) {
+  const rule = LIMITS[action];
+  if (!rule || !isNewUser(user)) return '';
+  if (!rule.max) return `New accounts can ${rule.text} after ${newHours()} hours, or once your phone number is verified.`;
+  return rule.count(user.id) >= rule.max ? `New accounts are limited to ${rule.max} ${rule.text} a day.` : '';
+}
+
+/** Messaging and posting restriction (a punishment short of suspension). */
+export function restrictedFor(userId) {
+  const until = db.prepare('SELECT restricted_until FROM users WHERE id = ?').get(userId)?.restricted_until || 0;
+  return Math.max(0, until - Date.now());
+}
+
+/** Accounts whose badge cannot be told from users.role alone, for the apps to colour names with. */
+export function specialMembers() {
+  const out = {};
+  const since = new Date(Date.now() - newHours() * 3600000).toISOString().replace('T', ' ').slice(0, 19);
+  for (const u of db.prepare(`SELECT * FROM users WHERE is_bot = 0 AND (is_founder = 1 OR badges != '' OR is_merchant = 1 OR (role = 'user' AND created_at > ?)) ORDER BY id DESC LIMIT 3000`).all(since)) {
+    const a = attributesOf(u);
+    const tier = u.is_founder ? 'founder' : ['merchant_manager', 'game_master', 'ambassador'].find((k) => a.includes(k))
+      || (u.is_merchant ? 'merchant' : ['vip_plus', 'vip', 'verified'].find((k) => a.includes(k)) || (isNewUser(u) ? 'new_user' : ''));
+    if (tier) out[u.id] = tier;
+  }
+  return out;
+}
