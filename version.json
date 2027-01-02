@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.72",
-  "buildNumber": 72,
+  "version": "1.0.0-beta.73",
+  "buildNumber": 73,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2027-01-02T05:26:48.532Z",
-  "notes": "Every role now has its own badge design, shown larger on profiles.",
-  "apkFilename": "mig33-v1.0.0-beta.72.apk",
-  "apkSize": 34208985,
-  "apkSha256": "3c5046a9ded480992815f822d17ea8fecf8e45eb71c8838df681114b083ffcf9"
+  "releasedAt": "2027-01-02T09:20:35.986Z",
+  "notes": "Every role now has one name and one colour on every screen, including the private chat header. Badges no longer sit on a coloured box. Live video uses the camera's full picture, so it no longer looks zoomed and is sharper.",
+  "apkFilename": "mig33-v1.0.0-beta.73.apk",
+  "apkSize": 34210325,
+  "apkSha256": "ca93f097bbffaf12633dea36b32443e08f1538d1ba1bf3668da8ecdece312e8f"
 }

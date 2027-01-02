@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.73 (build 73) — 2027-01-02
+
+Every role now has one name and one colour on every screen, including the private chat header. Badges no longer sit on a coloured box. Live video uses the camera's full picture, so it no longer looks zoomed and is sharper.
+
 ## v1.0.0-beta.72 (build 72) — 2027-01-02
 
 Every role now has its own badge design, shown larger on profiles.
