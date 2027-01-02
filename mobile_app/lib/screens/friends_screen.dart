@@ -95,7 +95,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                             final uid = (u['id'] as num).toInt();
                             return ListTile(
                               leading: MigAvatar(avatar: u['avatar'] is Map ? Map<String, dynamic>.from(u['avatar']) : const {}, name: (u['username'] ?? '?').toString(), size: 38),
-                              title: Text('@${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                              title: Text('@${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(userId: uid, username: '${u['username']}'))),
                               subtitle: Row(children: [LevelMascot(level: (u['level'] as num?)?.toInt() ?? 1, size: 18), const SizedBox(width: 4), Text('Level ${u['level'] ?? 1}', style: TextStyle(fontSize: 12, color: pal.muted))]),
                               trailing: rel == 'friend'
                                   ? TextButton(onPressed: () { Navigator.pop(ctx); widget.app.openDmWith(uid); }, child: const Text('Chat'))
@@ -200,7 +200,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   return ListTile(
                     onTap: () => showUserProfileSheet(context, app, uid),
                     leading: MigAvatar(avatar: r['avatar'] is Map ? Map<String, dynamic>.from(r['avatar']) : const {}, name: (r['username'] ?? '?').toString(), size: 40),
-                    title: Text((r['username'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
+                    title: Text((r['username'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(userId: uid, username: '${r['username']}'))),
                     subtitle: Text('Follows you', style: TextStyle(fontSize: 12, color: pal.muted)),
                     trailing: FilledButton(
                       onPressed: () async {

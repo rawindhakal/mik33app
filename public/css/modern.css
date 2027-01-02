@@ -70,10 +70,8 @@
 .mx-room .mx-messages .msg .msg-text { color: var(--nx-ink); }
 .mx-room .mx-messages .msg.mine .msg-text,
 .mx-room .mx-messages .msg.mine .msg-colon { color: #fff; }
-.mx-room .mx-messages .msg.mine .uname { color: #d9ffc2 !important; }
 :root[data-theme="light"] .mx-room .mx-messages .msg.mine .msg-text,
 :root[data-theme="light"] .mx-room .mx-messages .msg.mine .msg-colon { color: #0b3550; }
-:root[data-theme="light"] .mx-room .mx-messages .msg.mine .uname { color: #15803d !important; }
 .mx-room .mx-messages .msg.is-bot {
   max-width: 100%;
   border-left: 3px solid #22c1ee !important;

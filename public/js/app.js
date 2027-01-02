@@ -77,7 +77,7 @@ async function loadReleaseInfo() {
 export { openRoomTab };
 
 function loadRoles() {
-  api.get('/role-styles').then((r) => { setRoleMembers(r.members); applyRoleStyles(r.styles); }).catch(() => {});
+  api.get('/role-styles').then((r) => { setRoleMembers(r.members, r.names); applyRoleStyles(r.styles); }).catch(() => {});
 }
 
 // --- Boot -------------------------------------------------------------------

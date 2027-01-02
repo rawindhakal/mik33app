@@ -749,7 +749,7 @@ class _PeoplesScreenState extends State<PeoplesScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14.5,
-                            color: MigColors.usernameColor(role: list[i]['role']?.toString()),
+                            color: MigColors.usernameColor(role: list[i]['role']?.toString(), username: '${list[i]['username']}'),
                           ),
                         ),
                       ),
@@ -1855,7 +1855,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                         final uid = (u['id'] as num).toInt();
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text('@${u['username']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          title: Text('@${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(userId: uid, username: '${u['username']}'))),
                           trailing: TextButton(
                             onPressed: () async {
                               await widget.app.api.delete('/community/blocks/$uid');

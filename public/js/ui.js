@@ -128,40 +128,39 @@ export function renderGiftTokensHtml(safeHtml, size = 22) {
 }
 
 // Names and colours come from the one role list. An admin can still recolour any (Badges & Colours).
-const ROLES = Object.fromEntries(ROLE_LIST.map(([, key, name, color]) => [key, [key === 'user' ? '' : color, name]]));
+const ROLES = Object.fromEntries(ROLE_LIST.map(([, key, name, color]) => [key, [color, name]]));
 const GLOBAL_ROLES = GLOBAL_ROLE_KEYS.filter((k) => k !== 'user');
 
 // Founder, membership, merchant and new-user badges, by user id (the server lists only those who have one).
 let roleMembers = {};
-export function setRoleMembers(members) { roleMembers = members || {}; }
+let roleNames = {};
+export function setRoleMembers(members, names) { roleMembers = members || {}; roleNames = names || {}; }
 
 // One badge per person: staff role first, then their place in this room, then what they hold.
 export function resolveRoleTier(user = {}) {
   if (user.isBot || user.is_bot) return 'bot';
   const role = roleKey(user.role || user.global_role || user.authorRole || 'user');
-  const held = roleMembers[user.id ?? user.userId];
-  if (held === 'founder') return 'founder';
+  const held = roleMembers[user.id ?? user.userId] || roleNames[String(user.username || '').toLowerCase()];
+  if (held === 'founder' || held === 'bot') return held;
   if (GLOBAL_ROLES.includes(role)) return role;
+  if (GLOBAL_ROLES.includes(held)) return held;
   const rr = user.roomRole || user.room_role;
   if (rr === 'admin') return 'room_owner';
   if (rr === 'mod') return 'room_mod';
   return held || 'user';
 }
 
-// Distinct username color class for every tier (both chatrooms & private DMs).
-export function roleColorClass(user = {}, selfId = null) {
+// The colour class for a username. One role has one colour on every screen, your own name included.
+export function roleColorClass(user = {}) {
   const tier = resolveRoleTier(user);
-  if (tier === 'bot') return 'un-bot';
   if (tier === 'super_admin') return 'un-super';
   if (tier === 'platform_admin') return 'un-padmin';
-  if (tier === 'staff') return 'un-staff';
   if (tier === 'moderator') return 'un-mod';
   if (tier === 'room_mod') return 'un-mod un-rmod';
-  if (tier !== 'user') return `un-${tier}`;
-  const uid = user.id ?? user.userId;
-  if (selfId != null && uid === selfId) return 'un-self';
-  return 'un-user';
+  return `un-${tier}`;
 }
+/** Classes for a name when only some of { id, username, role } are known. */
+export const nameClass = (user) => `uname ${roleColorClass(user)}`;
 
 // Admin-chosen colours and badge pictures per role (Admin panel → Badges & Colours).
 let roleStyles = {};
@@ -186,7 +185,8 @@ export function applyRoleStyles(styles) {
   for (const tier of Object.keys(NAME_CLASS)) {
     const s = { color: roleStyles[tier]?.color || ROLES[tier]?.[0] || '' };
     if (!/^#[0-9a-f]{6}$/.test(s.color)) continue;
-    css += `html body .uname${NAME_CLASS[tier]}{color:${s.color}!important;text-shadow:none}`;
+    // The two ids that match nothing outrank every theme rule, so no screen can repaint a name.
+    css += `:is(html,#_r#_r) body .uname${NAME_CLASS[tier]}:not(.gift-line .msg-action){color:${s.color}!important;text-shadow:none}`;
     // The emblem keeps its own colours; the admin's colour paints the name and the label beside it.
     css += `html body .rbadge-full.rb-t-${tier}>span{background:${s.color};color:${bright(s.color) ? '#0b1b2b' : '#fff'}}`;
   }
@@ -201,6 +201,9 @@ export function applyRoleStyles(styles) {
     n.innerHTML = badgeInner(tier) + (full ? `<span>${roleName(tier)}</span>` : '');
   });
 }
+
+// The spec colours apply at once; the admin's own colours arrive with /api/role-styles.
+if (typeof document !== 'undefined' && document.head) applyRoleStyles({});
 
 // A role's emblem. Use { full: true } for the larger emblem with its name, on profiles.
 export function roleBadge(user = {}, { full = false } = {}) {

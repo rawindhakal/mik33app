@@ -227,3 +227,6 @@ button.ev-chip { display: flex; align-items: center; gap: 10px; width: 100%; box
 .sp-card[data-event] { cursor: pointer; }
 .sp-card[data-event] .sp-body { white-space: normal; }
 .sp-card[data-event] .sp-body b { color: var(--ui-ink); }
+/* A private chat's open tab keeps the person's role colour, so it sits on a plain background, not the gradient. */
+#app .spn-room-pill.active:has(.uname) { background: var(--ui-card); box-shadow: inset 0 0 0 2px var(--ui-accent, #8b5cf6); }
+#app .spn-room-pill.active:has(.uname) .spn-rp-ic, #app .spn-room-pill.active:has(.uname) .spn-rp-x { color: var(--ui-ink); }

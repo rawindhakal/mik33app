@@ -2,7 +2,7 @@
 // passes chat, likes and gifts along. Nothing is recorded.
 import { api } from './api.js';
 import { State } from './app.js';
-import { el, esc, avatarHtml, giftIconHtml, toast } from './ui.js';
+import { el, esc, avatarHtml, giftIconHtml, toast, nameClass } from './ui.js';
 import { icon } from './icons.js';
 import { bottomSheet } from './social-ui.js';
 import { openShareGift } from './shared-post.js';
@@ -235,7 +235,7 @@ function paint() {
   if (!s?.box) return;
   const { live, box } = s;
   const q = (sel) => box.querySelector(sel);
-  q('[data-host]').innerHTML = `${avatarHtml(live.host.avatar, live.host.username, 'sm', live.host.activeFrame)}<span><b>${esc(live.host.username || '')}</b><small>${esc(live.title || '❤️ ' + (live.likes || 0))}</small></span>`;
+  q('[data-host]').innerHTML = `${avatarHtml(live.host.avatar, live.host.username, 'sm', live.host.activeFrame)}<span><b class="${nameClass(live.host)}">${esc(live.host.username || '')}</b><small>${esc(live.title || '❤️ ' + (live.likes || 0))}</small></span>`;
   q('[data-viewers]').textContent = `👁 ${live.viewers || 0}`;
   q('[data-coins]').textContent = `🎁 ${(live.coins || 0).toLocaleString('en-US')}`;
 
@@ -253,6 +253,7 @@ function paint() {
     }
     tile.classList.toggle('mirror', !!me && s.facing === 'user');
     tile.querySelector('b').textContent = p.role === 'host' ? '' : p.username;
+    tile.querySelector('b').className = nameClass({ userId: p.userId, username: p.username });
     const video = tile.querySelector('video');
     const stream = me ? s.stream : s.streams.get(p.sid);
     video.muted = !!me;
@@ -266,7 +267,7 @@ function paint() {
   stage.dataset.n = live.publishers.length;
 
   q('[data-requests]').innerHTML = s.role === 'host'
-    ? [...s.requests.values()].map((u) => `<div class="lv-req"><b>@${esc(u.username)}</b><span>wants to join</span><button type="button" data-ok="${u.userId}">Accept</button><button type="button" data-no="${u.userId}">✕</button></div>`).join('')
+    ? [...s.requests.values()].map((u) => `<div class="lv-req"><b class="${nameClass(u)}">@${esc(u.username)}</b><span>wants to join</span><button type="button" data-ok="${u.userId}">Accept</button><button type="button" data-no="${u.userId}">✕</button></div>`).join('')
     : '';
   box.querySelectorAll('[data-ok],[data-no]').forEach((b) => (b.onclick = async () => {
     const id = Number(b.dataset.ok || b.dataset.no);
@@ -327,7 +328,7 @@ function paintBar() {
 function addLine(m) {
   const chat = session?.box?.querySelector('[data-chat]');
   if (!chat) return;
-  const row = el(`<p class="lv-line ${m.kind}">${m.from ? `<b>${esc(m.from.username)}</b> ` : ''}${esc(m.text)}</p>`);
+  const row = el(`<p class="lv-line ${m.kind}">${m.from ? `<b class="${nameClass(m.from)}">${esc(m.from.username)}</b> ` : ''}${esc(m.text)}</p>`);
   chat.appendChild(row);
   while (chat.children.length > 40) chat.firstChild.remove();
   chat.scrollTop = chat.scrollHeight;
@@ -338,7 +339,7 @@ async function viewersSheet() {
   const { viewers = [] } = await emit('live:viewers');
   const host = session?.role === 'host';
   bottomSheet(`<h3 class="xs-title">Watching · ${viewers.length}</h3>
-    <div class="lv-list">${viewers.map((v) => `<div class="lv-person">${avatarHtml(v.avatar, v.username, 'sm', v.activeFrame)}<b>@${esc(v.username)}</b>
+    <div class="lv-list">${viewers.map((v) => `<div class="lv-person">${avatarHtml(v.avatar, v.username, 'sm', v.activeFrame)}<b class="${nameClass(v)}">@${esc(v.username)}</b>
       ${host ? `${v.guest ? '<em>Guest</em>' : `<button type="button" data-invite="${v.userId}">Invite</button>`}<button type="button" data-kick="${v.userId}">Remove</button>` : ''}</div>`).join('') || '<p class="muted">No one yet.</p>'}</div>`, (bg, closeSheet) => {
     bg.querySelectorAll('[data-invite]').forEach((b) => (b.onclick = async () => { const r = await emit('live:invite', { userId: Number(b.dataset.invite) }); toast(r.error || 'Invite sent', r.error ? 'err' : 'ok'); closeSheet(); }));
     bg.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => { State.socket.emit('live:kick', { userId: Number(b.dataset.kick) }); closeSheet(); }));
@@ -416,7 +417,7 @@ function playGift(g) {
   } else floatUp(art, true);
 
   const involved = g.from.userId === State.me.id || g.to.userId === State.me.id;
-  const banner = el(`<div class="lv-banner" style="--gc:${esc(g.color || '#ec4899')}">${art}<span><b>${esc(g.from.username)}</b> sent ${esc(g.name)} to ${esc(g.to.username)}</span>${involved ? '<button type="button">Share</button>' : ''}</div>`);
+  const banner = el(`<div class="lv-banner" style="--gc:${esc(g.color || '#ec4899')}">${art}<span><b class="${nameClass(g.from)}">${esc(g.from.username)}</b> sent ${esc(g.name)} to <b class="${nameClass(g.to)}">${esc(g.to.username)}</b></span>${involved ? '<button type="button">Share</button>' : ''}</div>`);
   const share = banner.querySelector('button');
   if (share) share.onclick = () => openShareGift({ id: g.giftId, name: g.name, icon: g.icon, from: g.from.username, to: g.to.username });
   fx.appendChild(banner);

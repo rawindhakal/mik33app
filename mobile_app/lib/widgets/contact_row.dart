@@ -18,7 +18,7 @@ class ContactRow extends StatelessWidget {
     return ListTile(
       onTap: () => showUserProfileSheet(context, app, (user['id'] as num).toInt()),
       leading: MigAvatar(avatar: user['avatar'] is Map ? Map<String, dynamic>.from(user['avatar']) : const {}, name: (user['username'] ?? '?').toString(), size: 42),
-      title: Text((user['username'] ?? '').toString(), style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+      title: Text((user['username'] ?? '').toString(), style: TextStyle(color: MigColors.usernameColor(username: '${user['username']}'), fontWeight: FontWeight.w800)),
       subtitle: Text((user['contactName'] ?? '').toString(), style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: relation == 'friend' || relation == 'following'
           ? Text(relation == 'friend' ? 'Friends' : 'Following', style: muted.copyWith(fontWeight: FontWeight.w800))

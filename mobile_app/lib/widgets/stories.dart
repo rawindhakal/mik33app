@@ -279,7 +279,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                 ),
                 Row(
                   children: [
-                    Expanded(child: Text('${group['username']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+                    Expanded(child: Text('${group['username']}', style: TextStyle(color: MigColors.usernameColor(username: '${group['username']}'), fontWeight: FontWeight.w800))),
                     IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: Colors.white)),
                   ],
                 ),

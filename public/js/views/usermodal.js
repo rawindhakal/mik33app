@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { State, openTab } from '../app.js';
 import { openRoomTab } from './chat.js';
 import { openTransferModal } from './transfer.js';
-import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, toast } from '../ui.js';
+import { $, $$, esc, avatarHtml, roleBadge, roleColorClass, toast, nameClass } from '../ui.js';
 import { chips, coverStyle, levelBar, profileSections, compact } from '../profile-sections.js';
 import { loadProfileExtras, profileExtrasSection } from '../profile-extras.js';
 import { overlay, renderGrid, skeletonGrid, openCollections } from '../discover-ui.js';
@@ -46,6 +46,7 @@ export async function viewUser(userId) {
     const u = data.user;
     const r = relation();
     $('[data-barname]', bg).textContent = `@${u.username}`;
+    $('[data-barname]', bg).className = nameClass(u);
     const count = (n, label, list) => `<${list ? `button type="button" data-pl="${list}"` : 'div'}><b>${compact(n)}</b><span>${label}</span></${list ? 'button' : 'div'}>`;
     const note = own || data.isBlocked || u.isBot || r.official ? ''
       : r.friend ? 'You follow each other — you can message and see friends-only posts.'

@@ -5,7 +5,7 @@ import { db } from './db.js';
 import { escHtml } from './discover.js';
 import { ageFromDob } from './auth.js';
 import { ROLE_CATALOG, specialMembers } from './roles.js';
-import { roleKey } from '../public/js/roles-list.js';
+import { roleKey, roleColour } from '../public/js/roles-list.js';
 
 
 function isPublic(u) {
@@ -38,6 +38,7 @@ export function publicProfilePage(username, origin) {
   const tier = specialMembers()[u.id] === 'founder' ? 'founder' : (u.role !== 'user' ? roleKey(u.role) : specialMembers()[u.id] || '');
   const role = ROLE_CATALOG.find((r) => r[1] === tier && r[1] !== 'new_user');
   const { badge: art, color } = roleStyles()[tier] || {};
+  const nameColour = /^#[0-9a-f]{6}$/i.test(color || '') ? color : roleColour(tier || 'user');
   const count = (sql) => db.prepare(sql).get(u.id).c;
   const followers = count('SELECT COUNT(*) c FROM follows WHERE followee_id = ?');
   const following = count('SELECT COUNT(*) c FROM follows WHERE follower_id = ?');
@@ -59,7 +60,7 @@ export function publicProfilePage(username, origin) {
 <header class="pub-top"><a href="/" aria-label="mivoo home"><img src="/icons/logo-dark.png" alt="mivoo"></a><a class="pub-btn small" href="/?u=${encodeURIComponent(u.username)}">Log in</a></header>
 <div class="pub-card">
   <div class="pub-avatar" data-avatar="${escHtml(JSON.stringify(avatar))}">${picture ? `<img src="${escHtml(picture)}" alt="">` : escHtml(u.username.slice(0, 2).toUpperCase())}</div>
-  <h1>${escHtml(name)}</h1>
+  <h1${nameColour ? ` style="color:${nameColour}"` : ''}>${escHtml(name)}</h1>
   <p class="pub-handle">@${escHtml(u.username)}</p>
   ${role ? `<p class="pub-role"><img src="${escHtml(art || `/badges/${tier === 'admin' ? 'platform_admin' : tier}.svg`)}" alt=""><b style="background:${color || role[3] || '#475569'}">${escHtml(role[2])}</b></p>` : ''}
   ${u.bio ? `<p class="pub-bio">${escHtml(u.bio)}</p>` : ''}

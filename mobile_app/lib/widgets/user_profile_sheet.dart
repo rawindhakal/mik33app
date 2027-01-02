@@ -207,7 +207,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       backgroundColor: pal.raised,
       appBar: AppBar(
-        title: Text(u == null ? '' : '@${u.username}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        title: Text(u == null ? '' : '@${u.username}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: u == null ? null : MigColors.usernameColor(userId: u.id, username: u.username, role: u.role))),
         backgroundColor: pal.card,
         foregroundColor: pal.ink,
         elevation: 0,

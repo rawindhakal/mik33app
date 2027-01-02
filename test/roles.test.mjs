@@ -38,7 +38,7 @@ t('all 19 roles are defined once', () => {
   assert.equal(new Set(R.ROLE_CATALOG.map((r) => r[1])).size, 20);
   const dart = readFileSync(new URL('../mobile_app/lib/core/theme.dart', import.meta.url), 'utf8');
   for (const [, key, name, color] of R.ROLE_CATALOG) {
-    if (key !== 'user') assert.ok(dart.includes(`'${key}': (Color(0xFF${color.slice(1).toUpperCase()}), '${name}')`), `Android list is missing ${name}`);
+    assert.ok(dart.includes(`'${key}': (Color(0xFF${color.slice(1).toUpperCase()}), '${name}')`), `Android list is missing ${name}`);
   }
 });
 t('country staff act only in their own country', () => {

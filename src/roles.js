@@ -2,7 +2,7 @@
 // The administrative role lives in users.role. Founder, commercial, membership, specialist and
 // verification roles are separate attributes, so one account can hold several that fit together.
 import { db, getSetting } from './db.js';
-import { ROLE_LIST } from '../public/js/roles-list.js';
+import { ROLE_LIST, roleKey } from '../public/js/roles-list.js';
 
 const column = (name, def) => {
   if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def}`);
@@ -66,15 +66,20 @@ export function restrictedFor(userId) {
 
 /** Accounts whose badge cannot be told from users.role alone, for the apps to colour names with. */
 export function specialMembers() {
-  const out = {};
+  return roleDirectory().members;
+}
+
+/** The same, also by username, for screens that only know a name. */
+export function roleDirectory() {
+  const out = {}, names = {};
   const since = new Date(Date.now() - newHours() * 3600000).toISOString().replace('T', ' ').slice(0, 19);
-  for (const u of db.prepare(`SELECT * FROM users WHERE is_bot = 0 AND (is_founder = 1 OR badges != '' OR is_merchant = 1 OR (role = 'user' AND created_at > ?)) ORDER BY id DESC LIMIT 3000`).all(since)) {
+  for (const u of db.prepare(`SELECT * FROM users WHERE (is_bot = 1 OR is_founder = 1 OR role != 'user' OR badges != '' OR is_merchant = 1 OR (role = 'user' AND created_at > ?)) ORDER BY is_bot, id DESC LIMIT 3000`).all(since)) {
     const a = attributesOf(u);
-    const tier = u.is_founder ? 'founder' : ['merchant_manager', 'game_master', 'ambassador'].find((k) => a.includes(k))
+    const tier = u.is_bot ? 'bot' : u.is_founder ? 'founder' : u.role !== 'user' ? roleKey(u.role) : ['merchant_manager', 'game_master', 'ambassador'].find((k) => a.includes(k))
       || (u.is_merchant ? 'merchant' : ['vip_plus', 'vip', 'verified'].find((k) => a.includes(k)) || (isNewUser(u) ? 'new_user' : ''));
-    if (tier) out[u.id] = tier;
+    if (tier) { out[u.id] = tier; names[String(u.username).toLowerCase()] = tier; }
   }
-  return out;
+  return { members: out, names };
 }
 
 // New accounts: no links, and only a few messages to people they are not friends with.

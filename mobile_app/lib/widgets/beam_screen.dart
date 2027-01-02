@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../core/theme.dart';
 import '../core/app_state.dart';
 import 'mig_widgets.dart';
 
@@ -161,7 +162,7 @@ class _BeamScreenState extends State<BeamScreen> with SingleTickerProviderStateM
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               _avatar(p, 76),
               const SizedBox(height: 10),
-              Text('${p['displayName']}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+              Text('${p['displayName']}', style: TextStyle(color: MigColors.usernameColor(username: '${p['username']}'), fontSize: 20, fontWeight: FontWeight.w900)),
               Text('@${p['username']}$age · Level ${p['level']}', style: const TextStyle(color: Colors.white60, fontSize: 13)),
               const SizedBox(height: 6),
               Text('📍 ${p['distance']}', style: const TextStyle(color: _teal, fontWeight: FontWeight.w800)),
@@ -322,7 +323,7 @@ class _BeamScreenState extends State<BeamScreen> with SingleTickerProviderStateM
               child: ListTile(
                 onTap: () => _show(p),
                 leading: _avatar(p, 40),
-                title: Text('${p['displayName']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                title: Text('${p['displayName']}', style: TextStyle(color: MigColors.usernameColor(username: '${p['username']}'), fontWeight: FontWeight.w800)),
                 subtitle: Text('${p['distance']} · Lv ${p['level']}', style: const TextStyle(color: Colors.white60)),
                 trailing: Text(
                   const {'none': '⚡ Buzz', 'sent': 'Sent', 'incoming': 'Accept', 'accepted': 'Chat'}['${p['state']}'] ?? '',

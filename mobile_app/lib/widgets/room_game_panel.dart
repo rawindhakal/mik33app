@@ -2113,7 +2113,7 @@ class _RoomGamePanelState extends State<RoomGamePanel> {
                                   children: [
                                     MigAvatar(avatar: m.avatar, name: m.username, size: 44),
                                     const SizedBox(width: 14),
-                                    Expanded(child: Text(m.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontSize: 17, fontWeight: FontWeight.w800))),
+                                    Expanded(child: Text(m.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: MigColors.usernameColor(username: m.username), fontSize: 17, fontWeight: FontWeight.w800))),
                                     FilledButton(
                                       onPressed: done
                                           ? null

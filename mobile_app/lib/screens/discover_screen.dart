@@ -647,7 +647,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   void _openTag(String name) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TagScreen(app: widget.app, tag: name)));
 
-  Widget _row(MigPalette pal, {required Widget lead, required String title, String sub = '', required VoidCallback onTap}) => InkWell(
+  Widget _row(MigPalette pal, {required Widget lead, required String title, String sub = '', Color? color, required VoidCallback onTap}) => InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -655,7 +655,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           child: Row(children: [
             lead,
             const SizedBox(width: 10),
-            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800, fontSize: 15))),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color ?? pal.ink, fontWeight: FontWeight.w800, fontSize: 15))),
             if (sub.isNotEmpty) Flexible(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: pal.muted, fontSize: 12))),
           ]),
         ),
@@ -675,7 +675,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         else ..._results.whereType<Map>().map((x) {
           final m = Map<String, dynamic>.from(x);
           if (_tab == 'tags') return _row(pal, lead: const Text('#', style: TextStyle(fontSize: 20)), title: '#${m['display']}', sub: '${m['posts']} posts', onTap: () => _openTag('${m['name']}'));
-          if (_tab == 'people') return _row(pal, lead: MigAvatar(avatar: m['avatar'] is Map ? Map<String, dynamic>.from(m['avatar'] as Map) : const {}, name: '${m['username']}', size: 30), title: '@${m['username']}', sub: 'Level ${m['level'] ?? 1}', onTap: () => showUserProfileSheet(context, widget.app, (m['id'] as num).toInt()));
+          if (_tab == 'people') return _row(pal, lead: MigAvatar(avatar: m['avatar'] is Map ? Map<String, dynamic>.from(m['avatar'] as Map) : const {}, name: '${m['username']}', size: 30), title: '@${m['username']}', color: MigColors.usernameColor(username: '${m['username']}'), sub: 'Level ${m['level'] ?? 1}', onTap: () => showUserProfileSheet(context, widget.app, (m['id'] as num).toInt()));
           return _row(pal, lead: Text('${m['icon'] ?? '💬'}', style: const TextStyle(fontSize: 20)), title: '${m['name']}', sub: '${m['description'] ?? ''}', onTap: () => widget.app.openRoomById((m['id'] as num).toInt()));
         }),
       ]);
@@ -687,7 +687,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       return ListView(padding: const EdgeInsets.all(12), children: [
         _row(pal, lead: const Text('🔎', style: TextStyle(fontSize: 18)), title: 'Search “${_q.text.trim()}”', onTap: _search),
         for (final t in tags.whereType<Map>()) _row(pal, lead: const Text('#', style: TextStyle(fontSize: 20)), title: '#${t['display']}', sub: '${t['posts']} posts', onTap: () => _openTag('${t['name']}')),
-        for (final u in people.whereType<Map>()) _row(pal, lead: MigAvatar(avatar: u['avatar'] is Map ? Map<String, dynamic>.from(u['avatar'] as Map) : const {}, name: '${u['username']}', size: 28), title: '@${u['username']}', onTap: () => showUserProfileSheet(context, widget.app, (u['id'] as num).toInt())),
+        for (final u in people.whereType<Map>()) _row(pal, lead: MigAvatar(avatar: u['avatar'] is Map ? Map<String, dynamic>.from(u['avatar'] as Map) : const {}, name: '${u['username']}', size: 28), title: '@${u['username']}', color: MigColors.usernameColor(username: '${u['username']}'), onTap: () => showUserProfileSheet(context, widget.app, (u['id'] as num).toInt())),
         for (final r in rooms.whereType<Map>()) _row(pal, lead: Text('${r['icon'] ?? '💬'}', style: const TextStyle(fontSize: 20)), title: '${r['name']}', onTap: () => widget.app.openRoomById((r['id'] as num).toInt())),
       ]);
     }

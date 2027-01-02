@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { reportSheet } from './safety-ui.js';
 import { State } from './app.js';
-import { el, esc, avatarHtml, timeAgo } from './ui.js';
+import { el, esc, avatarHtml, timeAgo, nameClass } from './ui.js';
 import { isPhotoUrl } from './photo.js';
 import { openStoryStudio } from './story-studio.js';
 import { icon } from './icons.js';
@@ -25,7 +25,7 @@ function paint() {
   const mine = groups.find((g) => g.mine);
   const others = groups.filter((g) => !g.mine);
   const ring = (g) => `<button class="nx-story ${g.unseen ? 'unseen' : ''}" data-story="${g.userId}">
-      <span class="nx-story-ring">${avatarHtml(g.avatar, g.username, 'sm')}</span><span class="nx-story-name">${g.mine ? 'Your story' : esc(g.username)}</span></button>`;
+      <span class="nx-story-ring">${avatarHtml(g.avatar, g.username, 'sm')}</span><span class="nx-story-name ${g.mine ? '' : nameClass(g)}">${g.mine ? 'Your story' : esc(g.username)}</span></button>`;
   // One slim row: add yours, find people nearby, then friends' stories.
   host.classList.add('nx-hero');
   host.innerHTML = `
@@ -33,7 +33,7 @@ function paint() {
       <button type="button" class="nx-story add" data-add><span class="nx-story-ring">${avatarHtml(State.me?.avatar, State.me?.username, 'sm')}<i>+</i></span><span class="nx-story-name">Add story</span></button>
       <button type="button" class="nx-story beam" data-radar title="Who is near you?"><span class="nx-story-ring"><em>${icon('radar', 24)}</em></span><span class="nx-story-name">BuzzBeam</span></button>
       <button type="button" class="nx-story live" data-golive><span class="nx-story-ring"><em>🔴</em></span><span class="nx-story-name">Go live</span></button>
-      ${currentLives().map((l) => `<button type="button" class="nx-story live" data-live="${esc(l.id)}" title="${esc(l.title || 'Live')}"><span class="nx-story-ring">${avatarHtml(l.host.avatar, l.host.username, 'sm')}<i>LIVE ${l.viewers}</i></span><span class="nx-story-name">${esc(l.host.username)}</span></button>`).join('')}
+      ${currentLives().map((l) => `<button type="button" class="nx-story live" data-live="${esc(l.id)}" title="${esc(l.title || 'Live')}"><span class="nx-story-ring">${avatarHtml(l.host.avatar, l.host.username, 'sm')}<i>LIVE ${l.viewers}</i></span><span class="nx-story-name ${nameClass(l.host)}">${esc(l.host.username)}</span></button>`).join('')}
       ${mine ? ring(mine) : ''}${others.map(ring).join('')}
     </div>`;
   host.querySelector('[data-golive]').onclick = goLive;
@@ -67,7 +67,7 @@ function view(groupIndex) {
     const s = group.stories[i];
     box.innerHTML = `
       <div class="nx-bars">${group.stories.map((_, n) => `<i class="${n < i ? 'done' : n === i ? 'now' : ''}"></i>`).join('')}</div>
-      <div class="nx-viewer-head"><b>${esc(group.username)}</b><span>${esc(timeAgo(s.createdAt))}</span><button data-x aria-label="Close">${icon('close', 20)}</button></div>
+      <div class="nx-viewer-head"><b class="${nameClass(group)}">${esc(group.username)}</b><span>${esc(timeAgo(s.createdAt))}</span><button data-x aria-label="Close">${icon('close', 20)}</button></div>
       ${s.place || s.lat != null ? `<div class="nx-viewer-place">${icon('pin', 15)} ${esc(s.place || 'Shared a location')}</div>` : ''}
       <div class="nx-viewer-body">
         ${s.videoUrl ? `<video src="${esc(s.videoUrl)}" autoplay muted playsinline loop></video>` : ''}

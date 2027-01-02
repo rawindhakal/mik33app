@@ -20,9 +20,9 @@ export const ROLE_LIST = [
   ['R14', 'vip_plus', 'VIP Plus', '#ca8a04', 2, 'Badge'],
   ['R15', 'vip', 'VIP', '#7c3aed', 2, 'Badge'],
   ['R16', 'verified', 'Verified User', '#008bcb', 3, 'Badge'],
-  ['R17', 'user', 'Regular User', '#1269b0', 1, 'Everyone else'],
+  ['R17', 'user', 'Regular User', '#2f86d6', 1, 'Everyone else'],
   ['R18', 'new_user', 'New User', '#9ca3af', 1, 'Automatic for new accounts'],
-  ['R19', 'bot', 'Bot / System', '#475569', 1, 'Bot accounts'],
+  ['R19', 'bot', 'Bot / System', '#22a06b', 1, 'Bot accounts'],
 ];
 
 // An old stored role that means the same as Administrator.

@@ -583,7 +583,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                         size: 42,
                         activeFrame: '${v['activeFrame'] ?? ''}',
                       ),
-                      title: Text('@${v['username']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      title: Text('@${v['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(username: '${v['username']}'))),
                       subtitle: Row(children: [LevelMascot(level: (v['level'] as num?)?.toInt() ?? 1, size: 18), const SizedBox(width: 4), Text('Level ${v['level']}')]),
                       onTap: () => showUserProfileSheet(context, widget.app, (v['id'] as num).toInt()),
                     );

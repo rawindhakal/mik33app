@@ -6,7 +6,7 @@ import { Tabs } from '../tabs.js';
 import { pickPhoto } from '../photo.js';
 import { getPosition, locationAlreadyAllowed, placeApi } from '../places-ui.js';
 import { mapView, directionsUrl } from '../mapview.js';
-import { $, $$, esc, toast, modal } from '../ui.js';
+import { $, $$, esc, toast, modal, nameClass } from '../ui.js';
 import { interestLabel, interestNames, calendarUrl } from '../event-card.js';
 import { openShareEvent } from '../shared-post.js';
 import { openComposer } from '../composer.js';
@@ -134,7 +134,7 @@ async function paintEvent(s) {
       <h3>${esc(e.title)}</h3>
       <div>🗓️ ${esc(fmt(e.startsAt))} – ${esc(fmt(e.endsAt))}</div>
       <div>📍 ${esc(place(e))}</div>
-      <div>👤 Organized by <b>${esc(e.organizer.username)}</b></div>
+      <div>👤 Organized by <b class="${nameClass(e.organizer)}">${esc(e.organizer.username)}</b></div>
       <div>🎟️ ${esc(priceRange(e))} · ${e.sold}/${e.capacity} taken${e.rating ? ` · ★ ${e.rating.average} (${e.rating.count})` : ''}</div>
     </div>
     ${buy}${types}
@@ -409,7 +409,7 @@ async function paintManage(s) {
     <div class="v2-card"><b>Attendees (${d.attendees.length})</b>
       <input class="ev-in" data-find type="search" placeholder="Search name, username, email or code">
       ${d.attendees.map((a) => `<div class="ev-att" data-text="${esc(`${a.username} ${a.displayName || ''} ${a.email} ${a.code} ${a.tierName}`.toLowerCase())}">
-        <span><b>${esc(a.displayName || a.username)}</b><small>@${esc(a.username)} · ${esc(a.email)}</small><small>${esc(a.code)} · ${esc(a.tierName)} · ${esc(money(a.pricePaid))} · ${esc(fmt(a.boughtAt))}</small></span>
+        <span><b class="${nameClass({ username: a.username })}">${esc(a.displayName || a.username)}</b><small>@${esc(a.username)} · ${esc(a.email)}</small><small>${esc(a.code)} · ${esc(a.tierName)} · ${esc(money(a.pricePaid))} · ${esc(fmt(a.boughtAt))}</small></span>
         ${a.status === 'used' ? `<span class="ev-side"><em class="ok">✓ In</em>${e.isOrganizer ? `<button type="button" class="btn-ghost" data-undo="${a.ticketId}">Undo</button>` : ''}</span>`
           : a.status === 'cancelled' ? '<em class="bad">Returned</em>' : `<button type="button" class="btn-ghost" data-checkin="${a.code}">Check in</button>`}
       </div>`).join('') || '<p class="ev-note">Nobody yet.</p>'}

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import '../core/theme.dart';
 import '../core/app_state.dart';
 import '../widgets/mig_widgets.dart';
 import '../widgets/shared_post.dart';
@@ -474,7 +475,7 @@ class _LiveScreenState extends State<LiveScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: MigAvatar(avatar: _map(v['avatar']), name: '${v['username']}', size: 36),
-              title: Text('@${v['username']}'),
+              title: Text('@${v['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(username: '${v['username']}'))),
               trailing: !host
                   ? null
                   : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -719,7 +720,7 @@ class _LiveScreenState extends State<LiveScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${host['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  Text('${host['username'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: MigColors.usernameColor(username: '${host['username']}'), fontWeight: FontWeight.w800)),
                   Text(title.isNotEmpty ? title : '❤️ ${_live['likes'] ?? 0}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11)),
                 ]),
               ),

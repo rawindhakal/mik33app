@@ -485,6 +485,7 @@ class AppState extends ChangeNotifier {
       final res = await api.get('/role-styles');
       MigColors.applyRoleStyles(res['styles'] as Map, api.baseUrl);
       MigColors.roleMembers = Map<String, dynamic>.from(res['members'] as Map? ?? const {});
+      MigColors.roleNames = Map<String, dynamic>.from(res['names'] as Map? ?? const {});
       notifyListeners();
     } catch (_) {/* built-in colours and badges stay */}
   }

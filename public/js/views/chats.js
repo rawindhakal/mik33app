@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, openRoomTab, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, esc, avatarHtml, roleColorClass, toast } from '../ui.js';
+import { $, $$, esc, avatarHtml, roleColorClass, toast, nameClass } from '../ui.js';
 
 let container = null;
 let query = '';
@@ -92,7 +92,7 @@ function paint() {
         <div class="v2-rm-row clickable" data-act="${esc(t.id)}">
           <div class="v2-rm-tile soft">✉️</div>
           <div class="v2-rm-info">
-            <div class="v2-rm-title"><span>@${esc(uname)}</span> ${Tabs.blinking.has(t.id) ? '<span class="v2-chip red">New</span>' : ''}</div>
+            <div class="v2-rm-title"><span class="${nameClass({ username: uname })}">@${esc(uname)}</span> ${Tabs.blinking.has(t.id) ? '<span class="v2-chip red">New</span>' : ''}</div>
             <div class="v2-rm-desc">Direct message</div>
           </div>
           <button class="v2-pill-btn" data-leave="${esc(t.id)}">✕</button>

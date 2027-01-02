@@ -288,7 +288,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
           child: Row(children: [
             MigAvatar(avatar: o.actorAvatar, name: o.actorName, size: 24, activeFrame: o.actorFrame),
             const SizedBox(width: 8),
-            Text('@${o.actorName}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: MigColors.usernameColor(role: o.actorRole))),
+            Text('@${o.actorName}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: MigColors.usernameColor(role: o.actorRole, username: o.actorName))),
             Text('  ·  ${buzzAgo(o.createdAt)}', style: TextStyle(color: pal.muted, fontSize: 12)),
           ]),
         ),
@@ -375,7 +375,7 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
                             child: GestureDetector(
                               onTap: _it.actorId != null ? () => showUserProfileSheet(context, app, _it.actorId!) : null,
                               child: Text('@${_it.actorName}',
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: MigColors.usernameColor(role: _it.actorRole))),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: MigColors.usernameColor(role: _it.actorRole, username: _it.actorName))),
                             ),
                           ),
                           if (_it.official) ...[

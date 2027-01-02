@@ -40,16 +40,6 @@ class MigColors {
   static const rbBlue = Color(0xFF3B82F6);
   static const rbGold = Color(0xFFF59E0B);
 
-  // 6 Distinct Role Username Colors (matching web app exactly)
-  static const roleSuperAdmin = Color(0xFF2FF924); // Neon green
-  static const rolePlatformAdmin = Color(0xFF6D28D9); // Royal Violet
-  static const roleAdmin = Color(0xFFBE185D); // Rose Magenta
-  static const roleStaff = Color(0xFF0F766E); // Emerald Teal
-  static const roleMod = Color(0xFFB45309); // Warm Amber
-  static const roleSelf = Color(0xFF15803D); // Fresh Green
-  static const roleUser = Color(0xFF1269B0); // Classic mivoo Blue
-  static const roleBot = Color(0xFF0284C7); // Cyan Bot
-
   // Admin-chosen colours and badge pictures per role (Admin panel → Badges & Colours).
   static final Map<String, Color> _customColors = {};
   static final Map<String, String> _customBadges = {};
@@ -84,6 +74,8 @@ class MigColors {
 
   /// Founder, membership, merchant and new-user badges by user id, from the server.
   static Map<String, dynamic> roleMembers = const {};
+  /// The same, by lowercase username, for screens that only know a name.
+  static Map<String, dynamic> roleNames = const {};
 
   /// The role spec's colours and names; an admin can still recolour any of them.
   static const Map<String, (Color, String)> specRoles = {
@@ -104,8 +96,9 @@ class MigColors {
     'vip_plus': (Color(0xFFCA8A04), 'VIP Plus'),
     'vip': (Color(0xFF7C3AED), 'VIP'),
     'verified': (Color(0xFF008BCB), 'Verified User'),
+    'user': (Color(0xFF2F86D6), 'Regular User'),
     'new_user': (Color(0xFF9CA3AF), 'New User'),
-    'bot': (Color(0xFF475569), 'Bot / System'),
+    'bot': (Color(0xFF22A06B), 'Bot / System'),
   };
   static const _globalRoles = ['super_admin', 'platform_admin', 'staff', 'moderator', 'country_admin', 'country_mod', 'support'];
 
@@ -114,28 +107,29 @@ class MigColors {
     String? roomRole,
     bool isBot = false,
     int? userId,
+    String? username,
   }) {
     if (isBot) return 'bot';
-    final held = userId == null ? null : roleMembers['$userId']?.toString();
-    if (held == 'founder') return 'founder';
+    final held = ((userId == null ? null : roleMembers['$userId']) ?? roleNames[username?.toLowerCase()])?.toString();
+    if (held == 'founder' || held == 'bot') return held!;
     final global = role == 'admin' ? 'platform_admin' : role; // an old name for Administrator
     if (_globalRoles.contains(global)) return global!;
+    if (_globalRoles.contains(held)) return held!;
     if (roomRole == 'admin') return 'room_owner';
     if (roomRole == 'mod') return 'room_mod';
     return held ?? 'user';
   }
 
+  /// One role has one colour on every screen, in light and dark, your own name included.
   static Color usernameColor({
     String? role,
     String? roomRole,
     bool isBot = false,
-    bool isSelf = false,
     int? userId,
+    String? username,
   }) {
-    final tier = resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot, userId: userId);
-    final custom = customColor(tier);
-    if (custom != null && !(tier == 'user' && isSelf)) return custom;
-    return specRoles[tier]?.$1 ?? (isSelf ? roleSelf : roleUser);
+    final tier = resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot, userId: userId, username: username);
+    return customColor(tier) ?? specRoles[tier]?.$1 ?? specRoles['user']!.$1;
   }
 
   static List<Color> roleBadgeGradient(String tier) {

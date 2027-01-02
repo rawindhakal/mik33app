@@ -1,7 +1,7 @@
 // BuzzBeam: a live radar of people around you. Buzz someone; once they accept, chat.
 import { api } from './api.js';
 import { State, openRoomTab } from './app.js';
-import { el, esc, avatarHtml, toast } from './ui.js';
+import { el, esc, avatarHtml, toast, nameClass } from './ui.js';
 import { icon } from './icons.js';
 
 const RANGES = [1, 5, 25, 100];
@@ -90,7 +90,7 @@ export function openBeam() {
       pin.style.top = `${50 - d * Math.cos(a)}%`;
       pin.onclick = () => show(p);
       scope.appendChild(pin);
-      const row = el(`<li><button type="button">${avatarHtml(p.avatar, p.username, 'sm', p.activeFrame)}<span><b>${esc(p.displayName)}</b><small>${esc(p.distance)} · Lv ${p.level}</small></span><em class="${p.state}">${{ none: '⚡ Buzz', sent: 'Sent', incoming: 'Accept', accepted: 'Chat' }[p.state]}</em></button></li>`);
+      const row = el(`<li><button type="button">${avatarHtml(p.avatar, p.username, 'sm', p.activeFrame)}<span><b class="${nameClass(p)}">${esc(p.displayName)}</b><small>${esc(p.distance)} · Lv ${p.level}</small></span><em class="${p.state}">${{ none: '⚡ Buzz', sent: 'Sent', incoming: 'Accept', accepted: 'Chat' }[p.state]}</em></button></li>`);
       row.querySelector('button').onclick = () => show(p);
       list.appendChild(row);
     }
@@ -110,7 +110,7 @@ export function openBeam() {
     }[p.state];
     card.innerHTML = `<button type="button" class="bm-x" data-hide aria-label="Close">${icon('close', 18)}</button>
       ${avatarHtml(p.avatar, p.username, 'lg', p.activeFrame)}
-      <b>${esc(p.displayName)}</b><small>@${esc(p.username)}${p.age ? ` · ${p.age}` : ''} · Level ${p.level}</small>
+      <b class="${nameClass(p)}">${esc(p.displayName)}</b><small>@${esc(p.username)}${p.age ? ` · ${p.age}` : ''} · Level ${p.level}</small>
       <span class="bm-dist">📍 ${esc(p.distance)}</span>
       ${p.statusMessage ? `<p>“${esc(p.statusMessage)}”</p>` : ''}${action}`;
     card.classList.remove('hidden');
@@ -141,7 +141,7 @@ export function openBeam() {
     if (!host) { host = el('<div class="bm-waiting"></div>'); q('.bm-head').after(host); }
     host.innerHTML = '';
     for (const it of items) {
-      const row = el(`<div class="bm-req">${avatarHtml(it.from.avatar, it.from.username, 'sm', it.from.activeFrame)}<span><b>@${esc(it.from.username)}</b><small>⚡ buzzed you</small></span><button type="button" class="bm-no">Ignore</button><button type="button" class="bm-yes">Accept</button></div>`);
+      const row = el(`<div class="bm-req">${avatarHtml(it.from.avatar, it.from.username, 'sm', it.from.activeFrame)}<span><b class="${nameClass(it.from)}">@${esc(it.from.username)}</b><small>⚡ buzzed you</small></span><button type="button" class="bm-no">Ignore</button><button type="button" class="bm-yes">Accept</button></div>`);
       const run = (accept) => respond(it.buzzId, it.from, accept).catch((e) => toast(e.message, 'err'));
       row.querySelector('.bm-no').onclick = () => run(false);
       row.querySelector('.bm-yes').onclick = () => run(true);

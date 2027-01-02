@@ -479,9 +479,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           p.username,
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: pal.isDark
-                                ? _darkRoleColor(p.role, p.roomRole, p.isBot, p.id == widget.app.me?.id, p.id)
-                                : MigColors.usernameColor(role: p.role, roomRole: p.roomRole, isBot: p.isBot, isSelf: p.id == widget.app.me?.id, userId: p.id),
+                            color: MigColors.usernameColor(role: p.role, roomRole: p.roomRole, isBot: p.isBot, userId: p.id, username: p.username),
                           ),
                         ),
                       ],
@@ -641,17 +639,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         ),
       ),
     );
-  }
-
-  Color _darkRoleColor(String? role, String? roomRole, bool isBot, bool isSelf, [int? userId]) {
-    final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot, userId: userId);
-    final custom = MigColors.customColor(tier);
-    if (custom != null && !(tier == 'user' && isSelf)) return custom;
-    if (tier == 'bot') return _mxBotGreen;
-    // The spec colours, lightened so they read on the dark chat background.
-    final spec = MigColors.specRoles[tier]?.$1;
-    if (spec != null) return Color.lerp(spec, Colors.white, 0.3)!;
-    return isSelf ? const Color(0xFF4ADE80) : const Color(0xFF398BD8);
   }
 
   bool _isGameActivityFlood(MigMessage m) {
@@ -858,9 +845,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       TextSpan(
                         text: s.participants[i].username,
                         style: TextStyle(
-                          color: pal.isDark
-                              ? _darkRoleColor(s.participants[i].role, s.participants[i].roomRole, false, s.participants[i].id == widget.app.me?.id, s.participants[i].id)
-                              : MigColors.usernameColor(role: s.participants[i].role, roomRole: s.participants[i].roomRole, isBot: false, userId: s.participants[i].id, isSelf: s.participants[i].id == widget.app.me?.id),
+                          color: MigColors.usernameColor(role: s.participants[i].role, roomRole: s.participants[i].roomRole, userId: s.participants[i].id, username: s.participants[i].username),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1065,9 +1050,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: room.isDm
-                                  ? (pal.isDark
-                                      ? _darkRoleColor(room.peerRole, null, false, false)
-                                      : MigColors.usernameColor(userId: room.peerId, role: room.peerRole, isBot: false, isSelf: false))
+                                  ? MigColors.usernameColor(userId: room.peerId, username: room.name, role: room.peerRole)
                                   : pal.ink,
                               fontWeight: FontWeight.w800,
                               fontSize: 13.5,
@@ -1267,9 +1250,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                               itemCount: matches.length,
                               itemBuilder: (_, idx) {
                                 final p = matches[idx];
-                                final col = pal.isDark
-                                    ? _darkRoleColor(p.role, p.roomRole, false, false)
-                                    : MigColors.usernameColor(role: p.role, roomRole: p.roomRole, isBot: false);
+                                final col = MigColors.usernameColor(userId: p.id, username: p.username, role: p.role, roomRole: p.roomRole);
                                 return InkWell(
                                   borderRadius: BorderRadius.circular(9),
                                   onTap: () => _insertMention(p.username),
@@ -1870,12 +1851,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final a = m.author;
     final isBot = a?.isBot ?? false;
     final isSelf = m.userId == widget.app.me?.id;
-    final botNameColor = pal.isDark ? _mxBotGreen : const Color(0xFF15803D);
-    final nameColor = isBot
-        ? botNameColor
-        : (pal.isDark
-            ? _darkRoleColor(a?.role, m.roomRole, false, isSelf, a?.id)
-            : MigColors.usernameColor(userId: a?.id, role: a?.role, roomRole: m.roomRole, isBot: false, isSelf: isSelf));
+    final nameColor = MigColors.usernameColor(userId: a?.id, username: a?.username, role: a?.role, roomRole: m.roomRole, isBot: isBot);
 
     if (m.isAction) {
       final isShower = m.content.contains('*GIFT SHOWER*');

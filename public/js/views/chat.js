@@ -4,7 +4,7 @@ import { stickerText } from '../stickers.js';
 import { api } from '../api.js';
 import { State } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime, modal, giftTierClass } from '../ui.js';
+import { $, $$, el, esc, avatarHtml, giftIconHtml, renderGiftTokensHtml, roleBadge, roleColorClass, toast, clockTime, modal, giftTierClass, nameClass } from '../ui.js';
 import { renderEmoticonsHtml, openEmotePicker } from '../emoticons.js';
 import { celebrate } from '../celebrate.js';
 import { icon } from '../icons.js';
@@ -1033,7 +1033,7 @@ function messageNode(m) {
   const filteredCls = isActivity && gameChatFilter === 'results' ? 'filtered-out' : '';
   const gaHiddenCls = isGaBot && !gaChatMsgsEnabled() ? 'ga-hidden' : '';
   const replyHtml = m.replyTo?.username
-    ? `<div class="msg-reply-quote"><span class="mrq-ic">↩️</span><b>@${esc(m.replyTo.username)}</b>: <span>${esc(stickerText(m.replyTo.text))}</span></div>`
+    ? `<div class="msg-reply-quote"><span class="mrq-ic">↩️</span><b class="${nameClass({ username: m.replyTo.username })}">@${esc(m.replyTo.username)}</b>: <span>${esc(stickerText(m.replyTo.text))}</span></div>`
     : '';
   const canLongPress = isReplyableUserMessage(m);
   const authorCls = isBetTable ? 'uname u-bot mx-bet-bot' : `uname ${cls}`;

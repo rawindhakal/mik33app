@@ -1,5 +1,5 @@
 import { dropLapsedFrames } from './src/routes/store.routes.js';
-import { specialMembers } from './src/roles.js';
+import { roleDirectory } from './src/roles.js';
 import { extrasRouter, sweepExpired } from './src/routes/extras.routes.js';
 import { migrateXpCurve, migrateXpPace } from './src/leveling.js';
 import express from 'express';
@@ -92,7 +92,7 @@ app.get('/api/version', (_req, res) => {
 
 app.get('/api/role-styles', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  res.json({ styles: roleStyles(), members: specialMembers() });
+  res.json({ styles: roleStyles(), ...roleDirectory() });
 });
 
 // Direct APK downloads & admin APK uploads (before rate limiter / 256kb JSON body cap)

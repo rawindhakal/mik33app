@@ -944,14 +944,6 @@ a { color: var(--brand-dark); }
 /* Distinct role username colors across chatrooms & private chats */
 .uname { font-weight: 700; cursor: pointer; letter-spacing: -.01em; }
 .uname:hover { text-decoration: underline; }
-.uname.un-super  { color: #2ff924; font-weight: 800; }  /* Neon green — Super Admin */
-.uname.un-padmin { color: #6d28d9; font-weight: 800; }  /* Royal Violet — Platform Admin */
-.uname.un-admin  { color: #be185d; font-weight: 800; }  /* Rose Magenta — Admin */
-.uname.un-staff  { color: #0f766e; font-weight: 800; }  /* Emerald Teal — Staff */
-.uname.un-mod    { color: #b45309; font-weight: 700; }  /* Warm Amber — Chatroom Moderator */
-.uname.un-self   { color: #15803d; font-weight: 700; }  /* Fresh Green — You (User) */
-.uname.un-user   { color: #1269b0; font-weight: 700; }  /* Classic mivoo Blue — User */
-.uname.un-bot    { color: #0284c7; font-weight: 800; cursor: default; }
 .uname.un-bot:hover { text-decoration: none; }
 
 /* ---- Slick Minimal Custom Vector Role Badges ---- */
@@ -1632,7 +1624,6 @@ tr:hover td { background: #f3fafe; }
 }
 .mx-messages .msg:hover { background: rgba(255, 255, 255, .035) !important; border-radius: 6px; }
 .mx-messages .msg-text { color: #e6ecf5; }
-.mx-messages .msg.is-bot .msg-author { color: #22c55e !important; font-weight: 800; }
 .mx-messages .msg.is-bot .msg-text { color: #60a5fa; }
 .mx-messages .msg-colon { color: #64748b; }
 .mx-messages .sys-line {
@@ -1656,13 +1647,6 @@ tr:hover td { background: #f3fafe; }
 }
 .mx-messages .msg-actions button { color: #94a3b8; }
 .mx-messages .msg-actions button:hover { color: #ffffff; }
-.mx-messages .uname.un-user { color: #398bd8; }
-.mx-messages .uname.un-self { color: #4ade80; }
-.mx-messages .uname.un-mod  { color: #fbbf24; }
-.mx-messages .uname.un-staff { color: #2dd4bf; }
-.mx-messages .uname.un-admin { color: #f472b6; }
-.mx-messages .uname.un-padmin { color: #a78bfa; }
-.mx-messages .uname.un-super { color: #2ff924; }
 
 /* Exact MigX 15x21px inline Bot Mini-Card in chat */
 .gk-mini-card {
@@ -2123,15 +2107,7 @@ tr:hover td { background: #f3fafe; }
   color: #475569;
   background: #eef4f9;
 }
-:root[data-theme="light"] .mx-messages .msg.is-bot .msg-author { color: #15803d !important; }
 :root[data-theme="light"] .mx-messages .msg.is-bot .msg-text { color: #0369a1; }
-:root[data-theme="light"] .mx-messages .uname.un-user { color: #1269b0; }
-:root[data-theme="light"] .mx-messages .uname.un-self { color: #15803d; }
-:root[data-theme="light"] .mx-messages .uname.un-mod  { color: #b45309; }
-:root[data-theme="light"] .mx-messages .uname.un-staff { color: #0f766e; }
-:root[data-theme="light"] .mx-messages .uname.un-admin { color: #be185d; }
-:root[data-theme="light"] .mx-messages .uname.un-padmin { color: #6d28d9; }
-:root[data-theme="light"] .mx-messages .uname.un-super { color: #2ff924; }
 :root[data-theme="light"] .mx-members {
   background: #ffffff !important;
   border-left-color: #d6e4f0 !important;
@@ -2341,14 +2317,6 @@ tr:hover td { background: #f3fafe; }
   border-color: #ff2e63 !important;
   color: #ffffff !important;
 }
-:root[data-theme="dark"] .uname.un-user { color: #60a5fa; }
-:root[data-theme="dark"] .uname.un-self { color: #4ade80; }
-:root[data-theme="dark"] .uname.un-staff { color: #2dd4bf; }
-:root[data-theme="dark"] .uname.un-bot { color: #38bdf8; }
-:root[data-theme="dark"] .uname.un-mod { color: #fbbf24; }
-:root[data-theme="dark"] .uname.un-admin { color: #f472b6; }
-:root[data-theme="dark"] .uname.un-platform { color: #a78bfa; }
-:root[data-theme="dark"] .uname.un-super { color: #2ff924; }
 :root[data-theme="dark"] .modal h3 { color: #f1f5f9 !important; }
 :root[data-theme="dark"] hr { border-color: #2a3449 !important; }
 :root[data-theme="dark"] input,

@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { $, esc } from './ui.js';
+import { $, esc, nameClass } from './ui.js';
 
 const PRIMARY_TYPES = new Set(['hub', 'home', 'rooms', 'chats', 'wallet', 'profile']);
 const TITLES = { hub: 'mivoo', home: 'Friends', rooms: 'Rooms', chats: 'Chats', wallet: 'Wallet', profile: 'Me' };
@@ -208,7 +208,7 @@ export const Tabs = {
         <div class="spn-room-pill ${t.id === this.active ? 'active' : ''} ${this.blinking.has(t.id) ? 'blink' : ''}">
           <button type="button" class="spn-rp-main" data-pill-room="${esc(t.id)}" title="${esc(t.title)}">
             <span class="spn-rp-ic">${!t.icon || t.icon === '💬' ? icon('rooms', 15) : t.icon === '✉️' ? icon('chats', 15) : esc(t.icon)}</span>
-            <span class="spn-rp-name">${esc(t.title)}</span>
+            <span class="spn-rp-name ${t.icon === '✉️' ? nameClass({ username: t.title.replace(/^@/, '') }) : ''}">${esc(t.title)}</span>
           </button>
           <button type="button" class="spn-rp-x" data-close-pill="${esc(t.id)}" aria-label="Close ${esc(t.title)}">✕</button>
         </div>`

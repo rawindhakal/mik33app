@@ -12,7 +12,7 @@ import {
   getFontScale, setFontScale, getDensityPref, setDensityPref,
   getComfort, setComfort, getChatSize, setChatSize,
 } from '../theme.js';
-import { $, $$, esc, avatarHtml, modal, toast } from '../ui.js';
+import { $, $$, esc, avatarHtml, modal, toast, nameClass } from '../ui.js';
 
 let container = null;
 let cfg = null;
@@ -388,7 +388,7 @@ async function openBlockedModal() {
       ? `<div class="v2-list-card">${blocked.map((u) => `
           <div class="v2-fr-row">
             ${avatarHtml(u.avatar, u.username, 'sm', u.activeFrame)}
-            <div class="v2-fr-mid"><b>@${esc(u.username)}</b></div>
+            <div class="v2-fr-mid"><b class="${nameClass(u)}">@${esc(u.username)}</b></div>
             <button class="v2-pill-btn" data-unblk="${u.id}">Unblock</button>
           </div>`).join('')}</div>`
       : '<div class="muted" style="text-align:center;padding:18px">You have not blocked anyone.</div>', (bg, close) => {

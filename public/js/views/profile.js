@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, refreshMe, openTab, logout } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, esc, avatarHtml, roleBadge, toast, timeAgo } from '../ui.js';
+import { $, $$, esc, avatarHtml, roleBadge, toast, timeAgo, nameClass } from '../ui.js';
 import { countryOptions } from '../countries.js';
 import { openCamera } from '../camera.js';
 import { viewUser } from './usermodal.js';
@@ -110,7 +110,7 @@ export function openSideMenu() {
         <button type="button" class="sm-x" data-sm-close aria-label="Close menu">${icon('close', 18)}</button>
         <button type="button" class="sx-user" data-go="edit_profile">
           <span class="sx-av">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}</span>
-          <span class="sx-who"><b>${esc(u.displayName || u.username)}</b><span class="sx-sub">${roleBadge(u)}<small>@${esc(u.username)}</small></span></span>
+          <span class="sx-who"><b class="${nameClass(u)}">${esc(u.displayName || u.username)}</b><span class="sx-sub">${roleBadge(u)}<small>@${esc(u.username)}</small></span></span>
           <span class="sx-go">›</span>
         </button>
         <button type="button" class="sx-status" data-status-msg><i>${icon('comment', 18)}</i><span>${u.statusMessage ? esc(u.statusMessage) : '<em>Set a status message</em>'}</span><i>${icon('edit', 16)}</i></button>
@@ -214,7 +214,7 @@ export function renderProfile(root) {
       <section class="pf2-hero">
         <div class="pf2-cover" style="${coverStyle(u.username)}"><i></i><i></i><i></i></div>
         <div class="pf2-ava"><button type="button" data-go="edit_profile" aria-label="Edit profile">${avatarHtml(u.avatar, u.username, 'lg', u.activeFrame)}</button><span class="pf2-dot" data-dot style="background:${modeColor[status]}"></span></div>
-        <h2>${esc(u.displayName || u.username)}</h2>
+        <h2 class="${nameClass(u)}">${esc(u.displayName || u.username)}</h2>
         <div class="pf2-handle">@${esc(u.username)} ${roleBadge(u, { full: true })}</div>
         <p class="pf2-sub">${esc(u.statusMessage || u.bio || 'Add a status below')}</p>
         <div class="pf-chips">${chips(u)}</div>
@@ -367,7 +367,7 @@ export async function renderVisitors(root) {
     list.innerHTML = visitors.length
       ? visitors.map((v) => `<button type="button" class="ui-row" data-vis="${v.id}">
           ${avatarHtml(v.avatar, v.username, 'sm', v.activeFrame)}
-          <span class="ui-row-main"><b>@${esc(v.username)}</b><small>${mascotHtml(v.level, 18)} Level ${v.level} · ${esc(timeAgo(v.viewedAt))}</small></span><span class="ui-chev">›</span></button>`).join('')
+          <span class="ui-row-main"><b class="${nameClass(v)}">@${esc(v.username)}</b><small>${mascotHtml(v.level, 18)} Level ${v.level} · ${esc(timeAgo(v.viewedAt))}</small></span><span class="ui-chev">›</span></button>`).join('')
       : '<div class="ui-pad muted">No visitors yet.</div>';
     $$('[data-vis]', list).forEach((b) => (b.onclick = () => viewUser(Number(b.dataset.vis))));
   } catch (e) { list.innerHTML = `<div class="ui-pad muted">${esc(e.message)}</div>`; }

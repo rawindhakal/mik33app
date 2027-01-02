@@ -1,5 +1,5 @@
 // The parts of a profile shared by the "Me" tab and other people's profile popup.
-import { esc, avatarHtml, giftIconHtml } from './ui.js';
+import { esc, avatarHtml, giftIconHtml, nameClass } from './ui.js';
 import { countryLabel } from './countries.js';
 
 const GENDER = { male: '♂ Male', female: '♀ Female', other: 'Other' };
@@ -74,7 +74,7 @@ export function profileSections(data, { own = false, posts = true } = {}) {
 
   const gifts = data.gifts?.length
     ? `<div class="pf-gifts">${data.gifts.map((g) => `<div title="${esc(g.name)}">${giftIconHtml(g.icon, 30)}<span>×${g.c}</span></div>`).join('')}</div>`
-      + (s.topFan ? `<p class="pf-fan">👑 Top supporter: <b>@${esc(s.topFan.username)}</b> · ${s.topFan.count} gift${s.topFan.count > 1 ? 's' : ''}</p>` : '')
+      + (s.topFan ? `<p class="pf-fan">👑 Top supporter: <b class="${nameClass(s.topFan)}">@${esc(s.topFan.username)}</b> · ${s.topFan.count} gift${s.topFan.count > 1 ? 's' : ''}</p>` : '')
     : '<p class="pf-empty">No gifts yet.</p>';
 
   const mutual = !own && s.mutual.length

@@ -203,7 +203,7 @@ class _CommentSheetState extends State<CommentSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  Flexible(child: Text('${c['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: MigColors.usernameColor(role: c['role']?.toString())))),
+                  Flexible(child: Text('${c['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: MigColors.usernameColor(role: c['role']?.toString(), username: '${c['username']}')))),
                   if (c['isAuthor'] == true) _badge('Author', const Color(0xFFFF2E63)),
                 ]),
                 const SizedBox(height: 2),
@@ -320,7 +320,7 @@ Widget _personTile(BuildContext context, AppState app, Map u, {Widget? trailing,
   return ListTile(
     dense: true,
     leading: MigAvatar(avatar: u['avatar'] is Map ? Map<String, dynamic>.from(u['avatar'] as Map) : const {}, name: '${u['username']}', size: 38),
-    title: Text('@${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(role: u['role']?.toString()))),
+    title: Text('@${u['username']}', style: TextStyle(fontWeight: FontWeight.w800, color: MigColors.usernameColor(role: u['role']?.toString(), username: '${u['username']}'))),
     trailing: trailing,
     onTap: onTap ?? () => showUserProfileSheet(context, app, (u['id'] as num).toInt()),
     tileColor: pal.card,
@@ -733,7 +733,7 @@ Future<void> showTippersSheet(BuildContext context, AppState app, int buzzId) as
               for (final t in tips.whereType<Map>())
                 ListTile(
                   leading: MigAvatar(avatar: t['avatar'] is Map ? Map<String, dynamic>.from(t['avatar'] as Map) : const {}, name: '${t['username']}', activeFrame: '${t['activeFrame'] ?? ''}', size: 40),
-                  title: Text('@${t['username']}', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+                  title: Text('@${t['username']}', style: TextStyle(color: MigColors.usernameColor(username: '${t['username']}'), fontWeight: FontWeight.w800)),
                   subtitle: Text('sent ${t['gift']}', style: TextStyle(color: pal.muted)),
                   trailing: GiftIconWidget(icon: '${t['icon']}', size: 30, baseUrl: app.api.baseUrl),
                   onTap: () {
