@@ -15,7 +15,8 @@ const _screen = MethodChannel('mivoo/screen');
 
 Future<MediaStream> _camera() => navigator.mediaDevices.getUserMedia({
       'audio': {'echoCancellation': true, 'noiseSuppression': true},
-      'video': {'facingMode': 'user', 'width': {'ideal': 480}, 'height': {'ideal': 848}, 'frameRate': {'ideal': 24}},
+      // The sensor's own 4:3 shape, long side first; anything narrower is cropped and looks zoomed.
+      'video': {'facingMode': 'user', 'width': {'ideal': 1280}, 'height': {'ideal': 960}, 'frameRate': {'ideal': 24}},
     });
 
 Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
@@ -267,7 +268,8 @@ class _LiveScreenState extends State<LiveScreen> {
         // Kept modest: the publisher uploads one copy per person watching.
         final p = sender.parameters;
         if (p.encodings?.isNotEmpty ?? false) {
-          p.encodings!.first.maxBitrate = 500000;
+          p.encodings!.first.maxBitrate = 1000000;
+          p.encodings!.first.scaleResolutionDownBy = 4 / 3; // send 960x720
           p.encodings!.first.maxFramerate = 24;
           await sender.setParameters(p);
         }
@@ -624,7 +626,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final me = p['userId'] == _meId && _mine != null;
     final renderer = me ? _mine : _video['${p['sid']}'];
     final view = renderer?.srcObject != null
-        ? RTCVideoView(renderer!, mirror: me && _front, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
+        ? RTCVideoView(renderer!, mirror: me && _front, objectFit: big ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
         : ColoredBox(
             color: const Color(0xFF111522),
             child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [

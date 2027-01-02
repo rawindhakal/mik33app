@@ -65,7 +65,8 @@ async function publishTo(sid) {
     if (track.kind === 'video') {
       // Kept modest: the publisher uploads one copy per person watching.
       const p = sender.getParameters();
-      p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: 500_000, maxFramerate: 24 }];
+      const { width = 0, height = 0 } = track.getSettings();
+      p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: 1_000_000, maxFramerate: 24, scaleResolutionDownBy: Math.max(1, Math.max(width, height) / 960) }];
       sender.setParameters(p).catch(() => {});
     }
   }
@@ -95,11 +96,15 @@ function onSignal({ from, pub, data }) {
   }).catch((e) => console.warn('live signal', e.message));
 }
 
+// Ask in the sensor's own shape (4:3, long side first; the browser turns it upright on a phone).
+// A portrait size here makes the browser cut the sides off the sensor, which looks zoomed in.
+const videoWanted = (facing) => ({ facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 24 }, resizeMode: { ideal: 'none' } });
+
 async function camera(facing = 'user') {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot use the camera');
   try {
     return await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: facing, width: { ideal: 480 }, height: { ideal: 848 }, frameRate: { ideal: 24 } },
+      video: videoWanted(facing),
       audio: { echoCancellation: true, noiseSuppression: true },
     });
   } catch (e) {
@@ -125,7 +130,7 @@ async function startGuest(peers) {
 async function flip() {
   const facing = session.facing === 'user' ? 'environment' : 'user';
   try {
-    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } });
+    const next = await navigator.mediaDevices.getUserMedia({ video: videoWanted(facing) });
     const track = next.getVideoTracks()[0];
     const old = session.stream.getVideoTracks()[0];
     session.stream.removeTrack(old);
