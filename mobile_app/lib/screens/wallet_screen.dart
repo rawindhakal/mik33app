@@ -166,12 +166,12 @@ class _WalletScreenState extends State<WalletScreen> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  action('send', 'Send', () async {
+                  if (widget.app.isOn('transfer')) action('send', 'Send', () async {
                     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TransferCreditsScreen(app: widget.app)));
                     if (mounted) _reload();
                   }),
                   action('star', 'Earn', () => _openStore(3)),
-                  action('store', 'Store', () => _openStore(0)),
+                  if (widget.app.isOn('market')) action('store', 'Store', () => _openStore(0)),
                 ],
               ),
             ],

@@ -97,7 +97,7 @@ Future<void> maybeShowSpinPopup(BuildContext context, AppState app) async {
     final d = await app.api.get('/store/rewards');
     app.rewardsSummary = d;
     final spin = d['spin'] is Map ? d['spin'] as Map : const {};
-    if (spin['claimed'] == true) return;
+    if (spin['claimed'] == true || !app.isOn('rewards')) return;
     await Future.delayed(const Duration(milliseconds: 700));
     if (context.mounted) await showSpinPopup(context, app, data: d);
   } catch (_) {}

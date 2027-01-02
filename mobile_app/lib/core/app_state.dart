@@ -62,11 +62,22 @@ class AppState extends ChangeNotifier {
   String? maintenanceMessage;
   /// This build is older than the server still accepts.
   bool mustUpdate = false;
+  /// Parts of the app the admin has switched off; their entry points are hidden.
+  Map<String, dynamic> features = const {};
+  bool isOn(String key) => features[key] != false;
+  void _setFeatures(Object? value) {
+    if (value is! Map) return;
+    final next = Map<String, dynamic>.from(value);
+    if (next.toString() == features.toString()) return;
+    features = next;
+    notifyListeners();
+  }
 
   Future<void> checkAppStatus() async {
     try {
       final r = await api.get('/app/status');
       final m = r['maintenance'] as Map?;
+      _setFeatures(r['features']);
       final down = m?['on'] == true && !(me?.isStaff ?? false);
       final old = AppVersion.buildNumber < ((r['minBuild'] as num?)?.toInt() ?? 0);
       final message = down ? '${m?['message'] ?? ''}' : null;
@@ -1563,6 +1574,7 @@ class AppState extends ChangeNotifier {
       }
     });
 
+    socket.on('app:features', _setFeatures);
     socket.on('maintenance', (data) => _enterMaintenance(data is Map ? '${data['message'] ?? ''}' : ''));
 
     socket.on('session:kicked', (data) {

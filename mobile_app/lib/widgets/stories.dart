@@ -115,7 +115,7 @@ class _StoryRailState extends State<StoryRail> {
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
-          _bubble(
+          if (widget.app.isOn('stories')) _bubble(
             pal,
             label: 'Add story',
             unseen: false,
@@ -125,14 +125,14 @@ class _StoryRailState extends State<StoryRail> {
               const Positioned(right: -4, bottom: -4, child: CircleAvatar(radius: 9, backgroundColor: Color(0xFFFF2E63), child: Icon(Icons.add, size: 14, color: Colors.white))),
             ]),
           ),
-          _bubble(
+          if (widget.app.isOn('buzzbeam')) _bubble(
             pal,
             label: 'BuzzBeam',
             unseen: false,
             onTap: _radar,
             child: const CircleAvatar(radius: 22, backgroundColor: Color(0xFF0F766E), child: MigIcon('radar', color: Colors.white, size: 20)),
           ),
-          _bubble(
+          if (widget.app.isOn('live')) _bubble(
             pal,
             label: 'Go live',
             unseen: false,

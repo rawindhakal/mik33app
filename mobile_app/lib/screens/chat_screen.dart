@@ -1103,7 +1103,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       _filterToggle(pal),
                       const SizedBox(width: 4),
                     ],
-                    _circleHeaderBtn(
+                    if (widget.app.isOn('gifts')) _circleHeaderBtn(
                       icon: 'gift',
                       pal: pal,
                       tooltip: 'Send a gift',
@@ -1429,7 +1429,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     children: [
                       _composerCircleBtn(icon: 'smile', pal: pal, tooltip: 'Emoticons & Emojis', onTap: _showEmotePicker),
                       const SizedBox(width: 4),
-                      _composerCircleBtn(icon: 'camera', pal: pal, tooltip: 'Send a photo', onTap: _sendPhoto),
+                      if (widget.app.isOn('chat_photos')) _composerCircleBtn(icon: 'camera', pal: pal, tooltip: 'Send a photo', onTap: _sendPhoto),
                       const SizedBox(width: 2),
                       Expanded(
                         child: TextField(

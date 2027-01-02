@@ -35,7 +35,7 @@ import { beamLinked } from './routes/beam.routes.js';
 import { registerCrashSocket } from './crash.js';
 import { registerDuelSocket } from './duel.js';
 import { registerLiveSocket } from './live.js';
-import { roomProblem, featureOn, blockedByMaintenance } from './switches.js';
+import { roomProblem, featureOn, offMessage, socketGate, blockedByMaintenance } from './switches.js';
 import { touchFriendStreak } from './engage.js';
 import {
   markOnline, markOffline, isOnline,
@@ -377,6 +377,7 @@ export function registerSocketHandlers(io) {
 
     // Keep-alive heartbeat (no-op pong) for backgrounded mobile & browser tabs.
     socket.on('session:ping', (_d, ack) => ack?.({ ok: true, serverNow: Date.now() }));
+    socket.use(socketGate);
     registerCrashSocket(io, socket, userId, (k, n, ms) => allowSocketEvent(socket.id, k, n, ms));
     registerDuelSocket(io, socket, userId, (k, n, ms) => allowSocketEvent(socket.id, k, n, ms));
     registerLiveSocket(io, socket);
@@ -469,6 +470,8 @@ export function registerSocketHandlers(io) {
 
     // --- Join a room (capacity-enforced, ephemeral) -----------------------
     socket.on('room:join', ({ roomId } = {}, ack) => {
+      const kind = /^dm-/.test(db.prepare('SELECT slug FROM rooms WHERE id = ?').get(Number(roomId))?.slug || '') ? 'dms' : 'chatrooms';
+      if (!featureOn(kind)) return ack?.({ error: offMessage(kind), code: 'FEATURE_OFF' });
       if (!allowSocketEvent(socket.id, 'join', 15, 30000)) return ack?.({ error: 'Joining rooms too quickly — slow down.' });
       roomId = Number(roomId);
       const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
@@ -656,6 +659,11 @@ export function registerSocketHandlers(io) {
         clearDmTyping(io, roomId, userId);
       }
       const cmd0 = content.trim().split(/\s+/)[0].toLowerCase();
+      const closed = !featureOn(isDm ? 'dms' : 'chatrooms') ? (isDm ? 'dms' : 'chatrooms')
+        : photo && !featureOn('chat_photos') ? 'chat_photos'
+        : content.startsWith('[st:') && !featureOn('stickers') ? 'stickers'
+        : /^(\/gift|\/g|!gift)(\s|$)/i.test(content) && !featureOn('gifts') ? 'gifts' : '';
+      if (closed) { botWhisper(roomId, userId, `⏸️ ${offMessage(closed)}`); return ack?.({ ok: false, blocked: true, error: offMessage(closed) }); }
       const GAME_CMDS = [
         '/lowcard', '/dice', '/teenpatti', '/royalebattle', '/gamearena', '/cricket', '/games',
         '!start', '!j', '!join', '!d', '!draw', '!stop', '!end', '!dice', '!dj',
@@ -705,7 +713,12 @@ export function registerSocketHandlers(io) {
       // Game commands (!d, !bat, !j, /dice …) are never posted to the room: only the sender sees
       // what they typed. The game bot still announces the results to everyone.
       if (!isDm && u && GAME_CMDS.includes(cmd0)) {
-        if (!featureOn('games')) { botWhisper(roomId, userId, '⏸️ Games are turned off right now.'); return ack?.({ ok: true }); }
+        // The game a command belongs to: named by the command, or else the one running in this room.
+        const named = { '/lowcard': 'lowcard', '/dice': 'dice', '!dice': 'dice', '/teenpatti': 'teenpatti', '/royalebattle': 'royalebattle', '/gamearena': 'royalebattle', '/cricket': 'cricket', '!cricket': 'cricket', '/baccarat': 'baccarat', '/flappy': 'flappy', '/flappyrun': 'flappy' }[cmd0];
+        const running = { flappyrun: 'flappy' }[gameActive(roomId)] || gameActive(roomId) || (cmd0 === '!start' ? roomStartGame(roomId) : '');
+        const game = named || running;
+        const off = !featureOn('games') ? 'games' : game && !featureOn(game) ? game : '';
+        if (off && !['!stop', '!end'].includes(cmd0)) { botWhisper(roomId, userId, `⏸️ ${offMessage(off)}`); return ack?.({ ok: true }); }
         botWhisper(roomId, userId, `⌨️ You: ${content.slice(0, 80)}`);
         // "!start <bid>" opens the game this room is for (LowCard / Cricket / Teen Patti) with that bid.
         if (cmd0 === '!start') {

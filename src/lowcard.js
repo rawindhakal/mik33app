@@ -3,6 +3,7 @@
 // draw (20s, auto-draw on timeout). Ace is high, 2 is low, suits don't matter.
 // The lowest card each round is eliminated (ties redraw) until one remains.
 // The winner takes the pot minus a platform commission.
+import { featureOn } from './switches.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
@@ -101,6 +102,7 @@ function pushLowcard(roomId) { emitRoomGame(roomId, getLowcardPayload(roomId)); 
 
 // --- Game lifecycle ---------------------------------------------------------
 function startGame(roomId, user, betArg, { continuous = false, quiet = false } = {}) {
+  if (!featureOn('lowcard')) return;
   const isBig = isBigGameRoom(roomId);
   if (gameActive(roomId)) {
     if (!continuous) botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`);

@@ -8,7 +8,9 @@ import { io } from '../realtime.js';
 import * as totp from '../totp.js';
 import * as P from '../platform.js';
 import * as S from '../safety.js';
-import { FEATURES, appStatus } from '../switches.js';
+import { FEATURES, FEATURE_GROUPS, appStatus, featureOn, featureStates, settingKey } from '../switches.js';
+import { applyGameSwitches } from '../games.js';
+import { endAllLives } from '../live.js';
 import { cancelEvent } from '../events.js';
 import { pushAlert } from '../alerts.js';
 import { deletionGraceDays } from '../account.js';
@@ -155,9 +157,26 @@ export function adminOps(logAudit) {
     res.type('text/csv').attachment('mig33-growth.csv').send(['day,signups,active,messages', ...g.days.map((d) => `${d.day},${d.signups},${d.active},${d.messages}`)].join('\n'));
   });
 
+  // --- Features: every part of the app can be switched off and on again ---
+  r.get('/features', settings, (req, res) => res.json({
+    groups: FEATURE_GROUPS.map(([name, list]) => ({
+      name,
+      items: list.map(([key, label, hint]) => ({ key, label, hint, on: getSetting(settingKey(key), key === 'user_rooms' ? '0' : '1') !== '0' })),
+    })),
+  }));
+  act(settings, '/features', (req) => {
+    const { key, on } = req.body || {};
+    if (!Object.hasOwn(FEATURES, key)) return { error: 'Unknown feature', status: 400 };
+    setSetting(settingKey(key), on ? '1' : '0');
+    applyGameSwitches();
+    if (!featureOn('live')) endAllLives(io);
+    io?.emit('app:features', featureStates());
+    return { ok: true, on: featureOn(key) };
+  }, 'feature:switch');
+
   // --- Platform: maintenance, switches, deletions, backups, alerts ---
   r.get('/platform', settings, (req, res) => res.json({
-    ...appStatus(), features: Object.entries(FEATURES).map(([key, label]) => ({ key, label, on: appStatus().features[key] })),
+    ...appStatus(), 
     maintenanceMessage: getSetting('maintenance_message', ''),
     graceDays: deletionGraceDays(),
     emailDomains: JSON.parse(getSetting('blocked_email_domains', '[]') || '[]'), reservedNames: JSON.parse(getSetting('reserved_usernames', '[]') || '[]'), autoDelete: getSetting('auto_delete', '1') !== '0',
@@ -174,7 +193,8 @@ export function adminOps(logAudit) {
     flag('maintenance_on', b.maintenanceOn);
     if (b.maintenanceMessage !== undefined) setSetting('maintenance_message', String(b.maintenanceMessage).slice(0, 200));
     int('min_build', b.minBuild, 0, 100000);
-    for (const key of Object.keys(FEATURES)) flag(key === 'live' ? 'live_enabled' : `feature_${key}`, b.features?.[key]);
+    for (const key of Object.keys(FEATURES)) flag(settingKey(key), b.features?.[key]);
+    if (b.features) { applyGameSwitches(); if (!featureOn('live')) endAllLives(io); io?.emit('app:features', featureStates()); }
     flag('auto_delete', b.autoDelete); int('deletion_grace_days', b.graceDays, 7, 90);
     flag('backup_auto', b.backupAuto); flag('alert_email', b.alertEmail); int('alert_reports', b.alertReports, 1, 1000);
     const list = (v, ok) => JSON.stringify((Array.isArray(v) ? v : []).map((x) => String(x).toLowerCase().trim()).filter(ok).slice(0, 500));

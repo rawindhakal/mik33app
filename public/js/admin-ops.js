@@ -184,6 +184,32 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
     wire({ csv: async () => { await download('/admin/growth.csv', 'mig33-growth.csv'); return false; } }, growth);
   }
 
+  async function features() {
+    const { groups } = await api.get('/admin/features');
+    const row = (f) => `<label class="ft-row" data-find="${esc(`${f.label} ${f.hint}`.toLowerCase())}">
+      <span><b>${esc(f.label)}</b><small>${esc(f.hint)}</small></span>
+      <input type="checkbox" class="ft-switch" role="switch" data-key="${esc(f.key)}" ${f.on ? 'checked' : ''}/></label>`;
+    paint(`<div class="card" style="margin-bottom:14px"><input id="ft-find" type="search" placeholder="Search features, e.g. games or transfer" autocomplete="off"/>
+      <div class="muted" style="margin-top:8px">A switch takes effect at once for everyone, staff included. Nothing is deleted.</div></div>`
+      + groups.map((g) => `<div class="card ft-group" style="margin-bottom:14px"><h3 style="margin:0 0 6px">${esc(g.name)}</h3>${g.items.map(row).join('')}</div>`).join(''));
+    $$('.ft-switch', host()).forEach((box) => (box.onchange = async () => {
+      const on = box.checked, label = box.closest('.ft-row').querySelector('b').textContent;
+      if (!on && !confirm(`Turn off "${label}" for everyone?`)) { box.checked = true; return; }
+      box.disabled = true;
+      try { await api.post('/admin/features', { key: box.dataset.key, on }); toast(`${label} is now ${on ? 'on' : 'off'}`, 'ok'); }
+      catch (e) { box.checked = !on; toast(e.message, 'err'); }
+      box.disabled = false;
+    }));
+    $('#ft-find', host()).oninput = (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      $$('.ft-group', host()).forEach((card) => {
+        const rows = $$('.ft-row', card);
+        rows.forEach((r) => { r.hidden = !!q && !r.dataset.find.includes(q); });
+        card.hidden = rows.every((r) => r.hidden);
+      });
+    };
+  }
+
   async function platform() {
     const d = await api.get('/admin/platform');
     const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
@@ -191,7 +217,6 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
         ${check('pf-maint', 'Maintenance mode (only staff can use the app)', d.maintenance.on)}
         <div class="field"><label>Message people see</label><input id="pf-msg" maxlength="200" value="${esc(d.maintenanceMessage)}" placeholder="${esc(d.maintenance.message)}"/></div>
         <div class="field"><label>Oldest Android build allowed (0 = any). Older apps must update.</label><input id="pf-build" type="number" min="0" value="${d.minBuild}"/></div>`)
-      + card('Feature switches', d.features.map((f) => check(`pf-f-${f.key}`, f.label, f.on)).join(''), 'Turn one off if it is broken or being abused.')
       + card('Safety and alerts', `
         <div class="field"><label>Child safety contact email (shown on the public safety page)</label><input id="pf-safety" type="email" value="${esc(d.safetyEmail)}"/></div>
         <div class="field"><label>Alert the team when this many items wait for review</label><input id="pf-alert" type="number" min="1" value="${d.alertReports}"/></div>
@@ -215,7 +240,6 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
       + `<div class="card sx-save">${btn('save', 'Save settings', 'primary')}</div>`);
     const values = () => ({
       maintenanceOn: $('#pf-maint').checked, maintenanceMessage: $('#pf-msg').value, minBuild: $('#pf-build').value,
-      features: Object.fromEntries(d.features.map((f) => [f.key, $(`#pf-f-${f.key}`).checked])),
       safetyEmail: $('#pf-safety').value, alertReports: $('#pf-alert').value, alertEmail: $('#pf-mail').checked,
       emailDomains: $('#pf-domains').value.split(/[\n,]/), reservedNames: $('#pf-names').value.split(/[\n,]/),
       autoDelete: $('#pf-auto').checked, graceDays: $('#pf-grace').value, backupAuto: $('#pf-backup').checked,
@@ -263,5 +287,5 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
     }, security);
   }
 
-  return { appeals, support, media, chatControls, events, merchants, wallets, evasion, schedule, growth, platform, security };
+  return { appeals, support, media, chatControls, events, merchants, wallets, evasion, schedule, growth, features, platform, security };
 }

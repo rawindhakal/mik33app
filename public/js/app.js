@@ -1,3 +1,4 @@
+import { setFeatures, screenOff } from './features.js';
 import { watchLive } from './live.js';
 import { openPostDetail } from './discover-ui.js';
 import { showMaintenance } from './safety-ui.js';
@@ -81,7 +82,7 @@ async function boot() {
   const at = document.getElementById('auth-theme');
   if (at) { at.innerHTML = themeSwitcherHtml(true); bindThemeSwitcher(at); }
   loadReleaseInfo();
-  api.get('/app/status').then((s) => { if (s.maintenance.on && !localStorage.getItem('mig33_staff')) showMaintenance(s.maintenance.message); }).catch(() => {});
+  api.get('/app/status').then((s) => { setFeatures(s.features); if (s.maintenance.on && !localStorage.getItem('mig33_staff')) showMaintenance(s.maintenance.message); }).catch(() => {});
   await showOnboarding(); // first launch only: welcome, location and analytics choices
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   wireAuth();
@@ -330,6 +331,7 @@ const TAB_META = {
 export function openTab(type) {
   const m = TAB_META[type];
   if (!m) return;
+  if (screenOff(type)) return toast(`${m[2]} is turned off right now.`, 'err');
   // Post, search and place pages sit over the app: going somewhere in the app has to close them.
   document.querySelectorAll('.dc-overlay').forEach((o) => o.remove());
   document.body.classList.remove('dc-lock');
@@ -552,6 +554,7 @@ function connectSocket() {
   socket.on('sale', () => {});
   socket.on('role-changed', () => { refreshMe(); });
   socket.on('profile-updated', () => { refreshMe(); });
+  socket.on('app:features', setFeatures);
   socket.on('banned', ({ reason }) => { alert(`You have been banned. ${reason || ''}`); logout(); });
 
   socket.on('room:created', () => emit('rooms-changed'));

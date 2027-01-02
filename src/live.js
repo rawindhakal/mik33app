@@ -83,6 +83,10 @@ function endLive(io, live, reason = 'ended') {
 // For the admin panel: every live on air, and the way to take one off.
 export const adminLives = () => [...lives.values()].map((l) => ({ ...publicLive(l), peak: l.peak }));
 
+export function endAllLives(io) {
+  for (const live of [...lives.values()]) endLive(io, live, 'moderator');
+}
+
 export function adminEndLive(io, id) {
   const live = lives.get(String(id));
   if (!live) return null;

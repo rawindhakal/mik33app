@@ -74,6 +74,7 @@ const SHELL = [
   '/manifest.json',
   '/favicon.ico',
   '/icons/logo.png',
+  '/js/features.js',
   '/icons/logo-dark.png',
   '/icons/badge-96.png',
   '/icons/icon-192.png',

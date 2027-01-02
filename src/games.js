@@ -1,5 +1,6 @@
 // Unified Room Game Manager for the 5 active mivoo games:
 // LowCard, Dice, Teen Patti, Cricket, and Game Arena (royalebattle).
+import { featureOn } from './switches.js';
 import { botWhisper } from './bot.js';
 import { db, getSetting, setSetting } from './db.js';
 import { isStaff } from './perms.js';
@@ -147,6 +148,18 @@ export function forceStopGame(roomId, user) {
   else stopSuiteGame(roomId, user, true);
   clearGame(roomId);
   return true;
+}
+
+/** Called after the admin changes a switch: stop what is now off, reopen the always-on tables that are back. */
+export function applyGameSwitches() {
+  const staff = { id: 0, role: 'super_admin', username: 'mivoo' };
+  for (const [roomId, type] of [...activeGame.entries()]) {
+    const key = type === 'flappyrun' ? 'flappy' : type;
+    // Keep the room's auto-run choice, so the game comes back when it is switched on again.
+    if (!featureOn(key)) { const auto = autoRuns.get(roomId); forceStopGame(roomId, staff); if (auto) { autoRuns.set(roomId, auto); persistAuto(); } }
+  }
+  bootContinuousGames();
+  for (const roomId of autoRuns.keys()) if (!activeGame.get(roomId) && featureOn(autoRuns.get(roomId).type)) scheduleAuto(roomId);
 }
 
 export function handleGameControl({ roomId, user, text }) {

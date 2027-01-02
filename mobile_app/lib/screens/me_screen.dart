@@ -38,22 +38,22 @@ List<(String, List<_MenuItem>)> _menuSections(BuildContext context, AppState app
       _MenuItem('home', 'Buzz Feed', '', () => _goTab(context, app, 0)),
       _MenuItem('friends', 'Friends', '', () => _goTab(context, app, 1)),
       _MenuItem('globe', 'Discover people', 'Most active right now', () => _push(context, PeoplesScreen(app: app))),
-      _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),
-      _MenuItem('ticket', 'Events', 'Tickets, organizers and event chats', () => _push(context, EventsScreen(app: app))),
+      if (app.isOn('leaderboards')) _MenuItem('trophy', 'Leaderboards', '', () => _push(context, LeaderboardsV2Screen(app: app))),
+      if (app.isOn('events')) _MenuItem('ticket', 'Events', 'Tickets, organizers and event chats', () => _push(context, EventsScreen(app: app))),
       _MenuItem('megaphone', 'Announcements', '', () => _push(context, AnnouncementsScreen(app: app))),
       _MenuItem('bell', 'Notifications', app.unreadAlerts > 0 ? '${app.unreadAlerts} unread' : '', () => _push(context, NotificationsV2Screen(app: app))),
     ]),
     ('Style', [
       _MenuItem('palette', 'Avatar maker', '', () => _storeScreen(context, app, maker: true)),
-      _MenuItem('gift', 'Daily rewards', 'Spin, streak & missions', () => _push(context, RewardsScreen(app: app))),
+      if (app.isOn('rewards')) _MenuItem('gift', 'Daily rewards', 'Spin, streak & missions', () => _push(context, RewardsScreen(app: app))),
       _MenuItem('gift', 'My gifts', 'Received, sent and share', () => showMyGifts(context, app)),
-      _MenuItem('store', 'Store', 'Frames, emotes and wardrobe', () => _storeScreen(context, app)),
+      if (app.isOn('market')) _MenuItem('store', 'Store', 'Frames, emotes and wardrobe', () => _storeScreen(context, app)),
     ]),
     ('App', [
       _MenuItem('settings', 'Settings', 'Appearance, privacy, MPIN, password', () => _push(context, SettingsV2Screen(app: app))),
       _MenuItem('help', 'Help & support', '', () => _push(context, HelpSupportScreen(app: app))),
       _MenuItem('scroll', 'About & legal', '', () => _push(context, AboutV2Screen(app: app))),
-      _MenuItem('link', 'Invite & earn', 'Friends get you credit', () => _push(context, InviteScreen(app: app))),
+      if (app.isOn('referrals')) _MenuItem('link', 'Invite & earn', 'Friends get you credit', () => _push(context, InviteScreen(app: app))),
     ]),
   ];
 }
@@ -759,8 +759,8 @@ class _SideMenuState extends State<_SideMenu> {
                       style: FilledButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
+                  if (app.isOn('market')) const SizedBox(width: 10),
+                  if (app.isOn('market')) Expanded(
                     child: FilledButton.icon(
                       onPressed: () => _pick(() => _storeScreen(context, app)),
                       icon: const MigIcon('store', size: 20),

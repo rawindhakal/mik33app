@@ -204,7 +204,7 @@ class _HubScreenState extends State<HubScreen> {
           ],
         ),
       ),
-      Positioned(
+      if (widget.app.isOn('posts')) Positioned(
         left: 0,
         right: 0,
         bottom: 14,

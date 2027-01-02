@@ -78,8 +78,9 @@ class _DailyCardsState extends State<DailyCards> {
           ),
         );
 
+    final app = widget.app;
     return Column(children: [
-      card(
+      if (app.isOn('rewards')) card(
         Column(children: [
           Row(children: [
             badge(Icons.local_fire_department_rounded, const [Color(0xFFFB923C), Color(0xFFEF4444)]),
@@ -105,10 +106,10 @@ class _DailyCardsState extends State<DailyCards> {
       const SizedBox(height: 8),
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          tile(Icons.confirmation_number_rounded, const [Color(0xFFFBBF24), Color(0xFFD97706)], 'Events', const ['Tickets · Organize', 'Event chatrooms'],
+          if (app.isOn('events')) tile(Icons.confirmation_number_rounded, const [Color(0xFFFBBF24), Color(0xFFD97706)], 'Events', const ['Tickets · Organize', 'Event chatrooms'],
               () => EventsScreen(app: widget.app)),
-          const SizedBox(width: 8),
-          tile(Icons.sports_esports_rounded, const [Color(0xFFA78BFA), Color(0xFF6D28D9)], 'Game Lounge', const ['Crash · Duels', 'Season Pass · Clans'],
+          if (app.isOn('events') && app.isOn('games')) const SizedBox(width: 8),
+          if (app.isOn('games')) tile(Icons.sports_esports_rounded, const [Color(0xFFA78BFA), Color(0xFF6D28D9)], 'Game Lounge', const ['Crash · Duels', 'Season Pass · Clans'],
               () => LoungeScreen(app: widget.app)),
         ]),
       ),

@@ -293,9 +293,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     ? [_pill('Unblock', () => _act(() => widget.app.api.delete('/community/blocks/${u.id}'), () => 'Unblocked @${u.username}'), color: kActionColor)]
                     : [
                         _pill(_followLabel, _rel['official'] == true ? null : () => _follow(u), color: _rel['following'] == true ? null : kActionColor),
-                        if (canMessage) _pill('💬 Message', () => widget.app.openDmWith(u.id), color: pal.ink, textColor: pal.card),
-                        _round('💳', 'Send credits', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TransferCreditsScreen(app: widget.app, prefillUsername: u.username)))),
-                        if (!u.isBot) _round('⚔️', 'Challenge', () => showChallengeSheet(context, widget.app, userId: u.id, name: u.displayName.isNotEmpty ? u.displayName : u.username)),
+                        if (canMessage && widget.app.isOn('dms')) _pill('💬 Message', () => widget.app.openDmWith(u.id), color: pal.ink, textColor: pal.card),
+                        if (widget.app.isOn('transfer')) _round('💳', 'Send credits', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TransferCreditsScreen(app: widget.app, prefillUsername: u.username)))),
+                        if (!u.isBot && widget.app.isOn('duels')) _round('⚔️', 'Challenge', () => showChallengeSheet(context, widget.app, userId: u.id, name: u.displayName.isNotEmpty ? u.displayName : u.username)),
                       ]),
             if (note.isNotEmpty)
               Padding(padding: const EdgeInsets.only(top: 6), child: Text(note, textAlign: TextAlign.center, style: TextStyle(color: pal.muted, fontSize: 12))),

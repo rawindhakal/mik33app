@@ -3,10 +3,86 @@
 import { db, getSetting } from './db.js';
 import { isStaff } from './perms.js';
 
-export const FEATURES = {
-  live: 'Live video', stories: 'Stories', posts: 'Posting', events: 'Events', games: 'Games', market: 'Store and gifts',
-};
-export const featureOn = (name) => getSetting(name === 'live' ? 'live_enabled' : `feature_${name}`, '1') !== '0';
+// Everything the admin can switch off, grouped as the Features page shows it.
+// [key, label, what turning it off does]
+export const FEATURE_GROUPS = [
+  ['Social', [
+    ['posts', 'New posts', 'Nobody can publish a post. The feed can still be read.'],
+    ['comments', 'Comments', 'No new comments on posts.'],
+    ['reposts', 'Reposts and sharing', 'Posts cannot be reposted or shared.'],
+    ['stories', 'Stories', 'No new stories, views or replies.'],
+    ['live', 'Live video', 'Nobody can go live or join a live.'],
+    ['events', 'Events and tickets', 'No new events, tickets or check-ins.'],
+    ['places', 'Adding places', 'People cannot add a new place for check-ins.'],
+    ['nearby', 'People nearby', 'The list of people around you is closed.'],
+    ['buzzbeam', 'BuzzBeam', 'Finding and buzzing nearby friends is closed.'],
+    ['search', 'Search and trending', 'Discover search and trending tags are closed.'],
+    ['leaderboards', 'Leaderboards', 'Rankings are hidden.'],
+    ['clans', 'Clans', 'No creating, joining or leaving clans.'],
+    ['confessions', 'Confessions', 'No new confessions or hearts.'],
+    ['qa', 'Profile questions', 'No new questions or answers on profiles.'],
+  ]],
+  ['Chat', [
+    ['chatrooms', 'Public chatrooms', 'Nobody can join or write in a chatroom.'],
+    ['dms', 'Private messages', 'No new private chats or messages.'],
+    ['chat_photos', 'Photos in chat', 'Pictures cannot be sent in chats.'],
+    ['stickers', 'My stickers', 'Custom stickers cannot be made or sent.'],
+    ['video_upload', 'Video uploads', 'Videos cannot be uploaded.'],
+    ['translate', 'Translate', 'Message translation is closed.'],
+    ['user_rooms', 'Users can create chatrooms', 'Only staff can make rooms.'],
+  ]],
+  ['Credits and store', [
+    ['transfer', 'Credit transfer', 'Nobody can send mivooCredit to another account.'],
+    ['gifts', 'Gifts', 'No gifts in chat, live or on profiles.'],
+    ['post_tips', 'Tips on posts', 'Posts cannot be tipped.'],
+    ['market', 'Store', 'Frames, emote packs and market items cannot be bought or equipped.'],
+    ['rewards', 'Daily rewards and spin', 'Daily claims and the lucky spin are closed.'],
+    ['season_pass', 'Season pass', 'Pass rewards cannot be claimed or upgraded.'],
+    ['lucky_draw', 'Lucky draw', 'No new draw tickets.'],
+    ['collectibles', 'Collectibles', 'No minting, listing or buying.'],
+    ['referrals', 'Invite rewards', 'Referral codes cannot be redeemed.'],
+    ['entry_fx', 'Room entry effects', 'Entry effects cannot be bought or changed.'],
+  ]],
+  ['Games', [
+    ['games', 'All games', 'Master switch: turns off every game below.'],
+    ['lowcard', 'LowCard', 'Chatroom game, including the Big Game.'],
+    ['dice', 'Dice', 'Chatroom game.'],
+    ['teenpatti', 'Teen Patti', 'Chatroom game.'],
+    ['royalebattle', 'Royale Battle', 'The round-the-clock arena.'],
+    ['cricket', 'Cricket', 'Chatroom game.'],
+    ['baccarat', 'Baccarat', 'The Speed Baccarat table.'],
+    ['flappy', 'Flappy Run', 'Chatroom game.'],
+    ['crash', 'Live Crash', 'Game Lounge.'],
+    ['duels', 'Duels (incl. Ludo, Bagh-Chal)', 'One-on-one games.'],
+    ['candyrush', 'Candy Rush', 'Game Lounge.'],
+    ['mines', 'Mines', 'Game Lounge.'],
+    ['blackjack', 'Blackjack', 'Game Lounge.'],
+    ['coinflip', 'Heads or Tails', 'Game Lounge.'],
+    ['plinko', 'Plinko', 'Game Lounge.'],
+    ['limbo', 'Limbo', 'Game Lounge.'],
+    ['keno', 'Keno', 'Game Lounge.'],
+    ['luckyrange', 'Lucky Range', 'Game Lounge.'],
+    ['wordle', 'Daily Word', 'Brain game.'],
+    ['trivia', 'Trivia Blitz', 'Brain game.'],
+    ['reaction', 'Reaction Race', 'Brain game.'],
+  ]],
+  ['Accounts', [
+    ['signup', 'New sign-ups', 'No new accounts can be made.'],
+    ['find_contacts', 'Find friends from contacts', 'Phone contact matching is closed.'],
+    ['whatsapp', 'WhatsApp verification', 'Numbers cannot be verified over WhatsApp.'],
+    ['bots', 'Community bots', 'The automated accounts stop.'],
+  ]],
+];
+export const FEATURES = Object.fromEntries(FEATURE_GROUPS.flatMap(([, list]) => list.map(([key, label]) => [key, label])));
+export const GAME_KEYS = FEATURE_GROUPS.find(([name]) => name === 'Games')[1].map(([key]) => key).filter((k) => k !== 'games');
+
+// Switches that already had their own setting before this list existed.
+const SETTING = { live: 'live_enabled', signup: 'registration_open', user_rooms: 'user_rooms_open', bots: 'bots_enabled' };
+export const settingKey = (name) => SETTING[name] || `feature_${name}`;
+const switchedOn = (name) => getSetting(settingKey(name), name === 'user_rooms' ? '0' : '1') !== '0';
+export const featureOn = (name) => switchedOn(name) && (!GAME_KEYS.includes(name) || switchedOn('games'));
+export const featureStates = () => Object.fromEntries(Object.keys(FEATURES).map((k) => [k, featureOn(k)]));
+export const offMessage = (name) => `${FEATURES[name] || 'This feature'} is turned off right now.`;
 
 export const maintenance = () => ({
   on: getSetting('maintenance_on', '0') === '1',
@@ -17,20 +93,46 @@ export const blockedByMaintenance = (user) => (maintenance().on && !isStaff(user
 export const appStatus = () => ({
   maintenance: maintenance(),
   minBuild: Number(getSetting('min_build', '0')) || 0,
-  features: Object.fromEntries(Object.keys(FEATURES).map((k) => [k, featureOn(k)])),
+  features: featureStates(),
   safetyEmail: getSetting('safety_email', ''),
   deletionDays: Math.max(7, Number(getSetting('deletion_grace_days', '7')) || 7),
 });
 
-// Writes under these paths stop when their feature is switched off. Reading still works.
-const GATES = [['/stories', 'stories'], ['/events', 'events'], ['/funzone', 'games'], ['/store', 'market'], ['/buzz', 'posts']];
+// Requests that stop when their feature is off: [feature, path, applies to reading too].
+// Reading otherwise still works, and money already staked can still be cashed out.
+const GATES = [
+  ['posts', /^\/buzz\/?$/], ['comments', /^\/buzz\/\d+\/comments\/?$/], ['reposts', /^\/buzz\/\d+\/(repost|share)\/?$/],
+  ['post_tips', /^\/buzz\/\d+\/tip\/?$/], ['stories', /^\/stories(\/|$)/], ['events', /^\/events(\/|$)/], ['places', /^\/places\/?$/],
+  ['nearby', /^\/users\/discover\/nearby/, true], ['buzzbeam', /^\/beam\/(scan|buzz)(\/|$)/],
+  ['search', /^\/discover\/(search|suggest|trending)/, true], ['leaderboards', /^\/(community\/leaderboards|users\/board\/)/, true],
+  ['clans', /^\/engage\/clans(\/|$)/], ['confessions', /^\/engage\/confessions(\/\d+\/heart|\/?$)/], ['qa', /^\/engage\/qa(\/|$)/],
+  ['season_pass', /^\/engage\/pass(\/|$)/], ['lucky_draw', /^\/engage\/draw(\/|$)/], ['collectibles', /^\/engage\/collectibles(\/|$)/],
+  ['referrals', /^\/engage\/referral(\/|$)/], ['dms', /^\/rooms\/dm\/?$/], ['chatrooms', /^\/rooms\/\d+\/join\/?$/],
+  ['stickers', /^\/extras\/stickers\/?$/], ['video_upload', /^\/extras\/video/], ['translate', /^\/extras\/translate/],
+  ['entry_fx', /^\/extras\/entry-fx(\/|$)/], ['transfer', /^\/credits\/transfer/], ['market', /^\/(store\/(buy|equip-frame)|merchant\/)/],
+  ['gifts', /^\/store\/gift\/?$/], ['rewards', /^\/store\/rewards\//], ['find_contacts', /^\/friends\/(contacts|phone)\/?$/],
+  ['whatsapp', /^\/whatsapp\/start/], ['crash', /^\/funzone\/crash/], ['coinflip', /^\/funzone\/coinflip/],
+  ['luckyrange', /^\/funzone\/luckyrange/], ['limbo', /^\/funzone\/limbo/], ['plinko', /^\/funzone\/plinko/], ['keno', /^\/funzone\/keno/],
+  ['mines', /^\/funzone\/mines\/start/], ['blackjack', /^\/funzone\/blackjack\/deal/], ['candyrush', /^\/funzone\/candyrush/],
+  ['wordle', /^\/brain\/wordle/], ['trivia', /^\/brain\/trivia\/start/], ['reaction', /^\/brain\/reaction\/start/],
+];
 export function featureGate(req, res, next) {
-  if (req.method === 'GET' || req.method === 'HEAD') return next();
-  const gate = GATES.find(([p]) => req.path === p || req.path.startsWith(`${p}/`));
-  // On the feed only a new post is stopped; likes, comments and reports carry on.
-  if (!gate || (gate[1] === 'posts' && req.path !== '/buzz' && req.path !== '/buzz/')) return next();
-  if (featureOn(gate[1])) return next();
-  res.status(403).json({ error: `${FEATURES[gate[1]]} is turned off right now.`, code: 'FEATURE_OFF' });
+  const reading = req.method === 'GET' || req.method === 'HEAD';
+  const gate = GATES.find(([, path, always]) => (always || !reading) && path.test(req.path));
+  if (!gate || featureOn(gate[0])) return next();
+  res.status(403).json({ error: offMessage(gate[0]), code: 'FEATURE_OFF' });
+}
+
+// Socket events that start something, checked the same way. Chat messages are checked where they are sent.
+const EVENT_GATES = {
+  'live:start': 'live', 'live:join': 'live', 'live:gift': 'gifts', 'crash:bet': 'crash', 'duel:challenge': 'duels', 'duel:accept': 'duels',
+  'baccarat:deal': 'baccarat',
+};
+export function socketGate([event, ...args], next) {
+  const name = EVENT_GATES[event];
+  if (!name || featureOn(name)) return next();
+  const ack = args[args.length - 1];
+  if (typeof ack === 'function') ack({ error: offMessage(name), code: 'FEATURE_OFF' });
 }
 
 // --- Devices and addresses that may not open new accounts --------------------------------------

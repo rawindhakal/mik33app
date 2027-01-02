@@ -5,6 +5,7 @@ import { State, refreshMe, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, $$, esc, toast } from '../ui.js';
 import { wheelHtml, spinTo } from '../spin-wheel.js';
+import { isOff } from '../features.js';
 
 const fmtK = (n) => (n >= 1000000 ? `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -115,7 +116,7 @@ export async function maybeSpinPopup() {
   shownThisSession = true;
   try {
     const d = await api.get('/store/rewards');
-    if (!d.spin?.claimed) setTimeout(() => { if (!document.querySelector(".st")) openSpinPopup({ data: d }); }, 900);
+    if (!d.spin?.claimed) setTimeout(() => { if (!isOff('rewards') && !document.querySelector(".st")) openSpinPopup({ data: d }); }, 900);
   } catch {}
 }
 

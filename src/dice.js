@@ -1,6 +1,7 @@
 // Dice game — quick highest-roll betting game. /dice [bet] opens a game,
 // players join with !dj within the window, then everyone auto-rolls 2 dice;
 // the highest total wins the pot (ties reroll). Winnings minus platform commission.
+import { featureOn } from './switches.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit } from './leveling.js';
 import { isStaff } from './perms.js';
@@ -55,6 +56,7 @@ export function diceStop(roomId, user, force = false) {
 }
 
 function startGame(roomId, user, betArg, { auto = false, quiet = false } = {}) {
+  if (!featureOn('dice')) return;
   if (gameActive(roomId)) { if (!auto) botWhisper(roomId, user.id, `⚠️ A game is already running here. Type !j to join.`); return; }
   const def = Number(getSetting('lowcard_default_bet', 10));
   let bet = Number.isFinite(betArg) && betArg > 0 ? Math.floor(betArg) : def;

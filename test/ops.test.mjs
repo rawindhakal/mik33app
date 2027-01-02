@@ -118,6 +118,29 @@ try {
     await call('POST', '/admin/platform', { token: B, body: { features: { stories: true } } });
   });
 
+  await t('every feature has its own switch, and money and games obey it', async () => {
+    const groups = (await call('GET', '/admin/features', { token: B })).groups;
+    assert.deepEqual(groups.flatMap((g) => g.items.map((i) => i.key)), Object.keys(W.FEATURES));
+    assert.equal((await call('POST', '/admin/features', { token: M, body: { key: 'transfer', on: false } })).status, 403);
+    assert.equal((await call('POST', '/admin/features', { token: B, body: { key: 'nonsense', on: false } })).status, 400);
+    const set = async (key, on) => assert.ok((await call('POST', '/admin/features', { token: B, body: { key, on } })).ok, key);
+    await set('transfer', false);
+    assert.equal((await call('POST', '/credits/transfer', { token: U, body: {} })).code, 'FEATURE_OFF');
+    assert.equal((await call('GET', '/app/status')).features.transfer, false);
+    await set('transfer', true);
+    assert.notEqual((await call('POST', '/credits/transfer', { token: U, body: {} })).code, 'FEATURE_OFF');
+    await set('games', false);
+    assert.equal((await call('GET', '/app/status')).features.dice, false, 'the master switch covers each game');
+    assert.equal((await call('POST', '/funzone/coinflip', { token: U, body: {} })).code, 'FEATURE_OFF');
+    await set('games', true);
+    await set('leaderboards', false);
+    assert.equal((await call('GET', '/community/leaderboards', { token: U })).code, 'FEATURE_OFF', 'reading is closed too');
+    await set('leaderboards', true);
+    await set('signup', false);
+    assert.equal((await call('POST', '/auth/register', { body: { username: 'latecomer', email: 'late@t.local', password: PW } })).status, 403);
+    await set('signup', true);
+  });
+
   await t('two-step sign-in guards the panel', async () => {
     const s = await call('POST', '/admin/2fa/enrol', { token: B, body: { password: PW } });
     assert.ok(s.secret, s.error);

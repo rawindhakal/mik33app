@@ -152,7 +152,7 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 let PERMS = [];
 const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
 // Sections that need more than basic panel access.
-const TAB_PERM = { appeals: 'users.ban', evasion: 'users.ban', support: 'content.moderate', media: 'content.moderate', chatcontrols: 'content.moderate', events: 'content.moderate', merchants: 'users.manage', wallets: 'users.credit', schedule: 'broadcast', platform: 'settings.edit', moderation: 'content.moderate', messages: 'content.moderate', queue: 'content.moderate', lives: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
+const TAB_PERM = { appeals: 'users.ban', evasion: 'users.ban', support: 'content.moderate', media: 'content.moderate', chatcontrols: 'content.moderate', events: 'content.moderate', merchants: 'users.manage', wallets: 'users.credit', schedule: 'broadcast', platform: 'settings.edit', features: 'settings.edit', moderation: 'content.moderate', messages: 'content.moderate', queue: 'content.moderate', lives: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
@@ -174,7 +174,8 @@ const TAB_META = {
   wallets:    { title: 'Economy',      sub: 'Unusual transfers and frozen wallets' },
   schedule:   { title: 'Operations',   sub: 'Announcements sent later' },
   growth:     { title: 'Dashboard',    sub: 'Growth and retention' },
-  platform:   { title: 'System',       sub: 'Maintenance, switches, deletions and backups' },
+  features:   { title: 'Features',     sub: 'Turn any part of the app on or off' },
+  platform:   { title: 'System',       sub: 'Maintenance, deletions and backups' },
   security:   { title: 'System',       sub: 'Your two-step sign-in' },
   messages:   { title: 'Moderation',   sub: 'Live Chat Logs & Message Purge' },
   lounge:     { title: 'Game Lounge',  sub: 'Clans, Collectibles, Confessions & Engagement Stats' },
@@ -381,7 +382,7 @@ async function route() {
   $('#adm-page-title').textContent = meta.title;
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
-    overview, users, audience, rooms, bots, buzz, queue: () => safety.queue(), lives: () => safety.lives(), media: () => ops.media(), appeals: () => ops.appeals(), support: () => ops.support(), evasion: () => ops.evasion(), chatcontrols: () => ops.chatControls(), events: () => ops.events(), merchants: () => ops.merchants(), wallets: () => ops.wallets(), schedule: () => ops.schedule(), growth: () => ops.growth(), platform: () => ops.platform(), security: () => ops.security(), lounge, messages, games, gifts, rewards,
+    overview, users, audience, rooms, bots, buzz, queue: () => safety.queue(), lives: () => safety.lives(), media: () => ops.media(), appeals: () => ops.appeals(), support: () => ops.support(), evasion: () => ops.evasion(), chatcontrols: () => ops.chatControls(), events: () => ops.events(), merchants: () => ops.merchants(), wallets: () => ops.wallets(), schedule: () => ops.schedule(), growth: () => ops.growth(), platform: () => ops.platform(), features: () => ops.features(), security: () => ops.security(), lounge, messages, games, gifts, rewards,
     accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles, badges,
   };
   try { await (views[TAB] || overview)(); }

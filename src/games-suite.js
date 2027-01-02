@@ -1,6 +1,7 @@
 // Focused 4-Game Suite Backend: Teen Patti & Royale Battle (alongside LowCard & Dice).
 // Emits rich live GUI state (`room:game` & private `room:game:hand`) so chatroom
 // players can play entirely via visual buttons & cards without typing commands.
+import { featureOn } from './switches.js';
 import { onGameResult } from './engage.js';
 import { db, getSetting, setSetting } from './db.js';
 import { addCredit, getCredit, awardXp } from './leveling.js';
@@ -429,6 +430,7 @@ function nextRoyaleRound(g, expectedToken) {
 }
 
 function startRoyaleBattle(roomId, user, onClear) {
+  if (!featureOn('royalebattle')) return false;
   if (!isRoyaleBattleRoom(roomId)) {
     botWhisper(roomId, user?.id, `⚔️ Game Arena runs 24/7 on the server exclusively in the official Game Arena room and cannot be started in other rooms.`);
     return false;
@@ -736,6 +738,7 @@ function buildTpPayload(g) {
 }
 
 function startTeenPatti(roomId, user, betArg, onClear, { auto = false, quiet = false } = {}) {
+  if (!featureOn('teenpatti')) return false;
   const def = Number(getSetting('lowcard_default_bet', 20));
   const boot = Number.isFinite(betArg) && betArg > 0 ? Math.floor(betArg) : def;
   if (!auto && getCredit(user.id) < boot) { botWhisper(roomId, user.id, `❌ You need ${boot} 💳 to start Teen Patti.`); return false; }
@@ -935,6 +938,7 @@ function pushFlappySoon(g) {
 }
 
 function startFlappyRun(roomId, user, rawAmt, onClear) {
+  if (!featureOn('flappy')) return false;
   if (suiteGames.get(roomId)) { botWhisper(roomId, user.id, `⚠️ A game is already running here.`); return false; }
   // The starter sets the bet for everyone: /flappy 500 (500 if left out).
   const bet = rawAmt === undefined || rawAmt === '' ? 500 : parseBetAmount(rawAmt);
@@ -1059,6 +1063,7 @@ function isBaccaratRoom(roomId) {
 
 /** Speed Baccarat is solo, so the room only needs the table open — nothing is shared or timed. */
 function startBaccarat(roomId, user, onClear) {
+  if (!featureOn('baccarat')) return false;
   const existing = suiteGames.get(roomId);
   if (existing?.type === 'baccarat') {
     if (user?.id) io?.to(`user:${user.id}`).emit('room:game', { roomId, game: buildBaccaratPayload(existing) });

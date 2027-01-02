@@ -476,14 +476,14 @@ class _BuzzPostCardState extends State<BuzzPostCard> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (!widget.detail) footBtn('${t.myReaction.isEmpty ? '🤍' : t.myReaction} ${t.likes}', () => _react(t.myReaction.isEmpty ? '❤️' : t.myReaction), on: t.myReaction.isNotEmpty, onLong: _picker),
-              if (!widget.detail) BuzzCommentButton(app: app, item: t),
-              if (!mineTarget && !(_it.isRepost && _it.original == null))
+              if (!widget.detail && app.isOn('comments')) BuzzCommentButton(app: app, item: t),
+              if (app.isOn('reposts') && !mineTarget && !(_it.isRepost && _it.original == null))
                 footIcon(Icons.repeat, t.repostedByMe ? 'Reposted' : 'Repost', t.audience == 'public' ? _repost : null, color: t.repostedByMe ? const Color(0xFF22C55E) : null),
               if (!widget.detail && t.audience == 'public' && !(_it.isRepost && _it.original == null))
                 footIcon(t.savedByMe ? Icons.bookmark : Icons.bookmark_border, t.savedByMe ? 'Saved' : 'Save', _save, color: t.savedByMe ? const Color(0xFFF59E0B) : null, count: t.saves),
-              if (t.audience == 'public' && !(_it.isRepost && _it.original == null))
+              if (app.isOn('reposts') && t.audience == 'public' && !(_it.isRepost && _it.original == null))
                 footIcon(Icons.ios_share, 'Share to a chat', () => showSharePostSheet(context, app, t.id)),
-              if (!mineTarget && !t.official && !(_it.isRepost && _it.original == null))
+              if (app.isOn('post_tips') && !mineTarget && !t.official && !(_it.isRepost && _it.original == null))
                 footBtn('🎁', () => showTipSheet(context, app, t, (n) => _setTarget((x) => x.copyWith(tips: n)))),
               if (!mineTarget && !t.official && !_it.isRepost) footIcon(Icons.visibility_off_outlined, 'Not interested', _notInterested),
               if (!mineTarget && !(_it.isRepost && _it.original == null)) footIcon(Icons.outlined_flag, 'Report this post', () => showReportSheet(context, app, 'post', t.id)),
