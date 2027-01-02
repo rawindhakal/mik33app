@@ -1,3 +1,4 @@
+import { dropLapsedFrames } from './src/routes/store.routes.js';
 import { specialMembers } from './src/roles.js';
 import { extrasRouter, sweepExpired } from './src/routes/extras.routes.js';
 import { migrateXpCurve, migrateXpPace } from './src/leveling.js';
@@ -147,6 +148,8 @@ app.get('/p/:id', (req, res) => {
 });
 
 // Public profiles: anyone can look, and is asked to log in after a few seconds.
+setInterval(dropLapsedFrames, 10 * 60000).unref();
+
 app.get('/u/:username', (req, res) => {
   const { status, html } = publicProfilePage(req.params.username, `${req.protocol}://${req.get('host')}`);
   res.status(status).setHeader('Cache-Control', 'no-cache').type('html').send(html);

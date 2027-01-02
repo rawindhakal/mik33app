@@ -1,5 +1,6 @@
 // Running the platform from the admin panel: account deletion, backups, support, scheduled
 // announcements, alerts, media review, events, merchants, wallets and growth.
+import { isVip } from './roles.js';
 import { fileURLToPath } from 'node:url';
 import fs from 'fs';
 import path from 'path';
@@ -114,8 +115,11 @@ export function replyTicket(ticketId, by, body, fromStaff) {
   return { ok: true };
 }
 export const ticketsOf = (userId) => withMessages(db.prepare('SELECT * FROM support_tickets WHERE user_id = ? ORDER BY updated_at DESC LIMIT 20').all(userId));
+// Members' requests come first.
 export const allTickets = (status) => withMessages(db.prepare(
-  `SELECT t.*, u.username FROM support_tickets t JOIN users u ON u.id = t.user_id ${status === 'closed' ? "WHERE t.status = 'closed'" : "WHERE t.status != 'closed'"} ORDER BY t.status = 'open' DESC, t.updated_at DESC LIMIT 100`).all());
+  `SELECT t.*, u.username FROM support_tickets t JOIN users u ON u.id = t.user_id ${status === 'closed' ? "WHERE t.status = 'closed'" : "WHERE t.status != 'closed'"} ORDER BY t.status = 'open' DESC, t.updated_at DESC LIMIT 100`).all()
+  .map((t) => ({ ...t, priority: isVip({ id: t.user_id }) }))
+  .sort((a, b) => (b.status === 'open') - (a.status === 'open') || b.priority - a.priority));
 const withMessages = (tickets) => tickets.map((t) => ({
   ...t, messages: db.prepare('SELECT from_staff AS staff, by_name AS by, body, created_at AS at FROM support_messages WHERE ticket_id = ? ORDER BY id').all(t.id),
 }));

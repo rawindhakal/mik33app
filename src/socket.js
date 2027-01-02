@@ -1,4 +1,4 @@
-import { restrictedFor } from './roles.js';
+import { restrictedFor, isNewUser, LINK_WAIT, strangerDmProblem } from './roles.js';
 import { db, getSetting } from './db.js';
 import { holdRoom, touchRooms, dropRoom, dropRoomEverywhere, heldRooms, heldByAny, pruneHeld, allHeld } from './held.js';
 import { nameEvents, plainEvents } from './events.js';
@@ -36,7 +36,7 @@ import { beamLinked } from './routes/beam.routes.js';
 import { registerCrashSocket } from './crash.js';
 import { registerDuelSocket } from './duel.js';
 import { registerLiveSocket } from './live.js';
-import { roomProblem, featureOn, offMessage, socketGate, blockedByMaintenance } from './switches.js';
+import { roomProblem, featureOn, offMessage, socketGate, blockedByMaintenance, hasLink } from './switches.js';
 import { touchFriendStreak } from './engage.js';
 import {
   markOnline, markOffline, isOnline,
@@ -663,6 +663,10 @@ export function registerSocketHandlers(io) {
             const note = String(peer.status_message || '').trim();
             setTimeout(() => botWhisper(roomId, userId, `😴 @${peer.username} is away right now${note ? ` — “${note}”` : ''}. Your message has been delivered and they'll reply when they're back.`), 400);
           }
+        }
+        if (peer && !peer.is_bot && isNewUser(me0)) {
+          const why = hasLink(content) ? LINK_WAIT() : !areFriends(userId, peerId) ? strangerDmProblem(userId, roomId, areFriends) : '';
+          if (why) { botWhisper(roomId, userId, `⏳ ${why}`); return ack?.({ ok: false, blocked: true, error: why }); }
         }
         clearDmTyping(io, roomId, userId);
       }

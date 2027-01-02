@@ -1,4 +1,5 @@
-import { restrictedFor, newUserProblem } from '../roles.js';
+import { restrictedFor, newUserProblem, isNewUser, LINK_WAIT } from '../roles.js';
+import { hasLink } from '../switches.js';
 import { Router } from 'express';
 import { authRequired } from '../middleware.js';
 import { writeLimiter } from '../security.js';
@@ -38,6 +39,8 @@ buzzRouter.post('/', authRequired, writeLimiter, (req, res) => {
   if (restrictedFor(req.user.id)) return res.status(403).json({ error: 'Your account cannot post right now.', code: 'RESTRICTED' });
   const tooMany = newUserProblem(req.user, 'post');
   if (tooMany) return res.status(429).json({ error: tooMany, code: 'NEW_USER' });
+  const { title, detail, text, content: body } = req.body || {};
+  if (isNewUser(req.user) && hasLink([title, detail, text, body].join(' '))) return res.status(403).json({ error: LINK_WAIT(), code: 'NEW_USER' });
   const r = createPost(req.user, req.body || {});
   if (r.error) return res.status(400).json({ error: r.error });
   res.json({ ok: true, item: r.item });
@@ -122,6 +125,7 @@ buzzRouter.post('/:id/comments', authRequired, writeLimiter, (req, res) => {
   if (!row) return res.status(404).json({ error: 'Buzz item not found' });
   const content = String(req.body?.text || '').trim().slice(0, 220);
   if (!content) return res.status(400).json({ error: 'Write a comment first' });
+  if (isNewUser(req.user) && hasLink(content)) return res.status(403).json({ error: LINK_WAIT(), code: 'NEW_USER' });
   const r = addComment(row, req.user, content, req.body?.parentId);
   if (r.error) return res.status(400).json({ error: r.error });
   res.json({ ok: true, count: r.count, id: r.id, comments: listComments(row.id, req.user.id) });

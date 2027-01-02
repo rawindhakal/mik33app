@@ -1,6 +1,7 @@
 // Events platform: organizers publish events, people take one QR ticket each, door staff check
 // them in, and every event has its own public chatroom. Paid tickets are held by the platform
 // and go to the organizer after the event (so a cancelled event can always be refunded).
+import { isVip } from './roles.js';
 import crypto from 'crypto';
 import QRCode from 'qrcode';
 import { db } from './db.js';
@@ -182,7 +183,8 @@ export function eventFeed(user, { lat, lon } = {}) {
     AND e.organizer_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
     AND e.organizer_id NOT IN (SELECT user_id FROM user_blocks WHERE blocked_user_id = ?)`;
   const args = [iso(), user.id, user.id, user.id];
-  const sponsored = db.prepare(
+  // VIP members see no paid placements.
+  const sponsored = isVip(user) ? [] : db.prepare(
     `SELECT e.* FROM events e WHERE ${open} AND EXISTS (SELECT 1 FROM event_promos p WHERE p.event_id = e.id AND p.cancelled_at IS NULL AND p.starts_at <= ? AND p.ends_at > ?)
      ORDER BY RANDOM() LIMIT 4`
   ).all(...args, iso(), iso());

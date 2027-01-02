@@ -1,3 +1,5 @@
+import { isNewUser, LINK_WAIT } from '../roles.js';
+import { hasLink } from '../switches.js';
 import { COUNTRIES } from '../../public/js/countries.js';
 import { Router } from 'express';
 import fs from 'fs';
@@ -175,6 +177,7 @@ usersRouter.patch('/me', authRequired, (req, res) => {
     }
   }
   if (typeof bio === 'string') {
+    if (isNewUser(req.user) && hasLink(bio)) return res.status(403).json({ error: LINK_WAIT(), code: 'NEW_USER' });
     updates.push('bio = ?');
     params.push(bio.slice(0, 280));
   }

@@ -24,7 +24,10 @@ import {
   sanction, queue, history, resolveTarget, userRecord, blockedWords, saveBlockedWords,
 } from '../safety.js';
 import { adminLives, adminEndLive } from '../live.js';
-import { panelGate, secondStep } from '../totp.js';
+import { panelGate, secondStep, disable as resetTotp } from '../totp.js';
+import { deskRouter } from './desk.routes.js';
+import { dropLapsedFrames } from './store.routes.js';
+import { needsSecond, requestApproval, listApprovals, decide as decideApproval, approvalThreshold, bulkCredit } from '../approvals.js';
 import { adminOps } from './admin-ops.routes.js';
 import { postBuzz } from '../buzz.js';
 import { getActiveGamesSummary, forceStopGame, getRoyaleControl, setRoyaleControl } from '../games.js';
@@ -399,14 +402,18 @@ adminRouter.post('/users', authRequired, requirePerm('users.manage'), (req, res)
     .run(username, email, hashPassword(password), displayName, role, level, xp, 0, avatar);
 
   const newId = Number(info.lastInsertRowid);
-  if (mikCredit > 0) addCredit(newId, mikCredit, 'admin: opening balance');
+  let waiting = false;
+  if (mikCredit > 0 && needsSecond(req.user, mikCredit)) {
+    requestApproval(req.user, 'credit', { userId: newId, amount: mikCredit, by: req.user.username }, `opening balance ${mikCredit.toLocaleString()} for @${username}`, newId);
+    waiting = true;
+  } else if (mikCredit > 0) addCredit(newId, mikCredit, 'admin: opening balance');
   const guide = db.prepare("SELECT id FROM users WHERE username = 'mikguide'").get();
   if (guide) {
     followEachOther(guide.id, newId);
   }
   const created = db.prepare('SELECT * FROM users WHERE id = ?').get(newId);
   logAudit(req.user, 'user:create', `@${username}`, `role=${role}, level=${level}, credit=${mikCredit}`);
-  res.json({ ok: true, user: publicUser(created, { includePrivate: true }) });
+  res.json({ ok: true, pending: waiting, user: publicUser(created, { includePrivate: true }) });
 });
 
 // Edit a user's username, profile fields, or clear Transfer PIN (admin only).
@@ -508,6 +515,7 @@ adminRouter.post('/users/:id/badges', authRequired, requirePerm('users.manage'),
   const vip = badges.includes('vip') || badges.includes('vip_plus');
   const until = !vip ? '' : days ? new Date(Date.now() + days * 86400000).toISOString() : target.vip_until || '';
   db.prepare('UPDATE users SET badges = ?, role_country = ?, vip_until = ? WHERE id = ?').run(badges.join(','), country, until, target.id);
+  dropLapsedFrames();
   io?.emit('roles:changed');
   logAudit(req.user, 'user:badges', `@${target.username}`, `${badges.join(' ') || 'none'} ${country}`.trim());
   res.json({ ok: true });
@@ -593,17 +601,20 @@ adminRouter.post('/users/:id/level', authRequired, requirePerm('users.credit'), 
 
 // Grant / deduct mivooCredit.
 adminRouter.post('/users/:id/credit', authRequired, requirePerm('users.credit'), (req, res) => {
-  const mikCredit = addCredit(
-    Number(req.params.id),
-    Math.floor(Number(req.body.amount) || 0),
-    `admin adjustment by ${req.user.username}`
-  );
-  const tUser = db.prepare('SELECT username FROM users WHERE id = ?').get(req.params.id);
-  logAudit(req.user, 'user:credit', `@${tUser?.username || req.params.id}`, `${Math.floor(Number(req.body.amount) || 0) >= 0 ? '+' : ''}${Math.floor(Number(req.body.amount) || 0)} coins`);
-  res.json({ ok: true, mikCredit });
+  const userId = Number(req.params.id);
+  const amount = Math.floor(Number(req.body.amount) || 0);
+  const target = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
+  if (!target || !amount) return res.status(400).json({ error: 'Choose a user and an amount.' });
+  const summary = `${amount > 0 ? '+' : ''}${amount.toLocaleString()} coins for @${target.username}`;
+  if (needsSecond(req.user, amount, userId)) {
+    logAudit(req.user, 'credit:requested', `@${target.username}`, summary);
+    return res.json(requestApproval(req.user, 'credit', { userId, amount, by: req.user.username }, summary, userId));
+  }
+  const mikCredit = addCredit(userId, amount, `admin adjustment by ${req.user.username}`);
+  logAudit(req.user, 'credit:adjust', `@${target.username}`, summary);
+  return res.json({ ok: true, mikCredit });
 });
 
-// Delete a user.
 adminRouter.delete('/users/:id', authRequired, requirePerm('users.manage'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User not found' });
@@ -1130,17 +1141,39 @@ adminRouter.post('/bulk-credit', authRequired, requirePerm('users.credit'), (req
   if (amount < 1 || amount > 5_000_000) {
     return res.status(400).json({ error: 'Amount must be between 1 and 5,000,000 coins' });
   }
-  const targetIds = scope === 'online'
-    ? onlineUserIds()
-    : db.prepare('SELECT id FROM users WHERE is_bot = 0 AND is_banned = 0').all().map((r) => r.id);
-  let count = 0;
-  for (const uid of targetIds) {
-    addCredit(uid, amount, `admin drop: ${reason}`);
-    pushAlert(uid, 'credit', { message: `🎉 Admin Coin Drop! You received +${amount.toLocaleString()} bonus coins (${reason})!` });
-    count++;
+  const people = scope === 'online' ? onlineUserIds().length : db.prepare('SELECT COUNT(*) c FROM users WHERE is_bot = 0 AND is_banned = 0').get().c;
+  const total = people * amount;
+  const summary = `coin drop ${amount.toLocaleString()} × ${people} (${scope}) — ${reason}`;
+  if (needsSecond(req.user, total)) {
+    logAudit(req.user, 'economy:bulk-requested', scope, summary);
+    return res.json(requestApproval(req.user, 'bulk', { amount, scope, reason }, summary));
   }
+  const count = bulkCredit({ amount, scope, reason });
   logAudit(req.user, 'economy:bulk-drop', `${scope} (${count} users)`, `+${amount.toLocaleString()} coins — ${reason}`);
-  res.json({ ok: true, count, amount, totalDistributed: count * amount });
+  return res.json({ ok: true, count, amount, totalDistributed: count * amount });
+});
+
+// --- Dual approval ------------------------------------------------------------
+adminRouter.get('/approvals', authRequired, requirePerm('users.credit'), (req, res) => res.json({ items: listApprovals(), over: approvalThreshold(), me: req.user.id }));
+adminRouter.post('/approvals/threshold', authRequired, superAdminOnly, (req, res) => {
+  const over = Math.max(0, Math.min(1e9, Math.floor(Number(req.body?.over) || 0)));
+  setSetting('dual_approval_over', over);
+  logAudit(req.user, 'approval:threshold', String(over), '');
+  res.json({ ok: true, over });
+});
+adminRouter.post('/approvals/:id', authRequired, requirePerm('users.credit'), (req, res) => {
+  const out = decideApproval(req.user, Number(req.params.id), !!req.body?.approve);
+  if (out.error) return res.status(out.status).json({ error: out.error });
+  logAudit(req.user, req.body?.approve ? 'approval:approved' : 'approval:rejected', String(req.params.id), out.summary);
+  return res.json(out);
+});
+
+// A lost phone: the super admin clears someone else's two-step sign-in.
+adminRouter.post('/users/:id/reset-2fa', authRequired, superAdminOnly, (req, res) => {
+  if (Number(req.params.id) === req.user.id) return res.status(400).json({ error: 'Use your recovery codes for your own account.' });
+  resetTotp(Number(req.params.id));
+  logAudit(req.user, '2fa:reset', String(req.params.id), '');
+  return res.json({ ok: true });
 });
 
 // --- Audit Trail ------------------------------------------------------------
@@ -1857,4 +1890,5 @@ adminRouter.get('/activity', authRequired, requirePerm('panel.view'), (req, res)
 });
 
 // Platform tools (support, media, events, wallets, backups, two-step sign-in …).
+adminRouter.use('/desk', deskRouter(logAudit));
 adminRouter.use(adminOps(logAudit));

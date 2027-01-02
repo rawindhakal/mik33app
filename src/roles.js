@@ -10,6 +10,7 @@ column('is_founder', 'INTEGER DEFAULT 0');
 column('badges', "TEXT DEFAULT ''");
 column('vip_until', "TEXT DEFAULT ''");
 column('role_country', "TEXT DEFAULT ''");
+column('perk_frame', "TEXT DEFAULT ''");
 column('restricted_until', 'INTEGER DEFAULT 0');
 
 // [spec id, key, label, colour, launch phase]
@@ -26,6 +27,7 @@ export const ROLE_CATALOG = [
 ];
 export const ATTRIBUTES = ['merchant_manager', 'game_master', 'ambassador', 'vip', 'vip_plus', 'verified'];
 export const COUNTRY_ROLES = ['country_admin', 'country_mod'];
+export const DESK_ROLES = ['support', 'country_admin', 'country_mod']; // their own page in the admin panel
 
 const row = (u) => (u?.badges === undefined || u?.created_at === undefined ? db.prepare('SELECT * FROM users WHERE id = ?').get(u?.id) : u) || {};
 export function attributesOf(user) {
@@ -35,6 +37,8 @@ export function attributesOf(user) {
   return list.filter((k) => !(expired && (k === 'vip' || k === 'vip_plus')));
 }
 export const has = (user, key) => attributesOf(user).includes(key);
+
+export const isVip = (user) => attributesOf(user).some((k) => k === 'vip' || k === 'vip_plus');
 
 /** Country staff act only inside their own country. */
 export const coversCountry = (user, code) => COUNTRY_ROLES.includes(user?.role)
@@ -80,4 +84,16 @@ export function specialMembers() {
     if (tier) out[u.id] = tier;
   }
   return out;
+}
+
+// New accounts: no links, and only a few messages to people they are not friends with.
+export const LINK_WAIT = () => `New accounts can send links after ${newHours()} hours.`;
+export function strangerDmProblem(userId, roomId, isFriend) {
+  const sent = db.prepare(`SELECT COUNT(*) c FROM messages WHERE user_id = ? AND room_id = ? AND created_at >= datetime('now', '-1 day')`).get(userId, roomId).c;
+  if (sent >= 5) return 'New accounts can send 5 messages a day to someone who is not a friend yet.';
+  if (sent) return '';
+  const others = db.prepare(`SELECT DISTINCT r.slug FROM messages m JOIN rooms r ON r.id = m.room_id
+    WHERE m.user_id = ? AND r.slug LIKE 'dm-%' AND r.id != ? AND m.created_at >= datetime('now', '-1 day')`).all(userId, roomId)
+    .map((r) => r.slug.split('-').map(Number).find((n) => n && n !== userId)).filter((peer) => peer && !isFriend(userId, peer));
+  return others.length >= 3 ? 'New accounts can message 3 new people a day.' : '';
 }

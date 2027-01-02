@@ -1,3 +1,4 @@
+import { isVip } from './roles.js';
 import { db, getSetting, setSetting } from './db.js';
 import { io } from './realtime.js';
 import { postBuzz } from './buzz.js';
@@ -96,12 +97,13 @@ export function capacityForLevel(level) {
 // Feature unlocks derived purely from level + role + flags.
 export function unlocksFor(user) {
   const lvl = user.level;
+  const vip = isVip(user); // members skip the level gates below
   return {
-    canCreateRoom: lvl >= Number(getSetting('level_to_create_room', 3)),
+    canCreateRoom: vip || lvl >= Number(getSetting('level_to_create_room', 3)),
     canApplyMerchant: lvl >= Number(getSetting('level_to_apply_merchant', 10)),
-    canCreatePrivateRoom: lvl >= Number(getSetting('level_to_private_room', 20)),
-    canUseCustomAvatar: lvl >= 5,
-    canSendImages: lvl >= 8,
+    canCreatePrivateRoom: vip || lvl >= Number(getSetting('level_to_private_room', 20)),
+    canUseCustomAvatar: vip || lvl >= 5,
+    canSendImages: vip || lvl >= 8,
     isMerchant: false,
     isModerator: ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role),
     isStaff: ['staff', 'admin', 'platform_admin', 'super_admin'].includes(user.role),

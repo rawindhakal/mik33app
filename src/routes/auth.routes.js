@@ -358,6 +358,13 @@ authRouter.post('/refresh', refreshLimiter, (req, res) => {
 });
 
 // ---- Forgot / reset password ---------------------------------------------------
+// Customer Support starts a recovery; the code only ever goes to the account's own email.
+export async function sendPasswordReset(email) {
+  if (!smtpReady()) return { error: 'Email is not set up, so a reset code cannot be sent.', status: 503 };
+  try { await issueOtp(String(email).toLowerCase(), 'reset'); return { ok: true }; }
+  catch (e) { return { error: e.message, status: e.status || 500 }; }
+}
+
 authRouter.post('/forgot', authLimiter, otpLimiter, async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const generic = { ok: true, ttlSeconds: (Number(authSettings().otp_ttl_minutes) || 10) * 60, resendIn: 60 };

@@ -1,4 +1,4 @@
-import { coversCountry } from '../roles.js';
+import { coversCountry, attributesOf } from '../roles.js';
 import { actOnError, modRateError, kickUser, silenceUser, unsilenceUser, joinBlock } from '../modtools.js';
 import { Router } from 'express';
 import { db, getSetting } from '../db.js';
@@ -99,7 +99,8 @@ roomsRouter.post('/', authRequired, (req, res) => {
     slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
   }
 
-  const capacity = capacityForLevel(req.user.level);
+  const perks = attributesOf(req.user);
+  const capacity = Math.min(1000, Math.round(capacityForLevel(req.user.level) * (perks.includes('vip_plus') ? 2 : perks.includes('vip') ? 1.5 : 1)));
   const info = db
     .prepare(
       `INSERT INTO rooms (name, slug, description, icon, owner_id, is_private, capacity)

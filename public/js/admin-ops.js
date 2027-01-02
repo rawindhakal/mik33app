@@ -45,7 +45,7 @@ export function opsViews({ api, $, $$, esc, toast, has, openUser, download }) {
     const { tickets } = await api.get(`/admin/support?status=${status}`);
     paint(`<div class="card flex" style="margin-bottom:14px">${btn('view:open', 'Waiting', status === 'open' ? 'primary' : 'ghost')}${btn('view:closed', 'Closed', status === 'closed' ? 'primary' : 'ghost')}</div>
       ${tickets.map((t) => `<div class="card sx-item">
-        <div class="row-between"><div><b>${esc(t.subject)}</b> · ${who(t.user_id, t.username)} <span class="pill ${t.status === 'open' ? 'bad' : 'ok'}">${esc(t.status)}</span></div><span class="muted">${esc(when(t.updated_at))}</span></div>
+        <div class="row-between"><div>${t.priority ? '⭐ ' : ''}<b>${esc(t.subject)}</b> · ${who(t.user_id, t.username)} <span class="pill ${t.status === 'open' ? 'bad' : 'ok'}">${esc(t.status)}</span></div><span class="muted">${esc(when(t.updated_at))}</span></div>
         ${t.messages.map((m) => `<div class="sx-quote ${m.staff ? 'sx-staff' : ''}"><b>${esc(m.by)}</b> ${esc(m.body)}</div>`).join('')}
         ${status === 'open' ? `<textarea rows="2" maxlength="1500" data-reply="${t.id}" placeholder="Reply…" style="width:100%"></textarea>
         <div class="flex sx-acts">${btn(`reply:${t.id}`, 'Send reply', 'primary')}${btn(`close:${t.id}`, 'Close request')}</div>` : ''}

@@ -1,5 +1,6 @@
 // Small checks the rest of the server asks on the way through: maintenance, feature switches,
 // forced updates, blocked devices and what may be said in a chatroom. Keep this module light.
+import { isNewUser, LINK_WAIT } from './roles.js';
 import { db, getSetting } from './db.js';
 import { isStaff } from './perms.js';
 
@@ -153,6 +154,7 @@ const blockedDomains = () => {
 // Why this message may not be sent, or '' if it may. `room` is null for live chat.
 export function linkProblem(user, text) {
   if (isStaff(user) || !hasLink(text)) return '';
+  if (isNewUser(user)) return LINK_WAIT();
   const low = String(text).toLowerCase();
   if (blockedDomains().some((d) => low.includes(d))) return 'That link is not allowed here.';
   const min = Number(getSetting('link_min_level', '0')) || 0;

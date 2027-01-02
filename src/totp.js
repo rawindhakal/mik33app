@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { db } from './db.js';
 import { config } from './config.js';
 import { can, hasPanelAccess } from './perms.js';
+import { DESK_ROLES } from './roles.js';
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const PASS_HOURS = 12;
@@ -83,7 +84,10 @@ function passOk(req) {
   return mac.length === want.length && crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(want));
 }
 export function secondStep(req, res, next) {
-  if (!enabled(req.user.id) || passOk(req) || req.path.startsWith('/2fa')) return next();
+  if (req.path.startsWith('/2fa') || req.path === '/me-permissions') return next();
+  // Two-step sign-in is compulsory for everyone who can use the panel.
+  if (!enabled(req.user.id)) return res.status(403).json({ error: 'Set up two-step sign-in to use the admin panel.', code: 'TOTP_SETUP' });
+  if (passOk(req)) return next();
   res.status(401).json({ error: 'Enter your two-step code.', code: 'TOTP_REQUIRED' });
 }
 
@@ -91,6 +95,7 @@ export function secondStep(req, res, next) {
 const REPORT_ROUTES = [/^\/queue(\/resolve)?$/, /^\/attention$/, /^\/me-permissions$/, /^\/lives(\/[\w-]+\/end)?$/, /^\/media(\/remove)?$/, /^\/2fa/, /^\/users\/\d+\/record$/];
 export function panelGate(req, res, next) {
   if (hasPanelAccess(req.user)) return next();
+  if (DESK_ROLES.includes(req.user.role) && /^\/(desk(\/|$)|2fa|me-permissions$)/.test(req.path)) return next();
   if (can(req.user, 'panel.reports') && REPORT_ROUTES.some((r) => r.test(req.path))) return next();
   res.status(403).json({ error: 'The admin panel is only for Platform Admin and Super Admin accounts' });
 }

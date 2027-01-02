@@ -1,3 +1,4 @@
+import { attributesOf, isVip } from '../roles.js';
 import { Router } from 'express';
 import { db } from '../db.js';
 import { authRequired } from '../middleware.js';
@@ -16,12 +17,36 @@ export function stickerError(userId, content) {
   const match = content.match(/^\[st:([a-z]+)_(\d{1,2})\]$/);
   const pack = match && STICKER_PACKS.find((p) => p.pack === match[1]);
   if (!pack || !pack.items.some((i) => i.id === `${match[1]}_${match[2]}`)) return 'Unknown sticker';
-  const owned = db.prepare("SELECT 1 FROM user_items WHERE user_id = ? AND item_type = 'emote_pack' AND item_code = ?")
+  const owned = isVip({ id: userId }) || db.prepare("SELECT 1 FROM user_items WHERE user_id = ? AND item_type = 'emote_pack' AND item_code = ?")
     .get(userId, pack.code);
   return owned ? null : `Get the ${pack.name} pack in migStore first`;
 }
 
 export const storeRouter = Router();
+
+// VIP may wear the frames up to this price without buying them; VIP Plus may wear them all.
+const VIP_FRAME_MAX = 600;
+function perkFrames(user) {
+  const perks = attributesOf(user);
+  if (perks.includes('vip_plus')) return FRAMES.map((f) => f.code);
+  return perks.includes('vip') ? FRAMES.filter((f) => f.price <= VIP_FRAME_MAX).map((f) => f.code) : [];
+}
+const bought = (userId, code) => !!db.prepare("SELECT 1 FROM user_items WHERE user_id = ? AND item_type = 'frame' AND item_code = ?").get(userId, code);
+
+// What a membership includes shows as owned, so every client offers it.
+function ownedFor(user, owned = getOwned(user.id)) {
+  if (!isVip(user)) return owned;
+  const packs = [...EMOTE_PACKS, ...STICKER_PACKS].map((p) => p.code);
+  return { ...owned, frames: [...new Set([...owned.frames, ...perkFrames(user)])], emotePacks: [...new Set([...owned.emotePacks, ...packs])] };
+}
+
+// When a membership ends, a frame that came with it comes off.
+export function dropLapsedFrames() {
+  for (const u of db.prepare("SELECT * FROM users WHERE perk_frame != ''").all()) {
+    if (perkFrames(u).includes(u.perk_frame)) continue;
+    db.prepare("UPDATE users SET active_frame = CASE WHEN active_frame = ? THEN '' ELSE active_frame END, perk_frame = '' WHERE id = ?").run(u.perk_frame, u.id);
+  }
+}
 
 // Permanent Avatar Frames (MigX-inspired, scaled for earned mivooCredit).
 export const FRAMES = [
@@ -90,8 +115,9 @@ storeRouter.get('/catalog', authRequired, (req, res) => {
     emotePacks: EMOTE_PACKS,
     stickerPacks: STICKER_PACKS,
     gifts,
-    owned,
+    owned: ownedFor(req.user, owned),
     activeFrame: req.user.active_frame || '',
+    vip: isVip(req.user),
     mikCredit: getCredit(req.user.id),
   });
 });
@@ -122,17 +148,14 @@ storeRouter.post('/buy', authRequired, writeLimiter, (req, res) => {
   })();
 
   awardXp(req.user.id, 10, `bought ${item.name}`);
-  res.json({ ok: true, mikCredit: getCredit(req.user.id), owned: getOwned(req.user.id) });
+  res.json({ ok: true, mikCredit: getCredit(req.user.id), owned: ownedFor(req.user) });
 });
 
 storeRouter.post('/equip-frame', authRequired, (req, res) => {
   const frame = String(req.body?.frame || '');
-  if (frame) {
-    const owned = db.prepare("SELECT 1 FROM user_items WHERE user_id = ? AND item_type = 'frame' AND item_code = ?")
-      .get(req.user.id, frame);
-    if (!owned) return res.status(403).json({ error: 'Buy this frame in the Store first' });
-  }
-  db.prepare('UPDATE users SET active_frame = ? WHERE id = ?').run(frame, req.user.id);
+  const perk = frame && !bought(req.user.id, frame);
+  if (perk && !perkFrames(req.user).includes(frame)) return res.status(403).json({ error: 'Buy this frame in the Store first' });
+  db.prepare('UPDATE users SET active_frame = ?, perk_frame = ? WHERE id = ?').run(frame, perk ? frame : '', req.user.id);
   res.json({ ok: true, activeFrame: frame });
 });
 

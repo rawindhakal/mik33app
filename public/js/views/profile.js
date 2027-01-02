@@ -62,7 +62,7 @@ const menuSections = (u) => [
     ['about', 'scroll', 'About & legal'],
     ['apk', 'phone', 'Get the Android app', State.release?.version ? `v${esc(State.release.version)}` : ''],
     ['invite', 'link', 'Invite & earn', 'Copy your link'],
-    ...(STAFF.includes(u.role) ? [['admin', 'shield', 'Admin panel']] : []),
+    ...([...STAFF, 'support', 'country_admin', 'country_mod'].includes(u.role) ? [['admin', 'shield', 'Admin panel']] : []),
   ]],
 ];
 

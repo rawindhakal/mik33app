@@ -22,10 +22,16 @@ const PW = 'local-Test-123';
 const mk = (n, role = 'user') => Number(db.prepare('INSERT INTO users (username,email,password_hash,role,email_verified,mik_credit) VALUES (?,?,?,?,1,0)')
   .run(n, `${n}@t.local`, hashPassword(PW), role).lastInsertRowid);
 const boss = mk('opsboss', 'super_admin'), modr = mk('opsmod', 'moderator'), sam = mk('opssam'), eve = mk('opseve');
+// Two-step sign-in is compulsory in the panel: give an account one, and send its pass with each call.
+const withTwoStep = (id) => db.prepare("INSERT OR IGNORE INTO admin_totp (user_id, secret, enabled, recovery) VALUES (?, 'JBSWY3DPEHPK3PXP', 1, '[]')").run(id);
+withTwoStep(boss); withTwoStep(modr);
+db.prepare("UPDATE users SET created_at = '2020-01-01 00:00:00'").run(); // settled accounts, past the new-user limits
 const PORT = 3600 + Math.floor(Math.random() * 300);
 const server = spawn('node', ['server.js'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 const base = `http://127.0.0.1:${PORT}/api`;
+const passFor = (token) => { const p = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')); return totp.mintPass(p.id, p.sid); };
 const call = async (method, url, { token, body, headers = {} } = {}) => {
+  if (token && url.startsWith('/admin') && !headers['X-Admin-Pass'] && !headers['x-admin-pass']) headers = { ...headers, 'X-Admin-Pass': passFor(token) };
   const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
   return { status: res.status, ...(await res.json().catch(() => ({}))) };
 };
@@ -142,12 +148,14 @@ try {
   });
 
   await t('two-step sign-in guards the panel', async () => {
+    totp.disable(boss);
+    assert.equal((await call('GET', '/admin/users', { token: B })).code, 'TOTP_SETUP', 'two-step is compulsory');
     const s = await call('POST', '/admin/2fa/enrol', { token: B, body: { password: PW } });
     assert.ok(s.secret, s.error);
     const step = Math.floor(Date.now() / 30000);
     const ok = await call('POST', '/admin/2fa/confirm', { token: B, body: { code: totp.codeAt(s.secret, step - 1) } });
     assert.equal(ok.recovery.length, 8);
-    assert.equal((await call('GET', '/admin/users', { token: B })).code, 'TOTP_REQUIRED');
+    assert.equal((await call('GET', '/admin/users', { token: B, headers: { 'X-Admin-Pass': 'none' } })).code, 'TOTP_REQUIRED');
     assert.equal((await call('GET', '/admin/users', { token: B, headers: { 'X-Admin-Pass': ok.pass } })).status, 200);
     const again = await call('POST', '/admin/2fa/verify', { token: B, body: { code: totp.codeAt(s.secret, step - 1) } });
     assert.equal(again.status, 400, 'a code works once');
@@ -159,6 +167,7 @@ try {
     assert.equal(last.status, 429);
     assert.equal((await call('POST', '/admin/2fa/verify', { token: B, body: { code: ok.recovery[1] } })).status, 429);
     totp.disable(boss);
+    withTwoStep(boss);
   });
 
   await t('an asked-for deletion waits out the grace days, then happens', async () => {

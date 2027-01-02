@@ -1,5 +1,6 @@
 import { safetyViews } from './admin-safety.js';
 import { opsViews } from './admin-ops.js';
+import { deskViews } from './admin-desk.js';
 import { icon, hydrateIcons } from './icons.js';
 hydrateIcons();
 // Standalone mivoo Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
@@ -44,6 +45,37 @@ function askCode() {
   });
   return asking;
 }
+// Two-step sign-in is compulsory: anyone without it sets it up before seeing anything else.
+let settingUp = null;
+function setUpTwoStep() {
+  settingUp ||= new Promise((resolve) => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal"><h3>Set up two-step sign-in</h3><p class="muted">Every staff account needs it. You will use an authenticator app (Google Authenticator, Aegis, 1Password…).</p>
+      <div id="su-body"><input id="su-pw" type="password" autocomplete="current-password" placeholder="Your password" style="width:100%"/></div><p id="su-err" class="adm-err"></p><button class="btn-primary" id="su-go" style="width:100%">Continue</button></div>`;
+    document.querySelector('#adm-modal').appendChild(bg);
+    const q = (s) => bg.querySelector(s);
+    let stage = 'password';
+    q('#su-go').onclick = async () => {
+      q('#su-err').textContent = '';
+      try {
+        if (stage === 'password') {
+          const s = await api.req('POST', '/admin/2fa/enrol', { password: q('#su-pw').value });
+          q('#su-body').innerHTML = `<p>1. Add an account by key in your authenticator app:</p><p><code class="sx-key">${s.secret.match(/.{1,4}/g).join(' ')}</code></p><p><a class="sx-link" href="${s.uri.replace(/"/g, '&quot;')}">Or open an authenticator on this device</a></p><p>2. Type the 6-digit code it shows:</p><input id="su-code" inputmode="numeric" autocomplete="one-time-code" style="width:100%"/>`;
+          stage = 'code';
+        } else if (stage === 'code') {
+          const r = await api.req('POST', '/admin/2fa/confirm', { code: q('#su-code').value });
+          sessionStorage.setItem(PASS_KEY, r.pass);
+          q('#su-body').innerHTML = `<p>Write these recovery codes down. Each works once if you lose your phone. <b>They are shown only now.</b></p><pre class="sx-key">${r.recovery.join('\n')}</pre>`;
+          q('#su-go').textContent = 'I have saved them';
+          stage = 'done';
+        } else { bg.remove(); settingUp = null; resolve(); }
+      } catch (e) { q('#su-err').textContent = e.message; }
+    };
+  });
+  return settingUp;
+}
+
 // Files that need the sign-in headers can't be plain links.
 async function download(path, name) {
   const r = await fetch('/api' + path, { headers: api.headers() });
@@ -69,6 +101,7 @@ const api = {
     const r = await fetch('/api' + path, { method, headers: this.headers(), body: body ? JSON.stringify(body) : undefined });
     const d = await r.json().catch(() => ({}));
     if (d.code === 'TOTP_REQUIRED') { await askCode(); return this.req(method, path, body); }
+    if (d.code === 'TOTP_SETUP') { await setUpTwoStep(); return this.req(method, path, body); }
     if (!r.ok) throw new Error(d.error || 'Request failed');
     return d;
   },
@@ -152,10 +185,12 @@ const isAdmin = () => ['admin', 'platform_admin', 'super_admin'].includes(ME?.ro
 let PERMS = [];
 const has = (p) => ME?.role === 'super_admin' || PERMS.includes(p);
 // Sections that need more than basic panel access.
-const TAB_PERM = { appeals: 'users.ban', evasion: 'users.ban', support: 'content.moderate', media: 'content.moderate', chatcontrols: 'content.moderate', events: 'content.moderate', merchants: 'users.manage', wallets: 'users.credit', schedule: 'broadcast', platform: 'settings.edit', features: 'settings.edit', moderation: 'content.moderate', messages: 'content.moderate', queue: 'content.moderate', lives: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
+const TAB_PERM = { approvals: 'users.credit', appeals: 'users.ban', evasion: 'users.ban', support: 'content.moderate', media: 'content.moderate', chatcontrols: 'content.moderate', events: 'content.moderate', merchants: 'users.manage', wallets: 'users.credit', schedule: 'broadcast', platform: 'settings.edit', features: 'settings.edit', moderation: 'content.moderate', messages: 'content.moderate', queue: 'content.moderate', lives: 'content.moderate', badges: 'settings.edit', lounge: 'content.moderate' };
 const isStaff = () => ['moderator', 'staff', 'admin', 'platform_admin', 'super_admin'].includes(ME?.role);
 
 const TAB_META = {
+  desk:          { title: 'Staff Desk',   sub: 'Your area only' },
+  approvals:     { title: 'Economy',      sub: 'Money waiting for a second admin' },
   overview:      { title: 'Dashboard',    sub: 'Analytics & Platform Overview' },
   users:         { title: 'Community',    sub: 'Users, Usernames & Role Permissions' },
   audience:      { title: 'Ad Intelligence', sub: 'Structured User Data, Locations, Demographics & Ad Export' },
@@ -212,10 +247,12 @@ async function boot() {
 
 // Platform and super admins, and any role given report access.
 async function mayOpen(user) {
-  if (['platform_admin', 'super_admin'].includes(user.role)) return true;
+  if (['platform_admin', 'super_admin'].includes(user.role) || DESK_ROLES.includes(user.role)) return true;
   try { return (await api.get('/admin/me-permissions')).permissions.includes('panel.reports'); } catch { return false; }
 }
-const reportsOnly = () => !['platform_admin', 'super_admin'].includes(ME?.role);
+const DESK_ROLES = ['support', 'country_admin', 'country_mod'];
+const deskOnly = () => DESK_ROLES.includes(ME?.role);
+const reportsOnly = () => !['platform_admin', 'super_admin'].includes(ME?.role) && !deskOnly();
 const REPORT_TABS = ['queue', 'lives', 'media'];
 
 function wireLogin() {
@@ -228,10 +265,11 @@ function wireLogin() {
         login: String(f.get('login') || '').trim().toLowerCase(),
         password: f.get('password'),
       });
-      if (!['platform_admin', 'super_admin'].includes(user.role)) {
-        throw new Error('The admin panel is only for Platform Admin and Super Admin accounts.');
-      }
       api.token = token;
+      if (!(await mayOpen(user))) {
+        api.token = null;
+        throw new Error('This account has no access to the admin panel.');
+      }
       localStorage.setItem('mig33_token', token);
       ME = user;
       showShell();
@@ -259,7 +297,7 @@ async function showShell() {
   $$('[data-tab]').forEach((b) => {
     const need = TAB_PERM[b.dataset.tab];
     const hidden = (need && !has(need)) || (b.dataset.tab === 'roles' && ME.role !== 'super_admin') || (reportsOnly() && !REPORT_TABS.includes(b.dataset.tab));
-    b.classList.toggle('hidden', !!hidden);
+    b.classList.toggle('hidden', deskOnly() ? b.dataset.tab !== 'desk' : b.dataset.tab === 'desk' || !!hidden);
   });
   $('#admin-auth').classList.add('hidden');
   $('#admin-shell').classList.remove('hidden');
@@ -292,8 +330,9 @@ async function showShell() {
   $('#adm-quick-settings').onclick = () => { TAB = 'settings'; route(); };
   $('#adm-logout').onclick = () => { api.token = null; sessionStorage.removeItem(PASS_KEY); location.reload(); };
 
-  if (reportsOnly()) {
-    TAB = 'queue';
+  if (reportsOnly() || deskOnly()) {
+    TAB = deskOnly() ? 'desk' : 'queue';
+    $$('.adm-nav-group').forEach((g) => g.classList.toggle('hidden', deskOnly()));
     $('.adm-search-wrap').classList.add('hidden');
     ['#adm-quick-broadcast', '#adm-quick-settings', '#adm-live-chip'].forEach((s) => $(s)?.classList.add('hidden'));
   } else wireGlobalSearch();
@@ -314,6 +353,7 @@ function openUser(id, name) {
   safety.recordSection(bg.querySelector('.modal'), id, name || 'user').catch((e) => toast(e.message, 'err'));
 }
 const safety = safetyViews({ api, $, $$, esc, toast, has, openUser });
+const staff = deskViews({ api, $, $$, esc, toast });
 const ops = opsViews({ api, $, $$, esc, toast, has, openUser, download });
 
 function wireGlobalSearch() {
@@ -377,6 +417,7 @@ async function route() {
   $('#adm-page-title').textContent = meta.title;
   $('#adm-page-sub').textContent = meta.sub;
   const views = {
+    desk: () => staff.desk(), approvals: () => staff.approvals(ME.role === 'super_admin'),
     overview, users, audience, rooms, bots, buzz, queue: () => safety.queue(), lives: () => safety.lives(), media: () => ops.media(), appeals: () => ops.appeals(), support: () => ops.support(), evasion: () => ops.evasion(), chatcontrols: () => ops.chatControls(), events: () => ops.events(), merchants: () => ops.merchants(), wallets: () => ops.wallets(), schedule: () => ops.schedule(), growth: () => ops.growth(), platform: () => ops.platform(), features: () => ops.features(), security: () => ops.security(), lounge, messages, games, gifts, rewards,
     accounting, moderation, announcements, broadcast, audit, releases, settings, legal, system, roles, badges,
   };
@@ -944,6 +985,13 @@ async function showBadges(u, bg) {
       toast('Badges saved', 'ok'); showBadges(u, bg);
     } catch (e) { toast(e.message, 'err'); }
   };
+  if (ME?.role === 'super_admin' && u.id !== ME.id && (u.role !== 'user')) {
+    box.insertAdjacentHTML('beforeend', '<button class="btn-ghost btn-sm" id="m-2fa" style="margin-top:8px">🔐 Reset two-step sign-in (lost phone)</button>');
+    $('#m-2fa', bg).onclick = async () => {
+      if (!confirm(`Reset two-step sign-in for @${u.username}? They set it up again at their next panel sign-in.`)) return;
+      try { await api.post(`/admin/users/${u.id}/reset-2fa`, {}); toast('Reset', 'ok'); } catch (e) { toast(e.message, 'err'); }
+    };
+  }
   if ($('#m-founder', bg)) $('#m-founder', bg).onclick = async () => {
     if (!confirm(`Make @${u.username} the Founder / Owner? Only the founder can hand this on afterwards.`)) return;
     try { await api.post(`/admin/users/${u.id}/founder`, {}); toast('Founder set', 'ok'); showBadges(u, bg); } catch (e) { toast(e.message, 'err'); }
@@ -999,7 +1047,7 @@ function manageUser(u) {
   bg.onclick = (e) => { if (e.target === bg) close(); };
   $('#m-close', bg).onclick = close;
 
-  const run = (fn) => async () => { try { await fn(); toast('Updated', 'ok'); loadUsers(); } catch (e) { toast(e.message, 'err'); } };
+  const run = (fn) => async () => { try { const r = await fn(); toast(r?.pending ? r.message : 'Updated', 'ok'); loadUsers(); } catch (e) { toast(e.message, 'err'); } };
   $('#m-xp-go', bg).onclick = run(() => api.post(`/admin/users/${u.id}/xp`, { amount: $('#m-xp', bg).value }));
   if (has('users.manage')) {
     const muInput = $('#m-uname', bg);
@@ -1669,7 +1717,7 @@ async function rewards() {
       if (!confirm(`Drop +${amt.toLocaleString()} coins to ${scope === 'online' ? 'all ONLINE users' : 'ALL active users'}?`)) return;
       try {
         const res = await api.post('/admin/bulk-credit', { amount: amt, scope, reason: $('#bd-reason').value });
-        toast(`Dropped ${res.totalDistributed.toLocaleString()} coins to ${res.count} user(s)!`, 'ok');
+        toast(res.pending ? res.message : `Dropped ${res.totalDistributed.toLocaleString()} coins to ${res.count} user(s)!`, 'ok');
         rewards();
       } catch (e) { toast(e.message, 'err'); }
     };

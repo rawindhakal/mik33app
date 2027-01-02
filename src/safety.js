@@ -38,7 +38,7 @@ setInterval(() => { try { liftExpired(); } catch (e) { console.error('[safety]',
 
 // One place that warns, suspends, bans, unbans or leaves a note, whoever asks for it.
 export function sanction(actor, userId, { kind, reason = '', hours = 0 } = {}) {
-  const target = db.prepare('SELECT id, username, role, is_bot, is_founder FROM users WHERE id = ?').get(userId);
+  const target = db.prepare('SELECT id, username, role, is_bot, is_founder, is_banned, banned_until, restricted_until FROM users WHERE id = ?').get(userId);
   if (!target) return { error: 'User not found', status: 404 };
   if (!['note', 'warn', 'restrict', 'unrestrict', 'suspend', 'ban', 'unban'].includes(kind)) return { error: 'Unknown action', status: 400 };
   const why = String(reason || '').trim().slice(0, 300);
@@ -53,6 +53,13 @@ export function sanction(actor, userId, { kind, reason = '', hours = 0 } = {}) {
   const h = kind === 'suspend' || kind === 'restrict' ? Math.floor(Number(hours)) : 0;
   if (kind === 'restrict' && !(h >= 1 && h <= 24 * 7)) return { error: 'A restriction lasts 1 hour to 7 days.', status: 400 };
   if (kind === 'suspend' && !(h >= 1 && h <= 24 * 365)) return { error: 'Choose how long to suspend for.', status: 400 };
+
+  // Only the top roles may shorten what someone else already imposed.
+  if (!['platform_admin', 'super_admin'].includes(actor.role)) {
+    const until = Date.now() + h * 3600000;
+    if (kind === 'suspend' && target.is_banned && !(target.banned_until && target.banned_until < until)) return { error: 'This account is already suspended.', status: 409 };
+    if (kind === 'restrict' && Number(target.restricted_until || 0) > until) return { error: 'A longer restriction is already in place.', status: 409 };
+  }
 
   if (kind === 'restrict') {
     db.prepare('UPDATE users SET restricted_until = ? WHERE id = ?').run(Date.now() + h * 3600000, target.id);
