@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.69",
-  "buildNumber": 69,
+  "version": "1.0.0-beta.70",
+  "buildNumber": 70,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2027-01-02T03:54:25.200Z",
-  "notes": "mig33 is now mivoo. Meet. Chat. Belong. New name, logo and app icon. Your account, password and credits stay the same; migCredit is now called mivooCredit.",
-  "apkFilename": "mig33-v1.0.0-beta.69.apk",
-  "apkSize": 33847760,
-  "apkSha256": "fca86846f5c20bf5b7af080c97e009e4e6bca0ddf408124018a7e892112fb7cd"
+  "releasedAt": "2027-01-02T04:55:51.908Z",
+  "notes": "Public profiles at /u/yourname that you can share, new role badges, VIP benefits, and a safer start for new accounts. Staff tools: switch features on or off, a desk for support and country teams, and stronger admin security.",
+  "apkFilename": "mig33-v1.0.0-beta.70.apk",
+  "apkSize": 33859400,
+  "apkSha256": "ec0e9add8f10dc56fabd2041329e66b9b3e533b46c1d8f285225ba971f27a71b"
 }

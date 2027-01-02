@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.70 (build 70) — 2027-01-02
+
+Public profiles at /u/yourname that you can share, new role badges, VIP benefits, and a safer start for new accounts. Staff tools: switch features on or off, a desk for support and country teams, and stronger admin security.
+
 ## v1.0.0-beta.69 (build 69) — 2027-01-02
 
 mig33 is now mivoo. Meet. Chat. Belong. New name, logo and app icon. Your account, password and credits stay the same; migCredit is now called mivooCredit.
