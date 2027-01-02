@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.67",
-  "buildNumber": 67,
+  "version": "1.0.0-beta.68",
+  "buildNumber": 68,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2027-01-01T19:28:48.693Z",
-  "notes": "Get notified when someone you follow goes live, and about posts you may like. Tapping a notification opens it. New account safety tools: your devices, your reports, download your data, report profiles and stories, and contact support. Security fixes.",
-  "apkFilename": "mig33-v1.0.0-beta.67.apk",
-  "apkSize": 128253346,
-  "apkSha256": "e40f8e7e6133733bacd1b9efcdfe5ce2325884119e91d70cbd821be0d31123b0"
+  "releasedAt": "2027-01-02T02:36:00.223Z",
+  "notes": "Much smaller app download (about 34 MB instead of 128 MB). Emoji and card pictures download once from the server and stay on your phone.",
+  "apkFilename": "mig33-v1.0.0-beta.68.apk",
+  "apkSize": 33532207,
+  "apkSha256": "1273332b3473978cca9ac171788733fe18d797986b03bcdc3e0c8623cfc1cfad"
 }

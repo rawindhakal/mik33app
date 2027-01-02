@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.68 (build 68) — 2027-01-02
+
+Much smaller app download (about 34 MB instead of 128 MB). Emoji and card pictures download once from the server and stay on your phone.
+
 ## v1.0.0-beta.67 (build 67) — 2027-01-01
 
 Get notified when someone you follow goes live, and about posts you may like. Tapping a notification opens it. New account safety tools: your devices, your reports, download your data, report profiles and stories, and contact support. Security fixes.
