@@ -116,6 +116,22 @@ try {
     for (let i = 0; i < 5; i++) db.prepare("INSERT INTO messages (room_id, user_id, content) VALUES (?, ?, 'hi')").run(room, fresh);
     assert.match(R.strangerDmProblem(fresh, room, nobody), /5 messages/);
   });
+
+  await t('there can be two owners; only an owner changes ownership', async () => {
+    const own = (id, token, body) => call('POST', `/admin/users/${id}/founder`, { token, body });
+    const second = mk('stowner2', { role: 'super_admin' }), third = mk('stsuper3', { role: 'super_admin' });
+    withTwoStep(second); withTwoStep(third);
+    const S2 = await login('stowner2'), S3 = await login('stsuper3');
+    assert.ok((await own(boss, B)).ok);
+    assert.equal((await own(third, S3)).status, 403);
+    assert.ok((await own(second, B)).ok);
+    assert.equal(db.prepare('SELECT COUNT(*) c FROM users WHERE is_founder = 1').get().c, 2);
+    assert.equal((await call('POST', `/admin/users/${boss}/role`, { token: S2, body: { role: 'user' } })).status, 403, 'owners cannot change each other');
+    assert.ok((await call('POST', `/admin/users/${third}/role`, { token: S2, body: { role: 'platform_admin' } })).ok, 'the second owner appoints too');
+    assert.equal((await own(boss, S2, { remove: true })).status, 403);
+    assert.ok((await own(second, S2, { remove: true })).ok);
+    assert.equal((await own(boss, B, { remove: true })).status, 400, 'one owner always stays');
+  });
 } finally {
   server.kill();
 }

@@ -520,18 +520,21 @@ adminRouter.post('/users/:id/badges', authRequired, requirePerm('users.manage'),
   logAudit(req.user, 'user:badges', `@${target.username}`, `${badges.join(' ') || 'none'} ${country}`.trim());
   res.json({ ok: true });
 });
-// The founder: claimed once by a super admin, then only handed on by the founder.
+// Owners: the first is claimed by a super admin; after that only an owner adds another or steps down.
+const anyOwner = () => !!db.prepare('SELECT 1 FROM users WHERE is_founder = 1').get();
+const isOwner = (id) => !!db.prepare('SELECT 1 FROM users WHERE id = ? AND is_founder = 1').get(id);
 adminRouter.post('/users/:id/founder', authRequired, superAdminOnly, (req, res) => {
   const target = db.prepare('SELECT id, username, role, is_bot FROM users WHERE id = ?').get(req.params.id);
-  if (!target || target.is_bot || target.role !== 'super_admin') return res.status(400).json({ error: 'The founder must be a Super Admin account' });
-  const founder = db.prepare('SELECT id FROM users WHERE is_founder = 1').get();
-  if (founder && founder.id !== req.user.id) return res.status(403).json({ error: 'Only the founder can hand over ownership' });
-  db.transaction(() => {
-    db.prepare('UPDATE users SET is_founder = 0').run();
-    db.prepare('UPDATE users SET is_founder = 1 WHERE id = ?').run(target.id);
-  })();
+  if (!target || target.is_bot || target.role !== 'super_admin') return res.status(400).json({ error: 'An owner must be a Super Admin account' });
+  if (anyOwner() && !isOwner(req.user.id)) return res.status(403).json({ error: 'Only an owner can change ownership' });
+  const remove = !!req.body?.remove;
+  if (remove) {
+    if (target.id !== req.user.id) return res.status(403).json({ error: 'An owner can only give up their own ownership' });
+    if (db.prepare('SELECT COUNT(*) c FROM users WHERE is_founder = 1').get().c < 2) return res.status(400).json({ error: 'Add another owner first' });
+  }
+  db.prepare('UPDATE users SET is_founder = ? WHERE id = ?').run(remove ? 0 : 1, target.id);
   io?.emit('roles:changed');
-  logAudit(req.user, 'user:founder', `@${target.username}`, 'founder set');
+  logAudit(req.user, 'user:founder', `@${target.username}`, remove ? 'stepped down as owner' : 'made owner');
   res.json({ ok: true });
 });
 
@@ -552,8 +555,7 @@ adminRouter.post('/users/:id/role', authRequired, requirePerm('users.manage'), (
   if (target.is_founder && target.id !== req.user.id) return res.status(403).json({ error: 'The founder cannot be changed' });
   // Once a founder exists, only the founder appoints or removes super admins.
   if ((role === 'super_admin') !== (target.role === 'super_admin')) {
-    const founder = db.prepare('SELECT id FROM users WHERE is_founder = 1').get();
-    if (founder && founder.id !== req.user.id) return res.status(403).json({ error: 'Only the founder appoints or removes Super Admins' });
+    if (anyOwner() && !isOwner(req.user.id)) return res.status(403).json({ error: 'Only an owner appoints or removes Super Admins' });
   }
   db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, target.id);
   io?.emit('roles:changed');

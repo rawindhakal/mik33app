@@ -993,7 +993,7 @@ async function showBadges(u, bg) {
     };
   }
   if ($('#m-founder', bg)) $('#m-founder', bg).onclick = async () => {
-    if (!confirm(`Make @${u.username} the Founder / Owner? Only the founder can hand this on afterwards.`)) return;
+    if (!confirm(`Make @${u.username} the Founder / Owner? Owners cannot be changed by anyone else.`)) return;
     try { await api.post(`/admin/users/${u.id}/founder`, {}); toast('Founder set', 'ok'); showBadges(u, bg); } catch (e) { toast(e.message, 'err'); }
   };
 }
