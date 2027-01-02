@@ -183,7 +183,7 @@ releasesRouter.get('/download/latest', (_req, res) => {
   if (cur?.id) {
     db.prepare('UPDATE app_releases SET downloads = downloads + 1 WHERE id = ?').run(cur.id);
   }
-  const downloadName = cur?.version ? `mig33-v${cur.version}.apk` : 'mig33-beta.apk';
+  const downloadName = cur?.version ? `mivoo-v${cur.version}.apk` : 'mivoo-beta.apk';
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
   res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
   res.setHeader('Cache-Control', 'no-cache');
@@ -198,7 +198,7 @@ releasesRouter.get('/download/:version', (req, res) => {
   if (!filePath) return res.status(404).json({ error: 'APK file not found for this release' });
   db.prepare('UPDATE app_releases SET downloads = downloads + 1 WHERE id = ?').run(row.id);
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', `attachment; filename="mig33-v${row.version}.apk"`);
+  res.setHeader('Content-Disposition', `attachment; filename="mivoo-v${row.version}.apk"`);
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(filePath);
 });

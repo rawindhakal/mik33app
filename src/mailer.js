@@ -29,7 +29,7 @@ function unseal(blob) {
 
 const DEFAULTS = {
   smtp_enabled: '0', smtp_host: '', smtp_port: '587', smtp_secure: 'starttls', // none | starttls | ssl
-  smtp_user: '', smtp_from_name: 'mig33', smtp_from_email: '',
+  smtp_user: '', smtp_from_name: 'mivoo', smtp_from_email: '',
   otp_ttl_minutes: '10', require_email_verification: '1', min_signup_age: '13', require_phone: '1',
 };
 
@@ -178,7 +178,7 @@ export async function sendMail({ to, subject, text, html, attachments }) {
   const email = s.smtp_from_email || s.smtp_user;
   await smtpSend({
     host: s.smtp_host, port: Number(s.smtp_port) || 587, secure: s.smtp_secure,
-    user: s.smtp_user, pass, from: { name: s.smtp_from_name || 'mig33', email }, to, subject, text, html, attachments,
+    user: s.smtp_user, pass, from: { name: s.smtp_from_name || 'mivoo', email }, to, subject, text, html, attachments,
   });
 }
 
@@ -209,7 +209,7 @@ function shell({ preheader, heading, bodyHtml, name, footer = 'Never share this 
 </td></tr></table></body></html>`;
 }
 
-export function otpEmail({ code, purpose, minutes, name = 'mig33' }) {
+export function otpEmail({ code, purpose, minutes, name = 'mivoo' }) {
   const kinds = {
     reset: { title: 'Reset your password', lead: 'Use this code to choose a new password for your account.', word: 'password reset' },
     verify: { title: 'Verify your email', lead: 'Confirm this is your email address to keep using your account.', word: 'verification' },
@@ -230,10 +230,10 @@ const nepalTime = (iso) => `${new Intl.DateTimeFormat('en-GB', { weekday: 'short
 const icsText = (v) => String(v).replace(/\\/g, '\\\\').replace(/[,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
 const icsDate = (iso) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, '');
 
-export function ticketEmail({ event, ticket, username, png, name = 'mig33' }) {
+export function ticketEmail({ event, ticket, username, png, name = 'mivoo' }) {
   const when = nepalTime(event.starts_at);
   const where = [event.venue, event.city].filter(Boolean).join(', ');
-  const paid = ticket.price_paid ? `${ticket.price_paid.toLocaleString('en-US')} migCredit` : 'Free';
+  const paid = ticket.price_paid ? `${ticket.price_paid.toLocaleString('en-US')} mivooCredit` : 'Free';
   const text = `Your ticket for ${event.title}\n\nName: ${username}\nWhen: ${when}\nWhere: ${where}\nType: ${ticket.tier_name || 'General'}\nPrice: ${paid}\nTicket code: ${ticket.code}\n\nShow the QR code (or the ticket code) at the entrance. It admits one person, once. You can also open it in the ${name} app under Events > My tickets.`;
   const row = (k, v) => `<tr><td style="padding:4px 0;color:#64748b;width:84px;vertical-align:top">${k}</td><td style="padding:4px 0;font-weight:700">${esc(v)}</td></tr>`;
   const bodyHtml = `<p style="margin:0 0 14px">Hi ${esc(username)}, you are in! Show this QR code at the entrance.</p>
@@ -242,7 +242,7 @@ export function ticketEmail({ event, ticket, username, png, name = 'mig33' }) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('Event', event.title)}${row('When', when)}${row('Where', where)}${row('Type', ticket.tier_name || 'General')}${row('Price', paid)}</table>${event.lat != null ? `<p style="margin:12px 0 0"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=${Number(event.lat)},${Number(event.lon)}">📍 Get directions</a></p>` : ''}
 <p style="margin:16px 0 0;color:#94a3b8;font-size:12.5px">This ticket admits one person, once. Do not share it.</p>`;
   const html = shell({ preheader: `Your ticket for ${event.title}: ${ticket.code}`, heading: 'Your event ticket', bodyHtml, name, footer: 'Do not forward this email: anyone with the code can use your ticket.' });
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mig33//Events//EN', 'BEGIN:VEVENT', `UID:ticket-${ticket.id}@mig33app.com`, `DTSTAMP:${icsDate(ticket.created_at)}`,
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mivoo//Events//EN', 'BEGIN:VEVENT', `UID:ticket-${ticket.id}@mig33app.com`, `DTSTAMP:${icsDate(ticket.created_at)}`,
     `DTSTART:${icsDate(event.starts_at)}`, `DTEND:${icsDate(event.ends_at)}`, `SUMMARY:${icsText(event.title)}`, `LOCATION:${icsText(where)}`, `DESCRIPTION:${icsText(`Ticket code ${ticket.code}`)}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   return {
     subject: `Your ticket: ${event.title}`.slice(0, 150),

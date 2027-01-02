@@ -1,4 +1,4 @@
-// mig33 service worker — app-shell caching for offline launch.
+// mivoo service worker — app-shell caching for offline launch.
 const CACHE = 'mig33-v221';
 const SHELL = [
   '/',
@@ -123,7 +123,7 @@ self.addEventListener('push', (e) => {
   let p = {};
   try { p = e.data ? e.data.json() : {}; } catch { p = {}; }
   const d = p.data || p.notification || {};
-  const title = d.title || p.notification?.title || 'mig33';
+  const title = d.title || p.notification?.title || 'mivoo';
   const body = d.body || p.notification?.body || 'You have a new notification';
   e.waitUntil(self.registration.showNotification(title, {
     body, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', tag: d.tag || undefined, renotify: !!d.tag,

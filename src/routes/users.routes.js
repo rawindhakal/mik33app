@@ -399,7 +399,7 @@ usersRouter.get('/me/recommendations', authRequired, (req, res) => {
     .slice(0, 5)
     .map((u) => ({ ...publicUser(u), online: isOnline(u.id), shared: u.shared }));
 
-  // Games: the 4 active mig33 chatroom games.
+  // Games: the 4 active mivoo chatroom games.
   const games = [
     { icon: '🃏', name: 'LowCard', tip: 'Draw a card each round; lowest card is eliminated!' },
     { icon: '🎲', name: 'Dice', tip: '2d6 roll-off — highest roll wins the pot!' },
@@ -509,7 +509,7 @@ usersRouter.get('/board/active', authRequired, (req, res) => {
   });
 });
 
-// Top Levels & XP — ranked by Level, XP, and Streak (never exposes migCredit).
+// Top Levels & XP — ranked by Level, XP, and Streak (never exposes mivooCredit).
 usersRouter.get('/board/leaderboard', authRequired, (req, res) => {
   const rows = db
     .prepare(

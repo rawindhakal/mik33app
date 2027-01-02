@@ -108,7 +108,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: pal.border),
                         ),
-                        child: Text('$bal migCredit', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink, fontSize: 12.5)),
+                        child: Text('$bal mivooCredit', style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink, fontSize: 12.5)),
                       ),
                     ],
                   ),

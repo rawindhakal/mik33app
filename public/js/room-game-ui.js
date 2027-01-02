@@ -1,4 +1,4 @@
-// Exact MigX-matched Interactive Chatroom Game GUI for all 4 mig33 games:
+// Exact MigX-matched Interactive Chatroom Game GUI for all 4 mivoo games:
 // 1. Royale Battle (20x28px fanned purple cards, 14px beads, 5-across / 3+2 hand tiles, 500..20k+Custom chips)
 // 2. LowCard (emerald green felt table, 40x56px MigX white playing cards & purple M card backs)
 // 3. Teen Patti (oval green felt table with mahogany rail, 22x30.8px fanned 3-card hands)

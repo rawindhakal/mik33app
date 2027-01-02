@@ -1,4 +1,4 @@
-// Fun room commands run by the mig33 bot: /rashifal, /ask, /joke, /fact, /suggest, /tod, /poll + /vote,
+// Fun room commands run by the mivoo bot: /rashifal, /ask, /joke, /fact, /suggest, /tod, /poll + /vote,
 // /quiz (room trivia host) and /wordchain. The "buddy" answers from built-in rules, not from an AI service.
 import crypto from 'node:crypto';
 import { db } from './db.js';
@@ -44,14 +44,14 @@ const GAME_TIPS = [
 ];
 function buddyReply(user, q) {
   const s = q.toLowerCase();
-  if (/\b(hi|hello|namaste|hey)\b/.test(s)) return `Namaste @${user.username}! 👋 Ma mig33 buddy hu. “/joke”, “/fact”, “/suggest”, “/rashifal mesh” ya “/quiz” try garnus.`;
-  if (/(credit|balance|paisa)/.test(s)) return `💳 Tapai ko balance ${fmt(getCredit(user.id))} migCredit chha. Daily rewards ra Season Pass bata aru kamaauna sakinchha.`;
+  if (/\b(hi|hello|namaste|hey)\b/.test(s)) return `Namaste @${user.username}! 👋 Ma mivoo buddy hu. “/joke”, “/fact”, “/suggest”, “/rashifal mesh” ya “/quiz” try garnus.`;
+  if (/(credit|balance|paisa)/.test(s)) return `💳 Tapai ko balance ${fmt(getCredit(user.id))} mivooCredit chha. Daily rewards ra Season Pass bata aru kamaauna sakinchha.`;
   if (/(game|khel|play)/.test(s)) { const [n, t] = pick(GAME_TIPS); return `${n}: ${t}`; }
   if (/(friend|saathi|dm|message)/.test(s)) return 'Profile ma “Follow” thichnus — unle follow back garepachhi friend banchha, ani Direct Message garna milchha. 💬';
   if (/(gift|upahar)/.test(s)) return 'Gift pathauna: /gift @user <gift> ya /g all <gift>. Same gift chhitai pathayo bhane COMBO banchha! 🔥';
   if (/(joke|hasau|funny)/.test(s)) return pick(JOKES);
   if (/(level|xp)/.test(s)) return `⭐ Tapai Level ${user.level} ma hunuhunchha. Chat garera, game khelera, daily rewards bata XP badhaunus.`;
-  if (/(who are you|tapai ko ho|who r u)/.test(s)) return 'Ma mig33 buddy — chhoto sahayogi bot. Ma AI model haina, tara dherai kura bata sakchhu! 🤖';
+  if (/(who are you|tapai ko ho|who r u)/.test(s)) return 'Ma mivoo buddy — chhoto sahayogi bot. Ma AI model haina, tara dherai kura bata sakchhu! 🤖';
   return `Hmm, “${q.slice(0, 60)}” ko thik jawaf malai thaha chhaina 🤔 — “/suggest”, “/joke”, “/fact” ya “/help” try garnus.`;
 }
 
@@ -86,7 +86,7 @@ export function onRoomChatMessage({ roomId, user, content }) {
       endQuiz(roomId, false);
       addCredit(user.id, z.reward, 'room quiz win');
       addPassXp(user.id, 4);
-      botSay(roomId, `🎉 @${user.username} got it first! *${z.answers[z.correct]}* — +${fmt(z.reward)} migCredit.`);
+      botSay(roomId, `🎉 @${user.username} got it first! *${z.answers[z.correct]}* — +${fmt(z.reward)} mivooCredit.`);
     }
   }
   const c = chains.get(roomId);
@@ -118,7 +118,7 @@ export function handleFunCommand({ roomId, user, text }) {
     }
     case '/ask':
     case '/buddy':
-      if (!rest) { botWhisper(roomId, user.id, '🤖 “/ask <kura>” — ma mig33 buddy! Jokes, facts, game suggestions ra help dinchhu.'); return true; }
+      if (!rest) { botWhisper(roomId, user.id, '🤖 “/ask <kura>” — ma mivoo buddy! Jokes, facts, game suggestions ra help dinchhu.'); return true; }
       botSay(roomId, `🤖 @${user.username}: ${buddyReply(user, rest)}`);
       return true;
     case '/joke': botSay(roomId, `😂 ${pick(JOKES)}`); return true;
@@ -174,7 +174,7 @@ export function handleFunCommand({ roomId, user, text }) {
       const z = { q: q[0], answers: q[1], correct: q[2], reward, timer: setTimeout(() => endQuiz(roomId, true), 25_000) };
       z.timer.unref?.();
       quizzes.set(roomId, z);
-      botSay(roomId, `🧠 *QUIZ TIME!* (${q[3]}) — first correct answer wins ${fmt(reward)} migCredit!\n${q[0]}\n${q[1].map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}\nType the letter (A–D) or the answer. 25 seconds!`);
+      botSay(roomId, `🧠 *QUIZ TIME!* (${q[3]}) — first correct answer wins ${fmt(reward)} mivooCredit!\n${q[0]}\n${q[1].map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}\nType the letter (A–D) or the answer. 25 seconds!`);
       void correctText;
       return true;
     }
@@ -189,7 +189,7 @@ export function handleFunCommand({ roomId, user, text }) {
         const board = [...c.scores.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, s], i) => `${['🥇', '🥈', '🥉', '4.', '5.'][i]} @${nameOf(id)} — ${s}`).join('\n') || 'Nobody played.';
         botSay(roomId, `🔤 *Word chain over!*\n${board}`);
         const top = [...c.scores.entries()].sort((a, b) => b[1] - a[1])[0];
-        if (top && top[1] >= 15) { addCredit(top[0], 1000, 'word chain win'); botSay(roomId, `🏆 @${nameOf(top[0])} wins +1,000 migCredit!`); }
+        if (top && top[1] >= 15) { addCredit(top[0], 1000, 'word chain win'); botSay(roomId, `🏆 @${nameOf(top[0])} wins +1,000 mivooCredit!`); }
         return true;
       }
       if (chains.has(roomId)) { botWhisper(roomId, user.id, '🔤 A word chain is already running. Use /wordchain end to stop it.'); return true; }

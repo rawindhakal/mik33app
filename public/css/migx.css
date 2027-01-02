@@ -1,4 +1,4 @@
-/* mig33 "MigX" design language — neutral surfaces, soft capsule shadows, small type, calm colour.
+/* mivoo "MigX" design language — neutral surfaces, soft capsule shadows, small type, calm colour.
    Built for long sessions (4h+): low glare, compact rows, no loud gradients. Loaded last. */
 :root {
   --page: #f2f4f8; --capsule: #ffffff; --raised: #f1f3f7; --field: #eef1f5; --field-strong: #e5e9f0;

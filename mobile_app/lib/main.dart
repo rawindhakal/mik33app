@@ -62,7 +62,7 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
         title: const Text('Update available'),
         content: SingleChildScrollView(
           child: Text(
-            'A new version of mig33 (${info['version']}) is ready — you have v${AppVersion.version}.'
+            'A new version of mivoo (${info['version']}) is ready — you have v${AppVersion.version}.'
             '${notes.isNotEmpty ? '\n\nWhat\'s new: $notes' : ''}',
             style: const TextStyle(height: 1.35),
           ),
@@ -107,7 +107,7 @@ class _Mig33AppState extends State<Mig33App> with WidgetsBindingObserver {
       animation: _app,
       builder: (_, _) {
         return MaterialApp(
-          title: 'mig33',
+          title: 'mivoo',
           navigatorKey: _navKey,
           scaffoldMessengerKey: _app.messengerKey,
           builder: (ctx, child) => MediaQuery(

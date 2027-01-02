@@ -190,7 +190,7 @@ export function safetyViews({ api, $, $$, esc, toast, has, openUser }) {
       const direct = {
         shadow: () => confirm(`Shadow mute @${username}? Only they will see their chat messages.`) && api.post(`/admin/users/${userId}/shadow`, { on: true }),
         devices: () => confirm(`Block @${username}'s devices from opening new accounts?`) && api.post(`/admin/users/${userId}/block-devices`, {}),
-        notice: () => { const message = prompt(`Private message to @${username} from the mig33 team:`); return message?.trim() && api.post(`/admin/users/${userId}/notice`, { message }); },
+        notice: () => { const message = prompt(`Private message to @${username} from the mivoo team:`); return message?.trim() && api.post(`/admin/users/${userId}/notice`, { message }); },
         freeze: () => confirm(`Freeze @${username}'s wallet?`) && api.post(`/admin/users/${userId}/freeze`, { frozen: true }),
       }[k];
       if (direct) {

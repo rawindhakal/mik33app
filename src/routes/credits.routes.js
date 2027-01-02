@@ -11,7 +11,7 @@ export const creditsRouter = Router();
 
 const PIN_RE = /^\d{4,6}$/;
 
-// Daily send cap keeps migCredit a gifting currency and stops it being traded for cash off-platform.
+// Daily send cap keeps mivooCredit a gifting currency and stops it being traded for cash off-platform.
 // 0 disables P2P transfers entirely. Admin-editable via PATCH /api/admin/settings (p2p_daily_limit).
 export function p2pDailyLimit() {
   const raw = String(getSetting('p2p_daily_limit', '5000')).trim();
@@ -62,7 +62,7 @@ creditsRouter.post('/pin', authRequired, writeLimiter, (req, res) => {
   res.json({ ok: true, hasPin: true });
 });
 
-// --- Daily-capped Peer-to-Peer migCredit transfer (mandatory MPIN safety) ------
+// --- Daily-capped Peer-to-Peer mivooCredit transfer (mandatory MPIN safety) ------
 creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
   let { to, username, amount, pin } = req.body || {};
   const recipientKey = to ?? username;
@@ -91,7 +91,7 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
   if (!target) return res.status(404).json({ error: 'Recipient not found' });
   if (target.id === req.user.id) return res.status(400).json({ error: "You can't send to yourself" });
   if (target.is_bot) return res.status(400).json({ error: "You can't send to a bot" });
-  if (getCredit(req.user.id) < amount) return res.status(400).json({ error: 'Not enough migCredit' });
+  if (getCredit(req.user.id) < amount) return res.status(400).json({ error: 'Not enough mivooCredit' });
 
   const cap = p2pDailyLimit();
   const already = sentTodayBy(req.user.id);
@@ -99,7 +99,7 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
     return res.status(429).json({
       error: cap === 0
         ? 'Credit transfers are disabled.'
-        : `Daily transfer limit is ${cap.toLocaleString()} migCredit (you can still send ${Math.max(0, cap - already).toLocaleString()} today).`,
+        : `Daily transfer limit is ${cap.toLocaleString()} mivooCredit (you can still send ${Math.max(0, cap - already).toLocaleString()} today).`,
       dailyLimit: cap,
       sentToday: already,
     });
@@ -121,7 +121,7 @@ creditsRouter.post('/transfer', authRequired, writeLimiter, (req, res) => {
     fromId: req.user.id,
     fromName: from,
     amount,
-    message: `💳 @${from} sent you ${amount.toLocaleString()} migCredit!`,
+    message: `💳 @${from} sent you ${amount.toLocaleString()} mivooCredit!`,
   });
   res.json({ ok: true, mikCredit: getCredit(req.user.id) });
 });
@@ -136,7 +136,7 @@ creditsRouter.get('/limit', authRequired, (req, res) => {
   });
 });
 
-// Own migCredit ledger, newest first. Pass the returned nextBefore to get the following page.
+// Own mivooCredit ledger, newest first. Pass the returned nextBefore to get the following page.
 creditsRouter.get('/history', authRequired, (req, res) => {
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit)) || 30));
   const before = Math.floor(Number(req.query.before)) || Number.MAX_SAFE_INTEGER;

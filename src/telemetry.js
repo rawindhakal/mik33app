@@ -64,11 +64,11 @@ export function parseDeviceInfo(req, meta = {}) {
 
   if (clientPlatform === 'android' || /dart\/|mig33_android/i.test(ua)) {
     deviceType = 'Android App';
-    if (!browser) browser = 'mig33 Android App';
+    if (!browser) browser = 'mivoo Android App';
     if (!deviceOs) deviceOs = 'Android';
   } else if (clientPlatform === 'ios') {
     deviceType = 'iOS App';
-    if (!browser) browser = 'mig33 iOS App';
+    if (!browser) browser = 'mivoo iOS App';
     if (!deviceOs) deviceOs = 'iOS';
   } else if (/ipad|tablet/i.test(ua)) {
     deviceType = 'Tablet Web';

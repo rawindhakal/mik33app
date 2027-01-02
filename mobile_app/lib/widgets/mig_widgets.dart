@@ -23,7 +23,7 @@ class MigLogoMark extends StatelessWidget {
       Theme.of(context).brightness == Brightness.dark ? 'assets/images/logo-dark.png' : 'assets/images/logo.png';
 }
 
-/// Cute classic mig33 Robot Mascot (MigBot) drawn via CustomPainter at 120fps.
+/// Cute classic mivoo Robot Mascot (MigBot) drawn via CustomPainter at 120fps.
 class MigBotWidget extends StatelessWidget {
   final double size;
   const MigBotWidget({super.key, this.size = 64});
@@ -82,16 +82,27 @@ class _MigBotPainter extends CustomPainter {
     final head = RRect.fromRectAndRadius(const Rect.fromLTWH(16, 10, 52, 46), const Radius.circular(22));
     canvas.drawRRect(head, headPaint);
     canvas.drawRRect(head, stroke);
-    // Forehead orange 33 badge
+    // Forehead orange badge with the logo m and its two heads
     canvas.drawCircle(const Offset(42, 21), 10.5, orgPaint);
-    final tp = TextPainter(
-      text: const TextSpan(
-        text: '33',
-        style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, Offset(42 - tp.width / 2, 21 - tp.height / 2));
+    final white = Paint()..color = Colors.white;
+    canvas.drawCircle(const Offset(38.6, 17), 1.6, white);
+    canvas.drawCircle(const Offset(45.6, 16), 1.6, white);
+    final mark = Path()
+      ..moveTo(36.2, 26.5)
+      ..lineTo(36.2, 23.4)
+      ..arcToPoint(const Offset(42, 23.4), radius: const Radius.elliptical(2.9, 3))
+      ..lineTo(42, 24.8)
+      ..moveTo(42, 23.4)
+      ..arcToPoint(const Offset(47.8, 23.4), radius: const Radius.elliptical(2.9, 3.6))
+      ..lineTo(47.8, 26.5);
+    canvas.drawPath(
+        mark,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round);
 
     // Eyes + smile
     final eyePaint = Paint()..color = const Color(0xFF243746);
@@ -117,7 +128,7 @@ class _MigBotPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Classic mig33 Level Egg badge from the orange Friends banner.
+/// Classic mivoo Level Egg badge from the orange Friends banner.
 class MigEggBadge extends StatelessWidget {
   final int level;
   const MigEggBadge({super.key, required this.level});
@@ -176,7 +187,7 @@ class _EggPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Renders any mig33 avatar (portrait, Image URL, Mascot, Emoji, Initials) + optional Permanent Frame.
+/// Renders any mivoo avatar (portrait, Image URL, Mascot, Emoji, Initials) + optional Permanent Frame.
 class MigAvatar extends StatelessWidget {
   final Map<String, dynamic> avatar;
   final String name;
@@ -314,7 +325,7 @@ class MigAvatar extends StatelessWidget {
   }
 }
 
-/// Sleek vector Role Badge matching all 6 mig33 role tiers (+ Bot).
+/// Sleek vector Role Badge matching all 6 mivoo role tiers (+ Bot).
 class RoleBadgeWidget extends StatelessWidget {
   final String? role;
   final String? roomRole;
@@ -409,7 +420,7 @@ class RoleBadgeWidget extends StatelessWidget {
   }
 }
 
-/// Glossy mig33 orange or cyan button.
+/// Glossy mivoo orange or cyan button.
 class MigGlossyButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;

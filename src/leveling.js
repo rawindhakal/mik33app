@@ -228,13 +228,13 @@ export function awardXp(userId, amount, reason = '') {
     pushAlert(userId, 'level_up', {
       level: newLevel,
       bonusCoins,
-      message: `⭐ Congrats! You reached mig33 Level ${newLevel} and earned +${bonusCoins.toLocaleString()} bonus coins!`,
+      message: `⭐ Congrats! You reached mivoo Level ${newLevel} and earned +${bonusCoins.toLocaleString()} bonus coins!`,
     });
     postBuzz({
       kind: 'level',
       actor: user,
       icon: '⭐',
-      headline: `@${user.username} leveled up to mig33 Level ${newLevel}!`,
+      headline: `@${user.username} leveled up to mivoo Level ${newLevel}!`,
       detail: `Earned +${bonusCoins.toLocaleString()} level-up bonus coins`,
       amount: bonusCoins,
     });

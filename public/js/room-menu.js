@@ -115,7 +115,7 @@ export async function openRoomMenu(view, { send, onParticipants, onExit, onGift 
         info.fav = !info.fav; rerender();
         try { await api.post(`/rooms/${room.id}/fav`, { on: info.fav }); } catch (e) { info.fav = !info.fav; rerender(); toast(e.message, 'err'); }
       } else if (a === 'mod') { close(); moderation(view, send); }
-      else if (a === 'coins') { close(); toast(`💳 ${Number(State.me?.mikCredit ?? 0).toLocaleString()} migCredit`); }
+      else if (a === 'coins') { close(); toast(`💳 ${Number(State.me?.mikCredit ?? 0).toLocaleString()} mivooCredit`); }
       else if (a === 'look') { close(); appearance(view); }
       else if (a === 'gdisp') { set('mig33_chat_game', prefs.game === 'full' ? 'text' : 'full'); applyAll(); rerender(); }
       else if (a === 'exit') { close(); onExit?.(); }
@@ -258,7 +258,7 @@ async function openDmMenu(view, { onExit, onGift }) {
     <div class="rm-card">
       ${row('👤', 'View profile', 'Level, badges and details', 'data-a="profile"')}
       ${row('🎁', 'Send a gift', 'They also get a credit bonus', 'data-a="gift"')}
-      ${row('💳', 'Send migCredit', '', 'data-a="credit"')}
+      ${row('💳', 'Send mivooCredit', '', 'data-a="credit"')}
     </div>
     <div class="rm-card">
       ${row('🎨', 'Chat appearance', 'Chat style and background', 'data-a="look"')}

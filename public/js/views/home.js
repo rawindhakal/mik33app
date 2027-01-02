@@ -1,4 +1,4 @@
-// Friends Tab — exact layout & placements from Screenshot 3, styled in mig33 theme.
+// Friends Tab — exact layout & placements from Screenshot 3, styled in mivoo theme.
 import { mascotHtml } from '../level-mascot.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
@@ -37,7 +37,7 @@ export async function renderHome(root) {
 
       <div id="fr-find-panel" class="v2-card v2-find-panel ${showFindBox ? '' : 'hidden'}">
         <div class="v2-find-head">
-          <b>Find people on mig33</b>
+          <b>Find people on mivoo</b>
           <button class="v2-text-btn" id="fr-find-close">Done</button>
         </div>
         <div class="v2-search-wrap compact" style="margin-top:8px">
@@ -133,7 +133,7 @@ async function paintContacts() {
   if (!host.isConnected) return;
   const head = (n) => `<div class="v2-eyebrow-row" style="margin-top:8px"><span class="v2-eyebrow">FROM YOUR CONTACTS ${n ? `<b class="v2-green-num">${n}</b>` : ''}</span></div>`;
   if (users === null) {
-    host.innerHTML = `${head(0)}<div class="v2-card fc-ask"><span class="fc-mid"><b>See who you already know</b><small>Contact numbers are compared, never saved on mig33.</small></span><button type="button" class="v2-pill-btn primary" id="fr-allow">Allow</button></div>`;
+    host.innerHTML = `${head(0)}<div class="v2-card fc-ask"><span class="fc-mid"><b>See who you already know</b><small>Contact numbers are compared, never saved on mivoo.</small></span><button type="button" class="v2-pill-btn primary" id="fr-allow">Allow</button></div>`;
     $('#fr-allow', host).onclick = () => openFindContacts(paintContacts);
   } else if (users.length) {
     host.innerHTML = `${head(users.length)}<div class="v2-card v2-list-card fc-list">${users.slice(0, 8).map(contactRow).join('')}</div>`;

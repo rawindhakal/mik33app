@@ -16,7 +16,7 @@ class _Slide {
 }
 
 const _slides = [
-  _Slide(Color(0xFF7C3AED), 'Meet your mig33 buddy', 'It hatches today and grows with you every time you chat, post and play.'),
+  _Slide(Color(0xFF7C3AED), 'Meet your mivoo buddy', 'It hatches today and grows with you every time you chat, post and play.'),
   _Slide(Color(0xFFE11D48), 'Share your moments', 'Post photos and thoughts, check in at places, double tap to like and follow back your people.'),
   _Slide(Color(0xFF0284C7), 'Chat, play, level up', 'Live rooms, private messages, gifts and games. Stay as long as you like.'),
   _Slide(Color(0xFF0F766E), 'Turn on location', 'See people and places around you.', ask: _Ask.location, yes: 'Allow location', no: 'Not now', points: [
@@ -29,7 +29,7 @@ const _slides = [
     ('🔒', 'Numbers are compared, your contacts are never saved'),
     ('👀', 'You are shown to others only if you turn that on'),
   ]),
-  _Slide(Color(0xFFB45309), 'Help us improve mig33?', 'Share a little about how the app runs for you. It is your choice.', ask: _Ask.analytics, yes: 'Allow analytics', no: 'No thanks', points: [
+  _Slide(Color(0xFFB45309), 'Help us improve mivoo?', 'Share a little about how the app runs for you. It is your choice.', ask: _Ask.analytics, yes: 'Allow analytics', no: 'No thanks', points: [
     ('📱', 'Screen size, language, time zone and approximate city'),
     ('🚫', 'Never your messages, contacts or passwords'),
     ('🛡️', 'Sign-in security records are kept either way'),

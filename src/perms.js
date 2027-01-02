@@ -35,7 +35,7 @@ export const PERMISSIONS = [
   ['users.manage', 'Admin panel', 'Create, edit, delete users, reset passwords, set roles', ADMINS],
   ['users.ban', 'Admin panel', 'Ban and unban users', STAFF],
   ['users.xp', 'Admin panel', 'Grant XP', STAFF],
-  ['users.credit', 'Admin panel', 'Adjust levels and migCredit', ADMINS],
+  ['users.credit', 'Admin panel', 'Adjust levels and mivooCredit', ADMINS],
   ['rooms.manage', 'Admin panel', 'Create and delete rooms', ADMINS],
   ['rooms.edit', 'Admin panel', 'Edit rooms and stop games', STAFF],
   ['content.moderate', 'Admin panel', 'Message logs, Buzz and mutes', STAFF],

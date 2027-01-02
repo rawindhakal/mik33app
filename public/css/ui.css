@@ -1,4 +1,4 @@
-/* mig33 2026 interface: flat app bar, bottom navigation, calm cards. Loaded last. */
+/* mivoo 2026 interface: flat app bar, bottom navigation, calm cards. Loaded last. */
 :root {
   --ui-bg: #f4f6fa; --ui-card: #ffffff; --ui-line: #e6eaf1; --ui-ink: #101828; --ui-soft: #667085;
   --ui-fill: #eef1f7; --ui-radius: 18px;
@@ -230,7 +230,7 @@ button.pf-tile { cursor: pointer; }
 .mx-room.kb-open .room-gamepanel { display: none !important; }
 .mx-room.kb-open .mx-stage.has-game > .chat-col { flex: 1 1 auto; max-height: none; height: auto; }
 
-/* ---------- mig33 inline emojis ---------- */
+/* ---------- mivoo inline emojis ---------- */
 .mx-emoji { width: 22px; height: 22px; vertical-align: -5px; margin: 0 1px; }
 .mx-emoji.cl { width: 16px; height: 16px; vertical-align: -3px; }
 .st-grid.mini { grid-template-columns: repeat(5, 1fr); }
@@ -1450,7 +1450,7 @@ body[data-chat-theme] #app .room-view.mx-room .mx-messages .uname.un-self, body[
 @keyframes crSlam { from { transform: scale(3.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cr-show s, .cr-show u, .cr-wave, .cr-show .cr-rays, .cr-cell.tease { display: none; } .cr-sym.drop { animation-duration: 1ms; } }
 
-/* Wallet: migCredit has no monetary value */
+/* Wallet: mivooCredit has no monetary value */
 .ui-balance-note { display:block; margin:8px 0 2px; font-size:11px; line-height:1.35; opacity:.8; }
 
 /* Chat opens instantly with a loading pane while the room join finishes */

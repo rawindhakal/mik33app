@@ -75,7 +75,7 @@ app.get('/api/health', (_req, res) => {
   const rel = getCurrentReleasePayload();
   res.json({
     ok: true,
-    name: 'mig33',
+    name: 'mivoo',
     version: rel.version,
     channel: rel.channel,
     buildNumber: rel.buildNumber,
@@ -141,7 +141,7 @@ app.get(['/admin', '/admin/*'], (_req, res) => {
 import { publicPostPage } from './src/discover.js';
 app.get('/p/:id', (req, res) => {
   const html = publicPostPage(Number(req.params.id), `${req.protocol}://${req.get('host')}`);
-  res.status(html ? 200 : 404).setHeader('Cache-Control', 'public, max-age=300').type('html').send(html || '<!doctype html><meta charset="utf-8"><title>mig33</title><p>This post is not available. <a href="/">Open mig33</a></p>');
+  res.status(html ? 200 : 404).setHeader('Cache-Control', 'public, max-age=300').type('html').send(html || '<!doctype html><meta charset="utf-8"><title>mivoo</title><p>This post is not available. <a href="/">Open mivoo</a></p>');
 });
 
 // A shared event link opens the app on that event.
@@ -235,13 +235,13 @@ try { migrateXpCurve(); migrateXpPace(); } catch (e) { console.error('xp curve m
 setInterval(() => { try { sweepExpired(); } catch {} }, 10 * 1000).unref();
 
 server.listen(config.port, () => {
-  console.log(`\n  ⚡ mig33 running at http://localhost:${config.port}`);
+  console.log(`\n  ⚡ mivoo running at http://localhost:${config.port}`);
   console.log(`  🛡️ Super Admin Panel at http://localhost:${config.port}/admin\n`);
 });
 
 // --- Graceful Shutdown ------------------------------------------------------
 function shutdown(signal) {
-  console.log(`\n  ${signal} received — shutting down mig33 cleanly...`);
+  console.log(`\n  ${signal} received — shutting down mivoo cleanly...`);
   io.close(() => {
     server.close(() => {
       try { db.close(); } catch {}

@@ -138,7 +138,7 @@ export const QUIZ = [
   ['Who founded Microsoft?', ['Steve Jobs', 'Bill Gates', 'Elon Musk', 'Larry Page'], 1, 'Tech'],
   ['What does “CPU” stand for?', ['Central Processing Unit', 'Computer Power Unit', 'Core Program Utility', 'Central Print Unit'], 0, 'Tech'],
   ['Which company makes the iPhone?', ['Samsung', 'Apple', 'Google', 'Nokia'], 1, 'Tech'],
-  ['The original mig33 was a…', ['Mobile social network', 'Bank', 'Airline', 'Game console'], 0, 'Tech'],
+  ['The original mivoo was a…', ['Mobile social network', 'Bank', 'Airline', 'Game console'], 0, 'Tech'],
   ['How many days are in a leap year?', ['364', '365', '366', '367'], 2, 'General'],
   ['Which colour is made by mixing blue and yellow?', ['Purple', 'Green', 'Orange', 'Brown'], 1, 'General'],
   ['How many minutes are in two hours?', ['100', '120', '180', '90'], 1, 'General'],

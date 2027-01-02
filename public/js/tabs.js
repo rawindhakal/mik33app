@@ -2,10 +2,10 @@ import { icon } from './icons.js';
 import { $, esc } from './ui.js';
 
 const PRIMARY_TYPES = new Set(['hub', 'home', 'rooms', 'chats', 'wallet', 'profile']);
-const TITLES = { hub: 'mig33', home: 'Friends', rooms: 'Rooms', chats: 'Chats', wallet: 'Wallet', profile: 'Me' };
+const TITLES = { hub: 'mivoo', home: 'Friends', rooms: 'Rooms', chats: 'Chats', wallet: 'Wallet', profile: 'Me' };
 
 // Workspace manager supporting:
-// - 4 Primary Pill Tabs (Home, Friends, Chatrooms, Chats) with curved mig33 header
+// - 4 Primary Pill Tabs (Home, Friends, Chatrooms, Chats) with curved mivoo header
 // - Secondary full-screen views (Notifications, Settings, Leaderboards, Contests, etc.) with ← Back curved header
 // - Persistent live Chatroom / DM panes that NEVER unmount while open!
 export const Tabs = {

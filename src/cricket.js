@@ -1,4 +1,4 @@
-// mig33 Cricket Game — 1-Over (6-Ball) multiplayer chatroom showdown!
+// mivoo Cricket Game — 1-Over (6-Ball) multiplayer chatroom showdown!
 // Flow: /cricket [bet] -> !j to join (25s) -> each ball (1..6) players tap Bat or type !bat (12s, auto-bat on timeout)
 // Highest total runs wins the pot minus commission (ties play a 1-ball Super Over).
 import { db, getSetting, setSetting } from './db.js';
@@ -107,7 +107,7 @@ function startGame(roomId, user, betArg, { auto = false, quiet = false } = {}) {
   let bet = Number.isFinite(betArg) && betArg > 0 ? Math.floor(betArg) : def;
   if (bet < 1) bet = def;
   if (!auto && getCredit(user.id) < bet) {
-    botWhisper(roomId, user.id, `❌ You need ${bet.toLocaleString()} migCredit to start Cricket.`);
+    botWhisper(roomId, user.id, `❌ You need ${bet.toLocaleString()} mivooCredit to start Cricket.`);
     return;
   }
   const game = {
@@ -127,7 +127,7 @@ function startGame(roomId, user, betArg, { auto = false, quiet = false } = {}) {
 
   if (!quiet) botSay(
     roomId,
-    `🏏 *Cricket* ${auto ? 'is open' : 'started by ' + user.username}! Entry: *${bet.toLocaleString()} migCredit*.\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s (1 Over · 6 Balls)!`,
+    `🏏 *Cricket* ${auto ? 'is open' : 'started by ' + user.username}! Entry: *${bet.toLocaleString()} mivooCredit*.\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s (1 Over · 6 Balls)!`,
     { botName: 'Cricket Bot', gameTag: 'activity' }
   );
   pushCricket(roomId);
@@ -156,7 +156,7 @@ function joinGame(roomId, user) {
   if (game.state !== 'joining') { botWhisper(roomId, user.id, `⏳ Joining is closed for this match.`); return; }
   if (game.players.size >= 16) { botWhisper(roomId, user.id, `⚠️ The match is full.`); return; }
   if (getCredit(user.id) < game.bet) {
-    botWhisper(roomId, user.id, `❌ You need ${game.bet.toLocaleString()} migCredit to join Cricket.`);
+    botWhisper(roomId, user.id, `❌ You need ${game.bet.toLocaleString()} mivooCredit to join Cricket.`);
     return;
   }
   addPlayer(game, user);

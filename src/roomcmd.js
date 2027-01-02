@@ -18,7 +18,7 @@ function findUser(token) {
 const isOwner = (room, user) => room.owner_id === user.id || isAdmin(user);
 
 const HELP =
-  `📜 *mig33 Room Commands*\n` +
+  `📜 *mivoo Room Commands*\n` +
   `*Info:* /users · /mods · /rules · /roominfo · /rank · /balance · /top · /rich · /whois @user · /seen @user · /time\n` +
   `*Mod:* /kick @user [reason] (30 min cooldown) · /ban @user [reason] · /unban @user · /silence @user [min] [reason] · /unsilence @user · /mute · /unmute · /lock · /unlock · /silence [min] (whole room) · /unsilence · /minlevel <n> · /announcement <msg|off>\n` +
   `*Admin:* /promote @user · /demote @user · /topic <text>\n` +
@@ -52,7 +52,7 @@ export function handleRoomCommand({ roomId, user, text }) {
 
     case '/balance':
     case '/b': {
-      botWhisper(roomId, user.id, `💳 @${user.username} — Balance: *${getCredit(user.id).toLocaleString()} migCredit* · Level ${user.level}`);
+      botWhisper(roomId, user.id, `💳 @${user.username} — Balance: *${getCredit(user.id).toLocaleString()} mivooCredit* · Level ${user.level}`);
       return true;
     }
 
@@ -140,7 +140,7 @@ export function handleRoomCommand({ roomId, user, text }) {
     case '/sing': {
       const lyrics = [
         '🎵 Never gonna give you up, never gonna let you down~',
-        '🎶 Twinkle twinkle mig33 star, chatting with friends near and far~',
+        '🎶 Twinkle twinkle mivoo star, chatting with friends near and far~',
         '🎤 La la laaa~ hits the high note! ✨',
         '🎸 We will, we will ROCK YOU! 🥁',
       ];
@@ -152,7 +152,7 @@ export function handleRoomCommand({ roomId, user, text }) {
       const t = findUser(parts[1]);
       if (!t) { botWhisper(roomId, user.id, `⚠️ Can't find that user.`); return true; }
       const rr = memberRole(roomId, t.id) || (room.owner_id === t.id ? 'admin' : 'member');
-      botWhisper(roomId, user.id, `🔎 @${t.username} — mig33 Level ${t.level} · ${t.role} · room role: ${rr}`);
+      botWhisper(roomId, user.id, `🔎 @${t.username} — mivoo Level ${t.level} · ${t.role} · room role: ${rr}`);
       return true;
     }
 
@@ -258,7 +258,7 @@ export function handleRoomCommand({ roomId, user, text }) {
       botWhisper(roomId, user.id,
         `🏅 *@${t.username}* — Level ${t.level} (#${fmt(pos)} overall) · ${ROLE_LABEL[t.role] || 'Member'}\n` +
         `✨ XP ${fmt(t.xp)}${prog.percent < 100 ? ` · ${fmt(Math.max(0, prog.neededForNext - prog.intoLevel))} XP to next level` : ' · max level'}\n` +
-        `${t.id === user.id ? `💳 ${fmt(t.mik_credit)} migCredit · ` : ''}🎁 ${fmt(t.gifts_received)} gifts received · 🔥 ${t.login_streak || 0}-day streak`);
+        `${t.id === user.id ? `💳 ${fmt(t.mik_credit)} mivooCredit · ` : ''}🎁 ${fmt(t.gifts_received)} gifts received · 🔥 ${t.login_streak || 0}-day streak`);
       return true;
     }
 
@@ -271,7 +271,7 @@ export function handleRoomCommand({ roomId, user, text }) {
 
     case '/rich':
     case '/richest': {
-      botWhisper(roomId, user.id, `🔒 migCredit balances are private — nobody can see anyone else's. Try /top for the highest levels.`);
+      botWhisper(roomId, user.id, `🔒 mivooCredit balances are private — nobody can see anyone else's. Try /top for the highest levels.`);
       return true;
     }
 

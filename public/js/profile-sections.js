@@ -88,5 +88,5 @@ export function profileSections(data, { own = false, posts = true } = {}) {
     ${card('Badges', badges, data.achievements?.length ? `${data.achievements.length}` : '')}
     ${card('Gift showcase', gifts)}
     ${mutual}
-    ${joined ? `<p class="pf-foot">On mig33 for ${joined.days.toLocaleString('en-US')} day${joined.days > 1 ? 's' : ''} · ${compact(u.xp)} XP</p>` : ''}`;
+    ${joined ? `<p class="pf-foot">On mivoo for ${joined.days.toLocaleString('en-US')} day${joined.days > 1 ? 's' : ''} · ${compact(u.xp)} XP</p>` : ''}`;
 }

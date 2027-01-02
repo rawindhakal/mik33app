@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 /// The phone book, through MainActivity. Name and number only.
 class PhoneBook {
-  static const _channel = MethodChannel('mig33/contacts');
+  static const _channel = MethodChannel('mivoo/contacts');
 
   static Future<bool> granted() async => await _flag('granted');
 

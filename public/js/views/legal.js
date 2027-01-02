@@ -10,8 +10,8 @@ async function fetchLegal(force = false) {
     cachedLegal = await api.get('/community/legal');
   } catch {
     cachedLegal = {
-      terms: 'mig33 has zero tolerance for harassment, scams, impersonation, hate speech, or illegal content. Accounts violating community rules may be muted or permanently suspended.',
-      privacy: 'mig33 stores only your account profile, messages in private DMs, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.',
+      terms: 'mivoo has zero tolerance for harassment, scams, impersonation, hate speech, or illegal content. Accounts violating community rules may be muted or permanently suspended.',
+      privacy: 'mivoo stores only your account profile, messages in private DMs, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.',
       updatedAt: null,
     };
   }
@@ -21,7 +21,7 @@ async function fetchLegal(force = false) {
 function renderLegalDoc(root, kind) {
   const isTerms = kind === 'terms';
   const title = isTerms ? 'Terms of Use (EULA)' : 'Privacy Policy';
-  const subtitle = isTerms ? 'Community rules & acceptable use' : 'How mig33 handles your data';
+  const subtitle = isTerms ? 'Community rules & acceptable use' : 'How mivoo handles your data';
   const icon = isTerms ? '📜' : '🛡️';
 
   root.innerHTML = `

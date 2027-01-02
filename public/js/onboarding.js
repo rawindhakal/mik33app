@@ -5,7 +5,7 @@ const KEY = 'mig33_onboarding_v2';
 
 const SLIDES = [
   {
-    tone: 'violet', title: 'Meet your mig33 buddy',
+    tone: 'violet', title: 'Meet your mivoo buddy',
     text: 'It hatches today and grows with you every time you chat, post and play.',
     art: `<div class="ob-egg"><img src="/levels/m0.png" alt=""/><img src="/levels/m1.png" alt=""/><img src="/levels/m2.png" alt=""/></div>
       <span class="ob-chip c1">💬</span><span class="ob-chip c2">🎁</span><span class="ob-chip c3">⭐</span><span class="ob-chip c4">🎮</span>`,
@@ -32,7 +32,7 @@ const SLIDES = [
     yes: 'Allow location', no: 'Not now',
   },
   {
-    tone: 'amber', title: 'Help us improve mig33?', ask: 'analytics',
+    tone: 'amber', title: 'Help us improve mivoo?', ask: 'analytics',
     text: 'Share a little about how the app runs for you. It is your choice.',
     art: '<div class="ob-bars"><i></i><i></i><i></i><i></i><span>📈</span></div>',
     points: [['📱', 'Screen size, language, time zone, how you found us and approximate city'], ['🚫', 'Never your messages, contacts or passwords'], ['🛡️', 'Sign-in security records are kept either way']],
@@ -53,7 +53,7 @@ export function showOnboarding() {
     box.className = 'ob';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', 'Welcome to mig33');
+    box.setAttribute('aria-label', 'Welcome to mivoo');
     document.body.appendChild(box);
     let at = 0;
 

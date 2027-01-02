@@ -52,7 +52,7 @@ export async function supportDialog() {
   const load = async () => {
     const { tickets } = await api.get('/support');
     list.innerHTML = tickets.map((t) => `<details><summary><b>${esc(t.subject)}</b> <small class="muted">${esc(t.status)}</small></summary>
-      ${t.messages.map((m) => `<p class="sf-msg ${m.staff ? 'staff' : ''}"><small>${m.staff ? 'mig33 team' : 'You'}</small>${esc(m.body)}</p>`).join('')}
+      ${t.messages.map((m) => `<p class="sf-msg ${m.staff ? 'staff' : ''}"><small>${m.staff ? 'mivoo team' : 'You'}</small>${esc(m.body)}</p>`).join('')}
       ${t.status === 'open' ? `<div class="sf-reply"><input maxlength="1500" placeholder="Reply…"/><button type="button" class="btn-ghost" data-re="${t.id}">Send</button></div>` : ''}</details>`).join('')
       || '<p class="muted">Write to us below. Replies appear here and in your notifications.</p>';
     list.querySelectorAll('[data-re]').forEach((b) => (b.onclick = async () => {
@@ -115,7 +115,7 @@ export function showMaintenance(message) {
   if (cover) return;
   cover = document.createElement('div');
   cover.className = 'sf-maint';
-  cover.innerHTML = `<div><b>🛠️ Back soon</b><p>${esc(message || 'mig33 is being updated. Please try again in a little while.')}</p><button type="button" class="btn-primary">Try again</button></div>`;
+  cover.innerHTML = `<div><b>🛠️ Back soon</b><p>${esc(message || 'mivoo is being updated. Please try again in a little while.')}</p><button type="button" class="btn-primary">Try again</button></div>`;
   cover.querySelector('button').onclick = () => location.reload();
   document.body.appendChild(cover);
 }

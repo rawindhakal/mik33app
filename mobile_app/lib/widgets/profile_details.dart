@@ -272,7 +272,7 @@ class ProfileDetails extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              'On mig33 for ${DateTime.now().difference(joined).inDays.clamp(1, 100000)} days · ${compactCount(user['xp'])} XP',
+              'On mivoo for ${DateTime.now().difference(joined).inDays.clamp(1, 100000)} days · ${compactCount(user['xp'])} XP',
               textAlign: TextAlign.center,
               style: TextStyle(color: pal.muted, fontSize: 11.5),
             ),

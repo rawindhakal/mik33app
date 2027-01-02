@@ -183,7 +183,7 @@ async function paintEvent(s) {
 
 // Paid promotion: the event shows as a "Sponsored" card in people's feeds for the days bought.
 function promote(e, done) {
-  return modal('Promote this event', `<p class="ev-note">It appears in the feed as a Sponsored card. Paid in migCredit; if you cancel the event, unused days come back.</p>
+  return modal('Promote this event', `<p class="ev-note">It appears in the feed as a Sponsored card. Paid in mivooCredit; if you cancel the event, unused days come back.</p>
     ${e.promo.until ? `<p class="ev-note">Already promoted until ${esc(fmt(e.promo.until))}. A new plan starts after that.</p>` : ''}
     ${e.promo.plans.map((p) => `<button type="button" class="btn-primary ev-wide" data-days="${p.plan}">${p.days} day${p.days > 1 ? 's' : ''} · ${esc(money(p.price))}</button>`).join('')}
     <button type="button" class="btn-ghost ev-wide" data-close>Not now</button>`, (bg, close) => {
@@ -199,7 +199,7 @@ function promote(e, done) {
 function calendarFile(t) {
   const d = (iso) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, '');
   const txt = (v) => String(v).replace(/\\/g, '\\\\').replace(/[,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mig33//Events//EN', 'BEGIN:VEVENT', `UID:ticket-${t.id}@mig33app.com`, `DTSTAMP:${d(new Date())}`, `DTSTART:${d(t.startsAt)}`, `DTEND:${d(t.endsAt)}`,
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mivoo//Events//EN', 'BEGIN:VEVENT', `UID:ticket-${t.id}@mig33app.com`, `DTSTAMP:${d(new Date())}`, `DTSTART:${d(t.startsAt)}`, `DTEND:${d(t.endsAt)}`,
     `SUMMARY:${txt(t.title)}`, `LOCATION:${txt(place(t))}`, `DESCRIPTION:${txt(`Ticket code ${t.code}`)}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }
 function download(name, text, type) {
@@ -237,7 +237,7 @@ async function paintTickets(s) {
   act('[data-open]', (b) => go({ page: 'event', id: Number(b.dataset.open) }));
   act('[data-return]', async (b) => {
     const paid = Number(b.dataset.paid);
-    if (!(await modal('Return ticket?', `<p>Your place will be given up.${paid ? ` ${paid.toLocaleString()} migCredit comes back to your wallet.` : ''}</p>`, { okText: 'Return ticket', okClass: 'btn-danger' }))) return;
+    if (!(await modal('Return ticket?', `<p>Your place will be given up.${paid ? ` ${paid.toLocaleString()} mivooCredit comes back to your wallet.` : ''}</p>`, { okText: 'Return ticket', okClass: 'btn-danger' }))) return;
     await api.del(`/events/${b.dataset.return}/tickets`);
     toast('Ticket returned', 'ok');
     paintTickets(s);
@@ -268,7 +268,7 @@ function paintForm(s) {
     </div>
     ${field('Starts', `<input class="ev-in" type="datetime-local" name="startsAt" value="${localInput(e.startsAt)}">`)}
     ${field('Ends', `<input class="ev-in" type="datetime-local" name="endsAt" value="${localInput(e.endsAt)}">`)}
-    <div class="ev-field"><span>Ticket types (price in migCredit, 0 = free)</span><div data-types></div>
+    <div class="ev-field"><span>Ticket types (price in mivooCredit, 0 = free)</span><div data-types></div>
       <div class="ev-chips">${[...TYPE_NAMES, 'Other'].map((n) => `<button type="button" data-addtype="${n}">＋ ${n}</button>`).join('')}</div></div>
     ${field('About', `<textarea class="ev-in" name="description" rows="5" maxlength="4000" placeholder="What will happen, who should come…">${esc(e.description || '')}</textarea>`)}
     <button type="button" class="btn-ghost" data-cover>${cover ? '🖼️ Change cover photo' : '🖼️ Add cover photo'}</button>

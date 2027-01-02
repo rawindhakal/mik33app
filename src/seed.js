@@ -105,7 +105,7 @@ export function seed() {
     }
   }
 
-  // Official rooms only: every official room is run by mig33, and country / city / user-made rooms are gone.
+  // Official rooms only: every official room is run by mivoo, and country / city / user-made rooms are gone.
   db.prepare("UPDATE rooms SET is_system = 1 WHERE slug IN ('off-topic', 'market-chat')").run();
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'official_only_v1'").get()) {
     const doomed = db.prepare(
@@ -125,7 +125,7 @@ export function seed() {
        VALUES (?, ?, ?, ?, ?, 1, ?, 'country', ?)`
     ).run(`${c.name} Official`, roomSlug(c.cc), c.hello, c.flag, admin.id, COUNTRY_ROOM_CAPACITY, c.cc);
   }
-  const mig = db.prepare("SELECT id FROM users WHERE username = 'mig33'").get() || admin;
+  const mig = db.prepare("SELECT id FROM users WHERE username = 'mivoo'").get() || admin;
   db.prepare('UPDATE rooms SET owner_id = ? WHERE is_system = 1').run(mig.id);
   db.prepare("INSERT OR IGNORE INTO room_members (room_id, user_id, role) SELECT id, ?, 'admin' FROM rooms WHERE is_system = 1").run(mig.id);
   db.prepare("UPDATE room_members SET role = 'admin' WHERE user_id = ? AND room_id IN (SELECT id FROM rooms WHERE is_system = 1)").run(mig.id);

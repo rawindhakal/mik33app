@@ -64,7 +64,7 @@ export function adminOps(logAudit) {
     const message = String(req.body?.message || '').trim().slice(0, 300);
     if (!u) return { error: 'User not found', status: 404 };
     if (!message) return { error: 'Write a message.' };
-    pushAlert(u.id, 'system', { message: `📢 mig33 team: ${message}` });
+    pushAlert(u.id, 'system', { message: `📢 mivoo team: ${message}` });
     return { ok: true, username: u.username };
   }, 'user:notice');
 

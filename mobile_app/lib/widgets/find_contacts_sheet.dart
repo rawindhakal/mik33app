@@ -3,7 +3,7 @@ import '../core/app_state.dart';
 import '../core/theme.dart';
 import 'contact_row.dart';
 
-/// "Find from contacts": who in the phone book is on mig33, and whether others may find you.
+/// "Find from contacts": who in the phone book is on mivoo, and whether others may find you.
 Future<void> showFindContactsSheet(BuildContext context, AppState app) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -72,7 +72,7 @@ class _FindContactsState extends State<_FindContacts> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _problem = ask && !widget.app.contactsAllowed ? 'Contacts permission is off. Allow it in your phone’s Settings › Apps › mig33.' : '';
+      _problem = ask && !widget.app.contactsAllowed ? 'Contacts permission is off. Allow it in your phone’s Settings › Apps › mivoo.' : '';
     });
   }
 
@@ -118,7 +118,7 @@ class _FindContactsState extends State<_FindContacts> {
           const SizedBox(height: 10),
           if (!widget.app.contactsAllowed) ...[
             // Said before Android asks for the permission.
-            Text('mig33 reads the phone numbers in your contacts and compares them with members who allow it. Your contacts are not saved.', style: muted),
+            Text('mivoo reads the phone numbers in your contacts and compares them with members who allow it. Your contacts are not saved.', style: muted),
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: _busy ? null : () => _load(ask: true),
@@ -129,7 +129,7 @@ class _FindContactsState extends State<_FindContacts> {
           ] else if (_busy)
             const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator()))
           else if (widget.app.contactMatches.isEmpty)
-            Padding(padding: const EdgeInsets.only(top: 6), child: Text('None of your contacts is on mig33 yet, or they have not allowed being found.', style: muted)),
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('None of your contacts is on mivoo yet, or they have not allowed being found.', style: muted)),
           if (_problem.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_problem, style: muted)),
           for (final u in widget.app.contactMatches) ContactRow(app: widget.app, user: u),
         ]),

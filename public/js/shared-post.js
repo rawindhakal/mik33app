@@ -131,7 +131,7 @@ async function shareSheet({ heading, token, url, sent: sentText, preview, logged
       catch { bg.querySelector('[data-err]').textContent = url; }
     };
     const native = bg.querySelector('[data-native]');
-    if (native) native.onclick = async () => { try { await navigator.share({ url, title: 'mig33' }); logged(); close(); } catch { /* cancelled */ } };
+    if (native) native.onclick = async () => { try { await navigator.share({ url, title: 'mivoo' }); logged(); close(); } catch { /* cancelled */ } };
     const emit = (roomId, content) => new Promise((ok, no) => State.socket.emit('message:send', { roomId, content }, (ack) => (ack?.error ? no(new Error(ack.error)) : ok())));
     send.onclick = async () => {
       send.disabled = true;

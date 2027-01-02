@@ -224,7 +224,7 @@ class MeScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    stat(_compact(u.mikCredit), 'migCredit · open Wallet', () => app.selectBottomTab(4)),
+                    stat(_compact(u.mikCredit), 'mivooCredit · open Wallet', () => app.selectBottomTab(4)),
                     stat('${u.footprints}', 'Profile visitors', () => _push(context, VisitorsScreen(app: app))),
                   ],
                 ),
@@ -1040,7 +1040,7 @@ class _InviteScreenState extends State<InviteScreen> {
                       const SizedBox(height: 6),
                       Text(code, style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 4)),
                       const SizedBox(height: 8),
-                      Text('You and your friend each get ${d['bonus']} migCredit, and you become friends automatically.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      Text('You and your friend each get ${d['bonus']} mivooCredit, and you become friends automatically.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13)),
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -1048,7 +1048,7 @@ class _InviteScreenState extends State<InviteScreen> {
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87),
                               onPressed: () async {
-                                await Clipboard.setData(ClipboardData(text: 'Join me on mig33! Use my code $code or this link: $link'));
+                                await Clipboard.setData(ClipboardData(text: 'Join me on mivoo! Use my code $code or this link: $link'));
                                 widget.app.showToast('Invite copied');
                               },
                               icon: const Icon(Icons.copy_rounded, size: 18),
@@ -1070,7 +1070,7 @@ class _InviteScreenState extends State<InviteScreen> {
                       children: [
                         Text("🎟 Have a friend's invite code?", style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900, fontSize: 15)),
                         const SizedBox(height: 4),
-                        Text('Enter it to become friends and get ${d['bonus']} migCredit.', style: TextStyle(color: pal.muted, fontSize: 12.5)),
+                        Text('Enter it to become friends and get ${d['bonus']} mivooCredit.', style: TextStyle(color: pal.muted, fontSize: 12.5)),
                         const SizedBox(height: 10),
                         Row(
                           children: [

@@ -7,7 +7,7 @@ import '../widgets/mig_icons.dart';
 import 'community_screens.dart';
 import 'store_screen.dart';
 
-/// migCredit balance, shortcuts, and the full history loaded while scrolling.
+/// mivooCredit balance, shortcuts, and the full history loaded while scrolling.
 class WalletScreen extends StatefulWidget {
   final AppState app;
   const WalletScreen({super.key, required this.app});
@@ -153,14 +153,14 @@ class _WalletScreenState extends State<WalletScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('  migCredit balance', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+              const Text('  mivooCredit balance', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
               FittedBox(
                 child: Text('  ${_group(balance)}', style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: -1)),
               ),
               Text('    +${_group(_received)} in 30 days   −${_group(_spent)} spent', style: const TextStyle(color: Colors.white, fontSize: 12)),
               const SizedBox(height: 8),
               const Text(
-                'migCredit is an in-app currency for games, gifts and the store. It has no monetary value and cannot be bought, sold or exchanged for money.',
+                'mivooCredit is an in-app currency for games, gifts and the store. It has no monetary value and cannot be bought, sold or exchanged for money.',
                 style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
               ),
               const SizedBox(height: 14),

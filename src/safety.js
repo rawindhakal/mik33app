@@ -53,7 +53,7 @@ export function sanction(actor, userId, { kind, reason = '', hours = 0 } = {}) {
   if (kind === 'suspend' && !(h >= 1 && h <= 24 * 365)) return { error: 'Choose how long to suspend for.', status: 400 };
 
   if (kind === 'warn') {
-    pushAlert(target.id, 'system', { message: `⚠️ Warning from the mig33 team: ${why}` });
+    pushAlert(target.id, 'system', { message: `⚠️ Warning from the mivoo team: ${why}` });
   } else if (kind === 'suspend' || kind === 'ban') {
     const until = kind === 'suspend' ? Date.now() + h * 3600000 : null;
     const shown = until

@@ -1,4 +1,4 @@
-// Buzz: the mig33 social feed — posts, reactions, threaded comments, reposts, pins, edits, tips, reports.
+// Buzz: the mivoo social feed — posts, reactions, threaded comments, reposts, pins, edits, tips, reports.
 import { giftCard, giftCards } from './gifts.js';
 import { awardXpOnce } from './leveling.js';
 import { rawPlace, placesByIds, brief as placeBrief } from './places.js';
@@ -403,7 +403,7 @@ export function listBuzz({ filter = 'all', limit = 50, viewer = null, tag = '', 
     where.push('b.id IN (SELECT pt.buzz_id FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE t.name = ? AND t.is_banned = 0)');
     params.push(cleanTagLc);
   }
-  // Only mig33's newest post is pinned to the top; everything else, older official posts included, is newest first.
+  // Only mivoo's newest post is pinned to the top; everything else, older official posts included, is newest first.
   const top = db.prepare(
     `SELECT id FROM buzz_feed WHERE kind = 'post' AND audience = 'public' AND (actor_id = ? OR headline LIKE '[Official]%') ORDER BY id DESC LIMIT 1`
   ).get(officialId)?.id || 0;

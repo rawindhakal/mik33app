@@ -8,7 +8,7 @@ import '../widgets/user_profile_sheet.dart';
 import '../widgets/find_contacts_sheet.dart';
 import '../widgets/contact_row.dart';
 
-/// Friends Tab — exact layout from Screenshot 3 in mig33 theme:
+/// Friends Tab — exact layout from Screenshot 3 in mivoo theme:
 /// Search bar, Mail / Groups / Find friends pills, ONLINE NOW strip, FRIENDS list with live @RoomName!
 class FriendsScreen extends StatefulWidget {
   final AppState app;
@@ -64,7 +64,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Find Friends on mig33', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink)),
+                Text('Find Friends on mivoo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: pal.ink)),
                 const SizedBox(height: 10),
                 TextField(
                   controller: ctrl,
@@ -236,7 +236,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         style: FilledButton.styleFrom(backgroundColor: acc.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14), minimumSize: const Size(0, 34)),
                         onPressed: () async {
                           await app.loadContactMatches(ask: true);
-                          if (!app.contactsAllowed) app.showToast('Allow contacts in your phone’s Settings › Apps › mig33', isError: true);
+                          if (!app.contactsAllowed) app.showToast('Allow contacts in your phone’s Settings › Apps › mivoo', isError: true);
                         },
                         child: const Text('Allow'),
                       ),

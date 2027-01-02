@@ -137,7 +137,7 @@ class AppState extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.dark; // Light, Night, or Auto
   double textScale = 1.0; // Text size setting: 0.9 small, 1.0 normal, 1.12 large
   bool eyeComfort = false; // warm, dimmer light for long chats
-  String accentKey = 'zokko'; // blue (mig33 default) | orange | green | red | purple
+  String accentKey = 'zokko'; // blue (mivoo default) | orange | green | red | purple
   MigUser? me;
   /// True while the account must confirm its email (compulsory verification) before using the app.
   bool emailGate = false;
@@ -835,7 +835,7 @@ class AppState extends ChangeNotifier {
       'analytics': true,
       'platform': platform,
       'os': os.length > 60 ? os.substring(0, 60) : os,
-      'browser': platform == 'android' ? 'mig33 Android App' : 'mig33 App',
+      'browser': platform == 'android' ? 'mivoo Android App' : 'mivoo App',
       'appVersion': 'v${AppVersion.version}',
       'screenRes': screenRes,
       'language': language,
@@ -1332,7 +1332,7 @@ class AppState extends ChangeNotifier {
 
     final completer = Completer<Map<String, dynamic>>();
     if (_socket == null || !_socket!.connected) {
-      showToast('Reconnecting to mig33...', isError: true);
+      showToast('Reconnecting to mivoo...', isError: true);
       _connectSocket();
       return false;
     }

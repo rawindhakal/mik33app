@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <application
-        android:label="mig33"
+        android:label="mivoo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- Status-bar mark for pushes the system shows while the app is closed -->

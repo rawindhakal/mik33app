@@ -1,4 +1,4 @@
-// mig33 portrait avatars: renderer and maker. The art lives in avatar-parts.js.
+// mivoo portrait avatars: renderer and maker. The art lives in avatar-parts.js.
 import { api } from './api.js';
 import { AVATAR } from './avatar-parts.js';
 import { State, renderRailUser } from './app.js';

@@ -106,8 +106,8 @@ export function registerCrashSocket(io, socket, userId, allow) {
     if (R.phase !== 'bet') return ack?.({ error: 'Betting is closed — wait for the next round.' });
     if (R.bets.has(userId)) return ack?.({ error: 'You already bet this round.' });
     bet = Math.floor(Number(bet) || 0);
-    if (bet < CRASH_MIN_BET || bet > CRASH_MAX_BET) return ack?.({ error: `Bet ${CRASH_MIN_BET}–${CRASH_MAX_BET} migCredit.` });
-    if (getCredit(userId) < bet) return ack?.({ error: 'Not enough migCredit.' });
+    if (bet < CRASH_MIN_BET || bet > CRASH_MAX_BET) return ack?.({ error: `Bet ${CRASH_MIN_BET}–${CRASH_MAX_BET} mivooCredit.` });
+    if (getCredit(userId) < bet) return ack?.({ error: 'Not enough mivooCredit.' });
     addCredit(userId, -bet, 'crash bet');
     const n = nameOf(userId);
     const a = Number(auto);

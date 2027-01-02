@@ -139,7 +139,7 @@ export function drawFrame(ctx, name, W, H) {
     ctx.fillStyle = '#111827';
     ctx.textAlign = 'center';
     ctx.font = `italic 700 ${5.5 * u}px cursive`;
-    ctx.fillText('mig33 moments', W / 2, H - 10 * u);
+    ctx.fillText('mivoo moments', W / 2, H - 10 * u);
   }
   ctx.restore();
 }

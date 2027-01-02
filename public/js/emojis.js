@@ -1,4 +1,4 @@
-// mig33's own small emojis. A message holds `:pack_mood:` and it is drawn inline with the text.
+// mivoo's own small emojis. A message holds `:pack_mood:` and it is drawn inline with the text.
 import { EMOJI_MOODS, EMOJI_PACKS } from './emoji-index.js';
 
 import { CLASSIC_PACKS } from './classic-emoji-index.js';

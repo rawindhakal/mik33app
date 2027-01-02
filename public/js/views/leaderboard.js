@@ -1,4 +1,4 @@
-// Leaderboards & Detail Podium Screen — exact match to Screenshots 15 & 16 in mig33 theme.
+// Leaderboards & Detail Podium Screen — exact match to Screenshots 15 & 16 in mivoo theme.
 import { api } from '../api.js';
 import { openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -195,7 +195,7 @@ function paintDetail() {
                   : avatarHtml(it.avatar, it.username, 'sm', it.activeFrame)}
                 <div class="v2-rk-mid">
                   <b class="${board.isRoom ? '' : `uname ${roleColorClass(it)}`}">${esc(board.isRoom ? it.name : it.username)}</b>
-                  <small>${board.isRoom ? `by @${esc(it.ownerName || 'mig33')}` : `Level ${it.level || 1}`}</small>
+                  <small>${board.isRoom ? `by @${esc(it.ownerName || 'mivoo')}` : `Level ${it.level || 1}`}</small>
                 </div>
                 <div class="v2-rk-val">${esc(it.scoreLabel || String(it.score))}</div>
               </div>`).join('')
@@ -207,7 +207,7 @@ function paintDetail() {
 
   $('#lbd-back', container).onclick = () => { activeBoardId = null; paintOverview(); };
   $('#lbd-ref', container).onclick = fetchAndPaint;
-  $('#lbd-info', container).onclick = () => toast(`${board.title} updates automatically from live mig33 activity!`, 'ok');
+  $('#lbd-info', container).onclick = () => toast(`${board.title} updates automatically from live mivoo activity!`, 'ok');
   $$('[data-per]', container).forEach((b) => (b.onclick = () => { period = b.dataset.per; fetchAndPaint(); }));
   wireClicks();
 }

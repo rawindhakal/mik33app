@@ -1,4 +1,4 @@
-// Invites people on a normal browser tab to install mig33 as an app (home screen / desktop).
+// Invites people on a normal browser tab to install mivoo as an app (home screen / desktop).
 // Chrome, Edge, Samsung Internet: the real install prompt. iPhone Safari: a short "Add to Home Screen" guide.
 const KEY = 'mig33_pwa_prompt';           // { until: timestamp when we may ask again, done: 1 }
 const WAIT_MS = 20_000;                    // let them look around first
@@ -26,11 +26,11 @@ function show(mode) {
   const el = document.createElement('div');
   el.className = 'pwa-banner';
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', 'Install mig33');
+  el.setAttribute('aria-label', 'Install mivoo');
   el.innerHTML = `
     <img class="pwa-ic" src="/icons/icon-192.png" alt="" width="44" height="44" />
     <div class="pwa-tx">
-      <b>Get the mig33 app</b>
+      <b>Get the mivoo app</b>
       <span>${mode === 'ios'
         ? 'Tap <b>Share</b> <span class="pwa-share">⎙</span> then <b>Add to Home Screen</b> for a full-screen, app-like experience.'
         : 'Install it for a full-screen, faster, app-like experience. No store needed.'}</span>

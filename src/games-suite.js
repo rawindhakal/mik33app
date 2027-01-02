@@ -941,7 +941,7 @@ function startFlappyRun(roomId, user, rawAmt, onClear) {
   if (!bet) { botWhisper(roomId, user.id, `⚠️ Use /flappy <bet>, e.g. /flappy 500 (min ${FLAPPY_MIN_BET}, max ${FLAPPY_MAX_BET.toLocaleString()}).`); return false; }
   if (bet < FLAPPY_MIN_BET) { botWhisper(roomId, user.id, `⚠️ Minimum bet is ${FLAPPY_MIN_BET} coins.`); return false; }
   if (bet > FLAPPY_MAX_BET) { botWhisper(roomId, user.id, `⚠️ Maximum bet is ${FLAPPY_MAX_BET.toLocaleString()} coins.`); return false; }
-  if (getCredit(user.id) < bet) { botWhisper(roomId, user.id, `❌ You need ${bet.toLocaleString()} migCredit to start a ${bet.toLocaleString()} run.`); return false; }
+  if (getCredit(user.id) < bet) { botWhisper(roomId, user.id, `❌ You need ${bet.toLocaleString()} mivooCredit to start a ${bet.toLocaleString()} run.`); return false; }
   const g = {
     type: 'flappyrun', label: 'Flappy Run', icon: '🐤', roomId, round: 1, bet,
     state: 'betting', pot: 0, bets: [], players: [], starterId: user.id, onClear,
@@ -958,7 +958,7 @@ function joinFlappy(g, user) {
   if (g.players.some((p) => p.id === user.id)) { botWhisper(g.roomId, user.id, `✅ You've already joined with ${g.bet.toLocaleString()}.`); return; }
   if (g.state !== 'betting') { botWhisper(g.roomId, user.id, `⏳ This run has already started — join the next one.`); return; }
   const amt = g.bet;
-  if (getCredit(user.id) < amt) { botWhisper(g.roomId, user.id, `❌ You need ${amt.toLocaleString()} migCredit to join this run.`); return; }
+  if (getCredit(user.id) < amt) { botWhisper(g.roomId, user.id, `❌ You need ${amt.toLocaleString()} mivooCredit to join this run.`); return; }
   addCredit(user.id, -amt, 'flappy bet');
   g.pot += amt;
   g.bets.push({ userId: user.id, amt, name: user.username });

@@ -1,4 +1,4 @@
-// Per-game Admin Win-Rate Controls across all 5 mig33 games:
+// Per-game Admin Win-Rate Controls across all 5 mivoo games:
 // royalebattle (Game Arena), lowcard, dice, teenpatti, cricket.
 // Rate = 50 means pure fair random; >50 favors human players; <50 favors house/bots.
 import { getSetting, setSetting } from './db.js';

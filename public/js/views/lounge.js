@@ -128,11 +128,11 @@ async function paintRefer(body) {
       <div class="lg-ctl"><button class="btn-primary" data-copy>Copy invite link</button>${navigator.share ? '<button class="btn-ghost" data-share>Share</button>' : ''}</div><div class="lg-msg" data-msg></div></div>
       ${r.redeemed ? '' : `<div class="v2-card"><b>🎟 Have a friend's invite code?</b><p class="muted" style="margin:4px 0 8px">Enter it to become friends and get <b>${fmt(r.bonus)}</b> 💳 — you both win.</p><div class="pf-moodedit"><input data-rc maxlength="16" placeholder="Invite code" style="text-transform:uppercase"/><button class="btn-primary btn-sm" data-redeem>Apply</button></div></div>`}
       <div class="v2-card"><b>${r.count} friend${r.count === 1 ? '' : 's'} joined · ${fmt(r.earned)} 💳 earned</b>${r.invited.map((i) => `<div class="lg-row"><span>👤</span><span>@${esc(i.username)}</span></div>`).join('')}</div>`;
-    $('[data-copy]', body).onclick = async () => { try { await navigator.clipboard.writeText(`Join me on mig33! ${link}`); $('[data-msg]', body).textContent = 'Copied!'; } catch { $('[data-msg]', body).textContent = link; } };
+    $('[data-copy]', body).onclick = async () => { try { await navigator.clipboard.writeText(`Join me on mivoo! ${link}`); $('[data-msg]', body).textContent = 'Copied!'; } catch { $('[data-msg]', body).textContent = link; } };
     $('[data-redeem]', body)?.addEventListener('click', async () => {
       try { const x = await api.post('/engage/referral/redeem', { code: $('[data-rc]', body).value }); toast(`🎁 You and @${x.from} are now friends · +${fmt(x.bonus)} 💳`, 'ok'); await refreshMe(); paintRefer(body); } catch (e) { toast(e.message, 'err'); }
     });
-    $('[data-share]', body)?.addEventListener('click', () => navigator.share({ title: 'mig33', text: 'Join me on mig33!', url: link }).catch(() => {}));
+    $('[data-share]', body)?.addEventListener('click', () => navigator.share({ title: 'mivoo', text: 'Join me on mivoo!', url: link }).catch(() => {}));
   } catch (e) { body.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
 }
 
@@ -147,7 +147,7 @@ async function paintStreaks(body) {
 
 // ── Duels
 function paintDuels(body) {
-  body.innerHTML = `<div class="v2-card"><b>Challenge anyone</b><p class="muted">Search a player, pick a game, optionally stake migCredit. Winner takes the pot (5% fee).</p>
+  body.innerHTML = `<div class="v2-card"><b>Challenge anyone</b><p class="muted">Search a player, pick a game, optionally stake mivooCredit. Winner takes the pot (5% fee).</p>
     <input class="lg-search" data-q placeholder="Search @username…" autocomplete="off"/><div data-res></div></div>
     <div class="v2-card muted">You can also open any profile and tap <b>⚔️ Challenge</b>.</div>`;
   let timer = 0;
@@ -253,7 +253,7 @@ async function paintMarket(body) {
         const { items } = await api.get(`/engage/collectibles/user/${State.me.id}`);
         pane.innerHTML = `<div class="lg-colgrid">${items.map((c) => tile(c, c.listed ? `<small>Listed ${fmt(c.price)}</small><button class="btn-ghost btn-sm" data-unl="${c.id}">Unlist</button>` : `<button class="btn-ghost btn-sm" data-sell="${c.id}">Sell</button>`)).join('') || '<div class="v2-card v2-empty">Your collection is empty — mint something!</div>'}</div>`;
         $$('[data-unl]', pane).forEach((b) => (b.onclick = async () => { await api.post(`/engage/collectibles/${b.dataset.unl}/list`, { price: 0 }); draw(); }));
-        $$('[data-sell]', pane).forEach((b) => (b.onclick = async () => { const v = prompt('Sell for how many migCredit?'); if (!v) return; try { await api.post(`/engage/collectibles/${b.dataset.sell}/list`, { price: Number(v) }); draw(); } catch (e) { say(e.message); } }));
+        $$('[data-sell]', pane).forEach((b) => (b.onclick = async () => { const v = prompt('Sell for how many mivooCredit?'); if (!v) return; try { await api.post(`/engage/collectibles/${b.dataset.sell}/list`, { price: Number(v) }); draw(); } catch (e) { say(e.message); } }));
       }
     } catch (e) { pane.innerHTML = `<div class="v2-empty">${esc(e.message)}</div>`; }
   };

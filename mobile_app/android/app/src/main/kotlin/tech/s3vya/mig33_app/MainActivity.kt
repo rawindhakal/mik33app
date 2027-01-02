@@ -23,7 +23,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mig33/contacts").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mivoo/contacts").setMethodCallHandler { call, result ->
             val granted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
             when (call.method) {
                 "granted" -> result.success(granted)
@@ -40,7 +40,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         // The screen stays on while a live is open.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mig33/screen").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mivoo/screen").setMethodCallHandler { call, result ->
             if (call.method != "keepOn") return@setMethodCallHandler result.notImplemented()
             if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -69,7 +69,7 @@ class MainActivity : FlutterActivity() {
             "notify" to R.raw.mig_notify,
         ).mapValues { soundPool.load(this, it.value, 1) }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mig33/fx").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mivoo/fx").setMethodCallHandler { call, result ->
             when (call.method) {
                 "play" -> {
                     sounds[call.arguments as? String]?.let { soundPool.play(it, 1f, 1f, 1, 0, 1f) }

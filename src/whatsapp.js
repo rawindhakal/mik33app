@@ -52,7 +52,7 @@ export function startVerification(user, rawPhone) {
     ON CONFLICT(user_id) DO UPDATE SET code = excluded.code, phone = excluded.phone, expires_at = excluded.expires_at`)
     .run(user.id, code, phone, Date.now() + TTL_MS);
   // The account name is in the message so nobody can be talked into verifying someone else's account unknowingly.
-  const text = `MIG-${code}\nI am verifying my number for the mig33 account @${user.username}`;
+  const text = `MIG-${code}\nI am verifying my number for the mivoo account @${user.username}`;
   return { phone, link: `https://wa.me/${config().number}?text=${encodeURIComponent(text)}` };
 }
 

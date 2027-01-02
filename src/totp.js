@@ -40,7 +40,7 @@ export function enrol(user) {
   if (enabled(user.id)) return { error: 'Two-step sign-in is already on.' };
   const secret = base32(crypto.randomBytes(20));
   db.prepare('INSERT INTO admin_totp (user_id, secret) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET secret = excluded.secret').run(user.id, secret);
-  return { secret, uri: `otpauth://totp/mig33%20admin:${encodeURIComponent(user.username)}?secret=${secret}&issuer=mig33%20admin` };
+  return { secret, uri: `otpauth://totp/mivoo%20admin:${encodeURIComponent(user.username)}?secret=${secret}&issuer=mivoo%20admin` };
 }
 
 // A code works once. A recovery code may be used in its place, also once.

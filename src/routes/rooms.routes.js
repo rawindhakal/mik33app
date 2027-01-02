@@ -78,8 +78,8 @@ roomsRouter.get('/', authRequired, (req, res) => {
 });
 
 roomsRouter.post('/', authRequired, (req, res) => {
-  // For now every chatroom is an official room run by mig33.
-  if (getSetting('user_rooms_open', '0') !== '1') return res.status(403).json({ error: 'Chatrooms are managed by mig33 for now — no new rooms can be created.' });
+  // For now every chatroom is an official room run by mivoo.
+  if (getSetting('user_rooms_open', '0') !== '1') return res.status(403).json({ error: 'Chatrooms are managed by mivoo for now — no new rooms can be created.' });
   const unlocks = unlocksFor(req.user);
   if (!unlocks.canCreateRoom) {
     return res.status(403).json({ error: 'Level up to unlock room creation' });

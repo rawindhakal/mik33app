@@ -119,7 +119,7 @@ function startGame(roomId, user, betArg, { continuous = false, quiet = false } =
   }
 
   if (!continuous && getCredit(user.id) < bet) {
-    botWhisper(roomId, user.id, `❌ You need ${bet.toLocaleString()} migCredit to start LowCard (you have ${getCredit(user.id).toLocaleString()}).`);
+    botWhisper(roomId, user.id, `❌ You need ${bet.toLocaleString()} mivooCredit to start LowCard (you have ${getCredit(user.id).toLocaleString()}).`);
     return;
   }
 
@@ -136,8 +136,8 @@ function startGame(roomId, user, betArg, { continuous = false, quiet = false } =
 
   if (!quiet) botSay(roomId,
     isBig
-      ? `🃏 *Big Game LowCard* OPEN! Entry: *${bet.toLocaleString()} migCredit* (min ${minBig.toLocaleString()}).\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s!`
-      : `🃏 *LowCard* started by ${name(user)}! Entry: ${bet.toLocaleString()} migCredit.\n` +
+      ? `🃏 *Big Game LowCard* OPEN! Entry: *${bet.toLocaleString()} mivooCredit* (min ${minBig.toLocaleString()}).\nClick *Join* or type *!j* in ${JOIN_MS / 1000}s!`
+      : `🃏 *LowCard* started by ${name(user)}! Entry: ${bet.toLocaleString()} mivooCredit.\n` +
         `Click *Join* or type *!j* in the next ${JOIN_MS / 1000}s. (min 2 players)`);
   pushLowcard(roomId);
   game.timer = setTimeout(() => beginRounds(roomId), JOIN_MS);
@@ -177,11 +177,11 @@ function joinGame(roomId, user) {
   if (game.players.has(user.id)) { botWhisper(roomId, user.id, `✅ You've already joined.`); return; }
   if (game.state !== 'joining') { botWhisper(roomId, user.id, `⏳ Joining is closed for this round.`); return; }
   if (getCredit(user.id) < game.bet) {
-    botWhisper(roomId, user.id, `❌ You need ${game.bet} migCredit to join LowCard.`);
+    botWhisper(roomId, user.id, `❌ You need ${game.bet} mivooCredit to join LowCard.`);
     return;
   }
   addPlayer(game, user);
-  botSay(roomId, `✅ ${name(user)} joined! Players: ${game.players.size}. Pot: ${game.pot} migCredit.`);
+  botSay(roomId, `✅ ${name(user)} joined! Players: ${game.players.size}. Pot: ${game.pot} mivooCredit.`);
   pushLowcard(roomId);
 }
 
@@ -202,7 +202,7 @@ function beginRounds(roomId) {
     return;
   }
   game.state = 'drawing';
-  botSay(roomId, `🎮 ${game.players.size} players in! Pot: ${game.pot} migCredit. Let's play!`);
+  botSay(roomId, `🎮 ${game.players.size} players in! Pot: ${game.pot} mivooCredit. Let's play!`);
   startRound(roomId);
 }
 
@@ -322,7 +322,7 @@ function finish(roomId) {
   }
 
   botSay(roomId,
-    `🏆 *${winner.name}* wins LowCard and takes *${take.toLocaleString()} migCredit*!\n` +
+    `🏆 *${winner.name}* wins LowCard and takes *${take.toLocaleString()} mivooCredit*!\n` +
     `Pot ${game.pot.toLocaleString()} · ${pct}% platform commission ${commission.toLocaleString()}. GG!`);
   const keepRunning = isBigGameRoom(roomId);
   games.delete(roomId);
@@ -354,11 +354,11 @@ function stopGame(roomId, user, force = false) {
 
 // --- Utility commands -------------------------------------------------------
 function showBalance(roomId, user) {
-  botWhisper(roomId, user.id, `💰 ${name(user)}, you have *${getCredit(user.id)} migCredit*.`);
+  botWhisper(roomId, user.id, `💰 ${name(user)}, you have *${getCredit(user.id)} mivooCredit*.`);
 }
 function showStats(roomId, user) {
   const s = db.prepare('SELECT * FROM lowcard_stats WHERE user_id = ?').get(user.id) || { games: 0, wins: 0, won: 0 };
-  botWhisper(roomId, user.id, `📊 ${name(user)} — ${s.games} games, ${s.wins} wins, ${s.won} migCredit won.`);
+  botWhisper(roomId, user.id, `📊 ${name(user)} — ${s.games} games, ${s.wins} wins, ${s.won} mivooCredit won.`);
 }
 function showTop(roomId, user) {
   const rows = db.prepare(`SELECT u.display_name, u.username, s.wins, s.won FROM lowcard_stats s

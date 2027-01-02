@@ -38,7 +38,7 @@ socialRouter.post('/follow/:id', authRequired, writeLimiter, (req, res) => {
 
 socialRouter.delete('/follow/:id', authRequired, writeLimiter, (req, res) => {
   const id = Number(req.params.id);
-  if (id === officialId) return res.status(400).json({ error: 'Everyone follows the official mig33 account.' });
+  if (id === officialId) return res.status(400).json({ error: 'Everyone follows the official mivoo account.' });
   unfollowUser(req.user.id, id);
   res.json({ ok: true, ...counts(id), relation: relation(req.user.id, id) });
 });

@@ -1,4 +1,4 @@
-// Chatrooms Discovery Tab — exact layout & 6 subtabs from Screenshots 4–10, in mig33 theme.
+// Chatrooms Discovery Tab — exact layout & 6 subtabs from Screenshots 4–10, in mivoo theme.
 // Subtabs: ✨ For you | 🎮 Games | 🛡️ Official | 🌐 Countries | 🔥 Popular | 👤 Mine (Starred)
 import { icon } from '../icons.js';
 import { api } from '../api.js';
@@ -138,7 +138,7 @@ function roomRowHtml(r, { showGameBadge = false } = {}) {
       <div class="v2-rm-info">
         <div class="v2-rm-title">
           <span>${esc(r.name)}</span>
-          ${r.isOfficial ? '<span class="v2-ver-shield" title="Official mig33 room">✓</span>' : ''}
+          ${r.isOfficial ? '<span class="v2-ver-shield" title="Official mivoo room">✓</span>' : ''}
           ${r.is_private ? '<span title="Private room">🔒</span>' : ''}
         </div>
         <div class="v2-rm-desc">${esc(r.description || `Welcome to ${r.name}`)}</div>

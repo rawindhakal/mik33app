@@ -12,7 +12,7 @@ const QUICK_FIXES = [
   { ic: '🔒', bg: '#dbeafe', q: "I can't log in", a: 'Double-check your lowercase username or email and password. If you forgot your password, contact any Admin in Peoples → Staff & Admins for a reset.' },
   { ic: '🪙', bg: '#fef3c7', q: "Coins didn't arrive after buying", a: 'Pull to refresh or reopen your Profile → Wallet tab. All credit grants and daily rewards sync in real time via Socket.IO.' },
   { ic: '🧾', bg: '#fef3c7', q: 'A gift, transfer or balance looks wrong', a: 'Check your Credit History in Profile → Wallet & PIN. Remember that LowCard, Dice, Teen Patti & Royale Battle deduct bets immediately when placed.' },
-  { ic: '⏱️', bg: '#f1f5f9', q: 'The app is slow or frozen', a: 'Close extra inactive chatroom tabs from the Chats tab, or refresh the page / install the latest mig33 Android Beta APK from About.' },
+  { ic: '⏱️', bg: '#f1f5f9', q: 'The app is slow or frozen', a: 'Close extra inactive chatroom tabs from the Chats tab, or refresh the page / install the latest mivoo Android Beta APK from About.' },
   { ic: '🔄', bg: '#e0f2fe', q: 'Messages are missing or late', a: 'Public chatrooms are ephemeral for speed (only live messages since you joined appear). Private DMs preserve full history.' },
   { ic: '🛑', bg: '#fee2e2', q: 'Someone is scamming or harassing me', a: 'Long-press any message to delete or tap the user profile to report/block them, or message an Admin directly from the Peoples directory.' },
 ];

@@ -1,4 +1,4 @@
-// Settings Screen — exact match to Screenshots 19 & 20 in mig33 theme.
+// Settings Screen — exact match to Screenshots 19 & 20 in mivoo theme.
 import { devicesDialog, reportsDialog, downloadMyData } from '../safety-ui.js';
 import { paintEntryPicker } from '../entry-fx.js';
 import { openStoreTab } from './market.js';
@@ -217,7 +217,7 @@ function paint() {
         <span class="v2-set-ic" style="background:#fee2e2">🗑️</span>
         <b>Delete Account</b>
       </div>
-      <p class="v2-del-txt">Delete your mig33 account and your content. It is erased for good after a waiting period of at least 7 days — signing in again during that time cancels it.</p>
+      <p class="v2-del-txt">Delete your mivoo account and your content. It is erased for good after a waiting period of at least 7 days — signing in again during that time cancels it.</p>
       <button class="v2-del-btn" id="st-del-acc">🗑️ ${sec.delete_requested_at ? 'Cancel scheduled deletion' : 'Delete my account'}</button>
     </div>
   `;
@@ -280,7 +280,7 @@ function paint() {
       return;
     }
     const days = await api.get('/app/status').then((s) => s.deletionDays).catch(() => 7);
-    if (!confirm(`Schedule your mig33 account for deletion in ${days} days? Signing in again before then cancels it.`)) return;
+    if (!confirm(`Schedule your mivoo account for deletion in ${days} days? Signing in again before then cancels it.`)) return;
     const now = new Date().toISOString();
     await api.patch('/community/settings', { security: { delete_requested_at: now } });
     cfg.security.delete_requested_at = now;

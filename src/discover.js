@@ -441,16 +441,16 @@ export function publicPostPage(id, origin) {
   const cover = images[row.cover_index || 0] || images[0] || row.image_url || '';
   const text = String(row.detail || '').replace(/\s+/g, ' ').trim();
   const title = row.title || text.slice(0, 60) || `Post by @${row.actor_name}`;
-  const desc = (text || `A post by @${row.actor_name} on mig33`).slice(0, 180);
+  const desc = (text || `A post by @${row.actor_name} on mivoo`).slice(0, 180);
   const url = `${origin}/p/${id}`;
   const img = cover.startsWith('/') ? `${origin}${cover}` : cover;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escHtml(title)} · mig33</title><meta name="description" content="${escHtml(desc)}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="mig33"><meta property="og:title" content="${escHtml(title)}">
+<title>${escHtml(title)} · mivoo</title><meta name="description" content="${escHtml(desc)}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="mivoo"><meta property="og:title" content="${escHtml(title)}">
 <meta property="og:description" content="${escHtml(desc)}"><meta property="og:url" content="${escHtml(url)}">${img ? `<meta property="og:image" content="${escHtml(img)}">` : ''}
 <meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}"><link rel="canonical" href="${escHtml(url)}">
 <meta http-equiv="refresh" content="3;url=/?post=${id}">
 <style>body{font:16px system-ui,sans-serif;margin:0;background:#0f1623;color:#e5e7eb;display:grid;place-items:center;min-height:100vh}.c{max-width:460px;padding:20px}img{width:100%;border-radius:14px}a.b{display:block;text-align:center;margin-top:16px;padding:14px;border-radius:14px;background:#f97316;color:#fff;font-weight:700;text-decoration:none}small{color:#94a3b8}</style></head>
-<body><div class="c">${img ? `<img src="${escHtml(img)}" alt="">` : ''}<h2>${escHtml(title)}</h2><p>${escHtml(desc)}</p><small>by @${escHtml(row.actor_name)} on mig33</small>
-<a class="b" href="/?post=${id}">Open in mig33</a></div></body></html>`;
+<body><div class="c">${img ? `<img src="${escHtml(img)}" alt="">` : ''}<h2>${escHtml(title)}</h2><p>${escHtml(desc)}</p><small>by @${escHtml(row.actor_name)} on mivoo</small>
+<a class="b" href="/?post=${id}">Open in mivoo</a></div></body></html>`;
 }

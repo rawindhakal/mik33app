@@ -186,7 +186,7 @@ class _SupportScreenState extends State<SupportScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(m['staff'] == true || m['staff'] == 1 ? 'mig33 team' : 'You', style: TextStyle(color: pal.muted, fontSize: 11.5)),
+                      Text(m['staff'] == true || m['staff'] == 1 ? 'mivoo team' : 'You', style: TextStyle(color: pal.muted, fontSize: 11.5)),
                       Text('${m['body']}', style: TextStyle(color: pal.ink)),
                     ]),
                   ),
@@ -317,7 +317,7 @@ class AppBlockedScreen extends StatelessWidget {
             Text(update ? 'Update needed' : 'Back soon', style: TextStyle(color: pal.ink, fontSize: 23, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             Text(
-              update ? 'This version of mig33 is too old. Install the new one to continue.' : app.maintenanceMessage ?? '',
+              update ? 'This version of mivoo is too old. Install the new one to continue.' : app.maintenanceMessage ?? '',
               textAlign: TextAlign.center,
               style: TextStyle(color: pal.muted, height: 1.4),
             ),

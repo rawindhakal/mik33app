@@ -1,4 +1,4 @@
-// mig33 Games Hub — 4 Official Chatroom Games (LowCard, Dice, Teen Patti, Royale Battle).
+// mivoo Games Hub — 4 Official Chatroom Games (LowCard, Dice, Teen Patti, Royale Battle).
 import { api } from '../api.js';
 import { State, openTab, openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
@@ -33,7 +33,7 @@ export async function renderFunZone(root) {
     <div class="view-head">
       <button class="v2-inline-back" id="fz-back" aria-label="Back">←</button>
       <h2>Fun Zone</h2>
-      <div class="sub">Balance: <b>${(State.me.mikCredit ?? 0).toLocaleString()} migCredit</b></div>
+      <div class="sub">Balance: <b>${(State.me.mikCredit ?? 0).toLocaleString()} mivooCredit</b></div>
       <span class="spacer"></span>
       <button class="btn-cyan btn-sm" id="gm-rooms">Browse Rooms</button>
     </div>

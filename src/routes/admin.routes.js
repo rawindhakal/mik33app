@@ -91,7 +91,7 @@ function logAudit(adminUser, action, target = '', detail = '') {
 }
 
 // Platform-wide statistics + 7-day analytics + role breakdown for the Super Admin dashboard.
-// Hash-chain integrity check of the migCredit ledger (reports the exact broken record id).
+// Hash-chain integrity check of the mivooCredit ledger (reports the exact broken record id).
 adminRouter.get('/ledger/verify', authRequired, requirePerm('settings.edit'), (req, res) => {
   res.json({ ...verifyLedger(), totalSupply: TOTAL_SUPPLY, treasury: treasuryBalance(), emission: emissionStatus() });
 });
@@ -348,7 +348,7 @@ adminRouter.post('/users/:id/kick-session', authRequired, requirePerm('users.man
   db.prepare('DELETE FROM remember_tokens WHERE user_id = ?').run(u.id);
   db.prepare("UPDATE user_login_history SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now')) WHERE user_id = ? AND is_active = 1").run(u.id);
   const kicked = disconnectSessions(u.id, {
-    reason: 'Your session was signed out by a mig33 administrator.',
+    reason: 'Your session was signed out by a mivoo administrator.',
   });
   logAudit(req.user, 'user:kick-session', `@${u.username}`, `kickedSockets=${kicked}`);
   res.json({ ok: true, kicked });
@@ -543,7 +543,7 @@ adminRouter.post('/users/:id/level', authRequired, requirePerm('users.credit'), 
   res.json({ ok: true, level });
 });
 
-// Grant / deduct migCredit.
+// Grant / deduct mivooCredit.
 adminRouter.post('/users/:id/credit', authRequired, requirePerm('users.credit'), (req, res) => {
   const mikCredit = addCredit(
     Number(req.params.id),
@@ -1152,8 +1152,8 @@ adminRouter.post('/email-test', authRequired, requirePerm('settings.edit'), asyn
   const to = String(req.body?.to || req.user.email || '').trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ error: 'Enter a valid recipient email' });
   try {
-    const mail = otpEmail({ code: '123456', purpose: 'register', minutes: 10, name: getSetting('platform_name', 'mig33') });
-    await sendMail({ to, ...mail, subject: 'Test email from your mig33 server' });
+    const mail = otpEmail({ code: '123456', purpose: 'register', minutes: 10, name: getSetting('platform_name', 'mivoo') });
+    await sendMail({ to, ...mail, subject: 'Test email from your mivoo server' });
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: `Send failed: ${e.message}` }); }
 });

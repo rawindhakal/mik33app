@@ -4,7 +4,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/mig_widgets.dart';
 
-/// Chatrooms Discovery Tab — exact layout & 6 subtabs from Screenshots 4–10 in mig33 theme:
+/// Chatrooms Discovery Tab — exact layout & 6 subtabs from Screenshots 4–10 in mivoo theme:
 /// ✨ For you | 🎮 Games | 🛡️ Official | 🌐 Countries | 🔥 Popular | 👤 Mine (Starred)
 class RoomsScreen extends StatefulWidget {
   final AppState app;

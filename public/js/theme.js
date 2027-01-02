@@ -1,6 +1,6 @@
 // Global Appearance Manager:
 // - Light / Night (slate dark) / Auto mode
-// - User-selectable Theme Color (mig33 Blue default, Orange, Green, Red, Purple)
+// - User-selectable Theme Color (mivoo Blue default, Orange, Green, Red, Purple)
 // - Font scale & spacing density
 const KEY = 'mig33_theme';
 const ACCENT_KEY = 'mig33_accent';
@@ -12,7 +12,7 @@ const CHATSIZE_KEY = 'mig33_chat_size';
 const VALID = new Set(['light', 'dark', 'auto']);
 
 export const THEME_ACCENTS = {
-  zokko:  { name: 'mig33',  hex: '#ff2e63', dark: '#8b5cf6', grad: 'linear-gradient(135deg, #ff2e63 0%, #8b5cf6 100%)', soft: 'rgba(255, 46, 99, 0.14)' },
+  zokko:  { name: 'mivoo',  hex: '#ff2e63', dark: '#8b5cf6', grad: 'linear-gradient(135deg, #ff2e63 0%, #8b5cf6 100%)', soft: 'rgba(255, 46, 99, 0.14)' },
   rose:   { name: 'Rose',   hex: '#f92756', dark: '#d81f5a', grad: 'linear-gradient(135deg, #ff5c7d 0%, #f92756 60%, #d81f5a 100%)', soft: 'rgba(249, 39, 86, 0.12)' },
   orange: { name: 'Orange', hex: '#f36523', dark: '#d64b10', grad: 'linear-gradient(135deg, #ff8547 0%, #f36523 52%, #db4c12 100%)', soft: 'rgba(243, 101, 35, 0.13)' },
   green:  { name: 'Green',  hex: '#22a854', dark: '#15803d', grad: 'linear-gradient(135deg, #34c769 0%, #22a854 52%, #15803d 100%)', soft: 'rgba(34, 168, 84, 0.13)' },

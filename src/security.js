@@ -139,7 +139,7 @@ export function sanitizeAvatar(raw, _canUseCustomImage = true) {
 
   if (type === 'image') {
     const urlStr = String(raw.value || '').trim();
-    // Only allow locally uploaded gallery/camera avatar paths served by mig33.
+    // Only allow locally uploaded gallery/camera avatar paths served by mivoo.
     if (/^\/uploads\/avatars\/[a-zA-Z0-9._-]{4,80}$/.test(urlStr)) {
       return { value: { type: 'image', value: urlStr } };
     }

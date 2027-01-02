@@ -1,4 +1,4 @@
-// 1-v-1 duels: Tic-Tac-Toe, Connect-4, Dice Duel and Rock-Paper-Scissors, with an optional migCredit stake.
+// 1-v-1 duels: Tic-Tac-Toe, Connect-4, Dice Duel and Rock-Paper-Scissors, with an optional mivooCredit stake.
 // Both stakes sit in escrow until the match ends; the winner takes the pot minus a 5% house fee.
 import crypto from 'node:crypto';
 import { db } from './db.js';
@@ -240,27 +240,27 @@ export function registerDuelSocket(io, socket, userId, allow) {
     toUserId = Number(toUserId); stake = Math.floor(Number(stake) || 0);
     if (!DUEL_GAMES[game]) return ack?.({ error: 'Pick a game.' });
     if (!toUserId || toUserId === userId) return ack?.({ error: 'Pick someone to challenge.' });
-    if (stake < 0 || stake > MAX_STAKE) return ack?.({ error: `Stake 0–${MAX_STAKE} migCredit.` });
+    if (stake < 0 || stake > MAX_STAKE) return ack?.({ error: `Stake 0–${MAX_STAKE} mivooCredit.` });
     const target = db.prepare('SELECT id, is_bot, is_banned FROM users WHERE id = ?').get(toUserId);
     if (!target || target.is_banned || target.is_bot) return ack?.({ error: 'You can only challenge real players.' });
     if (db.prepare('SELECT 1 FROM user_blocks WHERE (user_id = ? AND blocked_user_id = ?) OR (user_id = ? AND blocked_user_id = ?)').get(userId, toUserId, toUserId, userId)) return ack?.({ error: 'You can’t challenge this player.' });
     if (byUser.has(userId)) return ack?.({ error: 'Finish your current duel first.' });
     if (byUser.has(toUserId)) return ack?.({ error: 'That player is already in a duel.' });
-    if (stake > 0 && getCredit(userId) < stake) return ack?.({ error: 'Not enough migCredit for that stake.' });
+    if (stake > 0 && getCredit(userId) < stake) return ack?.({ error: 'Not enough mivooCredit for that stake.' });
     if (stake > 0) addCredit(userId, -stake, `duel stake ${game}`);
     const d = { id: crypto.randomBytes(5).toString('hex'), game, stake, players: [userId, toUserId], status: 'invite',
       board: null, turn: null, deadline: Date.now() + INVITE_MS, winner: null, reason: '', payout: 0, picks: [null, null], rolls: [null, null] };
     duels.set(d.id, d); byUser.set(userId, d.id); byUser.set(toUserId, d.id);
     ack?.({ ok: true, duel: view(d, userId) });
     push(d);
-    pushAlert(toUserId, 'system', { message: `⚔️ ${nameOf(userId)} challenged you to ${DUEL_GAMES[game]}${stake ? ` for ${stake.toLocaleString()} migCredit` : ''}!` });
+    pushAlert(toUserId, 'system', { message: `⚔️ ${nameOf(userId)} challenged you to ${DUEL_GAMES[game]}${stake ? ` for ${stake.toLocaleString()} mivooCredit` : ''}!` });
   });
 
   on('duel:accept', ({ id } = {}, ack) => {
     const d = duels.get(id);
     if (!d || d.status !== 'invite' || d.players[1] !== userId) return ack?.({ error: 'That challenge has expired.' });
     if (d.stake > 0) {
-      if (getCredit(userId) < d.stake) return ack?.({ error: 'Not enough migCredit for that stake.' });
+      if (getCredit(userId) < d.stake) return ack?.({ error: 'Not enough mivooCredit for that stake.' });
       addCredit(userId, -d.stake, `duel stake ${d.game}`);
     }
     start(d); ack?.({ ok: true });

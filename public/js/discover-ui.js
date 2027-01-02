@@ -205,7 +205,7 @@ export async function openPostDetail(id) {
   $('[data-link]', bg).onclick = async () => {
     const url = `${location.origin}/p/${id}`;
     try {
-      if (navigator.share) await navigator.share({ url, title: 'mig33' });
+      if (navigator.share) await navigator.share({ url, title: 'mivoo' });
       else { await navigator.clipboard.writeText(url); toast('Link copied', 'ok'); }
       api.post(`/buzz/${id}/share`, {}).catch(() => {});
     } catch {}
@@ -379,7 +379,7 @@ export async function openCollections() {
       body.innerHTML = `<div class="dc-coll-head"><button class="btn-ghost btn-sm" id="dc-cb">← All</button><b>${esc(name)}</b>${name !== 'Saved' ? '<button class="btn-ghost btn-sm" id="dc-cdel" style="color:#dc2626">Delete</button>' : '<span></span>'}</div><div id="dc-cg"></div>`;
       $('#dc-cb', body).onclick = list;
       const del = $('#dc-cdel', body);
-      if (del) del.onclick = async () => { if (confirm(`Delete “${name}”? Posts stay on mig33.`)) { try { await api.del(`/discover/collections/${id}`); list(); } catch (e) { toast(e.message, 'err'); } } };
+      if (del) del.onclick = async () => { if (confirm(`Delete “${name}”? Posts stay on mivoo.`)) { try { await api.del(`/discover/collections/${id}`); list(); } catch (e) { toast(e.message, 'err'); } } };
       if (!d.items.length) $('#dc-cg', body).innerHTML = '<div class="dc-empty">Nothing here yet.<br><small>Tap 🔖 Save on any post.</small></div>';
       else renderGrid($('#dc-cg', body), d.items);
     } catch (e) { body.innerHTML = `<div class="dc-loading">${esc(e.message)}</div>`; }

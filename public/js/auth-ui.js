@@ -254,7 +254,7 @@ export function mountAuth({ onSession, showError }) {
   }
   async function welcome(res, keep) {
     clearTimer(); setErr('');
-    swap(`<div class="au-form au-done"><svg viewBox="0 0 52 52" class="au-check"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><h3>Welcome to mig33!</h3><p class="au-sub">Your account is ready. 🎁 20,000 free coins added.</p></div>`, 1);
+    swap(`<div class="au-form au-done"><svg viewBox="0 0 52 52" class="au-check"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><h3>Welcome to mivoo!</h3><p class="au-sub">Your account is ready. 🎁 20,000 free coins added.</p></div>`, 1);
     $('.tabs').classList.add('hidden');
     try { celebrate('jackpot', 'Welcome aboard! 🎉', 'Your 20,000 bonus coins are waiting'); } catch {}
     await new Promise((r) => setTimeout(r, 1500));

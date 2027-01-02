@@ -1,3 +1,4 @@
+import { rebrandToMivoo } from './rebrand.js';
 import { opsSchema } from './ops-schema.js';
 import Database from 'better-sqlite3';
 import { config } from './config.js';
@@ -32,7 +33,7 @@ CREATE TABLE IF NOT EXISTS users (
   last_login    TEXT,
   status        TEXT DEFAULT 'online',       -- online | busy | away | dnd
   status_message TEXT DEFAULT '',
-  mik_credit    INTEGER DEFAULT 0,           -- migCredit balance cache; the source of truth is the ledger table
+  mik_credit    INTEGER DEFAULT 0,           -- mivooCredit balance cache; the source of truth is the ledger table
   is_bot        INTEGER DEFAULT 0,
   created_at    TEXT DEFAULT (datetime('now'))
 );
@@ -465,7 +466,7 @@ CREATE TABLE IF NOT EXISTS events (
   cover_url    TEXT NOT NULL DEFAULT '',
   starts_at    TEXT NOT NULL,               -- ISO 8601, UTC
   ends_at      TEXT NOT NULL,
-  price        INTEGER NOT NULL DEFAULT 0,  -- migCredit; 0 = free
+  price        INTEGER NOT NULL DEFAULT 0,  -- mivooCredit; 0 = free
   capacity     INTEGER NOT NULL,
   status       TEXT NOT NULL DEFAULT 'published', -- published | cancelled
   room_id      INTEGER,
@@ -665,7 +666,7 @@ CREATE TABLE IF NOT EXISTS announcements (
   title       TEXT NOT NULL,
   body        TEXT NOT NULL,
   icon        TEXT DEFAULT '📢',
-  created_by  TEXT DEFAULT 'mig33 TEAM',
+  created_by  TEXT DEFAULT 'mivoo TEAM',
   created_at  TEXT DEFAULT (datetime('now'))
 );
 
@@ -732,28 +733,28 @@ CREATE TABLE IF NOT EXISTS ip_geo_cache (
 `);
 ensureColumn('chat_bots', 'is_silent', 'is_silent INTEGER DEFAULT 0');
 
-// Seed default official mig33 announcements & sample contests (only if empty)
+// Seed default official mivoo announcements & sample contests (only if empty)
 if ((db.prepare('SELECT COUNT(*) AS c FROM announcements').get()?.c || 0) === 0) {
   const insAnn = db.prepare('INSERT INTO announcements (title, body, icon, created_by, created_at) VALUES (?, ?, ?, ?, ?)');
   insAnn.run(
-    '📢 mig33 BETA UPDATE NOTICE 📢',
-    'Download the latest mig33 Beta release directly from the Web Home page or About screen to enjoy custom gift images, smooth Royale Battle rounds, long-press chat actions, and @username tagging.\n\n📱 Android users: Direct Beta APK available now!\n🌐 Web & PWA users: Always up-to-date automatically.\n\nThank you for your support! 🙏\n\n— mig33 TEAM',
+    '📢 mivoo BETA UPDATE NOTICE 📢',
+    'Download the latest mivoo Beta release directly from the Web Home page or About screen to enjoy custom gift images, smooth Royale Battle rounds, long-press chat actions, and @username tagging.\n\n📱 Android users: Direct Beta APK available now!\n🌐 Web & PWA users: Always up-to-date automatically.\n\nThank you for your support! 🙏\n\n— mivoo TEAM',
     '📢',
-    'mig33 TEAM',
+    'mivoo TEAM',
     new Date(Date.now() - 2 * 86400000).toISOString().replace('T', ' ').slice(0, 19)
   );
   insAnn.run(
-    '🎉💙 WELCOME TO mig33! 💙🎉',
-    'Welcome to mig33 — Connect, Chat, Play & Enjoy! 🚀\n\n🌍 Meet people from around the world\n💬 Chat & make new friends in lively rooms\n🎮 Play Royale Battle, LowCard, Dice & Teen Patti\n🎁 Send & receive virtual gifts\n🏆 Join contests and climb Daily, Weekly & Monthly leaderboards\n✨ Level up and unlock avatar frames & rooms\n\nWe’re happy to have you with us. Respect each other, follow community rules, and most importantly — have fun! 💙\n\n🔥 Welcome to the mig33 Family! 🔥\n\n— mig33 TEAM',
+    '🎉💙 WELCOME TO mivoo! 💙🎉',
+    'Welcome to mivoo — Connect, Chat, Play & Enjoy! 🚀\n\n🌍 Meet people from around the world\n💬 Chat & make new friends in lively rooms\n🎮 Play Royale Battle, LowCard, Dice & Teen Patti\n🎁 Send & receive virtual gifts\n🏆 Join contests and climb Daily, Weekly & Monthly leaderboards\n✨ Level up and unlock avatar frames & rooms\n\nWe’re happy to have you with us. Respect each other, follow community rules, and most importantly — have fun! 💙\n\n🔥 Welcome to the mivoo Family! 🔥\n\n— mivoo TEAM',
     '🎉',
-    'mig33 TEAM',
+    'mivoo TEAM',
     new Date(Date.now() - 14 * 86400000).toISOString().replace('T', ' ').slice(0, 19)
   );
   insAnn.run(
-    '📢 mig33 SHORT DIGIT ID — LIMITED TIME EVENT',
-    'Short username & VIP badge applications open every Thursday! Reach Level 10+ and apply via Settings → Verify Profile to claim your verified community badge.\n\n— mig33 TEAM',
+    '📢 mivoo SHORT DIGIT ID — LIMITED TIME EVENT',
+    'Short username & VIP badge applications open every Thursday! Reach Level 10+ and apply via Settings → Verify Profile to claim your verified community badge.\n\n— mivoo TEAM',
     '✨',
-    'mig33 TEAM',
+    'mivoo TEAM',
     new Date(Date.now() - 30 * 86400000).toISOString().replace('T', ' ').slice(0, 19)
   );
 }
@@ -783,7 +784,7 @@ if ((db.prepare('SELECT COUNT(*) AS c FROM contests').get()?.c || 0) === 0) {
   );
   insC.run(
     'SEND GIFTS • WIN REWARDS • SHINE TOGETHER 🎁',
-    'Total gift coins spent across mig33 rooms',
+    'Total gift coins spent across mivoo rooms',
     'Total gift coins spent',
     lobbyRoom?.id || null,
     lobbyRoom?.name || 'Lobby',
@@ -823,8 +824,8 @@ seedSetting.run('p2p_daily_limit', '5000');
 
 // --- Default platform settings ---------------------------------------------
 const defaultSettings = {
-  platform_name: 'mig33',
-  welcome_message: 'Welcome to mig33 — level up, chat, trade!',
+  platform_name: 'mivoo',
+  welcome_message: 'Welcome to mivoo — level up, chat, trade!',
   registration_open: '1',
   xp_per_message: '3',
   coins_per_message: '1',
@@ -844,8 +845,8 @@ const defaultSettings = {
   bots_custom_messages: '[]',
   big_game_min_bet: '20000',
   game_win_rates: JSON.stringify({ royalebattle: 50, lowcard: 50, dice: 50, teenpatti: 50, cricket: 50 }),
-  legal_terms: 'mig33 Terms of Use (EULA)\n\nWelcome to mig33! By accessing or using mig33, you agree to treat every member with respect and abide by our community rules.\n\n1. Zero Tolerance for Abuse\nHarassment, hate speech, impersonation, scams, spam, or objectionable content is strictly prohibited. Violations may result in instant room mutes or permanent account bans.\n\n2. Virtual Credits & Games\nAll migCredit, virtual gifts, frames, and game winnings are virtual platform items with no cash value outside mig33.\n\n3. One Account Per Active Device\nYou may stay signed in on more than one device. Protect your Transfer MPIN and password, and sign out on devices you do not trust.\n\n4. Moderation & Safety\nRoom owners, moderators, staff, and admins may enforce community rules at any time to keep chatrooms welcoming and safe.',
-  legal_privacy: 'mig33 Privacy Policy\n\nYour privacy matters to us. This policy explains what information mig33 collects and how it is used.\n\n1. Account & Profile Data\nWe store your username, email, display name, profile preferences, gender/DOB (when provided), friends list, and virtual inventory. If you add a phone number, it is used to verify your account and, only if you turn on "Let people find me by my number", to show your profile to people who have that number in their contacts. When you use "Find from contacts", the numbers you choose are compared and then discarded; we do not store your address book.\n\n2. Messages & Rooms\nPublic chatroom messages are live ephemeral broadcasts. Private direct messages and notification inbox alerts are stored securely so you receive them across sessions.\n\n3. Location, Device & Session Diagnostics\nWhen you sign in, mig33 records your IP-derived country/city, device platform, and session ID for security and service reliability. Extra analytics details (screen size, language, time zone, referrer, approximate city) are recorded only if you allow them.\n\n4. Account Control\nYou can block users, manage privacy switches in Settings, set an MPIN for transfers, or request account deletion at any time.',
+  legal_terms: 'mivoo Terms of Use (EULA)\n\nWelcome to mivoo! By accessing or using mivoo, you agree to treat every member with respect and abide by our community rules.\n\n1. Zero Tolerance for Abuse\nHarassment, hate speech, impersonation, scams, spam, or objectionable content is strictly prohibited. Violations may result in instant room mutes or permanent account bans.\n\n2. Virtual Credits & Games\nAll mivooCredit, virtual gifts, frames, and game winnings are virtual platform items with no cash value outside mivoo.\n\n3. One Account Per Active Device\nYou may stay signed in on more than one device. Protect your Transfer MPIN and password, and sign out on devices you do not trust.\n\n4. Moderation & Safety\nRoom owners, moderators, staff, and admins may enforce community rules at any time to keep chatrooms welcoming and safe.',
+  legal_privacy: 'mivoo Privacy Policy\n\nYour privacy matters to us. This policy explains what information mivoo collects and how it is used.\n\n1. Account & Profile Data\nWe store your username, email, display name, profile preferences, gender/DOB (when provided), friends list, and virtual inventory. If you add a phone number, it is used to verify your account and, only if you turn on "Let people find me by my number", to show your profile to people who have that number in their contacts. When you use "Find from contacts", the numbers you choose are compared and then discarded; we do not store your address book.\n\n2. Messages & Rooms\nPublic chatroom messages are live ephemeral broadcasts. Private direct messages and notification inbox alerts are stored securely so you receive them across sessions.\n\n3. Location, Device & Session Diagnostics\nWhen you sign in, mivoo records your IP-derived country/city, device platform, and session ID for security and service reliability. Extra analytics details (screen size, language, time zone, referrer, approximate city) are recorded only if you allow them.\n\n4. Account Control\nYou can block users, manage privacy switches in Settings, set an MPIN for transfers, or request account deletion at any time.',
   legal_updated_at: new Date().toISOString(),
 };
 const upsertSetting = db.prepare(
@@ -869,3 +870,4 @@ export function getAllSettings() {
 }
 
 opsSchema(db, ensureColumn);
+rebrandToMivoo(db);

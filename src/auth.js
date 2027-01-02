@@ -95,7 +95,7 @@ export function publicUser(u, { includePrivate = false } = {}) {
     mood: u.mood || '',
     createdAt: u.created_at,
   };
-  // migCredit is only ever sent to its owner (and admin tools) — never in profiles, lists or rooms.
+  // mivooCredit is only ever sent to its owner (and admin tools) — never in profiles, lists or rooms.
   if (includePrivate) {
     out.mikCredit = u.mik_credit ?? 0;
     out.email = u.email;

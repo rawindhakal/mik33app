@@ -1,4 +1,4 @@
-// Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mig33 theme.
+// Notifications & Notification Settings — exact match to Screenshots 11, 12 & 13 in mivoo theme.
 import { watchLive } from '../live.js';
 import { openEvent } from './events.js';
 import { openBeam } from '../beam.js';
@@ -276,7 +276,7 @@ async function paintSettings() {
         <div class="v2-card v2-list-card">
           ${sw('push_enabled', '🔔', '#e0f2fe', 'Push Notifications', 'Turn off to keep your phone quiet; this list still fills')}
         </div>
-        <div class="v2-helper-txt">Choose what mig33 notifies you about. These apply to your account on every device.</div>
+        <div class="v2-helper-txt">Choose what mivoo notifies you about. These apply to your account on every device.</div>
 
         <div class="v2-sec-lbl">Gifts &amp; coins</div>
         <div class="v2-card v2-list-card">
@@ -333,7 +333,7 @@ function bindEvents() {
   });
 }
 
-// "This device" row: lets the browser receive push even when mig33 is closed.
+// "This device" row: lets the browser receive push even when mivoo is closed.
 async function paintDevicePush(host) {
   if (!host) return;
   const { pushAvailable, pushOn, enablePush, disablePush } = await import('../push.js');
@@ -345,7 +345,7 @@ async function paintDevicePush(host) {
     const on = pushOn();
     host.innerHTML = `<button class="v2-set-row" id="ns-dev-btn" style="width:100%;text-align:left;background:none;border:0">
       <span class="v2-set-ic" style="background:#e0f2fe">📲</span>
-      <span class="v2-set-txt"><b>Alerts on this device</b><small>${on ? 'On — you get alerts even when mig33 is closed. Tap to turn off.' : 'Get alerts even when mig33 is closed. Tap to turn on.'}</small></span></button>`;
+      <span class="v2-set-txt"><b>Alerts on this device</b><small>${on ? 'On — you get alerts even when mivoo is closed. Tap to turn off.' : 'Get alerts even when mivoo is closed. Tap to turn on.'}</small></span></button>`;
     $('#ns-dev-btn', host).onclick = async () => {
       try { if (on) await disablePush(); else await enablePush(); } catch (e) { toast(e.message, 'err'); }
       draw();

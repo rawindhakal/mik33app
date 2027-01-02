@@ -819,7 +819,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(height: 14),
-        const Text('Welcome to mig33!', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+        const Text('Welcome to mivoo!', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         const Text('Your account is ready. 🎁 20,000 free coins added.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF5A7182))),
         const SizedBox(height: 14),

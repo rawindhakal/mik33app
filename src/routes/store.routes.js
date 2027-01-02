@@ -23,7 +23,7 @@ export function stickerError(userId, content) {
 
 export const storeRouter = Router();
 
-// Permanent Avatar Frames (MigX-inspired, scaled for earned migCredit).
+// Permanent Avatar Frames (MigX-inspired, scaled for earned mivooCredit).
 export const FRAMES = [
   { code: 'gold',         name: 'Classic Gold',  price: 200,  icon: '🥇', style: 'gold' },
   { code: 'silver',       name: 'Silver Halo',   price: 200,  icon: '⚪', style: 'silver' },
@@ -60,13 +60,13 @@ export const AVATAR_STORE_ITEMS = [
   { code: 'bg:night',           name: 'Starry Night',      category: 'Background', price: 300, icon: '🌃' },
 ];
 
-// Emoticon packs (core classic mig33 packs are free; bonus packs unlockable with migCredit).
+// Emoticon packs (core classic mivoo packs are free; bonus packs unlockable with mivooCredit).
 export const EMOTE_PACKS = [
-  { code: 'classic',  name: 'Classic mig33',     count: 40, price: 0,   icon: '😎', free: true },
+  { code: 'classic',  name: 'Classic mivoo',     count: 40, price: 0,   icon: '😎', free: true },
   { code: 'alphabet', name: 'Alphabet Shorthand',count: 10, price: 0,   icon: '🔤', free: true },
   { code: 'devil',    name: 'Devil Pack',        count: 9,  price: 0,   icon: '😈', free: true },
   { code: 'love',     name: 'Love & Romance',    count: 14, price: 0,   icon: '💘', free: true },
-  { code: 'migbot',   name: 'mig33 Bot Pack',    count: 12, price: 0,   icon: '🤖', free: true },
+  { code: 'migbot',   name: 'mivoo Bot Pack',    count: 12, price: 0,   icon: '🤖', free: true },
   { code: 'extra',    name: 'Extra Fun',         count: 20, price: 0,   icon: '🎸', free: true },
   { code: 'festive',  name: 'Festive Party',     count: 16, price: 150, icon: '🎉', free: false },
   { code: 'halloween',name: 'Spooky Night',      count: 12, price: 200, icon: '🎃', free: false },
@@ -109,7 +109,7 @@ storeRouter.post('/buy', authRequired, writeLimiter, (req, res) => {
   if (exists || item.price === 0) return res.status(409).json({ error: 'You already own this item' });
 
   if (getCredit(req.user.id) < item.price) {
-    return res.status(400).json({ error: `Not enough migCredit (need ${item.price})` });
+    return res.status(400).json({ error: `Not enough mivooCredit (need ${item.price})` });
   }
 
   db.transaction(() => {
@@ -160,7 +160,7 @@ storeRouter.post('/gift', authRequired, writeLimiter, (req, res) => {
 
 // --- Daily Activity Rewards (about 1.1M coins/day) + Streak + Spin + Milestones ---
 const DAILY_MISSIONS = [
-  { code: 'checkin',      title: 'Daily Check-In',     desc: 'Open mig33 and claim your daily coin drop',     target: 1,  reward: 1000,  xp: 30,  icon: '☀️' },
+  { code: 'checkin',      title: 'Daily Check-In',     desc: 'Open mivoo and claim your daily coin drop',     target: 1,  reward: 1000,  xp: 30,  icon: '☀️' },
   { code: 'messages_5',   title: 'Chat Starter',       desc: 'Send 5 messages in chatrooms today',            target: 5,  reward: 1500,  xp: 40,  icon: '💬' },
   { code: 'messages_25',  title: 'Active Chatter',     desc: 'Send 25 messages in chatrooms today',           target: 25, reward: 2500, xp: 80,  icon: '🔥' },
   { code: 'games_3',      title: 'Royale Player',      desc: 'Place 3 bets or play 3 room games today',       target: 3,  reward: 2000, xp: 60,  icon: '⚔️' },
@@ -185,10 +185,10 @@ const SPIN_PRIZES = [
 
 const MILESTONES = [
   { code: 'ms_profile',   title: 'Complete Profile',  desc: 'Set your gender & birthday or upload a photo', target: 1,  reward: 2000, xp: 60,  icon: '📸' },
-  { code: 'ms_friends3',  title: 'Social Butterfly',  desc: 'Have 3 accepted friends on mig33',             target: 3,  reward: 3000, xp: 80,  icon: '👥' },
+  { code: 'ms_friends3',  title: 'Social Butterfly',  desc: 'Have 3 accepted friends on mivoo',             target: 3,  reward: 3000, xp: 80,  icon: '👥' },
   { code: 'ms_first_win', title: 'First Victory',     desc: 'Win at least 1 chatroom game',                 target: 1,  reward: 4000, xp: 100, icon: '🥇' },
-  { code: 'ms_lvl5',      title: 'Rising Star',       desc: 'Reach mig33 Level 5',                          target: 5,  reward: 5000, xp: 120, icon: '⭐' },
-  { code: 'ms_lvl10',     title: 'mig33 VIP',         desc: 'Reach mig33 Level 10',                         target: 10, reward: 10000, xp: 250, icon: '💎' },
+  { code: 'ms_lvl5',      title: 'Rising Star',       desc: 'Reach mivoo Level 5',                          target: 5,  reward: 5000, xp: 120, icon: '⭐' },
+  { code: 'ms_lvl10',     title: 'mivoo VIP',         desc: 'Reach mivoo Level 10',                         target: 10, reward: 10000, xp: 250, icon: '💎' },
 ];
 
 function ensureDailyStreakTouch(userId) {

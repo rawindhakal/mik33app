@@ -311,7 +311,7 @@ function paintBar() {
     join: async () => { const r = await emit('live:request'); toast(r.error || 'Asked the host', r.error ? 'err' : 'ok'); },
     down: () => State.socket.emit('live:unguest', {}),
     report: async () => {
-      if (!confirm('Report this live to the mig33 team?')) return;
+      if (!confirm('Report this live to the mivoo team?')) return;
       const r = await emit('live:report', {});
       toast(r.error || 'Reported. Thank you.', r.error ? 'err' : 'ok');
     },
@@ -361,7 +361,7 @@ async function giftSheet() {
   const people = session.live.publishers.filter((p) => p.userId !== State.me.id);
   if (!people.length) return;
   let to = people[0].userId;
-  bottomSheet(`<h3 class="xs-title">Send a gift <small class="muted" data-credit>${(State.me.mikCredit || 0).toLocaleString('en-US')} migCredit</small></h3>
+  bottomSheet(`<h3 class="xs-title">Send a gift <small class="muted" data-credit>${(State.me.mikCredit || 0).toLocaleString('en-US')} mivooCredit</small></h3>
     <div class="lv-to">${people.map((p) => `<button type="button" data-to="${p.userId}" aria-pressed="${p.userId === to}">@${esc(p.username)}</button>`).join('')}</div>
     <div class="lv-gifts">${cat.gifts.map((g) => `<button type="button" data-code="${esc(g.code)}">${giftIconHtml(g.icon, 30)}<span>${esc(g.name)}</span><small>${g.price.toLocaleString('en-US')}</small></button>`).join('')}</div>`, (bg) => {
     bg.querySelectorAll('[data-to]').forEach((b) => (b.onclick = () => {
@@ -372,7 +372,7 @@ async function giftSheet() {
       const r = await emit('live:gift', { code: b.dataset.code, to });
       if (r.error) return toast(r.error, 'err');
       State.me.mikCredit = r.mikCredit;
-      bg.querySelector('[data-credit]').textContent = `${r.mikCredit.toLocaleString('en-US')} migCredit`;
+      bg.querySelector('[data-credit]').textContent = `${r.mikCredit.toLocaleString('en-US')} mivooCredit`;
     }));
   });
 }

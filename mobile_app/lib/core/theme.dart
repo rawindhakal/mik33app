@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Authentic classic mig33 color palette & role styling.
+/// Authentic classic mivoo color palette & role styling.
 class MigColors {
   // Sky-cyan primary
   static const brand = Color(0xFFE11D48);
@@ -10,7 +10,7 @@ class MigColors {
   static const skyTop = Color(0xFFFF2E63);
   static const skyBottom = Color(0xFF8B5CF6);
 
-  // Vivid mig33 orange accent
+  // Vivid mivoo orange accent
   static const orange = Color(0xFF7C3AED);
   static const orangeTop = Color(0xFF8B5CF6);
   static const orangeBottom = Color(0xFF5B21B6);
@@ -47,7 +47,7 @@ class MigColors {
   static const roleStaff = Color(0xFF0F766E); // Emerald Teal
   static const roleMod = Color(0xFFB45309); // Warm Amber
   static const roleSelf = Color(0xFF15803D); // Fresh Green
-  static const roleUser = Color(0xFF1269B0); // Classic mig33 Blue
+  static const roleUser = Color(0xFF1269B0); // Classic mivoo Blue
   static const roleBot = Color(0xFF0284C7); // Cyan Bot
 
   // Admin-chosen colours and badge pictures per role (Admin panel → Badges & Colours).
@@ -398,7 +398,7 @@ ThemeData buildMigDarkTheme() {
 
 ThemeData buildMigTheme() => buildMigLightTheme();
 
-/// User-selectable theme color accents (mig33 Blue default + Orange, Green, Red, Purple).
+/// User-selectable theme color accents (mivoo Blue default + Orange, Green, Red, Purple).
 class MigAccent {
   final String key;
   final String name;
@@ -423,7 +423,7 @@ class MigAccent {
   Color get soft => primary.withValues(alpha: 0.13);
 
   static const List<MigAccent> all = [
-    MigAccent(key: 'zokko', name: 'mig33', primary: Color(0xFFFF2E63), dark: Color(0xFF8B5CF6), light: Color(0xFFFF2E63)),
+    MigAccent(key: 'zokko', name: 'mivoo', primary: Color(0xFFFF2E63), dark: Color(0xFF8B5CF6), light: Color(0xFFFF2E63)),
     MigAccent(key: 'rose', name: 'Rose', primary: Color(0xFFF92756), dark: Color(0xFFD81F5A), light: Color(0xFFFF5C7D)),
     MigAccent(key: 'orange', name: 'Orange', primary: Color(0xFFF36523), dark: Color(0xFFD64B10), light: Color(0xFFFF8547)),
     MigAccent(key: 'green', name: 'Green', primary: Color(0xFF22A854), dark: Color(0xFF15803D), light: Color(0xFF34C769)),

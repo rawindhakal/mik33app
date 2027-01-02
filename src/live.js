@@ -1,7 +1,7 @@
 // Live video. Audio and video travel device-to-device over WebRTC; this server only introduces the
 // people to each other and passes chat, likes and gifts along. Nothing about a live is written to
 // disk: it lives in memory and is gone the moment it ends. (Gifts are still recorded, because
-// migCredit changes hands.)
+// mivooCredit changes hands.)
 import { db, getSetting } from './db.js';
 import { getUserById } from './auth.js';
 import { allowSocketEvent } from './security.js';

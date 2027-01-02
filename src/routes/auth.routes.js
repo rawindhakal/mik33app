@@ -34,7 +34,7 @@ import { extractClientIp, fetchIpGeo } from '../telemetry.js';
 
 const USERNAME_RE = /^[a-z0-9_]{6,20}$/;
 const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/;
-const RESERVED = new Set(['admin', 'administrator', 'support', 'official', 'mig33', 'mik33', 'moderator', 'staff', 'system', 'root', 'helpdesk', 'security', 'billing', 'superadmin']);
+const RESERVED = new Set(['admin', 'administrator', 'support', 'official', 'mivoo', 'mig33', 'mik33', 'moderator', 'staff', 'system', 'root', 'helpdesk', 'security', 'billing', 'superadmin']);
 const COUNTRY_CODES = new Set(COUNTRIES.map(([c]) => c));
 const SIGNUP_BONUS_COINS = 20_000;
 const REMEMBER_DAYS = 30;
@@ -76,7 +76,7 @@ async function issueOtp(email, purpose, payload = '') {
   db.prepare("UPDATE email_otps SET used = 1 WHERE email = ? AND purpose = ? AND used = 0").run(email, purpose);
   db.prepare('INSERT INTO email_otps (email, purpose, code_hash, payload, expires_at, created_at) VALUES (?,?,?,?,?,?)')
     .run(email, purpose, codeHash(email, purpose, code), payload, now() + ttl * 60_000, now());
-  const mail = otpEmail({ code, purpose, minutes: ttl, name: getSetting('platform_name', 'mig33') });
+  const mail = otpEmail({ code, purpose, minutes: ttl, name: getSetting('platform_name', 'mivoo') });
   try { await sendMail({ to: email, ...mail }); }
   catch (e) {
     db.prepare("UPDATE email_otps SET used = 1 WHERE email = ? AND purpose = ?").run(email, purpose);
@@ -155,15 +155,15 @@ function createUser(d, passwordHash, emailVerified, req) {
   addCredit(user.id, SIGNUP_BONUS_COINS, 'welcome signup bonus');
   try { applyReferral(user.id, d.ref); } catch {}
   pushAlert(user.id, 'system', {
-    message: `🎉 Welcome to mig33! You received ${SIGNUP_BONUS_COINS.toLocaleString()} FREE bonus coins! Claim up to 1,000,000 more every day in Daily Rewards.`,
+    message: `🎉 Welcome to mivoo! You received ${SIGNUP_BONUS_COINS.toLocaleString()} FREE bonus coins! Claim up to 1,000,000 more every day in Daily Rewards.`,
   });
-  autoFollowOfficial(user.id); // everyone follows the official mig33 account from day one
+  autoFollowOfficial(user.id); // everyone follows the official mivoo account from day one
   const lobby = db.prepare("SELECT id FROM rooms WHERE slug = 'lobby'").get();
   if (lobby) db.prepare('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)').run(lobby.id, user.id);
   const help = db.prepare("SELECT id FROM users WHERE username = 'mikguide'").get();
   if (help) {
     followEachOther(help.id, user.id);
-    pushAlert(user.id, 'system', { message: '👋 mig33 Guide is now your friend! Message me to learn the games and how to earn migCredit.' });
+    pushAlert(user.id, 'system', { message: '👋 mivoo Guide is now your friend! Message me to learn the games and how to earn mivooCredit.' });
   }
   return user;
 }
@@ -198,7 +198,7 @@ authRouter.get('/config', lightLimiter, (req, res) => {
     requirePhone: st.require_phone === '1',
     minAge: Number(st.min_signup_age) || 0,
     otpMinutes: Number(st.otp_ttl_minutes) || 10,
-    platform: getSetting('platform_name', 'mig33'),
+    platform: getSetting('platform_name', 'mivoo'),
   });
 });
 

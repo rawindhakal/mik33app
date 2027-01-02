@@ -1,4 +1,4 @@
-// Classic mig33 + MigX Emoticon Packs, Text-Sticker Badges & Inline Renderer.
+// Classic mivoo + MigX Emoticon Packs, Text-Sticker Badges & Inline Renderer.
 import { $, $$, el, esc } from './ui.js';
 import { api } from './api.js';
 import { renderStickers, stickerToken, stickerUrl } from './stickers.js';
@@ -121,18 +121,18 @@ export const EMOTE_PACKS_DATA = {
     label: 'Bot tags',
     icon: '🤖',
     items: [
-      { code: '(mig_hi)',    pill: '🤖 HI!',   color: '#189bd0', label: 'mig Hi' },
-      { code: '(mig_lol)',   pill: '🤖 LOL',   color: '#f27416', label: 'mig LOL' },
-      { code: '(mig_cool)',  pill: '🤖 COOL',  color: '#0d6288', label: 'mig Cool' },
-      { code: '(mig_love)',  pill: '🤖 ❤️',    color: '#e11d48', label: 'mig Love' },
-      { code: '(mig_win)',   pill: '🤖 WIN!',  color: '#2aa840', label: 'mig Win' },
-      { code: '(mig_gg)',    pill: '🤖 GG',    color: '#189bd0', label: 'mig GG' },
-      { code: '(mig_cry)',   pill: '🤖 😭',    color: '#64748b', label: 'mig Cry' },
-      { code: '(mig_mad)',   pill: '🤖 GRR!',  color: '#dc2626', label: 'mig Mad' },
-      { code: '(mig_rich)',  pill: '🤖 💳',    color: '#d97706', label: 'mig Rich' },
-      { code: '(mig_party)', pill: '🤖 🎉',    color: '#9333ea', label: 'mig Party' },
-      { code: '(mig_sleep)', pill: '🤖 ZZZ',   color: '#334155', label: 'mig Sleep' },
-      { code: '(mig_vip)',   pill: '🤖 33★',   color: '#f27416', label: 'mig33 Star' },
+      { code: '(mig_hi)',    pill: '🤖 HI!',   color: '#189bd0', label: 'mivoo Hi' },
+      { code: '(mig_lol)',   pill: '🤖 LOL',   color: '#f27416', label: 'mivoo LOL' },
+      { code: '(mig_cool)',  pill: '🤖 COOL',  color: '#0d6288', label: 'mivoo Cool' },
+      { code: '(mig_love)',  pill: '🤖 ❤️',    color: '#e11d48', label: 'mivoo Love' },
+      { code: '(mig_win)',   pill: '🤖 WIN!',  color: '#2aa840', label: 'mivoo Win' },
+      { code: '(mig_gg)',    pill: '🤖 GG',    color: '#189bd0', label: 'mivoo GG' },
+      { code: '(mig_cry)',   pill: '🤖 😭',    color: '#64748b', label: 'mivoo Cry' },
+      { code: '(mig_mad)',   pill: '🤖 GRR!',  color: '#dc2626', label: 'mivoo Mad' },
+      { code: '(mig_rich)',  pill: '🤖 💳',    color: '#d97706', label: 'mivoo Rich' },
+      { code: '(mig_party)', pill: '🤖 🎉',    color: '#9333ea', label: 'mivoo Party' },
+      { code: '(mig_sleep)', pill: '🤖 ZZZ',   color: '#334155', label: 'mivoo Sleep' },
+      { code: '(mig_vip)',   pill: '🤖 ★',   color: '#f27416', label: 'mivoo Star' },
     ],
   },
   extra: {
@@ -203,7 +203,7 @@ for (const pack of Object.values(EMOTE_PACKS_DATA)) {
   for (const item of pack.items) CODE_MAP.set(item.code.toLowerCase(), item);
 }
 
-// Classic ASCII mig33 shortcodes (operating on HTML-escaped strings!)
+// Classic ASCII mivoo shortcodes (operating on HTML-escaped strings!)
 const ASCII_RULES = [
   [/&lt;3/g, '❤️'],
   [/(^|\s)O:\)/gi, '$1😇'],
@@ -255,7 +255,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
   const tabs = [
     { id: 'all', icon: '✨', label: 'All' },
     ...CLASSIC_PACKS.map(([id, name, keys]) => ({ id: `cp:${id}`, icon: `<img class="mx-emoji" src="${classicUrl(`${id}_${keys[Math.min(8, keys.length - 1)]}`)}" alt=""/>`, label: name })),
-    { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mig33' },
+    { id: 'mini', icon: `<img class="mx-emoji" src="${emojiUrl('momo_happy')}" alt=""/>`, label: 'mivoo' },
     ...Object.entries(EMOTE_PACKS_DATA).filter(([, p]) => packItems(p).length).map(([id, p]) => ({
       id, icon: p.icon, label: p.label, locked: p.store && !ownedSet.has(p.store),
     })),
@@ -314,7 +314,7 @@ export function openEmotePicker(anchor, onPick, ownedPacks = [], onSticker = nul
     const cell = (tok, url, k) => `<button type="button" class="cl-cell all" data-ins="${tok}" title="${tok}"><img src="${url}" alt="${k}" loading="lazy"/></button>`;
     host.innerHTML = [
       ...CLASSIC_PACKS.map(([pid, name, keys]) => `<div class="all-h">${esc(name)}</div><div class="cl-grid">${keys.map((k) => cell(`:${pid}_${k}:`, classicUrl(`${pid}_${k}`), k)).join('')}</div>`),
-      ...EMOJI_PACKS.map(([id, name]) => `<div class="all-h">mig33 · ${esc(name)}</div><div class="cl-grid">${EMOJI_MOODS.map((m) => cell(`:${id}_${m}:`, emojiUrl(`${id}_${m}`), m)).join('')}</div>`),
+      ...EMOJI_PACKS.map(([id, name]) => `<div class="all-h">mivoo · ${esc(name)}</div><div class="cl-grid">${EMOJI_MOODS.map((m) => cell(`:${id}_${m}:`, emojiUrl(`${id}_${m}`), m)).join('')}</div>`),
     ].join('');
   }
 

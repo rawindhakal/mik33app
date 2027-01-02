@@ -267,7 +267,7 @@ export async function mountTrivia(root) {
         msg(root, r.correct ? `✅ +${r.gained}` : '❌ Wrong', !r.correct);
         setTimeout(() => {
           if (!root.isConnected) return;
-          if (r.done) { setBal(r.mikCredit); root.innerHTML = `${head('🏁 Round over', '')}<div class="v2-card lg-final"><div class="lg-crash-mult">${r.score}</div><p>${r.correctCount}/10 correct · +${fmt(r.reward)} migCredit</p><button class="btn-primary" data-again>Back</button></div>`; $('[data-again]', root).onclick = async () => lobby(await api.get('/brain/trivia')); }
+          if (r.done) { setBal(r.mikCredit); root.innerHTML = `${head('🏁 Round over', '')}<div class="v2-card lg-final"><div class="lg-crash-mult">${r.score}</div><p>${r.correctCount}/10 correct · +${fmt(r.reward)} mivooCredit</p><button class="btn-primary" data-again>Back</button></div>`; $('[data-again]', root).onclick = async () => lobby(await api.get('/brain/trivia')); }
           else question(r.next);
         }, 1300);
       } catch (e) { msg(root, e.message, true); }
@@ -292,7 +292,7 @@ export async function mountReaction(root) {
     } else if (state === 'wait') { clearTimeout(t); state = 'idle'; pad.dataset.state = 'idle'; pad.textContent = 'Too early! Tap to retry'; try { await api.post('/brain/reaction/tap'); } catch {} }
     else if (state === 'go') {
       state = 'idle'; pad.dataset.state = 'idle';
-      try { const r = await api.post('/brain/reaction/tap'); setBal(r.mikCredit); pad.textContent = `${r.ms} ms — tap to go again`; msg(root, r.reward ? `⚡ +${fmt(r.reward)} migCredit` : 'Faster = more credits (under 450 ms)'); info = await api.get('/brain/reaction'); $('[data-info]', root).innerHTML = paintInfo(); } catch (e) { msg(root, e.message, true); }
+      try { const r = await api.post('/brain/reaction/tap'); setBal(r.mikCredit); pad.textContent = `${r.ms} ms — tap to go again`; msg(root, r.reward ? `⚡ +${fmt(r.reward)} mivooCredit` : 'Faster = more credits (under 450 ms)'); info = await api.get('/brain/reaction'); $('[data-info]', root).innerHTML = paintInfo(); } catch (e) { msg(root, e.message, true); }
     }
   };
 }

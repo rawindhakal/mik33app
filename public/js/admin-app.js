@@ -2,7 +2,7 @@ import { safetyViews } from './admin-safety.js';
 import { opsViews } from './admin-ops.js';
 import { icon, hydrateIcons } from './icons.js';
 hydrateIcons();
-// Standalone mig33 Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
+// Standalone mivoo Super Admin Control Center (/admin) — Futuristic Maxton-Style OS
 // Supports Dark / Light / Auto themes, real-time analytics charts, and 14 full social media modules.
 
 // One-time rename mik33_* -> mig33_* (keeps people signed in across the rename; old installed apps still write the old keys).
@@ -512,7 +512,7 @@ async function overview() {
       <div class="mx-card mx-welcome-card">
         <div>
           <div class="mx-w-title">Welcome back, @${esc(ME.username)}</div>
-          <div class="mx-w-sub">mig33 Social Platform · Live Control Center</div>
+          <div class="mx-w-sub">mivoo Social Platform · Live Control Center</div>
           <div class="mx-w-big">💳 ${fmtCompact(s.circulation)}</div>
           <div class="mx-w-meta">Total coins in circulation · ${s.activeGames} live game${s.activeGames === 1 ? '' : 's'} running</div>
           <button class="btn-grad" id="ov-go-users">Manage Community →</button>
@@ -949,7 +949,7 @@ function manageUser(u) {
     <div class="field"><label>Grant / Deduct XP</label>
       <div class="flex"><input id="m-xp" type="number" value="100" style="flex:1"/><button class="btn-ghost btn-sm" id="m-xp-go">Apply XP</button></div></div>
     ${has('users.manage') ? `
-    <div class="field"><label>Grant / Deduct Coins (migCredit)</label>
+    <div class="field"><label>Grant / Deduct Coins (mivooCredit)</label>
       <div class="flex"><input id="m-cr" type="number" value="50000" style="flex:1"/><button class="btn-orange btn-sm" id="m-cr-go">Apply Coins</button></div></div>
     <div class="field"><label>Set Level (1–1000)</label>
       <div class="flex"><input id="m-lv" type="number" min="1" max="1000" value="${u.level}" style="flex:1"/><button class="btn-ghost btn-sm" id="m-lv-go">Set Level</button></div></div>
@@ -2788,7 +2788,7 @@ async function announcements() {
       <div class="two-col" style="margin-bottom:10px">
         <div class="field" style="margin:0">
           <label>Title</label>
-          <input id="ann-title" maxlength="140" placeholder="e.g. Welcome to mig33 v2 &amp; Weekend Coin Event!"/>
+          <input id="ann-title" maxlength="140" placeholder="e.g. Welcome to mivoo v2 &amp; Weekend Coin Event!"/>
         </div>
         <div class="field" style="margin:0">
           <label>Icon (Emoji)</label>
@@ -2800,7 +2800,7 @@ async function announcements() {
       </div>
       <div class="field">
         <label>Announcement Message</label>
-        <textarea id="ann-body" rows="4" maxlength="2000" placeholder="Write the full announcement details for mig33 users…"></textarea>
+        <textarea id="ann-body" rows="4" maxlength="2000" placeholder="Write the full announcement details for mivoo users…"></textarea>
       </div>
       <label class="flex" style="gap:8px;align-items:center;margin-bottom:12px;cursor:pointer;font-size:13px;font-weight:700">
         <input id="ann-notify" type="checkbox" checked style="width:16px;height:16px"/>

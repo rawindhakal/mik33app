@@ -11,7 +11,7 @@ import '../widgets/shared_post.dart';
 /// passes chat, likes and gifts along. Nothing is recorded.
 
 const _pink = Color(0xFFFF2E63);
-const _screen = MethodChannel('mig33/screen');
+const _screen = MethodChannel('mivoo/screen');
 
 Future<MediaStream> _camera() => navigator.mediaDevices.getUserMedia({
       'audio': {'echoCancellation': true, 'noiseSuppression': true},
@@ -360,7 +360,7 @@ class _LiveScreenState extends State<LiveScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Report this live?'),
-        content: const Text('The mig33 team will look at it.'),
+        content: const Text('The mivoo team will look at it.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Report')),
@@ -521,7 +521,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(children: [
                   const Expanded(child: Text('Send a gift', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
-                  Text('$credit migCredit', style: const TextStyle(fontSize: 12)),
+                  Text('$credit mivooCredit', style: const TextStyle(fontSize: 12)),
                 ]),
               ),
               Wrap(spacing: 6, children: [

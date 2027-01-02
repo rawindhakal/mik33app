@@ -1,4 +1,4 @@
-// Fun Zone — Authoritative, provably-fair standalone UI games using migCredit.
+// Fun Zone — Authoritative, provably-fair standalone UI games using mivooCredit.
 // Games: Crash, Heads or Tails, Lucky Range, Mines, Plinko, Limbo, Solo Blackjack, Keno.
 import crypto from 'crypto';
 import { Router } from 'express';
@@ -12,8 +12,8 @@ export const funzoneRouter = Router();
 const MAX_BET = 25000;
 function parseBet(raw, userId) {
   const bet = Math.floor(Number(raw) || 0);
-  if (bet < 1 || bet > MAX_BET) return { error: `Bet must be between 1 and ${MAX_BET} migCredit` };
-  if (getCredit(userId) < bet) return { error: 'Not enough migCredit' };
+  if (bet < 1 || bet > MAX_BET) return { error: `Bet must be between 1 and ${MAX_BET} mivooCredit` };
+  if (getCredit(userId) < bet) return { error: 'Not enough mivooCredit' };
   return { bet };
 }
 
@@ -252,10 +252,10 @@ const candyPity = new Map();             // user id -> paid base spins since the
 const CANDY_PITY_EVERY = 20;
 funzoneRouter.post('/candyrush', authRequired, (req, res) => {
   const bet = Math.floor(Number(req.body?.bet) || 0);
-  if (bet < CANDY_MIN || bet > CANDY_MAX) return res.status(400).json({ error: `Bet must be between ${CANDY_MIN} and ${CANDY_MAX} migCredit` });
+  if (bet < CANDY_MIN || bet > CANDY_MAX) return res.status(400).json({ error: `Bet must be between ${CANDY_MIN} and ${CANDY_MAX} mivooCredit` });
   const buy = req.body?.buy === true;
   const cost = buy ? bet * BUY_PRICE_X : bet;
-  if (getCredit(req.user.id) < cost) return res.status(400).json({ error: 'Not enough migCredit' });
+  if (getCredit(req.user.id) < cost) return res.status(400).json({ error: 'Not enough mivooCredit' });
   const now = Date.now();
   if (now - (candyLast.get(req.user.id) || 0) < 500) return res.status(429).json({ error: 'Slow down a little' });
   candyLast.set(req.user.id, now);

@@ -1,4 +1,4 @@
-// Announcements Screen — exact match to Screenshot 18 in mig33 theme.
+// Announcements Screen — exact match to Screenshot 18 in mivoo theme.
 import { api } from '../api.js';
 import { Tabs } from '../tabs.js';
 import { $, esc, timeAgo } from '../ui.js';

@@ -1,4 +1,4 @@
-// Unified Room Game Manager for the 5 active mig33 games:
+// Unified Room Game Manager for the 5 active mivoo games:
 // LowCard, Dice, Teen Patti, Cricket, and Game Arena (royalebattle).
 import { botWhisper } from './bot.js';
 import { db, getSetting, setSetting } from './db.js';

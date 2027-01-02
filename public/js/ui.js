@@ -16,7 +16,7 @@ export function el(html) {
 export function $(sel, root = document) { return root.querySelector(sel); }
 export function $$(sel, root = document) { return [...root.querySelectorAll(sel)]; }
 
-// Classic mig33 cute robot mascot SVG (head/full variants, matching reference screenshots).
+// Classic mivoo cute robot mascot SVG (head/full variants, matching reference screenshots).
 export function mikbotSvg(cls = 'mig-mascot-svg') {
   return `<svg viewBox="0 0 84 90" class="${cls}" aria-hidden="true">
     <defs>
@@ -45,9 +45,11 @@ export function mikbotSvg(cls = 'mig-mascot-svg') {
     <rect x="66" y="25" width="8" height="16" rx="4" fill="url(#mb-org)" stroke="#b34903" stroke-width="1.5"/>
     <!-- head -->
     <rect x="16" y="10" width="52" height="46" rx="22" fill="url(#mb-head)" stroke="#688091" stroke-width="2"/>
-    <!-- orange 33 badge on forehead -->
+    <!-- orange badge on the forehead with the logo m -->
     <circle cx="42" cy="21" r="10.5" fill="url(#mb-org)"/>
-    <text x="42" y="24.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="9.5" fill="#ffffff">33</text>
+    <circle cx="38.6" cy="17" r="1.6" fill="#ffffff"/>
+    <circle cx="45.6" cy="16" r="1.6" fill="#ffffff"/>
+    <path d="M36.2 26.5V23.4a2.9 3 0 0 1 5.8 0v1.4M42 23.4a2.9 3.6 0 0 1 5.8 0v3.1" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     <!-- eyes + smile -->
     <circle cx="31" cy="37" r="3.1" fill="#243746"/>
     <circle cx="53" cy="37" r="3.1" fill="#243746"/>
@@ -57,7 +59,7 @@ export function mikbotSvg(cls = 'mig-mascot-svg') {
   </svg>`;
 }
 
-// Classic mig33 level egg icon SVG (from Image 2 orange banner).
+// Classic mivoo level egg icon SVG (from Image 2 orange banner).
 export function eggSvg() {
   return `<svg viewBox="0 0 22 28" aria-hidden="true">
     <defs>
@@ -184,7 +186,7 @@ const BADGE_META = {
     svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2L13 8L8 13.8L3 8L8 2.2Z" fill="currentColor"/><circle cx="8" cy="8" r="2" fill="#fff"/></svg>',
   },
   bot: {
-    cls: 'rb-bot', title: 'mig33 Bot', label: 'BOT', short: 'BOT',
+    cls: 'rb-bot', title: 'mivoo Bot', label: 'BOT', short: 'BOT',
     svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="4" width="11" height="8.5" rx="3" fill="currentColor"/><circle cx="6.2" cy="8.2" r="1.1" fill="#fff"/><circle cx="9.8" cy="8.2" r="1.1" fill="#fff"/><path d="M8 1.8V4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   },
 };

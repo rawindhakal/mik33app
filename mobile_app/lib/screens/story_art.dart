@@ -164,7 +164,7 @@ void paintStoryFrame(Canvas c, String name, Size size) {
       c.drawRect(Rect.fromLTWH(0, 0, 5 * u, h), paint);
       c.drawRect(Rect.fromLTWH(w - 5 * u, 0, 5 * u, h), paint);
       c.drawRect(Rect.fromLTWH(0, h - 24 * u, w, 24 * u), paint);
-      _centre(c, _text('mig33 moments', 5.5 * u, color: const Color(0xFF111827), italic: true), w / 2, h - 12 * u);
+      _centre(c, _text('mivoo moments', 5.5 * u, color: const Color(0xFF111827), italic: true), w / 2, h - 12 * u);
   }
 }
 

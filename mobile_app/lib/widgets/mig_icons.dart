@@ -104,7 +104,7 @@ Path _parse(String d) => _cache.putIfAbsent(d, () {
       return path;
     });
 
-/// One of mig33's own icons; takes its size and colour from [IconTheme] by default.
+/// One of mivoo's own icons; takes its size and colour from [IconTheme] by default.
 class MigIcon extends StatelessWidget {
   final String name;
   final double? size;

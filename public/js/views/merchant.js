@@ -24,7 +24,7 @@ export async function renderMerchant(root) {
       <div class="v2-page v2-sub-body">
         <div class="v2-about-hero" style="padding:22px 16px">
           <div style="font-size:40px;margin-bottom:6px">🏪</div>
-          <h3 style="color:#fff;margin:0 0 6px;font-size:19px">mig33 Community Merchant</h3>
+          <h3 style="color:#fff;margin:0 0 6px;font-size:19px">mivoo Community Merchant</h3>
           <span class="v2-about-ver">Official Partner Program · Level ${State.me?.level || 1}</span>
         </div>
 
@@ -42,7 +42,7 @@ export async function renderMerchant(root) {
             ? `<div style="text-align:center;padding:10px">
                  <div style="font-size:32px">✅</div>
                  <h3 style="margin:8px 0 4px">Application Received</h3>
-                 <p class="muted" style="font-size:13px">Your Merchant application is currently under review by the mig33 Super Admin team.</p>
+                 <p class="muted" style="font-size:13px">Your Merchant application is currently under review by the mivoo Super Admin team.</p>
                </div>`
             : `<h3 style="margin:0 0 10px;font-size:15px">Apply Now</h3>
                <div class="field"><label>Community / Brand Name</label><input id="mc-biz" maxlength="80" placeholder="e.g. Nepal Legends Hub"/></div>

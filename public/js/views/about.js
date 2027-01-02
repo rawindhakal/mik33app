@@ -1,4 +1,4 @@
-// About Screen — exact match to Screenshot 22, featuring official mig33 branding & live Beta version.
+// About Screen — exact match to Screenshot 22, featuring official mivoo branding & live Beta version.
 import { State, openTab } from '../app.js';
 import { Tabs } from '../tabs.js';
 import { $, esc } from '../ui.js';
@@ -24,7 +24,7 @@ export function renderAbout(root) {
         </div>
 
         <div class="v2-card v2-about-desc">
-          mig33 is a social chat platform where you can connect with friends, join chatrooms, play games, send gifts, and much more.
+          mivoo is a social chat platform where you can connect with friends, join chatrooms, play games, send gifts, and much more.
         </div>
 
         <div class="v2-card v2-dl-banner" style="margin-top:12px">
@@ -49,7 +49,7 @@ export function renderAbout(root) {
           </button>
         </div>
 
-        <div class="v2-about-foot">2026 mig33. All rights reserved.</div>
+        <div class="v2-about-foot">2026 mivoo. All rights reserved.</div>
       </div>
     </div>
   `;

@@ -19,7 +19,7 @@ function closeTopDialog() {
 }
 
 async function askToExit() {
-  const leave = await modal('Exit mig33?', '<p class="muted">Do you really want to exit?</p>', { okText: 'Exit' });
+  const leave = await modal('Exit mivoo?', '<p class="muted">Do you really want to exit?</p>', { okText: 'Exit' });
   if (!leave) return arm();
   leaving = true;
   window.close(); // closes an installed app window where the browser allows it

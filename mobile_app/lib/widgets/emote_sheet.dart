@@ -66,7 +66,7 @@ class EmoteSheet extends StatelessWidget {
           ('All', AllEmojiPicker(onPick: onPick)),
           for (final p in packs)
             (p.$2, ClassicPicker(onPick: onPick, packId: p.$1)),
-          ('mig33', EmojiPicker(onPick: onPick)),
+          ('mivoo', EmojiPicker(onPick: onPick)),
           for (final p in emotePacks)
             if (p.picks.isNotEmpty) (p.label, _PackPicker(pack: p, catalog: catalog, onPick: onPick)),
           ('Shortcuts', grid(text)),

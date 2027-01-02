@@ -3,7 +3,7 @@
 
 export const COUNTRY_ROOM_CAPACITY = 80;
 
-// Price (migCredit) per occasion — the same in every country.
+// Price (mivooCredit) per occasion — the same in every country.
 export const GIFT_PRICES = {
   morningkiss: 50, goodnight: 50, missyou: 80, bestie: 120, mom: 250, dad: 250,
   iloveyou: 300, darling: 500, newyear: 1000, festival: 2500, pride: 5000,

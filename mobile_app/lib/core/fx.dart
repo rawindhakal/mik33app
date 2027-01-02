@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 /// Sounds and vibration. The WAV files come from scripts/gen-sounds.py.
 class Fx {
-  static const _channel = MethodChannel('mig33/fx');
+  static const _channel = MethodChannel('mivoo/fx');
   static const _buzz = <String, List<int>>{
     'bet': [12],
     'card': [10],

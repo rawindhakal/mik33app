@@ -50,7 +50,7 @@ class _MainShellState extends State<MainShell> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Exit mig33?'),
+        title: const Text('Exit mivoo?'),
         content: const Text('You will leave your chatrooms. To stay in them, press the home button instead.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
@@ -270,7 +270,7 @@ class _MainShellState extends State<MainShell> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                const ['mig33', 'Friends', 'Rooms', 'Chats', 'Wallet', 'Me'][curTab],
+                                const ['mivoo', 'Friends', 'Rooms', 'Chats', 'Wallet', 'Me'][curTab],
                                 style: TextStyle(fontFamily: 'SpaceGrotesk', fontVariations: const [FontVariation('wght', 700)], fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: pal.ink),
                               ),
                             ),

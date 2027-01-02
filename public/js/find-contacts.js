@@ -1,4 +1,4 @@
-// "Find from contacts": who in your phone book is on mig33, and whether others may find you.
+// "Find from contacts": who in your phone book is on mivoo, and whether others may find you.
 import { api } from './api.js';
 import { State } from './app.js';
 import { $, $$, esc, avatarHtml, modal, toast } from './ui.js';
@@ -54,7 +54,7 @@ export async function openFindContacts(onChange) {
   modal('Find from contacts', `
     <div class="fc">
       <div id="fc-me"></div>
-      <p class="fc-note">The numbers you choose are only compared with members who allow it. mig33 does not save your contacts.</p>
+      <p class="fc-note">The numbers you choose are only compared with members who allow it. mivoo does not save your contacts.</p>
       ${canPick()
         ? '<button type="button" class="btn-primary" id="fc-pick">Allow contacts</button>'
         : `<textarea id="fc-text" rows="3" placeholder="Paste or type phone numbers, one per line"></textarea>
@@ -91,7 +91,7 @@ export async function openFindContacts(onChange) {
       out.innerHTML = '<p class="fc-note">Looking…</p>';
       try {
         const users = await contactMatches(force);
-        out.innerHTML = users.length ? users.map(contactRow).join('') : '<p class="fc-note">None of those numbers is on mig33 yet, or they have not allowed being found.</p>';
+        out.innerHTML = users.length ? users.map(contactRow).join('') : '<p class="fc-note">None of those numbers is on mivoo yet, or they have not allowed being found.</p>';
         bindContactRows(out, onChange);
       } catch (e) { out.innerHTML = `<p class="fc-note">${esc(e.message)}</p>`; }
     };

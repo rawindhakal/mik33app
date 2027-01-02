@@ -1,4 +1,4 @@
-// Wallet: migCredit balance, shortcuts, and the full history loaded as you scroll.
+// Wallet: mivooCredit balance, shortcuts, and the full history loaded as you scroll.
 import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { State, openTab } from '../app.js';
@@ -25,10 +25,10 @@ export function renderWallet(root) {
   root.innerHTML = `
     <div class="v2-page ui-page">
       <section class="ui-balance">
-        <span>migCredit balance</span>
+        <span>mivooCredit balance</span>
         <b data-balance>${(State.me.mikCredit ?? 0).toLocaleString()}</b>
         <div class="ui-balance-month"><span data-in></span><span data-out></span></div>
-        <small class="ui-balance-note">migCredit is an in-app currency for games, gifts and the store. It has no monetary value and cannot be bought, sold or exchanged for money.</small>
+        <small class="ui-balance-note">mivooCredit is an in-app currency for games, gifts and the store. It has no monetary value and cannot be bought, sold or exchanged for money.</small>
         <div class="ui-balance-actions">
           <button type="button" data-go="transfer">${icon('send', 20)}<span>Send</span></button>
           <button type="button" data-go="rewards">${icon('star', 20)}<span>Earn</span></button>

@@ -81,7 +81,7 @@ merchantRouter.post('/items/:id/buy', authRequired, (req, res) => {
   if (item.stock === 0) return res.status(400).json({ error: 'Out of stock' });
 
   const buyer = db.prepare('SELECT mik_credit FROM users WHERE id = ?').get(req.user.id);
-  if (buyer.mik_credit < item.price) return res.status(400).json({ error: 'Not enough migCredit' });
+  if (buyer.mik_credit < item.price) return res.status(400).json({ error: 'Not enough mivooCredit' });
 
   const txn = db.transaction(() => {
     addCredit(req.user.id, -item.price, `bought "${item.title}"`);

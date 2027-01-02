@@ -1,4 +1,4 @@
-// Social graph: follows, the official mig33 account, mutes, and the friend <-> follow link.
+// Social graph: follows, the official mivoo account, mutes, and the friend <-> follow link.
 //
 //   follow  = one-way. A follower sees the person's "followers" posts in their feed.
 //   friend  = two people who follow each other. There are no requests: "follow back" makes you friends.
@@ -83,16 +83,16 @@ if (!getSetting('buzz_reactions_migrated')) {
   setSetting('buzz_reactions_migrated', '1');
 }
 
-export const OFFICIAL_USERNAME = 'mig33';
+export const OFFICIAL_USERNAME = 'mivoo';
 export const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
 
-/** The official mig33 account: everyone follows it from sign-up, and platform announcements come from it. */
+/** The official mivoo account: everyone follows it from sign-up, and platform announcements come from it. */
 export function ensureOfficialAccount() {
   let row = db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(OFFICIAL_USERNAME);
   if (!row) {
     const info = db.prepare(
       `INSERT INTO users (username, email, password_hash, display_name, role, level, is_bot, avatar, bio)
-       VALUES (?, 'official@mig33app.local', '!', 'mig33', 'admin', 99, 1, ?, 'Official mig33 account — news, updates and community highlights.')`
+       VALUES (?, 'official@mig33app.local', '!', 'mivoo', 'admin', 99, 1, ?, 'Official mivoo account — news, updates and community highlights.')`
     ).run(OFFICIAL_USERNAME, JSON.stringify({ type: 'emoji', value: '💬', bg: '#0ea5e9' }));
     row = { id: Number(info.lastInsertRowid) };
   }

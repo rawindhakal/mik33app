@@ -12,7 +12,7 @@ const GENDER_LABEL = { male: 'Male', female: 'Female', other: 'Other', prefer_no
 export async function renderNearby(root) {
   container = root;
   root.innerHTML = `
-    <div class="view-head"><button class="v2-inline-back" id="nb-back" aria-label="Back">←</button><h2>🌍 migWorld · Find Nearby</h2><div class="sub">Meet a random person near you</div></div>
+    <div class="view-head"><button class="v2-inline-back" id="nb-back" aria-label="Back">←</button><h2>🌍 mivooWorld · Find Nearby</h2><div class="sub">Meet a random person near you</div></div>
     <div class="view-body" style="display:flex;flex-direction:column;align-items:center;gap:16px">
       <div id="nearby-card" style="width:100%;max-width:380px"></div>
       <button class="btn-primary" id="nearby-find">Find someone</button>
@@ -74,7 +74,7 @@ function paintCard(u, distanceKm, source) {
         <span class="st-dot ${u.online ? 'online' : 'offline'}" style="position:absolute;right:calc(50% - 38px);bottom:2px;border:2px solid #ffffff"></span>
       </div>
       <div class="flex" style="justify-content:center;gap:6px"><h2 class="clickable" data-viewuser="${u.id}">@${esc(u.username)}</h2>${roleBadge(u)}</div>
-      <div class="muted">mig33 Level ${u.level}</div>
+      <div class="muted">mivoo Level ${u.level}</div>
       <div class="muted" style="margin-top:6px">${meta || (source === 'random' ? 'a random member' : '')}</div>
       ${u.statusMessage ? `<div style="margin-top:6px;font-style:italic">"${esc(u.statusMessage)}"</div>` : ''}
       <div class="row" style="margin-top:14px">

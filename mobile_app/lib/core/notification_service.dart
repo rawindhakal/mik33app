@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'models.dart';
 
-/// Native Android / iOS local notification engine for mig33.
+/// Native Android / iOS local notification engine for mivoo.
 /// Delivers real OS status-bar & heads-up notifications with sound, vibration,
 /// notification channels, and tap-to-open payload routing for every alert type.
 class NotificationService {
@@ -41,7 +41,7 @@ class NotificationService {
   static const _pushChannel = AndroidNotificationChannel(
     'mig33_push',
     'Push notifications',
-    description: 'Messages, gifts and alerts delivered while mig33 is closed',
+    description: 'Messages, gifts and alerts delivered while mivoo is closed',
     importance: Importance.high,
     playSound: true,
     enableVibration: true,
@@ -51,7 +51,7 @@ class NotificationService {
   static const _announcementsChannel = AndroidNotificationChannel(
     'mig33_announcements',
     'Announcements & System',
-    description: 'Official mig33 announcements, achievements, and system notices',
+    description: 'Official mivoo announcements, achievements, and system notices',
     importance: Importance.high,
     playSound: true,
     enableVibration: true,
@@ -93,14 +93,14 @@ class NotificationService {
       }
       _initialized = true;
     } catch (e) {
-      debugPrint('[mig33] NotificationService init error: $e');
+      debugPrint('[mivoo] NotificationService init error: $e');
     }
   }
 
   static const _backgroundChannel = AndroidNotificationChannel(
     'mig33_background',
     'Background connection',
-    description: 'Keeps mig33 connected so messages arrive while the app is minimized',
+    description: 'Keeps mivoo connected so messages arrive while the app is minimized',
     importance: Importance.low,
     playSound: false,
     enableVibration: false,
@@ -119,12 +119,12 @@ class NotificationService {
       await android.createNotificationChannel(_backgroundChannel);
       await android.startForegroundService(
         id: 9001,
-        title: 'mig33 is connected',
+        title: 'mivoo is connected',
         body: 'You will get messages and alerts while the app is minimized.',
         notificationDetails: const AndroidNotificationDetails(
           'mig33_background',
           'Background connection',
-          channelDescription: 'Keeps mig33 connected so messages arrive while the app is minimized',
+          channelDescription: 'Keeps mivoo connected so messages arrive while the app is minimized',
           importance: Importance.low,
           priority: Priority.low,
           playSound: false,
@@ -137,7 +137,7 @@ class NotificationService {
         foregroundServiceTypes: {AndroidServiceForegroundType.foregroundServiceTypeRemoteMessaging},
       );
     } catch (e) {
-      debugPrint('[mig33] background connection start error: $e');
+      debugPrint('[mivoo] background connection start error: $e');
     }
   }
 
@@ -185,7 +185,7 @@ class NotificationService {
         return fromName.isNotEmpty ? 'Direct Message from @$fromName' : 'New Direct Message';
       case 'mention':
         final room = (alert.body['roomName'] ?? '').toString();
-        return room.isNotEmpty ? 'Mentioned in #$room' : 'New Mention on mig33';
+        return room.isNotEmpty ? 'Mentioned in #$room' : 'New Mention on mivoo';
       case 'gift':
         return fromName.isNotEmpty ? 'Gift from @$fromName' : 'Gift Received!';
       case 'credit':
@@ -203,7 +203,7 @@ class NotificationService {
       case 'post_suggestion':
         return '✨ New for you';
       case 'buzz_like':
-        return 'New Like on mig33';
+        return 'New Like on mivoo';
       case 'buzz_repost':
         return fromName.isNotEmpty ? '🔁 @$fromName reposted your post' : 'Your post was reposted';
       case 'level_up':
@@ -212,9 +212,9 @@ class NotificationService {
         return 'Achievement Unlocked!';
       case 'announcement':
         final t = (alert.body['title'] ?? '').toString();
-        return t.isNotEmpty ? '📣 $t' : '📣 mig33 Announcement';
+        return t.isNotEmpty ? '📣 $t' : '📣 mivoo Announcement';
       default:
-        return '🔔 mig33 Notification';
+        return '🔔 mivoo Notification';
     }
   }
 
@@ -277,7 +277,7 @@ class NotificationService {
     await requestPermission();
     await showRaw(
       id: ++_seq,
-      title: '🔔 mig33 Notifications Active!',
+      title: '🔔 mivoo Notifications Active!',
       body: 'You will receive real-time alerts for DMs, @mentions, gifts, coins, and announcements.',
       channel: _announcementsChannel,
       payload: {'type': 'notifications'},
@@ -323,7 +323,7 @@ class NotificationService {
         payload: payload != null ? jsonEncode(payload) : null,
       );
     } catch (e) {
-      debugPrint('[mig33] showRaw notification error: $e');
+      debugPrint('[mivoo] showRaw notification error: $e');
     }
   }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "mig33 Chat",
-  "short_name": "mig33",
-  "description": "Level up, chat, moderate, and trade on mig33.",
+  "name": "mivoo Chat",
+  "short_name": "mivoo",
+  "description": "Level up, chat, moderate, and trade on mivoo.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

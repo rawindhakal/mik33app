@@ -1,4 +1,4 @@
-// mig33 Store — Avatar Maker, Permanent Avatar Frames, Wardrobe Items,
+// mivoo Store — Avatar Maker, Permanent Avatar Frames, Wardrobe Items,
 // Emoticon Packs and the Virtual Gifts Catalog: things you can buy. (Daily rewards live in views/rewards.js.)
 import { api } from '../api.js';
 import { State, refreshMe, openTab } from '../app.js';
@@ -74,7 +74,7 @@ function paintFrames(body) {
   const active = catalog.activeFrame || '';
   body.innerHTML = `
     <div class="row-between" style="margin-bottom:12px">
-      <div class="muted">Permanent avatar frames shown around your avatar everywhere on mig33.</div>
+      <div class="muted">Permanent avatar frames shown around your avatar everywhere on mivoo.</div>
       ${active ? '<button class="btn-ghost btn-sm" id="unequip-frame">Remove current frame</button>' : ''}
     </div>
     <div class="grid">
@@ -87,7 +87,7 @@ function paintFrames(body) {
               ${avatarHtml(State.me.avatar, State.me.username, 'lg', f.code)}
             </div>
             <h3>${f.icon} ${esc(f.name)}</h3>
-            <div class="muted" style="margin-bottom:10px">${isOwned ? 'Owned' : `💳 ${f.price.toLocaleString()} migCredit`}</div>
+            <div class="muted" style="margin-bottom:10px">${isOwned ? 'Owned' : `💳 ${f.price.toLocaleString()} mivooCredit`}</div>
             ${isEq
               ? '<button class="btn-ok btn-sm" disabled style="width:100%">Equipped</button>'
               : isOwned
@@ -137,7 +137,7 @@ function paintAvatarItems(body) {
 function paintEmotes(body) {
   const owned = new Set(catalog.owned.emotePacks || []);
   body.innerHTML = `
-    <div class="muted" style="margin-bottom:12px">Classic mig33 emoticon packs work automatically in every chatroom picker and via shortcodes like <code>:)</code>, <code>(cool)</code>, <code>(love)</code>!</div>
+    <div class="muted" style="margin-bottom:12px">Classic mivoo emoticon packs work automatically in every chatroom picker and via shortcodes like <code>:)</code>, <code>(cool)</code>, <code>(love)</code>!</div>
     <div class="grid">
       ${catalog.emotePacks.map((p) => {
         const isOwned = p.free || owned.has(p.code);
@@ -183,7 +183,7 @@ function paintGifts(body) {
           <div style="height:48px;display:flex;align-items:center;justify-content:center;margin-bottom:4px">${giftIconHtml(g.icon, 44)}</div>
           <h3>${esc(g.name)}</h3>
           <div class="muted" style="font-size:12px"><code>/gift @user ${esc(g.code)}</code></div>
-          <div class="gift-cost" style="margin-top:8px">💳 ${g.price.toLocaleString()} migCredit</div>
+          <div class="gift-cost" style="margin-top:8px">💳 ${g.price.toLocaleString()} mivooCredit</div>
           ${g.reward ? `<div class="muted" style="font-size:11px;color:var(--ok)">+${g.reward} bonus credit to receiver</div>` : ''}
         </div>`).join('')}
     </div>`;

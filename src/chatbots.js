@@ -1,4 +1,4 @@
-// 24/7 Autonomous Human-Like 5,000-Bot Community Engine for mig33
+// 24/7 Autonomous Human-Like 5,000-Bot Community Engine for mivoo
 // - Maintains 5,000 unique Nepali & English bots in `chat_bots`
 // - NO random isolated text: bots hold natural multi-turn human conversations with live typing indicators
 // - Welcomes users naturally when they enter rooms & replies contextually to real user chat
@@ -67,10 +67,10 @@ const BIOS = [
   'Chiya ra guff lover from Kathmandu ☕',
   'Pokhara lakeside vibes 🏔️',
   'Here for good friends & fun chat!',
-  'Namaste! Always online on mig33 🙏',
+  'Namaste! Always online on mivoo 🙏',
   'Momo addict 🥟 | Music & Games',
   'Chilling 24/7 — say hi anytime!',
-  'Old school mig33 fan from Nepal 🇳🇵',
+  'Old school mivoo fan from Nepal 🇳🇵',
   'Good vibes only ✨ let us talk!',
   'Royale Battle & LowCard regular 🃏',
   'Kathmandu to the world 🌍',
@@ -129,7 +129,7 @@ const CONVO_THREADS_NE = [
     ['c', 'Malai ni bhok lagyo timi haru ko kura sunera 😂'],
   ],
   [
-    ['a', 'mig33 ko purano din yaad aauxa kahile kahi ❤️'],
+    ['a', 'mivoo ko purano din yaad aauxa kahile kahi ❤️'],
     ['b', 'Ho yar @{a}, paila phone ma raati bhari chat garinthyo ni!'],
     ['c', 'Lowcard ra dice kheldai level badhako yaad aayo 😂🃏'],
     ['b', 'Aahile ta jhan fast ra smooth bhako xa, majja aauxa 🔥'],
@@ -715,7 +715,7 @@ export function getBotPublicProfile(negativeOrPositiveId) {
     id: -b.id,
     username: b.username,
     displayName: b.display_name || b.username,
-    bio: b.bio || 'Hanging out on mig33!',
+    bio: b.bio || 'Hanging out on mivoo!',
     avatar,
     role: 'user',
     level: b.level || 1,
@@ -1228,7 +1228,7 @@ export function floodRoomText({ roomId, count = 20, text = '', intervalMs = 200,
   const custom = String(text || '').trim();
   const sampleLines = [
     'Testing live chat throughput! 🔥', 'Namaste sabai lai! 🙏', 'Chat speed test running ⚡',
-    'K xa halkhabar sabai ko? 😊', 'Hello from mig33 live room! 💬', 'Testing real-time sync across devices 🚀',
+    'K xa halkhabar sabai ko? 😊', 'Hello from mivoo live room! 💬', 'Testing real-time sync across devices 🚀',
   ];
 
   const timers = [];

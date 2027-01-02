@@ -110,7 +110,7 @@ export function replyTicket(ticketId, by, body, fromStaff) {
   if (!b) return { error: 'Write a message.', status: 400 };
   db.prepare('INSERT INTO support_messages (ticket_id, from_staff, by_name, body) VALUES (?, ?, ?, ?)').run(t.id, fromStaff ? 1 : 0, by.username, b);
   db.prepare("UPDATE support_tickets SET status = ?, updated_at = datetime('now') WHERE id = ?").run(fromStaff ? 'answered' : 'open', t.id);
-  if (fromStaff) pushAlert(t.user_id, 'system', { message: `💬 mig33 support answered "${t.subject}". Open Help to read it.` });
+  if (fromStaff) pushAlert(t.user_id, 'system', { message: `💬 mivoo support answered "${t.subject}". Open Help to read it.` });
   return { ok: true };
 }
 export const ticketsOf = (userId) => withMessages(db.prepare('SELECT * FROM support_tickets WHERE user_id = ? ORDER BY updated_at DESC LIMIT 20').all(userId));
@@ -147,7 +147,7 @@ export function alertTeam(key, message, { cooldownMin = 60 } = {}) {
   const team = db.prepare("SELECT id, email FROM users WHERE role IN ('super_admin','platform_admin') AND is_bot = 0").all();
   for (const a of team) pushAlert(a.id, 'system', { message: `🛎️ ${message}` });
   if (getSetting('alert_email', '0') === '1' && smtpReady()) {
-    for (const a of team) if (a.email) sendMail({ to: a.email, subject: 'mig33 admin alert', text: message }).catch((e) => console.error('[alert]', e.message));
+    for (const a of team) if (a.email) sendMail({ to: a.email, subject: 'mivoo admin alert', text: message }).catch((e) => console.error('[alert]', e.message));
   }
   return true;
 }
@@ -207,7 +207,7 @@ export const merchants = () => db.prepare(`SELECT u.id, u.username, u.level, u.i
 export function setMerchant(userId, active) {
   const r = db.prepare('UPDATE users SET is_merchant = ?, merchant_blocked = ? WHERE id = ?').run(active ? 1 : 0, active ? 0 : 1, userId);
   if (!r.changes) return { error: 'User not found', status: 404 };
-  pushAlert(userId, 'system', { message: active ? '🏪 Your merchant account is active again.' : '🏪 Your merchant account was suspended by the mig33 team.' });
+  pushAlert(userId, 'system', { message: active ? '🏪 Your merchant account is active again.' : '🏪 Your merchant account was suspended by the mivoo team.' });
   return { ok: true };
 }
 

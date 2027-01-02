@@ -184,7 +184,7 @@ Future<void> showRoomMenu(
                       Navigator.pop(ctx);
                       final me = app.me;
                       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-                        content: Text('💳 ${me?.mikCredit ?? 0} migCredit'),
+                        content: Text('💳 ${me?.mikCredit ?? 0} mivooCredit'),
                       ));
                     },
                   ),
@@ -725,7 +725,7 @@ Future<void> _showDmMenu(BuildContext context, AppState app, OpenChatSession ses
                   ),
                   _Row(
                     icon: Icons.payments_outlined,
-                    title: 'Send migCredit',
+                    title: 'Send mivooCredit',
                     onTap: () {
                       Navigator.pop(ctx);
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => TransferCreditsScreen(app: app, prefillUsername: peer)));

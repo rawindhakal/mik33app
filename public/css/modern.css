@@ -1,4 +1,4 @@
-/* mig33 "Neo" layer — classic cyan + orange, rebuilt as glass, bubbles and an arena table. Loaded after style.css. */
+/* mivoo "Neo" layer — classic cyan + orange, rebuilt as glass, bubbles and an arena table. Loaded after style.css. */
 :root {
   --nx-bg: #0a0f1a;
   --nx-glow-a: rgba(24, 155, 208, .20);
@@ -260,7 +260,7 @@
 .emote-head .emote-tabs { flex: 1; min-width: 0; }
 .emote-x { flex: none; width: 34px; height: 34px; font-weight: 800; color: var(--nx-soft); }
 
-/* mig33 icon set */
+/* mivoo icon set */
 .mi { display: inline-block; vertical-align: middle; flex: none; fill: none; }
 .mi-line { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mi-tint { fill: currentColor; opacity: .2; }

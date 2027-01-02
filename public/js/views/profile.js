@@ -73,7 +73,7 @@ const menuActions = {
   invite: async () => {
     let link = location.origin;
     try { const r = await api.get('/engage/referral'); link = `${location.origin}/?ref=${r.code}`; } catch {}
-    try { await navigator.clipboard.writeText(`Join me on mig33! ${link}`); toast('Invite link copied — you both earn credit when they join', 'ok'); }
+    try { await navigator.clipboard.writeText(`Join me on mivoo! ${link}`); toast('Invite link copied — you both earn credit when they join', 'ok'); }
     catch { toast(link, 'ok'); }
   },
 };
@@ -227,7 +227,7 @@ export function renderProfile(root) {
 
       <section class="pf2-stats">
         <div class="pf2-stat"><span class="pf2-mas">${mascotHtml(p.level, 40)}</span><b>Lv ${p.level}</b><small>${Math.max(0, (p.neededForNext || 0) - (p.intoLevel || 0)).toLocaleString('en-US')} XP to go</small></div>
-        <button type="button" class="pf2-stat pf2-coin" data-go="wallet"><span class="pf2-big">${icon('wallet', 22)}</span><b>${compact(u.mikCredit ?? 0)}</b><small>migCredit</small></button>
+        <button type="button" class="pf2-stat pf2-coin" data-go="wallet"><span class="pf2-big">${icon('wallet', 22)}</span><b>${compact(u.mikCredit ?? 0)}</b><small>mivooCredit</small></button>
         <div class="pf2-stat"><span class="pf2-big">🔥</span><b>${u.loginStreak || 0}</b><small>day streak</small></div>
         <div class="pf2-stat"><span class="pf2-big">🎁</span><b>${compact(u.giftsReceived || 0)}</b><small>gifts</small></div>
       </section>

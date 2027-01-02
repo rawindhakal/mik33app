@@ -1,4 +1,4 @@
-// Community & App Shell endpoints powering the full mig33 experience:
+// Community & App Shell endpoints powering the full mivoo experience:
 // - Room Discovery (For You / Games / Official / Countries / Popular / Mine + Starred)
 // - Peoples Directory (Staff / Admins / Moderators)
 // - Leaderboards (Daily / Weekly / Monthly + Top Chatrooms, Gifts, Games)
@@ -170,7 +170,7 @@ communityRouter.get('/rooms/discover', authRequired, (req, res) => {
       ...r,
       live,
       liveHumans,
-      ownerName: r.owner_username || 'mig33',
+      ownerName: r.owner_username || 'mivoo',
       isStarred: starredSet.has(Number(r.id)),
       isOfficial,
       countryCode: r.country_code || '',
@@ -399,7 +399,7 @@ communityRouter.get('/leaderboards', authRequired, (req, res) => {
         id: r.id,
         name: r.name,
         icon: r.icon || '💬',
-        ownerName: r.owner_name || 'mig33',
+        ownerName: r.owner_name || 'mivoo',
         live,
         capacity: r.capacity,
         score,
@@ -576,8 +576,8 @@ communityRouter.post('/verify-request', authRequired, (req, res) => {
 });
 
 communityRouter.post('/merchant-request', authRequired, (_req, res) => {
-  // Merchants (credit resale for NPR) were retired: migCredit is play-only and never converts to/from money.
-  res.status(410).json({ error: 'Merchant program has been discontinued. migCredit cannot be bought or sold.' });
+  // Merchants (credit resale for NPR) were retired: mivooCredit is play-only and never converts to/from money.
+  res.status(410).json({ error: 'Merchant program has been discontinued. mivooCredit cannot be bought or sold.' });
 });
 
 // --- 9. Live Terms of Use & Privacy Policy (Admin-editable) ---

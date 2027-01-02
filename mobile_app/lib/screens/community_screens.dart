@@ -628,7 +628,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       ]),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                        child: Text('Choose what mig33 notifies you about. These apply to your account on every device.', style: TextStyle(fontSize: 12.5, color: pal.muted)),
+                        child: Text('Choose what mivoo notifies you about. These apply to your account on every device.', style: TextStyle(fontSize: 12.5, color: pal.muted)),
                       ),
                       _secTitle('Gifts & coins', pal),
                       _group(pal, [_row(pal, acc, 'gifts_received', '🎁', const Color(0xFFFCE7F3), 'Gifts received')]),
@@ -1185,7 +1185,7 @@ class LeaderboardDetailScreen extends StatelessWidget {
                                   child: Text('${rest[i]['rank'] ?? (i + 4)}', style: TextStyle(color: acc.dark, fontWeight: FontWeight.w900, fontSize: 12)),
                                 ),
                                 title: Text((isRoom ? rest[i]['name'] : rest[i]['username'] ?? '').toString(), style: TextStyle(fontWeight: FontWeight.w800, color: pal.ink)),
-                                subtitle: Text(isRoom ? 'by @${rest[i]['ownerName'] ?? 'mig33'}' : 'Level ${rest[i]['level'] ?? 1}', style: TextStyle(fontSize: 12, color: pal.muted)),
+                                subtitle: Text(isRoom ? 'by @${rest[i]['ownerName'] ?? 'mivoo'}' : 'Level ${rest[i]['level'] ?? 1}', style: TextStyle(fontSize: 12, color: pal.muted)),
                                 trailing: Text((rest[i]['scoreLabel'] ?? '${rest[i]['score']}').toString(), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: pal.ink)),
                               ),
                             ],
@@ -1682,7 +1682,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
                               children: [
                                 Row(children: [_icBox('🗑️', const Color(0xFFFEE2E2)), const SizedBox(width: 10), const Text('Delete Account', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w900, fontSize: 15))]),
                                 const SizedBox(height: 10),
-                                Text('Delete your mig33 account and your content. It is hidden straight away and erased for good 7 days later — logging back in during those 7 days cancels it.', style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.4)),
+                                Text('Delete your mivoo account and your content. It is hidden straight away and erased for good 7 days later — logging back in during those 7 days cancels it.', style: TextStyle(fontSize: 12.5, color: pal.muted, height: 1.4)),
                                 const SizedBox(height: 12),
                                 SizedBox(
                                   width: double.infinity,
@@ -1888,7 +1888,7 @@ class _SettingsV2ScreenState extends State<SettingsV2Screen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Account?'),
-        content: const Text('Your mig33 account will be erased after a waiting period of at least 7 days. Signing in again during that time cancels it.'),
+        content: const Text('Your mivoo account will be erased after a waiting period of at least 7 days. Signing in again during that time cancels it.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           ElevatedButton(
@@ -1934,7 +1934,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     ('🔒', "I can't log in", 'Check your lowercase username/email and password. Contact Staff in Peoples if you need a reset.'),
     ('🪙', "Coins didn't arrive", 'Pull to refresh your profile wallet — all credit grants sync live via Socket.IO.'),
     ('🧾', 'Gift or balance looks wrong', 'Check Credit History in Profile → Wallet. Bets deduct immediately when placed.'),
-    ('⏱️', 'App is slow or frozen', 'Close extra inactive chatroom tabs or update to the latest mig33 Beta APK.'),
+    ('⏱️', 'App is slow or frozen', 'Close extra inactive chatroom tabs or update to the latest mivoo Beta APK.'),
     ('🔄', 'Messages missing or late', 'Public chatrooms are ephemeral for speed; Private DMs keep full history.'),
     ('🛑', 'Someone is scamming or harassing me', 'Long-press any message or message a Staff/Admin from Peoples.'),
   ];
@@ -2128,7 +2128,7 @@ class AboutV2Screen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: pal.border)),
                   child: Text(
-                    'mig33 is a social chat platform where you can connect with friends, join chatrooms, play games, send gifts, and much more.',
+                    'mivoo is a social chat platform where you can connect with friends, join chatrooms, play games, send gifts, and much more.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, height: 1.5, color: pal.ink),
                   ),
@@ -2159,7 +2159,7 @@ class AboutV2Screen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Center(child: Text('2026 mig33. All rights reserved.', style: TextStyle(fontSize: 12.5, color: pal.muted))),
+                Center(child: Text('2026 mivoo. All rights reserved.', style: TextStyle(fontSize: 12.5, color: pal.muted))),
               ],
             ),
           ),
@@ -2207,8 +2207,8 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
       if (mounted) {
         setState(() {
           _text = widget.kind == 'terms'
-              ? 'mig33 has zero tolerance for harassment, scams, impersonation, hate speech, or illegal content. Accounts violating community rules may be muted or permanently suspended.'
-              : 'mig33 stores only your account profile, private DM messages, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.';
+              ? 'mivoo has zero tolerance for harassment, scams, impersonation, hate speech, or illegal content. Accounts violating community rules may be muted or permanently suspended.'
+              : 'mivoo stores only your account profile, private DM messages, virtual items, and preferences needed to operate chatrooms, games, and alerts. We never sell your personal data.';
           _loading = false;
         });
       }
@@ -2368,7 +2368,7 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
       await widget.app.refreshMe();
       if (mounted) {
         setState(() {
-          _statusMsg = 'Sent $amount migCredit to @$username!';
+          _statusMsg = 'Sent $amount mivooCredit to @$username!';
           _statusOk = true;
           _amtCtrl.clear();
           _pinCtrl.clear();
@@ -2414,7 +2414,7 @@ class _TransferCreditsScreenState extends State<TransferCreditsScreen> {
                                 children: [
                                   Text('Available Balance', style: TextStyle(fontSize: 12, color: pal.muted, fontWeight: FontWeight.w700)),
                                   const SizedBox(height: 2),
-                                  Text('💳 $bal migCredit', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: pal.ink)),
+                                  Text('💳 $bal mivooCredit', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: pal.ink)),
                                   const SizedBox(height: 2),
                                   Text('Daily limit · MPIN protected · no cash value', style: TextStyle(fontSize: 11.5, color: pal.muted)),
                                 ],

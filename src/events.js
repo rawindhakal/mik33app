@@ -16,7 +16,7 @@ export const QR_PREFIX = 'mig33-ticket:';
 const DAY = 86400000;
 const MAX_TIERS = 8;
 const MAX_PHOTOS = 8;
-// Feed promotion, paid in migCredit to the treasury.
+// Feed promotion, paid in mivooCredit to the treasury.
 export const PROMO_PLANS = [{ days: 1, price: 500 }, { days: 3, price: 1200 }, { days: 7, price: 2500 }];
 const UPLOADED = /^\/uploads\/photos\/\d+-[a-f0-9]{32}\.(jpg|png|webp|gif)$/; // only photos sent through the app
 
@@ -146,7 +146,7 @@ export function promoteEvent(user, eventId, days) {
     if (ev.status !== 'published' || ev.ends_at < iso()) fail('This event is over');
     const plan = PROMO_PLANS.find((p) => p.days === Number(days)) || fail('Choose 1, 3 or 7 days');
     const q = quote(ev, plan) || fail('It is already promoted until the event ends');
-    if (getCredit(user.id) < q.price) fail(`Not enough migCredit — this costs ${q.price.toLocaleString()}`, 402);
+    if (getCredit(user.id) < q.price) fail(`Not enough mivooCredit — this costs ${q.price.toLocaleString()}`, 402);
     addCredit(user.id, -q.price, `event promotion: #${ev.id}`);
     db.prepare('INSERT INTO event_promos (event_id, buyer_id, price, starts_at, ends_at) VALUES (?, ?, ?, ?, ?)')
       .run(ev.id, user.id, q.price, new Date(q.from).toISOString(), new Date(q.to).toISOString());
@@ -395,7 +395,7 @@ export function cancelEvent(user, id) {
     db.prepare("UPDATE events SET status = 'cancelled' WHERE id = ?").run(ev.id);
     closeRoom(ev.room_id);
   }).immediate();
-  for (const t of sold) pushAlert(t.user_id, 'event', { message: `❌ ${ev.title} was cancelled.${t.price_paid ? ` ${t.price_paid.toLocaleString()} migCredit refunded.` : ''}`, eventId: ev.id });
+  for (const t of sold) pushAlert(t.user_id, 'event', { message: `❌ ${ev.title} was cancelled.${t.price_paid ? ` ${t.price_paid.toLocaleString()} mivooCredit refunded.` : ''}`, eventId: ev.id });
   return getEvent(ev.id);
 }
 
@@ -412,7 +412,7 @@ export function buyTicket(user, eventId, tierId) {
     if (!tier) fail(tierId ? 'That ticket type is no longer offered' : 'Choose a ticket type (update the app if you can\'t see them)');
     if (tier.sold >= tier.capacity) fail(tiers.length > 1 ? `${tier.name} is sold out` : 'Sold out', 409);
     if (tier.price > 0) {
-      if (getCredit(user.id) < tier.price) fail(`Not enough migCredit — this ticket costs ${tier.price.toLocaleString()}`, 402);
+      if (getCredit(user.id) < tier.price) fail(`Not enough mivooCredit — this ticket costs ${tier.price.toLocaleString()}`, 402);
       addCredit(user.id, -tier.price, `event ticket: #${ev.id}`);
     }
     return Number(db.prepare('INSERT INTO tickets (event_id, user_id, code, price_paid, created_at, tier_id, tier_name) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -630,7 +630,7 @@ export function eventJobs(now = Date.now()) {
       if (total > 0) addCredit(ev.organizer_id, total, `event payout: #${ev.id}`);
       db.prepare('UPDATE events SET paid_out_at = ? WHERE id = ?').run(at(now), ev.id);
     }).immediate();
-    if (total > 0) pushAlert(ev.organizer_id, 'event', { message: `💰 ${ev.title}: ${total.toLocaleString()} migCredit from ticket sales is in your wallet.`, eventId: ev.id });
+    if (total > 0) pushAlert(ev.organizer_id, 'event', { message: `💰 ${ev.title}: ${total.toLocaleString()} mivooCredit from ticket sales is in your wallet.`, eventId: ev.id });
   }
   for (const ev of db.prepare("SELECT room_id FROM events WHERE ends_at <= ? AND room_id IN (SELECT id FROM rooms WHERE is_private = 0)").all(at(now - 7 * DAY))) closeRoom(ev.room_id);
 }

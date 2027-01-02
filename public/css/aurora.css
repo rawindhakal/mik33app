@@ -1,4 +1,4 @@
-/* mig33 "Aurora" look — a coloured canvas instead of flat white, a branded app bar, bold navigation,
+/* mivoo "Aurora" look — a coloured canvas instead of flat white, a branded app bar, bold navigation,
    and working text-size / density settings. Loaded after ui.css. */
 :root {
   --ui-scale: 1;

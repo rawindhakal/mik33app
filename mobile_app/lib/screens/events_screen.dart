@@ -497,7 +497,7 @@ Future<bool> promoteEvent(BuildContext context, AppState app, Map e) async {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Promote this event', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It appears in the feed as a Sponsored card. Paid in migCredit; if you cancel the event, unused days come back.')),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It appears in the feed as a Sponsored card. Paid in mivooCredit; if you cancel the event, unused days come back.')),
           if (promo['until'] != null) Text('Already promoted until ${_when(promo['until'])}. A new plan starts after that.'),
           for (final p in _maps(promo['plans']))
             Padding(
@@ -608,7 +608,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
           TextButton(
             onPressed: () async {
               final paid = _n(t['pricePaid']);
-              if (!await _confirm(context, 'Return ticket?', 'Your place will be given up.${paid > 0 ? ' $paid migCredit comes back to your wallet.' : ''}', 'Return ticket')) return;
+              if (!await _confirm(context, 'Return ticket?', 'Your place will be given up.${paid > 0 ? ' $paid mivooCredit comes back to your wallet.' : ''}', 'Return ticket')) return;
               if (await _try(widget.app, () async => await widget.app.api.delete('/events/$eventId/tickets'))) _load();
             },
             child: const Text('Return ticket'),
@@ -765,7 +765,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
           if (_ends == null || !_ends!.isAfter(d)) _ends = d.add(const Duration(hours: 3));
         }),
         date('Ends', _ends, (d) => _ends = d),
-        Text('Ticket types (price in migCredit, 0 = free)', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
+        Text('Ticket types (price in mivooCredit, 0 = free)', style: TextStyle(color: pal.ink, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         for (final t in _types)
           _card(context, Column(key: ObjectKey(t), children: [

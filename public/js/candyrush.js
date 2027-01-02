@@ -183,7 +183,7 @@ export function mountCandyRush(root) {
       const tier = mult >= 100 ? ['EPIC WIN', 'epic'] : mult >= 25 ? ['MEGA WIN', 'mega'] : mult >= 8 ? ['BIG WIN', 'big'] : mult >= 1 ? ['NICE WIN', 'nice'] : ['YOU WON', 'small'];
       const pop = document.createElement('div'); pop.className = `cr-winpop ${tier[1]}`;
       const coins = tier[1] === 'small' ? 0 : tier[1] === 'nice' ? 14 : 28;
-      pop.innerHTML = `<div class="cr-wp-card"><div class="cr-wp-rays"></div><small>${tier[0]}</small><b data-n>0</b><span>migCredit</span><div class="cr-wp-meta"><em>${fmt(bet)} bet</em><em>${mult >= 1 ? `${Number(mult).toFixed(mult >= 10 ? 0 : 1)}×` : `${Number(mult).toFixed(2)}×`}</em></div>${extra ? `<p>${extra}</p>` : ''}<button type="button">Collect</button>${Array.from({ length: coins }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 9) * 120}ms;--s:${0.7 + (i % 4) * 0.2}"></i>`).join('')}</div>`;
+      pop.innerHTML = `<div class="cr-wp-card"><div class="cr-wp-rays"></div><small>${tier[0]}</small><b data-n>0</b><span>mivooCredit</span><div class="cr-wp-meta"><em>${fmt(bet)} bet</em><em>${mult >= 1 ? `${Number(mult).toFixed(mult >= 10 ? 0 : 1)}×` : `${Number(mult).toFixed(2)}×`}</em></div>${extra ? `<p>${extra}</p>` : ''}<button type="button">Collect</button>${Array.from({ length: coins }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 9) * 120}ms;--s:${0.7 + (i % 4) * 0.2}"></i>`).join('')}</div>`;
       document.body.appendChild(pop);
       const n = $('[data-n]', pop); const dur = turbo ? 500 : Math.min(2600, 900 + mult * 25); const t0 = performance.now();
       const tick = (t) => { const k = Math.min(1, (t - t0) / dur); n.textContent = fmt(Math.floor(payout * (1 - (1 - k) ** 3))); if (k < 1 && pop.isConnected) requestAnimationFrame(tick); else n.textContent = fmt(payout); };
@@ -269,7 +269,7 @@ export function mountCandyRush(root) {
     const unit = bet();
     const amount = buy ? unit * BUY_X : unit;
     const bal = Number(State.me?.mikCredit) || 0;
-    if (bal < amount) { say('Not enough migCredit', true); auto = 0; syncBtns(); return; }
+    if (bal < amount) { say('Not enough mivooCredit', true); auto = 0; syncBtns(); return; }
     busy = true; syncBtns(); setWin(0); $('[data-x]', root).textContent = ''; $('[data-fs]', root).classList.add('hidden');
     say('Good luck…');
     if (State.me) State.me.mikCredit = bal - amount; const bl = document.querySelector('[data-bal]'); if (bl) bl.textContent = fmt(bal - amount);
@@ -340,7 +340,7 @@ export function mountCandyRush(root) {
     <p><b>Free spins:</b> 3 or more 🫙 scatters on the grid when the spin finishes start 10–30 free spins. Spots are kept for the whole bonus, and more scatters add spins.</p>
     <p><b>Bears</b> pay the most, then the star, heart, lolly and bean candies. Bigger clusters pay more.</p>
     <p><b>Buy bonus:</b> pay ${BUY_X}× your bet to land 3–7 scatters and start the free spins. Return is about the same as normal play.</p>
-    <p><b>Max win:</b> ${fmt(5000)}× your bet per spin. Bets ${fmt(BETS[0])}–${fmt(BETS[BETS.length - 1])} migCredit. </p>
+    <p><b>Max win:</b> ${fmt(5000)}× your bet per spin. Bets ${fmt(BETS[0])}–${fmt(BETS[BETS.length - 1])} mivooCredit. </p>
     <p class="muted">Every spin is decided on the server. Play for fun and keep it in balance.</p></div>`);
 
   return () => { dead = true; if (buyArmed) clearTimeout(buyArmed); };

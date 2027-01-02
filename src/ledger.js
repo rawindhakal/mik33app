@@ -1,6 +1,6 @@
-// migCredit ledger — append-only, SHA-256 hash-chained, fixed supply.
+// mivooCredit ledger — append-only, SHA-256 hash-chained, fixed supply.
 //
-// migCredit is an in-app currency with NO monetary value. The ledger is the single source of
+// mivooCredit is an in-app currency with NO monetary value. The ledger is the single source of
 // truth; users.mik_credit is only a fast cache of each user's balance and is updated in the very
 // same transaction as the ledger row.
 //
@@ -118,11 +118,11 @@ export const transfer = db.transaction(({ from, to, amount, type = 'transfer', r
   if (from === MINT) throw new LedgerError('Minting is only allowed at genesis', 'NO_MINT');
 
   if (from === TREASURY) {
-    if (treasuryBalance() < amount) throw new LedgerError('Treasury has not enough migCredit', 'TREASURY_EMPTY');
+    if (treasuryBalance() < amount) throw new LedgerError('Treasury has not enough mivooCredit', 'TREASURY_EMPTY');
   } else {
     const bal = userBalance(from);
     if (bal === undefined) throw new LedgerError('Sender not found', 'NO_SENDER');
-    if (bal < amount) throw new LedgerError('Not enough migCredit', 'INSUFFICIENT');
+    if (bal < amount) throw new LedgerError('Not enough mivooCredit', 'INSUFFICIENT');
   }
   // A frozen wallet can receive but not spend while the team looks into it.
   if (from !== TREASURY && db.prepare('SELECT wallet_frozen FROM users WHERE id = ?').get(from)?.wallet_frozen) {

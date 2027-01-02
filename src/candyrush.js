@@ -1,4 +1,4 @@
-// Candy Rush: 7x7 cluster-pays tumble slot played with migCredit.
+// Candy Rush: 7x7 cluster-pays tumble slot played with mivooCredit.
 // - Clusters of 5+ identical candies touching up/down/left/right pay and explode; the rest fall and new ones drop in
 //   (tumble) until nothing wins.
 // - Multiplier spots: a cell's 1st explosion only marks it, the 2nd makes it x2, then x4 ... up to x128. A cluster pays

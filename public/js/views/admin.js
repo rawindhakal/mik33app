@@ -69,7 +69,7 @@ async function loadUsers(q) {
   const host = $('#user-table');
   const { users } = await api.get(`/admin/users?q=${encodeURIComponent(q)}`);
   host.innerHTML = `<table>
-    <thead><tr><th>User</th><th>Lvl</th><th>migCredit</th><th>Role</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>User</th><th>Lvl</th><th>mivooCredit</th><th>Role</th><th>Status</th><th></th></tr></thead>
     <tbody>${users.map(rowFor).join('')}</tbody></table>`;
   $$('[data-manage]', host).forEach((b) => (b.onclick = () => manageUser(JSON.parse(b.dataset.manage))));
 }
@@ -102,8 +102,8 @@ function manageUser(u) {
         <div class="field"><label>Grant / deduct XP (hidden from users)</label>
           <div class="flex"><input id="xp-amt" type="number" value="100"/><button class="btn-ghost" id="xp-go">Give XP</button></div></div>
         ${admin ? `
-        <div class="field"><label>Grant / deduct migCredit</label>
-          <div class="flex"><input id="cred-amt" type="number" value="100"/><button class="btn-ghost" id="cred-go">Give migCredit</button></div></div>
+        <div class="field"><label>Grant / deduct mivooCredit</label>
+          <div class="flex"><input id="cred-amt" type="number" value="100"/><button class="btn-ghost" id="cred-go">Give mivooCredit</button></div></div>
         <div class="field"><label>Set level (1-1000)</label>
           <div class="flex"><input id="lvl-amt" type="number" min="1" max="1000" value="${u.level}"/><button class="btn-ghost" id="lvl-go">Set level</button></div></div>
         <div class="field"><label>Global role</label>
@@ -181,7 +181,7 @@ async function requests() {
   const { requests: list } = await api.get('/credits/requests');
   if (!list.length) { body.innerHTML = '<div class="muted">No credit requests.</div>'; return; }
   body.innerHTML = `<table>
-    <thead><tr><th>User</th><th>Type</th><th>migCredit</th><th>NPR</th><th>Note</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>User</th><th>Type</th><th>mivooCredit</th><th>NPR</th><th>Note</th><th>Status</th><th></th></tr></thead>
     <tbody>${list.map((r) => `
       <tr>
         <td><div class="flex">${avatarHtml(r.merchant.avatar, r.merchant.username, 'sm')}

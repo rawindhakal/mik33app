@@ -46,7 +46,7 @@ class PushService {
       final t = await FirebaseMessaging.instance.getToken();
       if (t != null) await _send(api, t);
     } catch (e) {
-      debugPrint('[mig33] push setup skipped: $e');
+      debugPrint('[mivoo] push setup skipped: $e');
     }
   }
 

@@ -163,7 +163,7 @@ export function passState(userId) {
 export function passBuyPremium(userId) {
   const row = passRow(userId);
   if (row.premium) return { error: 'You already have the Premium pass this season.' };
-  if (getCredit(userId) < PASS_PREMIUM_PRICE) return { error: 'Not enough migCredit.' };
+  if (getCredit(userId) < PASS_PREMIUM_PRICE) return { error: 'Not enough mivooCredit.' };
   addCredit(userId, -PASS_PREMIUM_PRICE, 'season pass premium');
   db.prepare('UPDATE pass_progress SET premium = 1 WHERE user_id = ? AND season = ?').run(userId, row.season);
   grantAchievement(userId, 'pass_premium');
@@ -235,7 +235,7 @@ export function drawBuy(userId, count) {
   const mine = db.prepare('SELECT tickets FROM lucky_tickets WHERE draw_id = ? AND user_id = ?').get(d.id, userId)?.tickets || 0;
   if (mine + count > DRAW_MAX_TICKETS) return { error: `You can hold at most ${DRAW_MAX_TICKETS} tickets per draw.` };
   const cost = count * DRAW_TICKET_PRICE;
-  if (getCredit(userId) < cost) return { error: 'Not enough migCredit.' };
+  if (getCredit(userId) < cost) return { error: 'Not enough mivooCredit.' };
   addCredit(userId, -cost, 'lucky draw tickets');
   db.prepare(`INSERT INTO lucky_tickets (draw_id, user_id, tickets) VALUES (?, ?, ?)
               ON CONFLICT(draw_id, user_id) DO UPDATE SET tickets = tickets + excluded.tickets`).run(d.id, userId, count);
@@ -263,8 +263,8 @@ export function runDrawIfDue() {
   for (const r of rows) {
     pushAlert(r.user_id, 'system', {
       message: r.user_id === winner
-        ? `🎰 You won the Lucky Draw jackpot: +${prize.toLocaleString()} migCredit!`
-        : `🎰 Lucky Draw: ${w?.display_name || w?.username} won ${prize.toLocaleString()} migCredit. Try the next draw!`,
+        ? `🎰 You won the Lucky Draw jackpot: +${prize.toLocaleString()} mivooCredit!`
+        : `🎰 Lucky Draw: ${w?.display_name || w?.username} won ${prize.toLocaleString()} mivooCredit. Try the next draw!`,
     });
   }
   currentDraw();
@@ -300,8 +300,8 @@ export function applyReferral(newUserId, rawCode) {
   const nu = db.prepare('SELECT username FROM users WHERE id = ?').get(newUserId);
   const ru = db.prepare('SELECT username FROM users WHERE id = ?').get(ref.id);
   const amt = REFERRAL_BONUS.toLocaleString();
-  pushAlert(ref.id, 'system', { message: `🤝 @${nu?.username} joined with your invite — you are now friends and you both got +${amt} migCredit!` });
-  pushAlert(newUserId, 'system', { message: `🎁 Invite code accepted! You and @${ru?.username} are now friends and you both got +${amt} migCredit.` });
+  pushAlert(ref.id, 'system', { message: `🤝 @${nu?.username} joined with your invite — you are now friends and you both got +${amt} mivooCredit!` });
+  pushAlert(newUserId, 'system', { message: `🎁 Invite code accepted! You and @${ru?.username} are now friends and you both got +${amt} mivooCredit.` });
   const n = db.prepare('SELECT COUNT(*) c FROM referrals WHERE referrer_id = ?').get(ref.id).c;
   if (n >= 1) grantAchievement(ref.id, 'referral_1');
   if (n >= 5) grantAchievement(ref.id, 'referral_5');
@@ -409,7 +409,7 @@ export function createClan(userId, { name, tag, emblem, description }) {
   if (tag.length < 2) return { error: 'Clan tag must be 2–4 letters/numbers.' };
   if (clanOf(userId)) return { error: 'Leave your current clan first.' };
   if (db.prepare('SELECT 1 FROM clans WHERE name = ? OR tag = ?').get(name, tag)) return { error: 'That clan name or tag is taken.' };
-  if (getCredit(userId) < CLAN_PRICE) return { error: `Creating a clan costs ${CLAN_PRICE.toLocaleString()} migCredit.` };
+  if (getCredit(userId) < CLAN_PRICE) return { error: `Creating a clan costs ${CLAN_PRICE.toLocaleString()} mivooCredit.` };
   addCredit(userId, -CLAN_PRICE, 'clan created');
   const info = db.prepare('INSERT INTO clans (name, tag, emblem, description, owner_id) VALUES (?, ?, ?, ?, ?)')
     .run(name, tag, String(emblem || '🛡️').slice(0, 8), String(description || '').slice(0, 140), userId);
@@ -452,7 +452,7 @@ export function birthdaySweep() {
   for (const u of rows) {
     db.prepare('UPDATE users SET birthday_wished = ? WHERE id = ?').run(year, u.id);
     addCredit(u.id, BIRTHDAY_GIFT, 'birthday gift');
-    pushAlert(u.id, 'system', { message: `🎂 Happy Birthday from mig33! Here is +${BIRTHDAY_GIFT.toLocaleString()} migCredit.` });
+    pushAlert(u.id, 'system', { message: `🎂 Happy Birthday from mivoo! Here is +${BIRTHDAY_GIFT.toLocaleString()} mivooCredit.` });
     const friends = db.prepare(`SELECT CASE WHEN requester_id = ? THEN addressee_id ELSE requester_id END AS fid FROM friendships
                                 WHERE (requester_id = ? OR addressee_id = ?) AND status = 'accepted'`).all(u.id, u.id, u.id);
     for (const f of friends) pushAlert(f.fid, 'system', { message: `🎂 It’s @${u.username}’s birthday today — send them a wish!` });
@@ -496,7 +496,7 @@ export function settleChallenge() {
   if (!best) { setSetting(key, JSON.stringify(null)); return; }
   const u = db.prepare('SELECT username, display_name FROM users WHERE id = ?').get(best.actor_id);
   addCredit(best.actor_id, CHALLENGE_PRIZE, 'photo challenge winner');
-  pushAlert(best.actor_id, 'system', { message: `📸 You won yesterday's #${tag} challenge! +${CHALLENGE_PRIZE.toLocaleString()} migCredit.` });
+  pushAlert(best.actor_id, 'system', { message: `📸 You won yesterday's #${tag} challenge! +${CHALLENGE_PRIZE.toLocaleString()} mivooCredit.` });
   setSetting(key, JSON.stringify({ tag, winner: u?.display_name || u?.username, winnerId: best.actor_id, reactions: best.n }));
 }
 
@@ -563,7 +563,7 @@ export const SERIES = [
   { code: 'gold_crown', name: 'Gold Crown', icon: '👑', rarity: 'Epic', supply: 75, price: 2500 },
   { code: 'galaxy_orb', name: 'Galaxy Orb', icon: '🔮', rarity: 'Epic', supply: 75, price: 2500 },
   { code: 'phoenix', name: 'Phoenix', icon: '🔥', rarity: 'Legendary', supply: 20, price: 12000 },
-  { code: 'diamond_mig', name: 'Diamond mig', icon: '💎', rarity: 'Legendary', supply: 10, price: 25000 },
+  { code: 'diamond_mig', name: 'Diamond mivoo', icon: '💎', rarity: 'Legendary', supply: 10, price: 25000 },
 ];
 const SERIES_BY = Object.fromEntries(SERIES.map((x) => [x.code, x]));
 export const MARKET_FEE = 0.05;
@@ -600,7 +600,7 @@ export const mintCollectible = db.transaction((userId, code) => {
   if (!sr) return { error: 'Unknown series.' };
   const minted = db.prepare('SELECT COUNT(*) c FROM collectibles WHERE series = ?').get(code).c;
   if (minted >= sr.supply) return { error: 'Sold out — buy one from the marketplace.' };
-  if (getCredit(userId) < sr.price) return { error: 'Not enough migCredit.' };
+  if (getCredit(userId) < sr.price) return { error: 'Not enough mivooCredit.' };
   addCredit(userId, -sr.price, `mint ${sr.name}`);
   const info = db.prepare('INSERT INTO collectibles (series, serial, owner_id) VALUES (?, ?, ?)').run(code, minted + 1, userId);
   addPassXp(userId, 8);
@@ -629,7 +629,7 @@ export const buyCollectible = db.transaction((userId, id) => {
   const c = db.prepare('SELECT * FROM collectibles WHERE id = ?').get(id);
   if (!c || c.list_price <= 0) return { error: 'This item is no longer for sale.' };
   if (c.owner_id === userId) return { error: 'This is your own listing.' };
-  if (getCredit(userId) < c.list_price) return { error: 'Not enough migCredit.' };
+  if (getCredit(userId) < c.list_price) return { error: 'Not enough mivooCredit.' };
   const fee = Math.floor(c.list_price * MARKET_FEE);
   const sr = SERIES_BY[c.series];
   addCredit(userId, -c.list_price, `buy ${sr?.name} #${c.serial}`);

@@ -72,8 +72,8 @@ export const dropToken = (token, userId = null) => userId
 
 const TITLES = {
   dm: '✉️ New message', mention: '📣 You were mentioned', gift: '🎁 Gift received', follow: '➕ New follower', friend_request: '➕ New follower',
-  friend_accept: '🤝 You are friends now', beam_buzz: '⚡ BuzzBeam', beam_accept: '⚡ Buzz accepted', buzz_repost: '🔁 Reposted', credit: '💳 migCredit', level_up: '🎉 Level up!', achievement: '🏆 Achievement', announcement: '📢 mig33',
-  buzz_comment: '💬 New comment', live_started: '🔴 Live now', post_suggestion: '✨ New for you', buzz_like: '❤️ New like', event: '🎟️ Events', system: 'mig33',
+  friend_accept: '🤝 You are friends now', beam_buzz: '⚡ BuzzBeam', beam_accept: '⚡ Buzz accepted', buzz_repost: '🔁 Reposted', credit: '💳 mivooCredit', level_up: '🎉 Level up!', achievement: '🏆 Achievement', announcement: '📢 mivoo',
+  buzz_comment: '💬 New comment', live_started: '🔴 Live now', post_suggestion: '✨ New for you', buzz_like: '❤️ New like', event: '🎟️ Events', system: 'mivoo',
 };
 
 /** Pushes to every device of the user — only when they are offline (an open app already shows it live). */
@@ -112,7 +112,7 @@ export function pushForAlert(userId, type, payload = {}) {
     const prefs = db.prepare('SELECT notif_json FROM user_preferences WHERE user_id = ?').get(userId);
     const must = ['credit', 'dm', 'system', 'announcement'].includes(type);
     if (!must && prefs?.notif_json && JSON.parse(prefs.notif_json).push_enabled === false) return;
-    const body = String(payload.message || payload.snippet || '').replace(/:[a-z]{2,10}_[a-z]+:/g, '🙂').replace(/^[^\p{L}\p{N}@"]+/u, '').slice(0, 140) || 'Open mig33 to see what is new';
+    const body = String(payload.message || payload.snippet || '').replace(/:[a-z]{2,10}_[a-z]+:/g, '🙂').replace(/^[^\p{L}\p{N}@"]+/u, '').slice(0, 140) || 'Open mivoo to see what is new';
     const data = { type, tag: `${type}:${payload.roomId || payload.fromId || ''}` };
     if (payload.roomId) data.roomId = payload.roomId;
     if (payload.isDm) data.dm = '1';
@@ -120,6 +120,6 @@ export function pushForAlert(userId, type, payload = {}) {
     if (payload.buzzId) data.buzzId = String(payload.buzzId);
     if (payload.liveId) data.liveId = String(payload.liveId);
     if (payload.fromId) data.fromId = String(payload.fromId);
-    sendPush(userId, { title: TITLES[type] || 'mig33', body, data }).catch(() => {});
+    sendPush(userId, { title: TITLES[type] || 'mivoo', body, data }).catch(() => {});
   } catch { /* push must never break the alert flow */ }
 }

@@ -308,7 +308,7 @@ const TAB_META = {
   notif_settings: ['notif_settings', '⚙️', 'Notification Settings', false],
   market: ['market', '🛒', 'Store', false],
   rewards: ['rewards', '🎁', 'Daily Rewards', false],
-  nearby: ['nearby', '🌍', 'migWorld', false],
+  nearby: ['nearby', '🌍', 'mivooWorld', false],
   leaderboard: ['leaderboard', '🏆', 'Leaderboards', false],
   profile: ['profile', '👤', 'Me', true],
   wallet: ['wallet', '💳', 'Wallet', true],

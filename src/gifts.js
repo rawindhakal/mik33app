@@ -1,4 +1,4 @@
-// Virtual gift system (classic mig33 + MigX catalog). Users spend migCredit to send
+// Virtual gift system (classic mivoo + MigX catalog). Users spend mivooCredit to send
 // gifts to others; recipients accumulate a gift count + total worth on their profile.
 // Commands: /gift <user> <gift> [-m msg], /g <user> <gift>, /g all <gift>, /gift list.
 import { db, getSetting, setSetting } from './db.js';
@@ -55,7 +55,7 @@ const DEFAULT_GIFTS = {
   car: { name: 'Car', icon: '🚗', price: 1000, category: 'Premium' },
   superking: { name: 'Super King', icon: '👑', price: 1000, category: 'Premium' },
   // Price 100000
-  mig33: { name: 'Mig33', icon: '🌐', price: 10000, category: 'Premium' },
+  mig33: { name: 'Mivoo', icon: '🌐', price: 10000, category: 'Premium' },
   sagarmatha: { name: 'Sagarmatha', icon: '🏔️', price: 10000, category: 'Premium' },
 };
 
@@ -324,7 +324,7 @@ function recordGift(sender, recipient, gift, code, message, roomId = null, quiet
     giftIcon: gift.icon,
     roomId: roomId || undefined,
     roomName,
-    message: `🎁 @${sender.username} sent you ${giftTextPrefix(gift.icon)}${gift.name}${message ? `: "${message}"` : ''}${bonus > 0 ? ` · +${bonus.toLocaleString('en-US')} migCredit bonus` : ''}`,
+    message: `🎁 @${sender.username} sent you ${giftTextPrefix(gift.icon)}${gift.name}${message ? `: "${message}"` : ''}${bonus > 0 ? ` · +${bonus.toLocaleString('en-US')} mivooCredit bonus` : ''}`,
   });
   io?.to(`user:${recipient.id}`).emit('gift:received', {
     from: sender.username, icon: gift.icon, name: gift.name, price: gift.price, message, giftId,
@@ -348,7 +348,7 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
       .filter(Boolean);
     if (!recipientUsers.length) return { error: 'No one else is in the room to gift.' };
     const total = gift.price * recipientUsers.length;
-    if (getCredit(sender.id) < total) return { error: `You need ${total} migCredit (${recipientUsers.length}× ${gift.price}).` };
+    if (getCredit(sender.id) < total) return { error: `You need ${total} mivooCredit (${recipientUsers.length}× ${gift.price}).` };
     addCredit(sender.id, -total, `gift shower ${gift.name}`);
     for (const r of recipientUsers) {
       recordGift(sender, r, gift, code, cleanMsg, roomId, true);
@@ -367,7 +367,7 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
       botWhisper(
         roomId,
         sender.id,
-        `🎁 Gift Shower sent! Your ${gift.name} reached ${n} ${n === 1 ? 'member' : 'members'} in the room (${n} × ${gift.price.toLocaleString('en-US')} = ${total.toLocaleString('en-US')} migCredit). Your remaining balance is ${left.toLocaleString('en-US')} migCredit. Thank you for spreading the joy!`,
+        `🎁 Gift Shower sent! Your ${gift.name} reached ${n} ${n === 1 ? 'member' : 'members'} in the room (${n} × ${gift.price.toLocaleString('en-US')} = ${total.toLocaleString('en-US')} mivooCredit). Your remaining balance is ${left.toLocaleString('en-US')} mivooCredit. Thank you for spreading the joy!`,
         'gift'
       );
     }
@@ -387,7 +387,7 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
   if (!recipient) return { error: 'Recipient not found' };
   if (recipient.id === sender.id) return { error: "You can't gift yourself" };
   if (recipient.is_bot) return { error: "You can't gift a bot" };
-  if (getCredit(sender.id) < gift.price) return { error: `You need ${gift.price} migCredit for ${gift.name}.` };
+  if (getCredit(sender.id) < gift.price) return { error: `You need ${gift.price} mivooCredit for ${gift.name}.` };
 
   addCredit(sender.id, -gift.price, `gift ${gift.name} to ${recipient.username}`);
   const giftId = recordGift(sender, recipient, gift, code, cleanMsg, roomId, live);
@@ -406,7 +406,7 @@ export function sendGiftDirect({ roomId, sender, recipientId, toAll, code, messa
     botWhisper(
       roomId,
       sender.id,
-      `🎁 Gift sent! ${gift.name} to ${recipient.username} cost ${gift.price.toLocaleString('en-US')} migCredit. Your remaining balance is ${getCredit(sender.id).toLocaleString('en-US')} migCredit.`,
+      `🎁 Gift sent! ${gift.name} to ${recipient.username} cost ${gift.price.toLocaleString('en-US')} mivooCredit. Your remaining balance is ${getCredit(sender.id).toLocaleString('en-US')} mivooCredit.`,
       'gift'
     );
   }
@@ -467,7 +467,7 @@ export function handleGift({ roomId, user, parts }) {
 }
 
 // Programmatic gift sending for community bots (supports gifting real users OR other bots,
-// emitting authentic mig33 gift action lines & alerts without FK violations).
+// emitting authentic mivoo gift action lines & alerts without FK violations).
 export function sendBotGift({ roomId, botUser, recipient, code = null, message = '' }) {
   const codes = Object.keys(GIFTS);
   if (!codes.length || !botUser || !recipient) return { error: 'No gifts available' };

@@ -6,7 +6,7 @@ import '../core/emote_packs.dart';
 import '../core/server_files.dart';
 import '../core/theme.dart';
 
-/// mig33's own small emojis. A message holds `:pack_mood:` and it is drawn inline with the text.
+/// mivoo's own small emojis. A message holds `:pack_mood:` and it is drawn inline with the text.
 final emojiToken = RegExp(
   ':(${emojiPacks.map((p) => p.$1).join('|')})_(${emojiMoods.join('|')}):',
 );
@@ -272,7 +272,7 @@ class AllEmojiPicker extends StatelessWidget {
     final pal = MigPalette.of(context);
     final sections = <(String, List<String>)>[
       for (final (id, name, keys) in EmojiStore.I.packs) (name, [for (final k in keys) '${id}_$k']),
-      for (final (id, name) in emojiPacks) ('mig33 · $name', [for (final m in emojiMoods) '${id}_$m']),
+      for (final (id, name) in emojiPacks) ('mivoo · $name', [for (final m in emojiMoods) '${id}_$m']),
     ];
     return CustomScrollView(
       slivers: [

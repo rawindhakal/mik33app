@@ -360,7 +360,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     children: [
                       Text('Send Virtual Gift', style: TextStyle(color: pal.ink, fontSize: 16, fontWeight: FontWeight.w900)),
                       const Spacer(),
-                      Text('${widget.app.me?.mikCredit ?? 0} migCredit', style: TextStyle(fontWeight: FontWeight.w800, color: pal.isDark ? const Color(0xFFFCD34D) : MigColors.orangeBottom)),
+                      Text('${widget.app.me?.mikCredit ?? 0} mivooCredit', style: TextStyle(fontWeight: FontWeight.w800, color: pal.isDark ? const Color(0xFFFCD34D) : MigColors.orangeBottom)),
                     ],
                   ),
                   const SizedBox(height: 10),

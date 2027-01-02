@@ -10,7 +10,7 @@ export const featureOn = (name) => getSetting(name === 'live' ? 'live_enabled' :
 
 export const maintenance = () => ({
   on: getSetting('maintenance_on', '0') === '1',
-  message: getSetting('maintenance_message', '') || 'mig33 is being updated. Please try again in a little while.',
+  message: getSetting('maintenance_message', '') || 'mivoo is being updated. Please try again in a little while.',
 });
 export const blockedByMaintenance = (user) => (maintenance().on && !isStaff(user) ? maintenance().message : '');
 

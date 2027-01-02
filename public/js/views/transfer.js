@@ -23,7 +23,7 @@ function buildTransferCardHtml(prefill = '') {
     <div class="v2-card" style="padding:16px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
         <div>
-          <b style="font-size:15.5px">Send migCredit</b>
+          <b style="font-size:15.5px">Send mivooCredit</b>
           <div class="muted" style="font-size:12px">Daily limit applies · MPIN protected · no cash value</div>
         </div>
         <span class="drw-credit-pill" id="xf-bal">💳 ${bal}</span>
@@ -44,7 +44,7 @@ function buildTransferCardHtml(prefill = '') {
         <input id="xf-to" value="${esc(prefill)}" placeholder="e.g. alex99" autocomplete="off"/>
       </div>
       <div class="field">
-        <label>Amount (migCredit · No Limit)</label>
+        <label>Amount (mivooCredit · No Limit)</label>
         <input id="xf-amt" type="number" min="1" step="1" placeholder="Enter amount e.g. 5000"/>
       </div>
       <div class="field">
@@ -96,7 +96,7 @@ function wireTransferCard(scope, onSuccess) {
         if (balEl) balEl.textContent = `💳 ${(res.mikCredit ?? 0).toLocaleString()}`;
         $('#xf-amt', scope).value = '';
         $('#xf-pin', scope).value = '';
-        statusBox(box, `Sent ${amount.toLocaleString()} migCredit to @${res.to?.username || username}!`, true);
+        statusBox(box, `Sent ${amount.toLocaleString()} mivooCredit to @${res.to?.username || username}!`, true);
         await refreshMe();
         if (onSuccess) onSuccess(res);
       } catch (e) {
