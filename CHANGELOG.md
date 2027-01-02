@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.72 (build 72) — 2027-01-02
+
+Every role now has its own badge design, shown larger on profiles.
+
 ## v1.0.0-beta.71 (build 71) — 2027-01-02
 
 mivoo can now have more than one owner.

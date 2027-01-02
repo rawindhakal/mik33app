@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0-beta.71",
-  "buildNumber": 71,
+  "version": "1.0.0-beta.72",
+  "buildNumber": 72,
   "channel": "beta",
   "isBeta": true,
   "label": "Beta Release",
-  "releasedAt": "2027-01-02T05:17:08.224Z",
-  "notes": "mivoo can now have more than one owner.",
-  "apkFilename": "mig33-v1.0.0-beta.71.apk",
-  "apkSize": 33859692,
-  "apkSha256": "b5c2c596fefed1dc07756ee68bd8a3ed22117de4d54385c646b651f566042825"
+  "releasedAt": "2027-01-02T05:26:48.532Z",
+  "notes": "Every role now has its own badge design, shown larger on profiles.",
+  "apkFilename": "mig33-v1.0.0-beta.72.apk",
+  "apkSize": 34208985,
+  "apkSha256": "3c5046a9ded480992815f822d17ea8fecf8e45eb71c8838df681114b083ffcf9"
 }
