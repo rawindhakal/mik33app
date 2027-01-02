@@ -55,7 +55,7 @@ const DEFAULT_GIFTS = {
   car: { name: 'Car', icon: '🚗', price: 1000, category: 'Premium' },
   superking: { name: 'Super King', icon: '👑', price: 1000, category: 'Premium' },
   // Price 100000
-  mig33: { name: 'Mivoo', icon: '🌐', price: 10000, category: 'Premium' },
+  mivoo: { name: 'Mivoo', icon: '🌐', price: 10000, category: 'Premium' },
   sagarmatha: { name: 'Sagarmatha', icon: '🏔️', price: 10000, category: 'Premium' },
 };
 

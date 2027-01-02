@@ -1,6 +1,6 @@
 // One-time rename of stored text from mig33 to mivoo, for databases made before the rebrand.
 // Only text the platform itself wrote is touched; what people typed (posts, chats, comments,
-// bios, clan names) is left as it is. Domain names, file names and gift codes keep "mig33".
+// bios, clan names) is left as it is. Domain names and file names keep "mig33".
 
 export function renameText(s) {
   return String(s)
@@ -37,7 +37,11 @@ export function rebrandToMivoo(db) {
         }
       }
     }
-    if (columns('gifts').includes('name')) db.prepare("UPDATE gifts SET name = 'Mivoo' WHERE code = 'mig33'").run();
+    // The gift sent with "/gift @user mig33" is now "/gift @user mivoo"; past sends move with it.
+    const newGift = columns('gift_catalog').length
+      && !db.prepare("SELECT 1 FROM gift_catalog WHERE code = 'mivoo'").get();
+    if (newGift) db.prepare("UPDATE gift_catalog SET code = 'mivoo', name = 'Mivoo' WHERE code = 'mig33'").run();
+    if (columns('gifts').includes('name')) db.prepare("UPDATE gifts SET code = 'mivoo', name = 'Mivoo' WHERE code = 'mig33'").run();
 
     // The official account takes the new name, unless someone already holds it.
     const official = db.prepare("SELECT id FROM users WHERE username = 'mig33' COLLATE NOCASE").get();
