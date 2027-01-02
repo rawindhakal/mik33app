@@ -2,6 +2,10 @@
 
 Every mig33 release, newest first. Written by `scripts/release.sh`.
 
+## v1.0.0-beta.69 (build 69) — 2027-01-02
+
+mig33 is now mivoo. Meet. Chat. Belong. New name, logo and app icon. Your account, password and credits stay the same; migCredit is now called mivooCredit.
+
 ## v1.0.0-beta.68 (build 68) — 2027-01-02
 
 Much smaller app download (about 34 MB instead of 128 MB). Emoji and card pictures download once from the server and stay on your phone.
