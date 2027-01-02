@@ -87,28 +87,27 @@ class MigColors {
 
   /// The role spec's colours and names; an admin can still recolour any of them.
   static const Map<String, (Color, String)> specRoles = {
-    'founder': (Color(0xFFD4AF37), 'Founder'),
+    'founder': (Color(0xFFD4AF37), 'Founder / Owner'),
     'super_admin': (Color(0xFFDC2626), 'Super Admin'),
     'platform_admin': (Color(0xFFEA580C), 'Administrator'),
-    'admin': (Color(0xFFEA580C), 'Administrator'),
     'staff': (Color(0xFF0F766E), 'Staff'),
     'moderator': (Color(0xFF9333EA), 'Global Moderator'),
-    'country_admin': (Color(0xFFDB2777), 'Country Admin'),
-    'country_mod': (Color(0xFF0891B2), 'Country Mod'),
-    'support': (Color(0xFF64748B), 'Support'),
+    'country_admin': (Color(0xFFDB2777), 'Country Administrator'),
+    'country_mod': (Color(0xFF0891B2), 'Country Moderator'),
+    'support': (Color(0xFF64748B), 'Customer Support'),
     'merchant_manager': (Color(0xFF92400E), 'Merchant Manager'),
     'merchant': (Color(0xFF16A34A), 'Merchant'),
     'room_owner': (Color(0xFF2563EB), 'Room Owner'),
-    'room_mod': (Color(0xFF0D9488), 'Room Mod'),
+    'room_mod': (Color(0xFF0D9488), 'Room Moderator'),
     'game_master': (Color(0xFF6366F1), 'Game Master'),
     'ambassador': (Color(0xFFE11D48), 'Ambassador'),
     'vip_plus': (Color(0xFFCA8A04), 'VIP Plus'),
     'vip': (Color(0xFF7C3AED), 'VIP'),
-    'verified': (Color(0xFF008BCB), 'Verified'),
-    'new_user': (Color(0xFF9CA3AF), 'New'),
-    'bot': (Color(0xFF475569), 'BOT'),
+    'verified': (Color(0xFF008BCB), 'Verified User'),
+    'new_user': (Color(0xFF9CA3AF), 'New User'),
+    'bot': (Color(0xFF475569), 'Bot / System'),
   };
-  static const _globalRoles = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator', 'country_admin', 'country_mod', 'support'];
+  static const _globalRoles = ['super_admin', 'platform_admin', 'staff', 'moderator', 'country_admin', 'country_mod', 'support'];
 
   static String resolveRoleTier({
     String? role,
@@ -119,7 +118,8 @@ class MigColors {
     if (isBot) return 'bot';
     final held = userId == null ? null : roleMembers['$userId']?.toString();
     if (held == 'founder') return 'founder';
-    if (_globalRoles.contains(role)) return role!;
+    final global = role == 'admin' ? 'platform_admin' : role; // an old name for Administrator
+    if (_globalRoles.contains(global)) return global!;
     if (roomRole == 'admin') return 'room_owner';
     if (roomRole == 'mod') return 'room_mod';
     return held ?? 'user';
@@ -143,7 +143,7 @@ class MigColors {
     return color == null ? const [Color(0xFF38BDF8), Color(0xFF0284C7)] : [color, color];
   }
 
-  static String roleLabel(String tier) => specRoles[tier]?.$2 ?? 'Member';
+  static String roleLabel(String tier) => specRoles[tier]?.$2 ?? 'Regular User';
 
   static List<Color> frameColors(String frame) {
     switch (frame) {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // The role spec: scopes, punishments, new-user limits and who may appoint whom.
 //   node test/roles.test.mjs
 import assert from 'node:assert/strict';
@@ -33,8 +34,12 @@ const cadmin = mk('rcadmin', { role: 'country_admin', role_country: 'NP', geo_co
 const local = mk('rlocal', { geo_country_code: 'NP', created_at: old }), fresh = mk('rfresh');
 
 t('all 19 roles are defined once', () => {
-  assert.equal(R.ROLE_CATALOG.length, 19);
-  assert.equal(new Set(R.ROLE_CATALOG.map((r) => r[1])).size, 19);
+  assert.equal(R.ROLE_CATALOG.length, 20); // the spec's 19 plus Staff
+  assert.equal(new Set(R.ROLE_CATALOG.map((r) => r[1])).size, 20);
+  const dart = readFileSync(new URL('../mobile_app/lib/core/theme.dart', import.meta.url), 'utf8');
+  for (const [, key, name, color] of R.ROLE_CATALOG) {
+    if (key !== 'user') assert.ok(dart.includes(`'${key}': (Color(0xFF${color.slice(1).toUpperCase()}), '${name}')`), `Android list is missing ${name}`);
+  }
 });
 t('country staff act only in their own country', () => {
   assert.ok(np && india);

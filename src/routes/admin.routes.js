@@ -44,7 +44,7 @@ import {
 } from '../chatbots.js';
 
 import { saveRoleStyle } from '../role-styles.js';
-import { ROLE_CATALOG, ATTRIBUTES, COUNTRY_ROLES, attributesOf } from '../roles.js';
+import { ROLE_CATALOG, ATTRIBUTES, COUNTRY_ROLES, attributesOf, roleCondition, heldRoles } from '../roles.js';
 
 const __adminDir = dirname(fileURLToPath(import.meta.url));
 const GIFT_IMG_DIR = join(__adminDir, '..', '..', 'public', 'uploads', 'gifts');
@@ -195,10 +195,10 @@ adminRouter.get('/users', authRequired, requirePerm('panel.view'), (req, res) =>
   const q = `%${(req.query.q || '').replace(/[%_]/g, '')}%`;
   const role = req.query.role || '';
   const banned = req.query.banned || '';
-  let sql = `SELECT * FROM users WHERE is_bot = 0
+  let sql = `SELECT * FROM users WHERE is_bot = ${role === 'bot' ? 1 : 0}
     AND (username LIKE ? OR email LIKE ? OR display_name LIKE ? OR COALESCE(geo_country,'') LIKE ? OR COALESCE(geo_city,'') LIKE ? OR COALESCE(last_ip,'') LIKE ?)`;
   const params = [q, q, q, q, q, q];
-  if (role) { sql += ' AND role = ?'; params.push(role); }
+  if (role && role !== 'bot') { const [where, values] = roleCondition(role); sql += ` AND ${where}`; params.push(...values); }
   if (banned === '1') sql += ' AND is_banned = 1';
   if (req.query.verified === '1') sql += ' AND email_verified = 1';
   if (req.query.verified === '0') sql += ' AND COALESCE(email_verified,0) = 0';
@@ -502,6 +502,7 @@ adminRouter.get('/users/:id/badges', authRequired, requirePerm('users.manage'), 
     catalog: ROLE_CATALOG.filter((r) => ATTRIBUTES.includes(r[1])).map(([id, key, label]) => ({ id, key, label })),
     badges: attributesOf(u), vipUntil: u.vip_until || '', country: u.role_country || '', isFounder: !!u.is_founder,
     founderSet: !!db.prepare('SELECT 1 FROM users WHERE is_founder = 1').get(),
+    held: heldRoles(u.id),
   });
 });
 adminRouter.post('/users/:id/badges', authRequired, requirePerm('users.manage'), (req, res) => {

@@ -1,7 +1,8 @@
-// The 19 roles of the product spec (R01–R19) and what sets them apart.
+// The 19 roles of the product spec (R01–R19), plus Staff, and what sets them apart.
 // The administrative role lives in users.role. Founder, commercial, membership, specialist and
 // verification roles are separate attributes, so one account can hold several that fit together.
 import { db, getSetting } from './db.js';
+import { ROLE_LIST } from '../public/js/roles-list.js';
 
 const column = (name, def) => {
   if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def}`);
@@ -14,17 +15,7 @@ column('perk_frame', "TEXT DEFAULT ''");
 column('restricted_until', 'INTEGER DEFAULT 0');
 
 // [spec id, key, label, colour, launch phase]
-export const ROLE_CATALOG = [
-  ['R01', 'founder', 'Founder / Owner', '#d4af37', 1], ['R02', 'super_admin', 'Super Admin', '#dc2626', 1],
-  ['R03', 'admin', 'Administrator', '#ea580c', 1], ['R04', 'moderator', 'Global Moderator', '#9333ea', 1],
-  ['R05', 'country_admin', 'Country Administrator', '#db2777', 3], ['R06', 'country_mod', 'Country Moderator', '#0891b2', 3],
-  ['R07', 'support', 'Customer Support', '#64748b', 2], ['R08', 'merchant_manager', 'Merchant Manager', '#92400e', 2],
-  ['R09', 'merchant', 'Merchant', '#16a34a', 2], ['R10', 'room_owner', 'Room Owner', '#2563eb', 1],
-  ['R11', 'room_mod', 'Room Moderator', '#0d9488', 1], ['R12', 'game_master', 'Game Master', '#6366f1', 3],
-  ['R13', 'ambassador', 'Ambassador', '#e11d48', 3], ['R14', 'vip_plus', 'VIP Plus', '#ca8a04', 2],
-  ['R15', 'vip', 'VIP', '#7c3aed', 2], ['R16', 'verified', 'Verified User', '#008bcb', 3],
-  ['R17', 'user', 'Regular User', '', 1], ['R18', 'new_user', 'New User', '#9ca3af', 1], ['R19', 'bot', 'Bot / System', '#475569', 1],
-];
+export const ROLE_CATALOG = ROLE_LIST.map((r) => r.slice(0, 5));
 export const ATTRIBUTES = ['merchant_manager', 'game_master', 'ambassador', 'vip', 'vip_plus', 'verified'];
 export const COUNTRY_ROLES = ['country_admin', 'country_mod'];
 export const DESK_ROLES = ['support', 'country_admin', 'country_mod']; // their own page in the admin panel
@@ -96,4 +87,29 @@ export function strangerDmProblem(userId, roomId, isFriend) {
     WHERE m.user_id = ? AND r.slug LIKE 'dm-%' AND r.id != ? AND m.created_at >= datetime('now', '-1 day')`).all(userId, roomId)
     .map((r) => r.slug.split('-').map(Number).find((n) => n && n !== userId)).filter((peer) => peer && !isFriend(userId, peer));
   return others.length >= 3 ? 'New accounts can message 3 new people a day.' : '';
+}
+
+// --- Looking people up by any role in the list ---------------------------------
+const roomsWith = (role) => `SELECT m.user_id FROM room_members m JOIN rooms r ON r.id = m.room_id WHERE m.role = '${role}' AND r.slug NOT LIKE 'dm-%'`;
+
+/** SQL condition on `users` for one role key, with its parameters. */
+export function roleCondition(key) {
+  if (key === 'founder') return ['is_founder = 1', []];
+  if (key === 'merchant') return ['is_merchant = 1', []];
+  if (key === 'bot') return ['is_bot = 1', []];
+  if (ATTRIBUTES.includes(key)) return ["(',' || COALESCE(badges, '') || ',') LIKE ?", [`%,${key},%`]];
+  if (key === 'room_owner') return [`(id IN (SELECT owner_id FROM rooms WHERE owner_id IS NOT NULL) OR id IN (${roomsWith('admin')}))`, []];
+  if (key === 'room_mod') return [`id IN (${roomsWith('mod')})`, []];
+  if (key === 'new_user') return ["role = 'user' AND created_at > datetime('now', ?)", [`-${newHours()} hours`]];
+  if (key === 'platform_admin' || key === 'admin') return ["role IN ('platform_admin', 'admin')", []];
+  return ['role = ?', [key]];
+}
+
+/** Every role in the list that this account holds. */
+export function heldRoles(userId) {
+  return ROLE_LIST.map((r) => r[1]).filter((key) => {
+    if (key === 'new_user') return isNewUser({ id: userId }); // the account's real trust period, not only its age
+    const [where, params] = roleCondition(key);
+    return !!db.prepare(`SELECT 1 FROM users WHERE id = ? AND ${where}`).get(userId, ...params);
+  });
 }

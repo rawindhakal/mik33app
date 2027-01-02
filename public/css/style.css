@@ -983,49 +983,6 @@ a { color: var(--brand-dark); }
 }
 .rbadge-full svg { width: 11px; height: 11px; }
 
-/* Per-role sleek metallic/gem gradients */
-.rbadge.rb-super {
-  background: linear-gradient(135deg, #2ff924 0%, #2ff924 100%);
-  color: #ffffff;
-  border: 1px solid rgba(187, 247, 158, .75);
-}
-.rbadge.rb-padmin {
-  background: linear-gradient(135deg, #8b5cf6 0%, #5b21b6 100%);
-  color: #ffffff;
-  border: 1px solid rgba(221, 214, 254, .55);
-}
-.rbadge.rb-admin {
-  background: linear-gradient(135deg, #ec4899 0%, #9d174d 100%);
-  color: #ffffff;
-  border: 1px solid rgba(251, 207, 232, .55);
-}
-.rbadge.rb-staff {
-  background: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%);
-  color: #ffffff;
-  border: 1px solid rgba(153, 246, 228, .55);
-}
-.rbadge.rb-mod {
-  background: linear-gradient(135deg, #f59e0b 0%, #c2410c 100%);
-  color: #ffffff;
-  border: 1px solid rgba(254, 215, 170, .55);
-}
-.rbadge.rb-user {
-  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
-  color: #ffffff;
-  border: 1px solid rgba(186, 230, 253, .6);
-}
-.rbadge.rb-bot {
-  background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
-  color: #ffffff;
-  border: 1px solid rgba(186, 230, 253, .5);
-}
-
-/* Keep badges crisp on orange status/profile headers */
-.mig-status-banner .rbadge-full,
-.profile-head .rbadge-full {
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .35);
-}
-
 /* ---- Minimal Refined Polish ---- */
 .card {
   border-color: #dce9f0;

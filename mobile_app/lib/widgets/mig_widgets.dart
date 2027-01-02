@@ -351,7 +351,7 @@ class RoleBadgeWidget extends StatelessWidget {
     final picture = MigColors.customBadge(tier);
     final side = full ? 34.0 : 20.0;
     // Each role's own emblem, unless an admin uploaded a picture for it.
-    final own = Image.asset('assets/badges/${tier == 'admin' ? 'platform_admin' : tier}.png', width: side, height: side,
+    final own = Image.asset('assets/badges/$tier.png', width: side, height: side,
         errorBuilder: (_, _, _) => Image.asset('assets/badges/user.png', width: side, height: side));
     final emblem = picture == null
         ? own

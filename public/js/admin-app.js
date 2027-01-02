@@ -1,3 +1,4 @@
+import { ROLE_LIST, GLOBAL_ROLE_KEYS, roleName } from './roles-list.js';
 import { safetyViews } from './admin-safety.js';
 import { opsViews } from './admin-ops.js';
 import { deskViews } from './admin-desk.js';
@@ -279,13 +280,12 @@ function wireLogin() {
   };
 }
 
-const ROLE_NAMES = {
-  user: 'User', support: 'Customer Support', country_mod: 'Country Moderator', country_admin: 'Country Administrator', moderator: 'Global Moderator',
-  staff: 'Staff', admin: 'Administrator (no panel)', platform_admin: 'Administrator', super_admin: 'Super Admin',
-};
-const roleOptions = (selected = '') => Object.entries(ROLE_NAMES).map(([k, n]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${n}</option>`).join('');
+// The global roles, named and ordered as in the shared role list.
+const roleOption = (key, name, selected) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${esc(name)}</option>`;
+const roleOptions = (selected = 'user') => GLOBAL_ROLE_KEYS.map((k) => roleOption(k, roleName(k), selected)).join('')
+  + (selected === 'admin' ? roleOption('admin', 'Administrator (old, no panel)', selected) : '');
 
-function roleLabel(r) { return ROLE_NAMES[r] || 'User'; }
+function roleLabel(r) { return roleName(r); }
 
 function rolePill(r) {
   const cls = { super_admin: 'super', platform_admin: 'padmin', admin: 'admin', staff: 'staff', moderator: 'mod', country_admin: 'admin', country_mod: 'mod', support: 'staff' }[r] || 'user';
@@ -724,7 +724,7 @@ async function users() {
       <input id="u-q" placeholder="Search @username, email, country, city, or IP…" style="flex:2;min-width:220px"/>
       <select id="u-role" style="width:170px">
         <option value="">All roles</option>
-        ${roleOptions()}
+        ${ROLE_LIST.map((r) => roleOption(r[1], r[2])).join('')}
       </select>
       <select id="u-ver" style="width:160px"><option value="">Email: all</option><option value="1">✓ Verified</option><option value="0">✗ Not verified</option></select>
       <label class="flex" style="font-size:13px;font-weight:700"><input type="checkbox" id="u-ban" style="width:auto"/> Banned only</label>
@@ -970,7 +970,13 @@ async function showBadges(u, bg) {
   const box = $('#m-badges', bg);
   let d;
   try { d = await api.get(`/admin/users/${u.id}/badges`); } catch { return; }
-  box.innerHTML = `<label>Badges (a person can hold several)</label>
+  box.innerHTML = `<label>All roles (ticked ones belong to this account)</label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-bottom:12px">${ROLE_LIST.map(([, key, name, , , how]) => {
+      const on = d.held.includes(key);
+      return `<div style="display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:10px;opacity:${on ? 1 : 0.55}">
+        <img src="/badges/${key}.svg" alt="" style="width:24px;height:24px"/><span style="flex:1;min-width:0"><b style="font-size:12.5px">${esc(name)}</b><div class="muted" style="font-size:10.5px">${esc(how)}</div></span>${on ? '<b aria-label="held">✓</b>' : ''}</div>`;
+    }).join('')}</div>
+    <label>Badges (a person can hold several)</label>
     <div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:8px">${d.catalog.map((r) => `<label class="sx-check"><input type="checkbox" data-badge="${r.key}" ${d.badges.includes(r.key) ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
     <div class="flex" style="gap:6px">
       <input id="m-vipdays" type="number" min="0" placeholder="${d.vipUntil ? `VIP until ${d.vipUntil.slice(0, 10)}` : 'VIP days (empty = no end)'}" style="flex:1"/>
@@ -1976,15 +1982,7 @@ async function settings() {
 // ============================================================================
 // BADGES & COLOURS
 // ============================================================================
-const BADGE_ROWS = [
-  ['founder', 'Founder / Owner', '#d4af37'], ['super_admin', 'Super Admin', '#dc2626'], ['platform_admin', 'Administrator', '#ea580c'],
-  ['admin', 'Administrator (no panel)', '#ea580c'], ['staff', 'Staff', '#0f766e'], ['moderator', 'Global Moderator', '#9333ea'],
-  ['country_admin', 'Country Administrator', '#db2777'], ['country_mod', 'Country Moderator', '#0891b2'], ['support', 'Customer Support', '#64748b'],
-  ['merchant_manager', 'Merchant Manager', '#92400e'], ['merchant', 'Merchant', '#16a34a'], ['room_owner', 'Room Owner', '#2563eb'],
-  ['room_mod', 'Room Moderator', '#0d9488'], ['game_master', 'Game Master', '#6366f1'], ['ambassador', 'Ambassador', '#e11d48'],
-  ['vip_plus', 'VIP Plus', '#ca8a04'], ['vip', 'VIP', '#7c3aed'], ['verified', 'Verified User', '#008bcb'],
-  ['user', 'Member', '#1269b0'], ['new_user', 'New User', '#9ca3af'], ['bot', 'Bot', '#475569'],
-];
+const BADGE_ROWS = ROLE_LIST.map(([, key, name, color]) => [key, name, color]);
 
 async function badges() {
   const host = $('#adm-content');
@@ -2001,7 +1999,7 @@ async function badges() {
         return `<tr data-tier="${tier}">
           <td style="padding:8px 6px">${label}</td>
           <td style="padding:8px 6px;white-space:nowrap;text-align:center">
-            <img src="${esc(s.badge || `/badges/${tier === 'admin' ? 'platform_admin' : tier}.svg`)}" alt="" style="width:30px;height:30px;object-fit:contain;vertical-align:middle"/>
+            <img src="${esc(s.badge || `/badges/${tier}.svg`)}" alt="" style="width:30px;height:30px;object-fit:contain;vertical-align:middle"/>
             <b style="color:${color};margin-left:6px">username</b></td>
           <td style="padding:8px 6px;white-space:nowrap;text-align:center">
             <input type="color" data-color value="${color}" style="width:52px;height:34px;padding:2px;vertical-align:middle"/>
@@ -2041,7 +2039,9 @@ async function badges() {
 async function roles() {
   const host = $('#adm-content');
   if (ME.role !== 'super_admin') { host.innerHTML = '<div class="muted">Super Admin only.</div>'; return; }
-  const { roles: list, permissions, matrix } = await api.get('/admin/role-permissions');
+  const { roles: managed, permissions, matrix } = await api.get('/admin/role-permissions');
+  // Same order as everywhere else. The old "admin" role is not offered; its saved access is kept.
+  const list = GLOBAL_ROLE_KEYS.filter((k) => managed.includes(k));
   let group = '';
   const rows = permissions.map((p) => {
     const head = p.group !== group ? `<tr><th colspan="${list.length + 1}" style="text-align:left;padding-top:16px">${esc((group = p.group))}</th></tr>` : '';

@@ -1,5 +1,5 @@
 // mivoo service worker — app-shell caching for offline launch.
-const CACHE = 'mig33-v226';
+const CACHE = 'mig33-v227';
 const SHELL = [
   '/',
   '/index.html',
@@ -49,7 +49,7 @@ const SHELL = [
   '/js/views/peoples.js',
   '/js/app.js',
   '/js/api.js',
-  '/js/ui.js',
+  '/js/ui.js', '/js/roles-list.js',
   '/js/theme.js',
   '/js/tabs.js',
   '/js/countries.js',

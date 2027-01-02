@@ -5,8 +5,8 @@ import { db } from './db.js';
 import { escHtml } from './discover.js';
 import { ageFromDob } from './auth.js';
 import { ROLE_CATALOG, specialMembers } from './roles.js';
+import { roleKey } from '../public/js/roles-list.js';
 
-const ROLE_KEY = { platform_admin: 'admin' };
 
 function isPublic(u) {
   if (!u || u.is_bot || u.is_banned) return false;
@@ -35,7 +35,7 @@ export function publicProfilePage(username, origin) {
   const picture = avatar.type === 'image' && avatar.value ? avatar.value : '';
   const image = picture.startsWith('/') ? `${origin}${picture}` : picture || `${origin}/icons/logo.png`;
 
-  const tier = specialMembers()[u.id] === 'founder' ? 'founder' : ROLE_KEY[u.role] || (u.role !== 'user' ? u.role : specialMembers()[u.id] || '');
+  const tier = specialMembers()[u.id] === 'founder' ? 'founder' : (u.role !== 'user' ? roleKey(u.role) : specialMembers()[u.id] || '');
   const role = ROLE_CATALOG.find((r) => r[1] === tier && r[1] !== 'new_user');
   const { badge: art, color } = roleStyles()[tier] || {};
   const count = (sql) => db.prepare(sql).get(u.id).c;

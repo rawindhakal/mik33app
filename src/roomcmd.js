@@ -1,6 +1,7 @@
 // Chatroom management slash-commands (mig33-style), mapped to our room
 // moderation model. Room admin = creator; appoints room moderators; global
 // admins moderate any room.
+import { GLOBAL_ROLE_KEYS, roleName } from '../public/js/roles-list.js';
 import { db } from './db.js';
 import { io, roomParticipants } from './realtime.js';
 import { botSay, botWhisper } from './bot.js';
@@ -30,7 +31,7 @@ const HELP =
   `*Fun:* /rashifal <rashi> · /ask <kura> · /joke · /fact · /suggest · /tod · /poll Q | a | b · /vote n · /quiz · /wordchain\n` +
   `*Emotes:* /me /hug /wave /slap /flames /roll /8ball /sing /findmymatch /getmyluck …`;
 
-const ROLE_LABEL = { super_admin: 'Super Admin', platform_admin: 'Administrator', admin: 'Administrator', staff: 'Staff', moderator: 'Global Moderator', country_admin: 'Country Administrator', country_mod: 'Country Moderator', support: 'Customer Support', user: 'Member' };
+const ROLE_LABEL = Object.fromEntries([...GLOBAL_ROLE_KEYS, 'admin'].map((k) => [k, roleName(k)]));
 const fmt = (n) => Number(n || 0).toLocaleString();
 
 // Returns true if the text was a room command (handled).

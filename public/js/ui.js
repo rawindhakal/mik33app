@@ -1,4 +1,5 @@
 // Small DOM/UI helpers shared across views.
+import { ROLE_LIST, GLOBAL_ROLE_KEYS, roleKey, roleName } from './roles-list.js';
 import { renderAvatarSvg } from './avatar-svg.js';
 
 export function esc(s) {
@@ -126,15 +127,9 @@ export function renderGiftTokensHtml(safeHtml, size = 22) {
   );
 }
 
-// The role spec's colours and names. An admin can still recolour any of them (Badges & Colours).
-const ROLES = {
-  founder: ['#d4af37', 'Founder'], super_admin: ['#dc2626', 'Super Admin'], platform_admin: ['#ea580c', 'Administrator'], admin: ['#ea580c', 'Administrator'],
-  staff: ['#0f766e', 'Staff'], moderator: ['#9333ea', 'Global Moderator'], country_admin: ['#db2777', 'Country Admin'], country_mod: ['#0891b2', 'Country Mod'],
-  support: ['#64748b', 'Support'], merchant_manager: ['#92400e', 'Merchant Manager'], merchant: ['#16a34a', 'Merchant'], room_owner: ['#2563eb', 'Room Owner'],
-  room_mod: ['#0d9488', 'Room Mod'], game_master: ['#6366f1', 'Game Master'], ambassador: ['#e11d48', 'Ambassador'], vip_plus: ['#ca8a04', 'VIP Plus'],
-  vip: ['#7c3aed', 'VIP'], verified: ['#008bcb', 'Verified'], user: ['', 'Member'], new_user: ['#9ca3af', 'New'], bot: ['#475569', 'BOT'],
-};
-const GLOBAL_ROLES = ['super_admin', 'platform_admin', 'admin', 'staff', 'moderator', 'country_admin', 'country_mod', 'support'];
+// Names and colours come from the one role list. An admin can still recolour any (Badges & Colours).
+const ROLES = Object.fromEntries(ROLE_LIST.map(([, key, name, color]) => [key, [key === 'user' ? '' : color, name]]));
+const GLOBAL_ROLES = GLOBAL_ROLE_KEYS.filter((k) => k !== 'user');
 
 // Founder, membership, merchant and new-user badges, by user id (the server lists only those who have one).
 let roleMembers = {};
@@ -143,7 +138,7 @@ export function setRoleMembers(members) { roleMembers = members || {}; }
 // One badge per person: staff role first, then their place in this room, then what they hold.
 export function resolveRoleTier(user = {}) {
   if (user.isBot || user.is_bot) return 'bot';
-  const role = user.role || user.global_role || user.authorRole || 'user';
+  const role = roleKey(user.role || user.global_role || user.authorRole || 'user');
   const held = roleMembers[user.id ?? user.userId];
   if (held === 'founder') return 'founder';
   if (GLOBAL_ROLES.includes(role)) return role;
@@ -159,7 +154,6 @@ export function roleColorClass(user = {}, selfId = null) {
   if (tier === 'bot') return 'un-bot';
   if (tier === 'super_admin') return 'un-super';
   if (tier === 'platform_admin') return 'un-padmin';
-  if (tier === 'admin') return 'un-admin';
   if (tier === 'staff') return 'un-staff';
   if (tier === 'moderator') return 'un-mod';
   if (tier === 'room_mod') return 'un-mod un-rmod';
@@ -169,54 +163,10 @@ export function roleColorClass(user = {}, selfId = null) {
   return 'un-user';
 }
 
-// Bespoke minimal SVG emblems for every role tier.
-const BADGE_META = {
-  super_admin: {
-    cls: 'rb-super', title: 'Super Admin', label: 'Super Admin', short: 'SA',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12L3.2 5.2L6.2 8L8 3.2L9.8 8L12.8 5.2L14 12H2Z" fill="currentColor"/><rect x="2.5" y="13" width="11" height="1.5" rx=".75" fill="currentColor"/></svg>',
-  },
-  platform_admin: {
-    cls: 'rb-padmin', title: 'Platform Admin', label: 'Platform Admin', short: 'PA',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L13.5 4.2V8.2C13.5 11.4 11.1 13.7 8 14.8C4.9 13.7 2.5 11.4 2.5 8.2V4.2L8 1.5Z" fill="currentColor"/><path d="M8 4.4L9.3 7L12 7.4L10 9.2L10.5 11.8L8 10.5L5.5 11.8L6 9.2L4 7.4L6.7 7L8 4.4Z" fill="#fff"/></svg>',
-  },
-  admin: {
-    cls: 'rb-admin', title: 'Admin', label: 'Admin', short: 'ADM',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L13.5 4V8C13.5 11.3 11.1 13.6 8 14.7C4.9 13.6 2.5 11.3 2.5 8V4L8 1.5Z" fill="currentColor"/><path d="M6.2 8.2L7.5 9.5L10.2 6.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  },
-  staff: {
-    cls: 'rb-staff', title: 'Staff', label: 'Staff', short: 'STF',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4L9.9 5.3L14.2 5.9L11.1 8.9L11.8 13.2L8 11.2L4.2 13.2L4.9 8.9L1.8 5.9L6.1 5.3L8 1.4Z" fill="currentColor"/></svg>',
-  },
-  moderator: {
-    cls: 'rb-mod', title: 'Chatroom Moderator', label: 'Moderator', short: 'MOD',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6L13.3 4.2V8.2C13.3 11.2 11 13.5 8 14.6C5 13.5 2.7 11.2 2.7 8.2V4.2L8 1.6Z" fill="currentColor"/><path d="M5.4 9.5L8 6.8L10.6 9.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  },
-  room_mod: {
-    cls: 'rb-mod rb-rmod', title: 'Chatroom Moderator', label: 'Room Mod', short: 'MOD',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6L13.3 4.2V8.2C13.3 11.2 11 13.5 8 14.6C5 13.5 2.7 11.2 2.7 8.2V4.2L8 1.6Z" fill="currentColor"/><path d="M5.4 9.5L8 6.8L10.6 9.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  },
-  user: {
-    cls: 'rb-user', title: 'Member', label: 'Member', short: '',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2L13 8L8 13.8L3 8L8 2.2Z" fill="currentColor"/><circle cx="8" cy="8" r="2" fill="#fff"/></svg>',
-  },
-  bot: {
-    cls: 'rb-bot', title: 'mivoo Bot', label: 'BOT', short: 'BOT',
-    svg: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="4" width="11" height="8.5" rx="3" fill="currentColor"/><circle cx="6.2" cy="8.2" r="1.1" fill="#fff"/><circle cx="9.8" cy="8.2" r="1.1" fill="#fff"/><path d="M8 1.8V4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-  },
-};
-
-// The other roles share a few shapes and differ by colour.
-const SHAPE = { founder: 'super_admin', country_admin: 'admin', country_mod: 'moderator', support: 'staff', merchant_manager: 'platform_admin',
-  merchant: 'admin', room_owner: 'room_mod', game_master: 'staff', ambassador: 'staff', vip_plus: 'super_admin', vip: 'super_admin', verified: 'admin', new_user: 'user' };
-for (const [tier, shape] of Object.entries(SHAPE)) {
-  const label = ROLES[tier][1];
-  BADGE_META[tier] = { cls: `rb-${tier}`, title: label, label, short: label, svg: BADGE_META[shape].svg };
-}
-
 // Admin-chosen colours and badge pictures per role (Admin panel → Badges & Colours).
 let roleStyles = {};
 const NAME_CLASS = {
-  super_admin: '.un-super', platform_admin: '.un-padmin', admin: '.un-admin', staff: '.un-staff',
+  super_admin: '.un-super', platform_admin: '.un-padmin', staff: '.un-staff',
   moderator: '.un-mod:not(.un-rmod)', room_mod: '.un-rmod', user: '.un-user', bot: '.un-bot',
   ...Object.fromEntries(['founder', 'country_admin', 'country_mod', 'support', 'merchant_manager', 'merchant', 'room_owner', 'game_master', 'ambassador', 'vip_plus', 'vip', 'verified', 'new_user'].map((t) => [t, `.un-${t}`])),
 };
@@ -225,10 +175,10 @@ const bright = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
 };
 
-// Every role has its own emblem; a picture uploaded by an admin replaces it. "admin" shares Administrator's.
-export const roleArt = (tier) => roleStyles[tier]?.badge || `/badges/${tier === 'admin' ? 'platform_admin' : tier}.svg`;
+// Every role has its own emblem; a picture uploaded by an admin replaces it.
+export const roleArt = (tier) => roleStyles[tier]?.badge || `/badges/${roleKey(tier)}.svg`;
 const badgeInner = (tier) => `<img src="${esc(roleArt(tier))}" alt=""/>`;
-const badgeClass = (tier) => `rbadge ${BADGE_META[tier].cls} rb-t-${tier}${roleStyles[tier]?.badge ? ' rb-img' : ''}`;
+const badgeClass = (tier) => `rbadge rb-t-${tier}${roleStyles[tier]?.badge ? ' rb-img' : ''}`;
 
 export function applyRoleStyles(styles) {
   roleStyles = styles || {};
@@ -248,19 +198,16 @@ export function applyRoleStyles(styles) {
     const tier = n.dataset.tier;
     const full = n.classList.contains('rbadge-full');
     n.className = badgeClass(tier) + (full ? ' rbadge-full' : '');
-    n.innerHTML = badgeInner(tier) + (full ? `<span>${BADGE_META[tier].label}</span>` : '');
+    n.innerHTML = badgeInner(tier) + (full ? `<span>${roleName(tier)}</span>` : '');
   });
 }
 
-// Sleek custom vector role badge. Use { full: true } for full labeled pill on profiles/modals.
+// A role's emblem. Use { full: true } for the larger emblem with its name, on profiles.
 export function roleBadge(user = {}, { full = false } = {}) {
   const tier = resolveRoleTier(user);
-  const m = BADGE_META[tier];
-  if (!m) return '';
-  if (full) {
-    return `<span class="${badgeClass(tier)} rbadge-full" data-tier="${tier}" title="${m.title}">${badgeInner(tier)}<span>${m.label}</span></span>`;
-  }
-  return `<span class="${badgeClass(tier)}" data-tier="${tier}" title="${m.title}">${badgeInner(tier)}</span>`;
+  if (!ROLES[tier]) return '';
+  const name = roleName(tier);
+  return `<span class="${badgeClass(tier)}${full ? ' rbadge-full' : ''}" data-tier="${tier}" title="${name}">${badgeInner(tier)}${full ? `<span>${name}</span>` : ''}</span>`;
 }
 
 export function timeAgo(iso) {
