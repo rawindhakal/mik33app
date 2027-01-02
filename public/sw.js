@@ -1,5 +1,5 @@
 // mig33 service worker — app-shell caching for offline launch.
-const CACHE = 'mig33-v220';
+const CACHE = 'mig33-v221';
 const SHELL = [
   '/',
   '/index.html',
@@ -74,7 +74,7 @@ const SHELL = [
   '/manifest.json',
   '/favicon.ico',
   '/icons/logo.png',
-  '/icons/icon.svg',
+  '/icons/badge-96.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
@@ -125,7 +125,7 @@ self.addEventListener('push', (e) => {
   const title = d.title || p.notification?.title || 'mig33';
   const body = d.body || p.notification?.body || 'You have a new notification';
   e.waitUntil(self.registration.showNotification(title, {
-    body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: d.tag || undefined, renotify: !!d.tag,
+    body, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', tag: d.tag || undefined, renotify: !!d.tag,
     data: { roomId: d.roomId || '', dm: d.dm || '', type: d.type || '', buzzId: d.buzzId || '', liveId: d.liveId || '' },
   }));
 });

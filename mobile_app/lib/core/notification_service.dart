@@ -62,7 +62,7 @@ class NotificationService {
     onTap = onNotificationTap;
     if (_initialized || kIsWeb) return;
     try {
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('ic_stat_mig33');
       const darwinInit = DarwinInitializationSettings(
         requestAlertPermission: true,
         requestBadgePermission: true,
@@ -131,7 +131,7 @@ class NotificationService {
           enableVibration: false,
           ongoing: true,
           showWhen: false,
-          icon: '@mipmap/ic_launcher',
+          icon: 'ic_stat_mig33',
         ),
         startType: AndroidServiceStartType.startSticky,
         foregroundServiceTypes: {AndroidServiceForegroundType.foregroundServiceTypeRemoteMessaging},
@@ -302,7 +302,7 @@ class NotificationService {
           channelDescription: channel.description,
           importance: Importance.high,
           priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
+          icon: 'ic_stat_mig33',
           color: const Color(0xFF009CE6),
           playSound: sound,
           sound: sound ? const RawResourceAndroidNotificationSound('mig_notify') : null,
