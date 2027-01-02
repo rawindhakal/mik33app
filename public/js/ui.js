@@ -225,10 +225,9 @@ const bright = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
 };
 
-function badgeInner(tier) {
-  const url = roleStyles[tier]?.badge;
-  return url ? `<img src="${esc(url)}" alt=""/>` : BADGE_META[tier].svg;
-}
+// Every role has its own emblem; a picture uploaded by an admin replaces it. "admin" shares Administrator's.
+export const roleArt = (tier) => roleStyles[tier]?.badge || `/badges/${tier === 'admin' ? 'platform_admin' : tier}.svg`;
+const badgeInner = (tier) => `<img src="${esc(roleArt(tier))}" alt=""/>`;
 const badgeClass = (tier) => `rbadge ${BADGE_META[tier].cls} rb-t-${tier}${roleStyles[tier]?.badge ? ' rb-img' : ''}`;
 
 export function applyRoleStyles(styles) {
@@ -238,7 +237,8 @@ export function applyRoleStyles(styles) {
     const s = { color: roleStyles[tier]?.color || ROLES[tier]?.[0] || '' };
     if (!/^#[0-9a-f]{6}$/.test(s.color)) continue;
     css += `html body .uname${NAME_CLASS[tier]}{color:${s.color}!important;text-shadow:none}`;
-    css += `html body .rbadge.rb-t-${tier}:not(.rb-img){background:${s.color};border-color:${s.color};color:${bright(s.color) ? '#0b1b2b' : '#fff'}}`;
+    // The emblem keeps its own colours; the admin's colour paints the name and the label beside it.
+    css += `html body .rbadge-full.rb-t-${tier}>span{background:${s.color};color:${bright(s.color) ? '#0b1b2b' : '#fff'}}`;
   }
   let tag = document.getElementById('role-styles');
   if (!tag) { tag = document.createElement('style'); tag.id = 'role-styles'; document.head.appendChild(tag); }

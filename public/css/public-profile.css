@@ -8,7 +8,9 @@ body { margin: 0; background: #0f1623; color: #e5e7eb; font: 15px/1.45 system-ui
 .pub-card .avatar, div.pub-avatar { width: 104px; height: 104px; border-radius: 26px; overflow: hidden; margin: 0 auto; display: grid; place-items: center; background: #189bd0; font-size: 34px; font-weight: 800; color: #fff; }
 .pub-card .avatar img, .pub-card .avatar svg, div.pub-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pub-handle { color: #94a3b8; margin: 0; }
-.pub-handle b { color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 99px; margin-left: 4px; }
+.pub-role { display: flex; align-items: center; justify-content: center; margin: 10px 0 0; }
+.pub-role img { width: 52px; height: 52px; position: relative; z-index: 1; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+.pub-role b { color: #fff; font-size: 13px; margin-left: -16px; padding: 5px 16px 5px 24px; border-radius: 0 99px 99px 0; }
 .pub-bio { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pub-stats { display: flex; justify-content: center; gap: 30px; margin-top: 14px; color: #94a3b8; font-size: 12px; }
 .pub-stats b { display: block; color: #fff; font-size: 18px; }

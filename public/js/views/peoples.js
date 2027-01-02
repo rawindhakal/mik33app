@@ -3,20 +3,12 @@ import { mascotHtml } from '../level-mascot.js';
 import { api } from '../api.js';
 import { openRoomTab } from '../app.js';
 import { Tabs } from '../tabs.js';
-import { $, $$, esc, avatarHtml, roleColorClass, toast } from '../ui.js';
+import { $, $$, esc, avatarHtml, roleColorClass, toast, roleBadge } from '../ui.js';
 import { viewUser } from './usermodal.js';
 
 const TABS = [['active', 'Most active'], ['online', 'Online'], ['new', 'New'], ['team', 'Team']];
 let tab = 'active';
 let query = '';
-
-function roleBadgeCircle(role) {
-  if (role === 'super_admin') return '<span class="v2-rb" style="background:#2ff924">S</span>';
-  if (role === 'staff') return '<span class="v2-rb" style="background:#10b981">S</span>';
-  if (role === 'admin' || role === 'platform_admin') return '<span class="v2-rb" style="background:#f59e0b">A</span>';
-  if (role === 'moderator') return '<span class="v2-rb" style="background:#8b5cf6">M</span>';
-  return '<span class="v2-rb" style="background:#0ea5e9">U</span>';
-}
 
 export async function renderPeoples(root) {
   root.innerHTML = `
@@ -51,7 +43,7 @@ function personRow(u, rank) {
       </div>
       <div class="v2-pp-mid clickable" data-view="${u.id}">
         <div class="v2-pp-name">
-          ${roleBadgeCircle(u.role)}
+          ${roleBadge(u)}
           ${u.verified ? '<span class="v2-ver-check" title="Verified">✓</span>' : ''}
           <b class="uname ${roleColorClass(u)}">${esc(u.username)}</b>
         </div>

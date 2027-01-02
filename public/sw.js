@@ -16,6 +16,7 @@ const SHELL = [
   '/js/spin-wheel.js',
   '/js/emojis.js',
   '/js/celebrate.js',
+  '/badges/admin.svg', '/badges/ambassador.svg', '/badges/bot.svg', '/badges/country_admin.svg', '/badges/country_mod.svg', '/badges/founder.svg', '/badges/game_master.svg', '/badges/merchant.svg', '/badges/merchant_manager.svg', '/badges/moderator.svg', '/badges/new_user.svg', '/badges/platform_admin.svg', '/badges/room_mod.svg', '/badges/room_owner.svg', '/badges/staff.svg', '/badges/super_admin.svg', '/badges/support.svg', '/badges/user.svg', '/badges/verified.svg', '/badges/vip.svg', '/badges/vip_plus.svg',
   '/js/emoji-index.js',
   '/js/classic-emoji-index.js',
   '/js/level-mascot.js',

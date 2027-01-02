@@ -2001,7 +2001,7 @@ async function badges() {
         return `<tr data-tier="${tier}">
           <td style="padding:8px 6px">${label}</td>
           <td style="padding:8px 6px;white-space:nowrap;text-align:center">
-            ${s.badge ? `<img src="${esc(s.badge)}" alt="" style="width:26px;height:26px;object-fit:contain;vertical-align:middle"/>` : `<span style="display:inline-block;width:18px;height:18px;border-radius:5px;background:${color};vertical-align:middle"></span>`}
+            <img src="${esc(s.badge || `/badges/${tier === 'admin' ? 'platform_admin' : tier}.svg`)}" alt="" style="width:30px;height:30px;object-fit:contain;vertical-align:middle"/>
             <b style="color:${color};margin-left:6px">username</b></td>
           <td style="padding:8px 6px;white-space:nowrap;text-align:center">
             <input type="color" data-color value="${color}" style="width:52px;height:34px;padding:2px;vertical-align:middle"/>

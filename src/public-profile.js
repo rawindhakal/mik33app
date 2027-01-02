@@ -1,5 +1,6 @@
 // /u/:username — a profile anyone can open without an account. After a short look the visitor is
 // asked to log in. Only what is already public is shown: never location, age, contacts or balance.
+import { roleStyles } from './role-styles.js';
 import { db } from './db.js';
 import { escHtml } from './discover.js';
 import { ageFromDob } from './auth.js';
@@ -36,6 +37,7 @@ export function publicProfilePage(username, origin) {
 
   const tier = specialMembers()[u.id] === 'founder' ? 'founder' : ROLE_KEY[u.role] || (u.role !== 'user' ? u.role : specialMembers()[u.id] || '');
   const role = ROLE_CATALOG.find((r) => r[1] === tier && r[1] !== 'new_user');
+  const { badge: art, color } = roleStyles()[tier] || {};
   const count = (sql) => db.prepare(sql).get(u.id).c;
   const followers = count('SELECT COUNT(*) c FROM follows WHERE followee_id = ?');
   const following = count('SELECT COUNT(*) c FROM follows WHERE follower_id = ?');
@@ -58,7 +60,8 @@ export function publicProfilePage(username, origin) {
 <div class="pub-card">
   <div class="pub-avatar" data-avatar="${escHtml(JSON.stringify(avatar))}">${picture ? `<img src="${escHtml(picture)}" alt="">` : escHtml(u.username.slice(0, 2).toUpperCase())}</div>
   <h1>${escHtml(name)}</h1>
-  <p class="pub-handle">@${escHtml(u.username)}${role ? ` <b style="background:${role[3] || '#475569'}">${escHtml(role[2])}</b>` : ''}</p>
+  <p class="pub-handle">@${escHtml(u.username)}</p>
+  ${role ? `<p class="pub-role"><img src="${escHtml(art || `/badges/${tier === 'admin' ? 'platform_admin' : tier}.svg`)}" alt=""><b style="background:${color || role[3] || '#475569'}">${escHtml(role[2])}</b></p>` : ''}
   ${u.bio ? `<p class="pub-bio">${escHtml(u.bio)}</p>` : ''}
   <div class="pub-stats"><span><b>${u.level}</b>Level</span><span><b>${followers}</b>Followers</span><span><b>${following}</b>Following</span></div>
 </div>

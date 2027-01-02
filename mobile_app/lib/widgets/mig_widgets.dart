@@ -343,93 +343,33 @@ class RoleBadgeWidget extends StatelessWidget {
     this.full = false,
   });
 
-  IconData _icon(String tier) {
-    switch (tier) {
-      case 'founder':
-      case 'vip':
-      case 'vip_plus':
-      case 'super_admin':
-        return Icons.workspace_premium_rounded;
-      case 'verified':
-      case 'merchant':
-      case 'merchant_manager':
-      case 'platform_admin':
-        return Icons.verified_user_rounded;
-      case 'admin':
-        return Icons.shield_rounded;
-      case 'game_master':
-      case 'ambassador':
-      case 'support':
-      case 'staff':
-        return Icons.star_rounded;
-      case 'country_mod':
-      case 'room_owner':
-      case 'moderator':
-      case 'room_mod':
-        return Icons.gavel_rounded;
-      case 'bot':
-        return Icons.smart_toy_rounded;
-      default:
-        return Icons.diamond_rounded;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final tier = MigColors.resolveRoleTier(role: role, roomRole: roomRole, isBot: isBot, userId: userId);
-    final grad = MigColors.roleBadgeGradient(tier);
-    final label = MigColors.roleLabel(tier);
+    final color = MigColors.roleBadgeGradient(tier).last;
+    final onColor = color.computeLuminance() > 0.5 ? const Color(0xFF0B1B2B) : Colors.white;
     final picture = MigColors.customBadge(tier);
-    final onColor = grad.last.computeLuminance() > 0.5 ? const Color(0xFF0B1B2B) : Colors.white;
-    final icon = Icon(_icon(tier), size: 13, color: onColor);
+    final side = full ? 34.0 : 20.0;
+    // Each role's own emblem, unless an admin uploaded a picture for it.
+    final own = Image.asset('assets/badges/${tier == 'admin' ? 'platform_admin' : tier}.png', width: side, height: side,
+        errorBuilder: (_, _, _) => Image.asset('assets/badges/user.png', width: side, height: side));
+    final emblem = picture == null
+        ? own
+        : Image.network(picture, width: side, height: side, fit: BoxFit.contain, errorBuilder: (_, _, _) => own);
+    if (!full) return Semantics(label: MigColors.roleLabel(tier), child: emblem);
 
-    // An uploaded badge replaces the coloured chip.
-    if (picture != null) {
-      final side = full ? 20.0 : 19.0;
-      final image = Image.network(
-        picture,
-        width: side,
-        height: side,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => Icon(_icon(tier), size: 14, color: grad.last),
-      );
-      if (!full) return image;
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          image,
-          const SizedBox(width: 4),
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-        ],
-      );
-    }
-
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: full ? 8 : 4, vertical: full ? 3 : 2),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: grad),
-        borderRadius: BorderRadius.circular(full ? 12 : 6),
-        boxShadow: [
-          BoxShadow(color: grad.last.withValues(alpha: 0.28), blurRadius: 4, offset: const Offset(0, 1)),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          icon,
-          if (full) ...[
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: onColor,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ],
-      ),
+    // On profiles: a larger emblem with the role's name in a ribbon behind it.
+    return Stack(
+      alignment: Alignment.centerLeft,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(left: 22),
+          padding: const EdgeInsets.fromLTRB(16, 3, 11, 3),
+          decoration: BoxDecoration(color: color, borderRadius: const BorderRadius.horizontal(right: Radius.circular(20))),
+          child: Text(MigColors.roleLabel(tier), style: TextStyle(color: onColor, fontSize: 11.5, fontWeight: FontWeight.w800)),
+        ),
+        emblem,
+      ],
     );
   }
 }
