@@ -19,7 +19,7 @@ export function renderAbout(root) {
 
       <div class="v2-page v2-sub-body">
         <div class="v2-about-hero">
-          <img src="/icons/logo.png" alt="mig33" class="v2-about-logo"/>
+          <img src="/icons/logo.png?v=2" alt="mivoo.me" class="v2-about-logo brand-light"/><img src="/icons/logo-dark.png?v=2" alt="mivoo.me" class="v2-about-logo brand-dark"/>
           <span class="v2-about-ver">Version ${esc(ver)} (${build})</span>
         </div>
 

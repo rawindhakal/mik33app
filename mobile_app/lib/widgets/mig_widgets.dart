@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_service.dart';
 import '../core/theme.dart';
 
-/// Official mig33 brand logo mark.
+/// The brand logo, drawn for the current theme.
 class MigLogoMark extends StatelessWidget {
   final double scale;
   const MigLogoMark({super.key, this.scale = 1.0});
@@ -11,13 +11,16 @@ class MigLogoMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/images/mig33_logo.png',
-      height: 46 * scale,
+      MigLogoMark.asset(context),
+      height: 104 * scale,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
-      semanticLabel: 'mig33',
+      semanticLabel: 'mivoo.me',
     );
   }
+
+  static String asset(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? 'assets/images/logo-dark.png' : 'assets/images/logo.png';
 }
 
 /// Cute classic mig33 Robot Mascot (MigBot) drawn via CustomPainter at 120fps.

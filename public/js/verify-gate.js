@@ -15,7 +15,7 @@ export function gateEmail(user, { onLogout } = {}) {
     function stepSend(err = '') {
       clearInterval(timer);
       root.innerHTML = `<div class="vg-card">
-        <img class="vg-logo" src="/icons/logo.png" alt="mig33"/>
+        <img src="/icons/logo.png?v=2" alt="mivoo.me" class="vg-logo brand-light"/><img src="/icons/logo-dark.png?v=2" alt="mivoo.me" class="vg-logo brand-dark"/>
         <h2>Verify your email</h2>
         <p>To keep your account safe, please confirm your email. We'll send a 6-digit code to:</p>
         <div class="vg-mail"><span>✉️</span><b>${esc(email)}</b></div>
@@ -30,7 +30,7 @@ export function gateEmail(user, { onLogout } = {}) {
 
     function stepChange(err = '') {
       root.innerHTML = `<div class="vg-card">
-        <img class="vg-logo" src="/icons/logo.png" alt="mig33"/>
+        <img src="/icons/logo.png?v=2" alt="mivoo.me" class="vg-logo brand-light"/><img src="/icons/logo-dark.png?v=2" alt="mivoo.me" class="vg-logo brand-dark"/>
         <h2>Which email should we use?</h2>
         <input class="vg-in" id="vg-em" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${esc(email)}"/>
         <div class="vg-err">${typeof err === 'string' ? esc(err) : ''}</div>
@@ -52,7 +52,7 @@ export function gateEmail(user, { onLogout } = {}) {
 
     function stepCode(resendAt) {
       root.innerHTML = `<div class="vg-card">
-        <img class="vg-logo" src="/icons/logo.png" alt="mig33"/>
+        <img src="/icons/logo.png?v=2" alt="mivoo.me" class="vg-logo brand-light"/><img src="/icons/logo-dark.png?v=2" alt="mivoo.me" class="vg-logo brand-dark"/>
         <h2>Enter the code</h2>
         <p>We sent a 6-digit code to<br/><b>${esc(email)}</b></p>
         <div class="au-otp">${[0,1,2,3,4,5].map((i) => `<input inputmode="numeric" pattern="[0-9]*" maxlength="1" ${i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'} aria-label="Digit ${i + 1}"/>`).join('')}</div>

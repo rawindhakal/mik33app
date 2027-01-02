@@ -195,7 +195,7 @@ function shell({ preheader, heading, bodyHtml, name, footer = 'Never share this 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e8f2fb"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:22px;overflow:hidden;box-shadow:0 14px 40px rgba(8,64,120,.18)">
 <tr><td align="center" style="background:#0aa5ec;background-image:linear-gradient(135deg,#09b4f3 0%,#0a86d6 55%,#3a6fe0 100%);padding:30px 24px 26px">
-<img src="${SITE}/icons/logo.png" width="132" alt="${esc(name)}" style="display:block;border:0;outline:none;height:auto;margin:0 auto">
+<img src="${SITE}/icons/logo.png?v=2" width="150" alt="${esc(name)}" style="display:block;border:0;outline:none;height:auto;margin:0 auto;background:#ffffff;border-radius:16px;padding:12px 16px">
 <div style="color:#ffffff;font-size:23px;font-weight:800;letter-spacing:.2px;margin-top:16px">${esc(heading)}</div>
 </td></tr>
 <tr><td style="padding:28px 28px 6px;color:#1e293b;font-size:15.5px;line-height:1.6">${bodyHtml}</td></tr>

@@ -74,7 +74,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/mig33_logo.png
+    - assets/images/logo.png
+    - assets/images/logo-dark.png
     - assets/levels/
 
   fonts:

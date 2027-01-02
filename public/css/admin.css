@@ -211,7 +211,7 @@ code {
 .adm-brand { text-align: center; margin-bottom: 22px; }
 .adm-brand-logo-img {
   display: block;
-  height: 62px;
+  height: 116px;
   width: auto;
   margin: 0 auto 12px;
   object-fit: contain;
@@ -939,3 +939,7 @@ h1, h2, h3 { font-family: 'Space Grotesk', system-ui, sans-serif; }
 .sx-bars i { flex: 1; background: var(--blue); border-radius: 3px 3px 0 0; min-width: 2px; }
 .sx-key { font-size: 16px; letter-spacing: 1px; word-break: break-all; white-space: pre-wrap; user-select: all; }
 .sx-save { position: sticky; bottom: 0; z-index: 2; }
+
+/* Logo: the light or dark drawing, following the theme */
+img.brand-dark, :root[data-theme="dark"] img.brand-light { display: none !important; }
+:root[data-theme="dark"] img.brand-dark { display: block !important; }

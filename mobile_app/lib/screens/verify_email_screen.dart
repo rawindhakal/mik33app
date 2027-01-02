@@ -222,7 +222,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                 padding: const EdgeInsets.fromLTRB(22, 24, 22, 14),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: const [BoxShadow(color: Color(0x59042A5A), blurRadius: 40, offset: Offset(0, 16))]),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Center(child: Image.asset('assets/images/mig33_logo.png', width: 110, errorBuilder: (_, _, _) => const SizedBox(height: 40))),
+                  Center(child: Image.asset(MigLogoMark.asset(context), width: 160, errorBuilder: (_, _, _) => const SizedBox(height: 40))),
                   const SizedBox(height: 10),
                   ..._body(),
                 ]),
